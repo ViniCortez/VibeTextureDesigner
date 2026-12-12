@@ -1,0 +1,27 @@
+# Procedural material library
+
+Each `<id>.json` is a layer stack (fills blended through noise/grunge masks) that
+`tools/layer_composite.py` composites into basecolor, roughness, metallic and height; the normal is
+derived from the height. Use one as a recipe layer:
+`{"name": "frame", "material": "steel_painted", "params": {"color": [0.1, 0.3, 0.2]}}`.
+
+Colors are sRGB-encoded (the PNG convention). Metal reflectance is given as linear F0 from published
+tables and stored encoded (linear 0.56 -> 0.77). Non-metal albedo stays inside sRGB 30-240.
+Every material also has a `seed` param. Noise masks are placed on the 0-1 position map, so their
+feature size scales with the object's `bbox_size`; the values are tuned for objects around 0.5-1 m.
+Preview any of them with `python tools/material_sheet.py <id> [--crop 0.3]`.
+
+| id | look | main params | physical values |
+|---|---|---|---|
+| steel_bare | brushed/machined steel, polish clouds, fine scratches | color, roughness 0.28, brushed 0.6 | F0 linear 0.56-0.58, metallic 1, rough 0.2-0.5 |
+| steel_painted | glossy enamel, orange peel; optional built-in chips and edge wear | color, roughness 0.38, wear 0 (0..1) | paint metallic 0 rough 0.24-0.51; chips steel metallic 1 rough 0.42 |
+| steel_galvanized | zinc spangle crystals, oxide haze, clustered pits | color, roughness 0.38, aging 0.4 | zinc F0 ~0.6 linear, metallic 0.94-1, rough 0.27-0.64 |
+| iron_rusted | orange-brown rust, dark scale, pits, metal flecks | color, roughness 0.82, bare_metal 0.5 | non-metal, rough 0.55-0.94, flecks metallic 1 |
+| aluminum | bright mill finish, rolling lines, oxide haze | color, roughness 0.3, oxidation 0.3 | F0 linear 0.91, metallic 1, rough 0.29-0.5 |
+| copper | warm metal, tarnish, verdigris patina | color, roughness 0.26, patina 0.4 | F0 linear (0.95, 0.64, 0.54), rough 0.2-0.62 |
+| brass | yellow metal, tarnish blotches, lathe lines | color, roughness 0.24, tarnish 0.3 | F0 linear (0.91, 0.78, 0.42), rough 0.18-0.47 |
+| rubber | molded matte black rubber, worn smooth and dusty patches | color, roughness 0.82, wear 0.5 | albedo ~sRGB 33, rough 0.66-0.86 |
+| plastic | molded polymer, gloss variation, scuffs | color, roughness 0.32, scuffs 0.5 | albedo sRGB 51-158, rough 0.19-0.62 |
+| concrete | cast concrete, mottling, aggregate, pores, hairline cracks | color, pores 0.8, cracks 0.5 | albedo ~sRGB 130, rough 0.78-0.97 |
+| plaster_painted | satin paint on plaster, roller stipple, uneven sheen | color, roughness 0.62, texture 0.8 | albedo ~sRGB 195, rough 0.43-0.76 |
+| cardboard | kraft paper, fibers, mottled tone, corrugation ripple | color, roughness 0.9, corrugation 0.5 | albedo ~sRGB 160/125/80, rough 0.85-0.98 |

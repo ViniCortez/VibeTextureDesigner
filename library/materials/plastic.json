@@ -1,0 +1,208 @@
+{
+ "name": "plastic",
+ "description": "Molded plastic: smooth colored polymer with gloss variation, fine mold texture and scuffs.",
+ "params": {
+  "color": {
+   "default": [
+    0.2,
+    0.38,
+    0.62
+   ],
+   "doc": "plastic albedo (sRGB 0-1)"
+  },
+  "roughness": {
+   "default": 0.32,
+   "doc": "0.12 glossy .. 0.6 matte"
+  },
+  "scuffs": {
+   "default": 0.5,
+   "doc": "scuff and wear amount, 0 = pristine"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   }
+  },
+  {
+   "name": "tone_dark",
+   "fill": {
+    "basecolor": [
+     0,
+     0,
+     0
+    ]
+   },
+   "opacity": 0.08,
+   "mask": {
+    "source": "noise",
+    "scale": 6,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.3,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "tone_light",
+   "fill": {
+    "basecolor": [
+     1,
+     1,
+     1
+    ]
+   },
+   "opacity": 0.05,
+   "mask": {
+    "source": "noise",
+    "scale": 30,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.6,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "gloss_var",
+   "fill": {
+    "roughness": 0.0
+   },
+   "opacity": 0.4,
+   "mask": {
+    "source": "noise",
+    "scale": 30,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.25,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "dull_var",
+   "fill": {
+    "roughness": 1.0
+   },
+   "opacity": 0.25,
+   "mask": {
+    "source": "noise",
+    "scale": 6,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.5,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "mold_grain",
+   "fill": {
+    "height": 0.545
+   },
+   "mask": {
+    "source": "noise",
+    "scale": 210,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.15,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "mold_rough",
+   "fill": {
+    "roughness": 1.0
+   },
+   "opacity": 0.12,
+   "mask": {
+    "source": "noise",
+    "scale": 210,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.6,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "smudges",
+   "fill": {
+    "roughness": 0.65
+   },
+   "opacity": 0.35,
+   "mask": {
+    "source": "grunge",
+    "name": "smudges",
+    "seed": "$seed",
+    "levels": [
+     0.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "name": "scuffs",
+   "fill": {
+    "basecolor": [
+     0.8,
+     0.8,
+     0.8
+    ],
+    "roughness": 0.7,
+    "height": 0.45
+   },
+   "opacity": "$scuffs",
+   "mask": {
+    "source": "grunge",
+    "name": "scratches",
+    "seed": "$seed",
+    "levels": [
+     0.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "name": "scuff_blobs",
+   "fill": {
+    "roughness": 0.78
+   },
+   "opacity": "$scuffs",
+   "mask": {
+    "source": "noise",
+    "scale": 6,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.75,
+     0.95
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,763 @@
+{
+ "source": "Poly Haven (polyhaven.com), CC0 1.0",
+ "default_res": "2k",
+ "materials": {
+  "rough_wood": {
+   "category": "wood",
+   "name": "Rough Wood",
+   "size_m": [
+    0.5,
+    0.5
+   ],
+   "tags": [
+    "rough",
+    "weathered",
+    "old",
+    "uneven",
+    "aged",
+    "cracked"
+   ]
+  },
+  "weathered_brown_planks": {
+   "category": "wood",
+   "name": "Weathered Brown Planks",
+   "size_m": [
+    1.8,
+    1.8
+   ],
+   "tags": [
+    "wood",
+    "planks",
+    "old",
+    "worn",
+    "brown",
+    "maroon"
+   ]
+  },
+  "wood_planks": {
+   "category": "wood",
+   "name": "Wood Planks",
+   "size_m": [
+    1.5,
+    1.5
+   ],
+   "tags": [
+    "rough",
+    "weathered",
+    "old",
+    "discolored",
+    "wood",
+    "floor"
+   ]
+  },
+  "dark_wooden_planks": {
+   "category": "wood",
+   "name": "Dark Wooden Planks",
+   "size_m": [
+    2.0,
+    2.0
+   ],
+   "tags": [
+    "rough",
+    "old",
+    "weathered",
+    "cracked",
+    "damaged",
+    "brown"
+   ]
+  },
+  "raw_plank_wall": {
+   "category": "wood",
+   "name": "Raw Plank Wall",
+   "size_m": [
+    1.87,
+    1.87
+   ],
+   "tags": [
+    "weathered",
+    "chipped",
+    "worn",
+    "scratched",
+    "wooden",
+    "discolored"
+   ]
+  },
+  "plywood": {
+   "category": "wood",
+   "name": "Plywood",
+   "size_m": [
+    0.5,
+    0.5
+   ],
+   "tags": [
+    "clean",
+    "even",
+    "smooth",
+    "flat",
+    "continuous",
+    "consistent"
+   ]
+  },
+  "wood_table_worn": {
+   "category": "wood",
+   "name": "Wood Table Worn",
+   "size_m": [
+    0.55,
+    0.55
+   ],
+   "tags": [
+    "rough",
+    "planks",
+    "table",
+    "worn",
+    "old",
+    "damaged"
+   ]
+  },
+  "oak_veneer_01": {
+   "category": "wood",
+   "name": "Oak Veneer 01",
+   "size_m": [
+    1.83,
+    1.83
+   ],
+   "tags": [
+    "veneer",
+    "oak",
+    "grain",
+    "wood grain",
+    "natural wood",
+    "road"
+   ]
+  },
+  "wood_cabinet_worn_long": {
+   "category": "wood",
+   "name": "Wood Cabinet Worn Long",
+   "size_m": [
+    1.0,
+    0.5
+   ],
+   "tags": [
+    "wood",
+    "planks",
+    "cabinet",
+    "worn",
+    "non square",
+    "long"
+   ]
+  },
+  "bark_brown_01": {
+   "category": "wood",
+   "name": "Bark Brown 01",
+   "size_m": [
+    1.0,
+    1.0
+   ],
+   "tags": [
+    "bark",
+    "tree",
+    "forest",
+    "knots",
+    "bark grooves",
+    "tree bark"
+   ]
+  },
+  "metal_plate": {
+   "category": "metal",
+   "name": "Metal Plate",
+   "size_m": [
+    0.5,
+    0.5
+   ],
+   "tags": [
+    "bare",
+    "painted",
+    "rusty",
+    "pattern",
+    "iron",
+    "factory"
+   ]
+  },
+  "metal_plate_02": {
+   "category": "metal",
+   "name": "Metal Plate 02",
+   "size_m": [
+    2.0,
+    2.0
+   ],
+   "tags": [
+    "worn",
+    "metal sheet",
+    "corroded metal sheet",
+    "metal sheet ",
+    "steel sheeting",
+    "rusted"
+   ]
+  },
+  "blue_metal_plate": {
+   "category": "metal",
+   "name": "Blue Metal Plate",
+   "size_m": [
+    2.5,
+    2.5
+   ],
+   "tags": [
+    "scratched",
+    "metal sheet",
+    "metal",
+    "painted",
+    "industrial",
+    "scratches"
+   ]
+  },
+  "rusty_metal_04": {
+   "category": "metal",
+   "name": "Rusty Metal 04",
+   "size_m": [
+    2.0,
+    2.0
+   ],
+   "tags": [
+    "metal sheet",
+    "metal",
+    "rusted",
+    "rusty",
+    "rust",
+    "steel"
+   ]
+  },
+  "rusty_metal_sheet": {
+   "category": "metal",
+   "name": "Rusty Metal Sheet",
+   "size_m": [
+    2.0,
+    2.0
+   ],
+   "tags": [
+    "metal",
+    "rusty",
+    "rust",
+    "rusted",
+    "corroded",
+    "sheet"
+   ]
+  },
+  "rust_coarse_01": {
+   "category": "metal",
+   "name": "Rust Coarse 01",
+   "size_m": [
+    2.2,
+    2.2
+   ],
+   "tags": [
+    "coarse",
+    "rusty",
+    "rust",
+    "red",
+    "stained",
+    "grunge"
+   ]
+  },
+  "green_metal_rust": {
+   "category": "metal",
+   "name": "Green Metal Rust",
+   "size_m": [
+    1.0,
+    1.0
+   ],
+   "tags": [
+    "painted",
+    "ship",
+    "tank",
+    "industrial",
+    "canister"
+   ]
+  },
+  "corrugated_iron": {
+   "category": "metal",
+   "name": "Corrugated Iron",
+   "size_m": [
+    1.12,
+    1.12
+   ],
+   "tags": [
+    "metal",
+    "corrugated",
+    "roof",
+    "roofing",
+    "steel",
+    "metallic"
+   ]
+  },
+  "concrete_floor_worn_001": {
+   "category": "concrete_plaster",
+   "name": "Concrete Floor Worn 001",
+   "size_m": [
+    3.0,
+    3.0
+   ],
+   "tags": [
+    "worn",
+    "old",
+    "plain",
+    "grey",
+    "weathered",
+    "bare"
+   ]
+  },
+  "concrete_wall_003": {
+   "category": "concrete_plaster",
+   "name": "Concrete Wall 003",
+   "size_m": [
+    3.0,
+    3.0
+   ],
+   "tags": [
+    "worn",
+    "painted",
+    "discolored",
+    "dirty",
+    "yellow",
+    "white"
+   ]
+  },
+  "concrete_floor_painted": {
+   "category": "concrete_plaster",
+   "name": "Concrete Floor Painted",
+   "size_m": [
+    2.0,
+    2.0
+   ],
+   "tags": [
+    "painted",
+    "rough",
+    "textured",
+    "urban",
+    "worn",
+    "weathered"
+   ]
+  },
+  "granular_concrete": {
+   "category": "concrete_plaster",
+   "name": "Granular Concrete",
+   "size_m": [
+    2.4,
+    2.4
+   ],
+   "tags": [
+    "rough",
+    "stones",
+    "rock",
+    "gravel",
+    "dirt",
+    "ground"
+   ]
+  },
+  "dirty_concrete": {
+   "category": "concrete_plaster",
+   "name": "Dirty Concrete",
+   "size_m": [
+    3.0,
+    3.0
+   ],
+   "tags": [
+    "rough",
+    "mud"
+   ]
+  },
+  "cracked_concrete_wall": {
+   "category": "concrete_plaster",
+   "name": "Cracked Concrete Wall",
+   "size_m": [
+    1.0,
+    1.0
+   ],
+   "tags": [
+    "rough",
+    "uneven",
+    "old",
+    "weathered",
+    "wall",
+    "worn"
+   ]
+  },
+  "grey_plaster": {
+   "category": "concrete_plaster",
+   "name": "Grey Plaster",
+   "size_m": [
+    1.0,
+    1.0
+   ],
+   "tags": [
+    "moss",
+    "plain",
+    "bare"
+   ]
+  },
+  "plastered_wall": {
+   "category": "concrete_plaster",
+   "name": "Plastered Wall",
+   "size_m": [
+    2.0,
+    2.0
+   ],
+   "tags": [
+    "rough",
+    "concrete",
+    "discolored",
+    "damaged",
+    "scratched",
+    "plaster"
+   ]
+  },
+  "red_brick": {
+   "category": "brick_stone",
+   "name": "Red Brick",
+   "size_m": [
+    1.4,
+    1.4
+   ],
+   "tags": [
+    "brick",
+    "bricks",
+    "wall",
+    "red brick",
+    "brick wall",
+    "rough"
+   ]
+  },
+  "brick_wall_001": {
+   "category": "brick_stone",
+   "name": "Brick Wall 001",
+   "size_m": [
+    3.0,
+    3.0
+   ],
+   "tags": [
+    "red",
+    "rough",
+    "industrial",
+    "plain",
+    "baked"
+   ]
+  },
+  "stone_brick_wall_001": {
+   "category": "brick_stone",
+   "name": "Stone Brick Wall 001",
+   "size_m": [
+    2.5,
+    2.5
+   ],
+   "tags": [
+    "stones",
+    "bricks",
+    "blocks",
+    "castle",
+    "fort",
+    "dungeon"
+   ]
+  },
+  "rustic_stone_wall_02": {
+   "category": "brick_stone",
+   "name": "Rustic Stone Wall 02",
+   "size_m": [
+    1.5,
+    1.5
+   ],
+   "tags": [
+    "rough",
+    "uneven",
+    "weathered",
+    "wall",
+    "rock",
+    "old"
+   ]
+  },
+  "rock_face_03": {
+   "category": "brick_stone",
+   "name": "Rock Face 03",
+   "size_m": [
+    2.7,
+    2.7
+   ],
+   "tags": [
+    "rough",
+    "rock",
+    "cliff",
+    "uneven",
+    "weathered",
+    "wall"
+   ]
+  },
+  "cobblestone_floor_04": {
+   "category": "brick_stone",
+   "name": "Cobblestone Floor 04",
+   "size_m": [
+    1.5,
+    1.5
+   ],
+   "tags": [
+    "cobblestone",
+    "moss",
+    "damp",
+    "wet"
+   ]
+  },
+  "forrest_ground_01": {
+   "category": "ground",
+   "name": "Forest Ground 01",
+   "size_m": [
+    2.0,
+    2.0
+   ],
+   "tags": [
+    "grass",
+    "twigs",
+    "forest",
+    "leaves",
+    "sticks",
+    "foliage"
+   ]
+  },
+  "brown_mud_leaves_01": {
+   "category": "ground",
+   "name": "Brown Mud Leaves 01",
+   "size_m": [
+    1.3,
+    1.3
+   ],
+   "tags": [
+    "grass",
+    "mud",
+    "moss",
+    "stones",
+    "orange",
+    "forest"
+   ]
+  },
+  "gravel_floor": {
+   "category": "ground",
+   "name": "Gravel Floor",
+   "size_m": [
+    2.25,
+    2.25
+   ],
+   "tags": [
+    "rough",
+    "uneven",
+    "stones",
+    "gravel",
+    "pathway",
+    "driveway stones"
+   ]
+  },
+  "sand_01": {
+   "category": "ground",
+   "name": "Sand 01",
+   "size_m": [
+    1.5,
+    1.5
+   ],
+   "tags": [
+    "sand",
+    "uneven",
+    "trampled",
+    "clay",
+    "plaster",
+    "dry"
+   ]
+  },
+  "mud_cracked_dry_03": {
+   "category": "ground",
+   "name": "Mud Cracked Dry 03",
+   "size_m": [
+    1.5,
+    1.5
+   ],
+   "tags": [
+    "dry",
+    "mud",
+    "sand",
+    "uneven",
+    "ground",
+    "cracked"
+   ]
+  },
+  "snow_02": {
+   "category": "ground",
+   "name": "Snow 02",
+   "size_m": [
+    2.0,
+    2.0
+   ],
+   "tags": [
+    "snow",
+    "uneven",
+    "smooth",
+    "powdery",
+    "frosty",
+    "snowfield"
+   ]
+  },
+  "asphalt_02": {
+   "category": "ground",
+   "name": "Asphalt 02",
+   "size_m": [
+    3.0,
+    3.0
+   ],
+   "tags": [
+    "asphalt",
+    "cracked",
+    "flat",
+    "road",
+    "asphalt road",
+    "tarmac road"
+   ]
+  },
+  "clean_asphalt": {
+   "category": "ground",
+   "name": "Clean Asphalt",
+   "size_m": [
+    2.1,
+    2.1
+   ],
+   "tags": [
+    "rough",
+    "asphalt",
+    "grey",
+    "gray",
+    "course",
+    "gritty"
+   ]
+  },
+  "worn_tile_floor": {
+   "category": "tiles_roof",
+   "name": "Worn Tile Floor",
+   "size_m": [
+    2.0,
+    2.0
+   ],
+   "tags": [
+    "old",
+    "weathered",
+    "worn",
+    "rough",
+    "tiles",
+    "tiled"
+   ]
+  },
+  "interior_tiles": {
+   "category": "tiles_roof",
+   "name": "Interior Tiles",
+   "size_m": [
+    1.9,
+    1.9
+   ],
+   "tags": [
+    "tiles",
+    "tiled",
+    "floor",
+    "indoor flooring",
+    "grout lines",
+    "square tiles"
+   ]
+  },
+  "roof_slates_02": {
+   "category": "tiles_roof",
+   "name": "Roof Slates 02",
+   "size_m": [
+    3.0,
+    3.0
+   ],
+   "tags": [
+    "slates",
+    "uneven",
+    "old",
+    "tiles",
+    "weathered",
+    "discolored"
+   ]
+  },
+  "clay_roof_tiles_02": {
+   "category": "tiles_roof",
+   "name": "Clay Roof Tiles 02",
+   "size_m": [
+    2.5,
+    2.5
+   ],
+   "tags": [
+    "weathered",
+    "old",
+    "interlocking",
+    "roof",
+    "roofing",
+    "tile roofing"
+   ]
+  },
+  "denim_fabric": {
+   "category": "fabric_leather",
+   "name": "Denim Fabric",
+   "size_m": [
+    0.1,
+    0.1
+   ],
+   "tags": [
+    "jeans",
+    "pants",
+    "cloth",
+    "clothing",
+    "denim",
+    "stitching"
+   ]
+  },
+  "fabric_pattern_05": {
+   "category": "fabric_leather",
+   "name": "Fabric Pattern 05",
+   "size_m": [
+    0.5,
+    0.5
+   ],
+   "tags": [
+    "plain",
+    "cloth",
+    "towel",
+    "checker",
+    "checkered",
+    "plaid"
+   ]
+  },
+  "dirty_carpet": {
+   "category": "fabric_leather",
+   "name": "Dirty Carpet",
+   "size_m": [
+    0.6,
+    0.6
+   ],
+   "tags": [
+    "carpet",
+    "dirty",
+    "floor",
+    "textile ",
+    "rug",
+    "discolored"
+   ]
+  },
+  "brown_leather": {
+   "category": "fabric_leather",
+   "name": "Brown Leather",
+   "size_m": [
+    0.4,
+    0.4
+   ],
+   "tags": [
+    "leather",
+    "brown",
+    "chair",
+    "seat",
+    "upholstery",
+    "vintage"
+   ]
+  }
+ }
+}

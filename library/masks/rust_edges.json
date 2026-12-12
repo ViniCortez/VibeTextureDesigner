@@ -1,0 +1,68 @@
+{
+ "name": "rust_edges",
+ "description": "Rust starting on edges and in cavities and creeping outward in patches.",
+ "params": {
+  "levels_low": {
+   "default": 0.7,
+   "min": 0,
+   "max": 1,
+   "doc": "Mask starts here: raise for less coverage."
+  },
+  "levels_high": {
+   "default": 0.8,
+   "min": 0,
+   "max": 1,
+   "doc": "Mask is fully on here: lower for harder edges."
+  },
+  "creep": {
+   "default": 6,
+   "min": 0,
+   "max": 60,
+   "doc": "Pixels the rust spreads from edges/cavities."
+  },
+  "scale": {
+   "default": 7,
+   "min": 2,
+   "max": 40,
+   "doc": "Noise cells across the object for the patches."
+  },
+  "seed": {
+   "default": 0,
+   "doc": "Random seed."
+  }
+ },
+ "spec": {
+  "source": {
+   "source": {
+    "source": "map:curvature",
+    "levels": [
+     0.6,
+     0.88
+    ],
+    "blur": 2
+   },
+   "ops": [
+    {
+     "source": "map:ambient_occlusion",
+     "invert": true,
+     "levels": [
+      0.55,
+      0.97
+     ],
+     "op": "max"
+    }
+   ],
+   "grow": "$creep"
+  },
+  "breakup": {
+   "amount": 1.0,
+   "spread": 16,
+   "scale": "$scale",
+   "seed": "$seed"
+  },
+  "levels": [
+   "$levels_low",
+   "$levels_high"
+  ]
+ }
+}

@@ -1,0 +1,186 @@
+{
+ "name": "brass",
+ "description": "Brass: warm yellow metal, polish variation, brown tarnish blotches, lathe lines and scratches.",
+ "params": {
+  "color": {
+   "default": [
+    0.96,
+    0.89,
+    0.67
+   ],
+   "doc": "brass reflectance F0, sRGB-encoded (linear 0.91, 0.78, 0.42)"
+  },
+  "roughness": {
+   "default": 0.24,
+   "doc": "base roughness of the polished metal"
+  },
+  "tarnish": {
+   "default": 0.3,
+   "doc": "brown oxidation amount, 0 = freshly polished"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 1.0,
+    "height": 0.5
+   }
+  },
+  {
+   "name": "tone_dark",
+   "fill": {
+    "basecolor": [
+     0.45,
+     0.32,
+     0.12
+    ]
+   },
+   "opacity": 0.15,
+   "mask": {
+    "source": "noise",
+    "scale": 8,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.3,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "tarnish",
+   "fill": {
+    "basecolor": [
+     0.4,
+     0.28,
+     0.12
+    ],
+    "roughness": 0.52
+   },
+   "opacity": "$tarnish",
+   "mask": {
+    "source": "noise",
+    "scale": 8,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.55,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "tarnish_spots",
+   "fill": {
+    "basecolor": [
+     0.25,
+     0.17,
+     0.08
+    ],
+    "roughness": 0.65
+   },
+   "opacity": "$tarnish",
+   "mask": {
+    "source": "noise",
+    "scale": 60,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.82,
+     0.95
+    ]
+   }
+  },
+  {
+   "name": "polish_cloud",
+   "fill": {
+    "roughness": 0.72
+   },
+   "opacity": 0.3,
+   "mask": {
+    "source": "noise",
+    "scale": 60,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.3,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "micro_rough",
+   "fill": {
+    "roughness": 0.0
+   },
+   "opacity": 0.3,
+   "mask": {
+    "source": "noise",
+    "scale": 190,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.2,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "lathe_lines",
+   "fill": {
+    "roughness": 0.6,
+    "height": 0.56
+   },
+   "opacity": 0.25,
+   "mask": {
+    "source": "noise",
+    "scale": [
+     2,
+     1,
+     600
+    ],
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.4,
+     0.95
+    ]
+   }
+  },
+  {
+   "name": "scratches",
+   "fill": {
+    "basecolor": [
+     0.95,
+     0.85,
+     0.55
+    ],
+    "roughness": 0.55,
+    "height": 0.42
+   },
+   "opacity": 0.6,
+   "mask": {
+    "source": "grunge",
+    "name": "scratches",
+    "seed": "$seed",
+    "levels": [
+     0.0,
+     0.5
+    ]
+   }
+  }
+ ]
+}

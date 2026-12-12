@@ -1,0 +1,296 @@
+{
+ "name": "concrete",
+ "description": "Cast concrete: mottled grey cement paste, aggregate speckle, blow-hole pores, stains and hairline cracks.",
+ "params": {
+  "color": {
+   "default": [
+    0.52,
+    0.51,
+    0.49
+   ],
+   "doc": "cement grey (sRGB 0-1)"
+  },
+  "roughness": {
+   "default": 0.88,
+   "doc": "base roughness"
+  },
+  "pores": {
+   "default": 0.8,
+   "doc": "blow-hole and pit amount, 0 = none"
+  },
+  "cracks": {
+   "default": 0.5,
+   "doc": "hairline cracks, 0 = none"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   }
+  },
+  {
+   "name": "mottle_dark",
+   "fill": {
+    "basecolor": [
+     0,
+     0,
+     0
+    ]
+   },
+   "opacity": 0.2,
+   "mask": {
+    "source": "noise",
+    "scale": 3.5,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.3,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "mottle_light",
+   "fill": {
+    "basecolor": [
+     0.85,
+     0.84,
+     0.8
+    ]
+   },
+   "opacity": 0.22,
+   "mask": {
+    "source": "noise",
+    "scale": 80,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.5,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "stain",
+   "fill": {
+    "basecolor": [
+     0.2,
+     0.17,
+     0.14
+    ],
+    "roughness": 0.95
+   },
+   "opacity": 0.25,
+   "mask": {
+    "source": "noise",
+    "scale": 3.5,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.7,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "smooth_trowel",
+   "fill": {
+    "roughness": 0.65
+   },
+   "opacity": 0.45,
+   "mask": {
+    "source": "noise",
+    "scale": 3.5,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "invert": true,
+    "levels": [
+     0.6,
+     0.95
+    ]
+   }
+  },
+  {
+   "name": "aggregate",
+   "fill": {
+    "basecolor": [
+     0.82,
+     0.8,
+     0.75
+    ]
+   },
+   "opacity": 0.55,
+   "mask": {
+    "source": "noise",
+    "scale": 220,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.8,
+     0.88
+    ]
+   }
+  },
+  {
+   "name": "aggregate_dark",
+   "fill": {
+    "basecolor": [
+     0.22,
+     0.21,
+     0.2
+    ]
+   },
+   "opacity": 0.5,
+   "mask": {
+    "source": "noise",
+    "scale": 220,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "invert": true,
+    "levels": [
+     0.8,
+     0.88
+    ]
+   }
+  },
+  {
+   "name": "surface_relief",
+   "fill": {
+    "height": 0.45
+   },
+   "opacity": 0.7,
+   "mask": {
+    "source": "noise",
+    "scale": 80,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.1,
+     0.95
+    ]
+   }
+  },
+  {
+   "name": "fine_grain",
+   "fill": {
+    "height": 0.56
+   },
+   "opacity": 0.7,
+   "mask": {
+    "source": "noise",
+    "scale": 380,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.1,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "pores",
+   "fill": {
+    "basecolor": [
+     0.2,
+     0.19,
+     0.18
+    ],
+    "roughness": 1.0,
+    "height": 0.15
+   },
+   "opacity": "$pores",
+   "mask": {
+    "source": "noise",
+    "scale": 220,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.86,
+     0.92
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "scale": 3.5,
+      "octaves": 3,
+      "gain": 0.5,
+      "seed": "$seed",
+      "levels": [
+       0.3,
+       0.7
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "pores_large",
+   "fill": {
+    "basecolor": [
+     0.12,
+     0.12,
+     0.11
+    ],
+    "roughness": 1.0,
+    "height": 0.1
+   },
+   "opacity": "$pores",
+   "mask": {
+    "source": "noise",
+    "scale": 80,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "invert": true,
+    "levels": [
+     0.86,
+     0.93
+    ]
+   }
+  },
+  {
+   "name": "cracks",
+   "fill": {
+    "basecolor": [
+     0.08,
+     0.08,
+     0.08
+    ],
+    "roughness": 1.0,
+    "height": 0.2
+   },
+   "opacity": "$cracks",
+   "mask": {
+    "source": "noise",
+    "scale": 6,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.5,
+     0.515
+    ],
+    "border": 3
+   }
+  }
+ ]
+}

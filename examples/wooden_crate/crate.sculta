@@ -1,0 +1,77 @@
+# Weathered wooden shipping crate, 0.64 x 0.49 x 0.44 m, Z up, floor at z=0.
+L = 0.60
+W = 0.45
+H = 0.42
+t = 0.018
+bt = 0.02
+bw = 0.07
+g = 0.005
+bev = 0.003
+ph = (H - 2 * g) / 3
+
+def plank(sx, sy, sz, x, y, z) = box(sx, sy, sz, at=(x, y, z)) | bevel(all, bev)
+
+# side panel planks (three per side)
+pl_front0 = plank(L, t, ph, 0, -(W / 2 - t / 2), ph / 2)
+pl_front1 = plank(L, t, ph, 0, -(W / 2 - t / 2), ph * 1.5 + g)
+pl_front2 = plank(L, t, ph, 0, -(W / 2 - t / 2), ph * 2.5 + 2 * g)
+pl_back0 = plank(L, t, ph, 0, W / 2 - t / 2, ph / 2)
+pl_back1 = plank(L, t, ph, 0, W / 2 - t / 2, ph * 1.5 + g)
+pl_back2 = plank(L, t, ph, 0, W / 2 - t / 2, ph * 2.5 + 2 * g)
+pl_left0 = plank(t, W - 2 * t - 0.002, ph, -(L / 2 - t / 2), 0, ph / 2)
+pl_left1 = plank(t, W - 2 * t - 0.002, ph, -(L / 2 - t / 2), 0, ph * 1.5 + g)
+pl_left2 = plank(t, W - 2 * t - 0.002, ph, -(L / 2 - t / 2), 0, ph * 2.5 + 2 * g)
+pl_right0 = plank(t, W - 2 * t - 0.002, ph, L / 2 - t / 2, 0, ph / 2)
+pl_right1 = plank(t, W - 2 * t - 0.002, ph, L / 2 - t / 2, 0, ph * 1.5 + g)
+pl_right2 = plank(t, W - 2 * t - 0.002, ph, L / 2 - t / 2, 0, ph * 2.5 + 2 * g)
+
+# outer frame battens: vertical posts and horizontal rails on the long sides
+yb = W / 2 + bt / 2 + 0.0005
+post_fl = plank(bw, bt, H, -(L / 2 - bw / 2), -yb, H / 2)
+post_fr = plank(bw, bt, H, L / 2 - bw / 2, -yb, H / 2)
+post_bl = plank(bw, bt, H, -(L / 2 - bw / 2), yb, H / 2)
+post_br = plank(bw, bt, H, L / 2 - bw / 2, yb, H / 2)
+rail_ft = plank(L - 2 * bw - 0.002, bt, bw, 0, -yb, H - bw / 2)
+rail_fb = plank(L - 2 * bw - 0.002, bt, bw, 0, -yb, bw / 2)
+rail_bt = plank(L - 2 * bw - 0.002, bt, bw, 0, yb, H - bw / 2)
+rail_bb = plank(L - 2 * bw - 0.002, bt, bw, 0, yb, bw / 2)
+# short sides: posts set inside the long-side battens
+xb = L / 2 + bt / 2 + 0.0005
+post_ll = plank(bt, bw, H, -xb, -(W / 2 - bw / 2), H / 2)
+post_lr = plank(bt, bw, H, -xb, W / 2 - bw / 2, H / 2)
+post_rl = plank(bt, bw, H, xb, -(W / 2 - bw / 2), H / 2)
+post_rr = plank(bt, bw, H, xb, W / 2 - bw / 2, H / 2)
+rail_lt = plank(bt, W - 2 * bw - 0.002, bw, -xb, 0, H - bw / 2)
+rail_rt = plank(bt, W - 2 * bw - 0.002, bw, xb, 0, H - bw / 2)
+
+# lid: four planks along X plus two cleats across
+lw = (W + 2 * bt - 3 * g) / 4
+lid0 = plank(L + 2 * bt, lw, t, 0, -(W / 2 + bt) + lw / 2, H + t / 2 + 0.0005)
+lid1 = plank(L + 2 * bt, lw, t, 0, -(W / 2 + bt) + lw * 1.5 + g, H + t / 2 + 0.0005)
+lid2 = plank(L + 2 * bt, lw, t, 0, -(W / 2 + bt) + lw * 2.5 + 2 * g, H + t / 2 + 0.0005)
+lid3 = plank(L + 2 * bt, lw, t, 0, -(W / 2 + bt) + lw * 3.5 + 3 * g, H + t / 2 + 0.0005)
+cleat_l = plank(bw, W + 2 * bt, bt, -(L / 2 - bw), 0, H + t + bt / 2 + 0.001)
+cleat_r = plank(bw, W + 2 * bt, bt, L / 2 - bw, 0, H + t + bt / 2 + 0.001)
+
+# steel corner brackets (L plates) at top and bottom of each vertical corner
+bs = 0.09
+pt = 0.003
+xo = L / 2 + bt + 0.0013
+yo = W / 2 + bt + 0.0013
+def bracket(sx, sy, z) = extrude2d([(sx * (xo - bs + pt), sy * yo), (sx * (xo - bs + pt), sy * (yo + pt)), (sx * (xo + pt), sy * (yo + pt)), (sx * (xo + pt), sy * (yo - bs + pt)), (sx * xo, sy * (yo - bs + pt)), (sx * xo, sy * yo)], z - bs / 2, z + bs / 2) | bevel(all, 0.0008)
+br0 = bracket(1, 1, bs / 2 + 0.004)
+br1 = bracket(-1, 1, bs / 2 + 0.004)
+br2 = bracket(1, -1, bs / 2 + 0.004)
+br3 = bracket(-1, -1, bs / 2 + 0.004)
+br4 = bracket(1, 1, H - bs / 2 - 0.004)
+br5 = bracket(-1, 1, H - bs / 2 - 0.004)
+br6 = bracket(1, -1, H - bs / 2 - 0.004)
+br7 = bracket(-1, -1, H - bs / 2 - 0.004)
+
+# nail heads on the long-side battens and the lid cleats
+nr = 0.0045
+_nail_y = cyl(nr, 0.004, segs=10, axis=y) | bevel(top_rim, 0.001)
+nails_front = _nail_y | move(-0.2650, -0.2470, 0.1200) | add(_nail_y, at=[(-0.2650, -0.2470, 0.2100), (-0.2650, -0.2470, 0.3000), (0.2650, -0.2470, 0.1200), (0.2650, -0.2470, 0.2100), (0.2650, -0.2470, 0.3000), (-0.1500, -0.2470, 0.0350), (-0.1500, -0.2470, 0.3850), (0.0000, -0.2470, 0.0350), (0.0000, -0.2470, 0.3850), (0.1500, -0.2470, 0.0350), (0.1500, -0.2470, 0.3850)])
+nails_back = _nail_y | move(-0.2650, 0.2470, 0.1200) | add(_nail_y, at=[(-0.2650, 0.2470, 0.2100), (-0.2650, 0.2470, 0.3000), (0.2650, 0.2470, 0.1200), (0.2650, 0.2470, 0.2100), (0.2650, 0.2470, 0.3000), (-0.1500, 0.2470, 0.0350), (-0.1500, 0.2470, 0.3850), (0.0000, 0.2470, 0.0350), (0.0000, 0.2470, 0.3850), (0.1500, 0.2470, 0.0350), (0.1500, 0.2470, 0.3850)])
+_nail_z = cyl(nr, 0.004, segs=10) | bevel(top_rim, 0.001)
+nails_lid = _nail_z | move(-0.2300, -0.1800, 0.4605) | add(_nail_z, at=[(-0.2300, -0.0600, 0.4605), (-0.2300, 0.0600, 0.4605), (-0.2300, 0.1800, 0.4605), (0.2300, -0.1800, 0.4605), (0.2300, -0.0600, 0.4605), (0.2300, 0.0600, 0.4605), (0.2300, 0.1800, 0.4605)])

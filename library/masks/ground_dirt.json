@@ -1,0 +1,55 @@
+{
+ "name": "ground_dirt",
+ "description": "Grime and splashed mud rising from the bottom of the object, with a ragged upper boundary.",
+ "params": {
+  "levels_low": {
+   "default": 0.58,
+   "min": 0,
+   "max": 1,
+   "doc": "Mask starts here: raise for less coverage."
+  },
+  "levels_high": {
+   "default": 0.82,
+   "min": 0,
+   "max": 1,
+   "doc": "Mask is fully on here: lower for harder edges."
+  },
+  "scale": {
+   "default": [
+    12,
+    4,
+    12
+   ],
+   "doc": "Noise cells across the object [x, up, depth]: small up value gives long vertical tongues of dirt."
+  },
+  "seed": {
+   "default": 0,
+   "doc": "Random seed."
+  }
+ },
+ "spec": {
+  "source": {
+   "source": "map:position",
+   "channel": "g",
+   "levels": [
+    0.0,
+    0.55
+   ],
+   "invert": true
+  },
+  "ops": [
+   {
+    "source": "noise",
+    "scale": "$scale",
+    "seed": "$seed",
+    "octaves": 5,
+    "gain": 0.5,
+    "op": "average"
+   }
+  ],
+  "levels": [
+   "$levels_low",
+   "$levels_high"
+  ]
+ }
+}

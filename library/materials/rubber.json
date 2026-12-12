@@ -1,0 +1,183 @@
+{
+ "name": "rubber",
+ "description": "Molded black rubber: dense matte grain, low-frequency sheen differences, worn smooth and dusty patches.",
+ "params": {
+  "color": {
+   "default": [
+    0.13,
+    0.13,
+    0.14
+   ],
+   "doc": "rubber albedo (sRGB 0-1)"
+  },
+  "roughness": {
+   "default": 0.82,
+   "doc": "base roughness"
+  },
+  "wear": {
+   "default": 0.5,
+   "doc": "smooth worn / dusty patches, 0 = new"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   }
+  },
+  {
+   "name": "tone_light",
+   "fill": {
+    "basecolor": [
+     0.35,
+     0.35,
+     0.36
+    ]
+   },
+   "opacity": 0.25,
+   "mask": {
+    "source": "noise",
+    "scale": 8,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.5,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "grain",
+   "fill": {
+    "height": 0.57
+   },
+   "mask": {
+    "source": "noise",
+    "scale": 320,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.1,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "grain_rough",
+   "fill": {
+    "roughness": 1.0
+   },
+   "opacity": 0.15,
+   "mask": {
+    "source": "noise",
+    "scale": 320,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.5,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "mold_ripple",
+   "fill": {
+    "height": 0.55
+   },
+   "opacity": 0.5,
+   "mask": {
+    "source": "noise",
+    "scale": 40,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.2,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "worn_smooth",
+   "fill": {
+    "roughness": 0.5,
+    "basecolor": [
+     0.2,
+     0.2,
+     0.21
+    ],
+    "height": 0.5
+   },
+   "opacity": "$wear",
+   "mask": {
+    "source": "noise",
+    "scale": 8,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.55,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "dust",
+   "fill": {
+    "basecolor": [
+     0.38,
+     0.37,
+     0.35
+    ],
+    "roughness": 0.95
+   },
+   "opacity": 0.35,
+   "mask": {
+    "source": "noise",
+    "scale": 40,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.65,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "flecks",
+   "fill": {
+    "basecolor": [
+     0.45,
+     0.45,
+     0.46
+    ],
+    "roughness": 0.6
+   },
+   "opacity": 0.5,
+   "mask": {
+    "source": "noise",
+    "scale": 320,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "invert": true,
+    "levels": [
+     0.88,
+     0.96
+    ]
+   }
+  }
+ ]
+}

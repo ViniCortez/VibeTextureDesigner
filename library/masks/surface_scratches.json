@@ -1,0 +1,70 @@
+{
+ "name": "surface_scratches",
+ "description": "Fine scratches scattered on flat faces, clustered in worn areas and absent from deep recesses.",
+ "params": {
+  "levels_low": {
+   "default": 0.02,
+   "min": 0,
+   "max": 1,
+   "doc": "Mask starts here: raise for less coverage."
+  },
+  "levels_high": {
+   "default": 0.2,
+   "min": 0,
+   "max": 1,
+   "doc": "Mask is fully on here: lower for harder edges."
+  },
+  "density": {
+   "default": 1.0,
+   "min": 0.1,
+   "max": 1.0,
+   "doc": "Scratch density."
+  },
+  "length": {
+   "default": 0.08,
+   "min": 0.01,
+   "max": 0.4,
+   "doc": "Scratch length in meters."
+  },
+  "seed": {
+   "default": 0,
+   "doc": "Random seed."
+  }
+ },
+ "spec": {
+  "source": {
+   "source": "grunge",
+   "name": "scratches",
+   "density": "$density",
+   "length": "$length",
+   "seed": "$seed"
+  },
+  "ops": [
+   {
+    "source": "noise",
+    "scale": 5,
+    "seed": "$seed",
+    "octaves": 5,
+    "gain": 0.5,
+    "levels": [
+     0.2,
+     0.6
+    ],
+    "op": "multiply"
+   },
+   {
+    "source": "map:curvature",
+    "invert": true,
+    "levels": [
+     0.2,
+     0.55
+    ],
+    "op": "multiply"
+   }
+  ],
+  "levels": [
+   "$levels_low",
+   "$levels_high"
+  ]
+ }
+}

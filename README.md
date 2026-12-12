@@ -1,0 +1,134 @@
+<p align="center">
+  <img src="docs/brand/banner.png" alt="VibeTextureDesigner" width="100%">
+</p>
+
+<p align="center">
+  <b>Agent-first PBR texturing. Describe the object's story, get game-ready textures.</b><br>
+  Built by a texture and material artist with more than 10 years of professional experience
+  texturing assets for games.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/Rust-1.85%2B-orange.svg" alt="Rust 1.85+">
+  <img src="https://img.shields.io/badge/Python-3.11%2B-blue.svg" alt="Python 3.11+">
+  <img src="https://img.shields.io/badge/Blender-4.2%2B-e87d0d.svg" alt="Blender 4.2+">
+  <img src="https://img.shields.io/badge/scans-CC0-lightgrey.svg" alt="CC0 scans">
+</p>
+
+<p align="center">
+  <img src="docs/media/jerrycan.gif" width="24%" alt="Jerrycan">
+  <img src="docs/media/road_barrier.gif" width="24%" alt="Concrete road barrier">
+  <img src="docs/media/wooden_crate.gif" width="24%" alt="Wooden crate">
+  <img src="docs/media/oil_drum.gif" width="24%" alt="Oil drum">
+</p>
+
+VibeTextureDesigner lets an AI coding agent (or you) texture a 3D model by writing a short
+JSON recipe. Each layer is a scanned or procedural material placed by a mask that comes from
+the mesh itself: its edges, cavities, up-facing surfaces, height, and the places hands touch.
+Everything runs headless, from the mesh bake to the 4K maps and the turntable preview.
+
+## Why it looks real
+
+The rules behind it come from years of texturing game assets by hand, and are written down
+for agents in [`skills/`](skills/README.md):
+
+- **Every mark has a cause.** A recipe starts with the object's story: who used it, how it
+  was carried, where it stood, what weather it saw. Wear goes where hands grip and where the
+  object scraped the ground; dirt settles where water and dust collect; rust runs down from
+  the parts that rust. No even noise spread over the whole surface.
+- **Time changes colour.** Sun fade, chalking and yellowing are relative `adjust` layers that
+  shift what is already painted, instead of painting a new flat colour on top.
+- **Soft edges, sharp detail.** Wear and dirt masks fade out with gradients, and every dirt
+  fill carries fine detail of its own, so close-ups stay crisp instead of blurry.
+- **No straight lines the object does not explain.** Masks are evaluated in 3D, height bands
+  are bent by 3D noise, blurs respect UV islands, and the compositor warns about any mask
+  that would cut a straight line or a seam.
+- **Calibrated against scans.** `tools/map_stats.py` compares the value ranges and detail of
+  a result against a real scanned object, map by map.
+
+## The examples
+
+| | Story | Maps |
+|---|---|---|
+| **Jerrycan** | Military fuel can: paint worn through on the handles where hands grip, fuel run below the spout, scraped base, sun-faded top | 4096², steel paint, bare steel, rust |
+| **Concrete road barrier** | Roadside barrier: crumbled edges, road grime band at the base, rain runs, rust bleeding from the lifting loops | 4096², scanned concrete |
+| **Wooden crate** | Shipping crate: grime and polish on the hand-holds, dragged bottom edges, damp base, nails bleeding rust | 4096², scanned wood and rusted steel |
+| **Oil drum** | 55-gallon drum: hoops worn by rolling, chime worn by tipping, oil spilled from the bung and run down one side | 4096², procedural paint and steel |
+
+The jerrycan and the barrier use CC0 models from [Poly Haven](https://polyhaven.com) for
+geometry only; every texture is made by the tool. The crate and the drum are modelled in the
+repository. Each folder in [`examples/`](examples) has its recipe and the steps to rebuild it.
+
+## How it works
+
+1. **Bake mesh maps** in Blender: world-space normals, position, curvature and ambient
+   occlusion (`tools/blender/bake_mesh_maps.py`).
+2. **Write a recipe**: material layers from bottom to top, each limited by a mask, plus the
+   object's story.
+3. **Composite** with `tools/layer_composite.py`: basecolor, roughness, metallic, 16-bit
+   height, OpenGL normal and a packed ORM map.
+4. **Check**: `vtd tiling check` scores visible repetition, `tools/map_stats.py` compares
+   against a scanned reference.
+5. **Preview** with `tools/blender/render_preview.py`: hero, top and detail views plus a
+   turntable GIF, rendered in real time with EEVEE.
+
+```json
+{
+ "size": 4096,
+ "story": "Carried by the handles, dragged on its base, left in the sun.",
+ "layers": [
+  {"name": "paint", "material": "steel_painted", "params": {"color": [0.2, 0.235, 0.135]}},
+  {"name": "sun_fade", "adjust": {"saturation": -0.4, "brightness": 0.035},
+   "mask": {"source": "preset", "name": "sun_fade"}},
+  {"name": "handles_worn", "fill": {"basecolor": [0.14, 0.13, 0.12], "metallic": 0.45},
+   "mask": {"source": "map:curvature", "levels": [0.58, 0.68],
+            "ops": [{"op": "multiply", "source": "map:position", "channel": "g", "levels": [0.86, 0.92]}]}},
+  {"name": "ground_grime", "fill": {"basecolor": [0.24, 0.19, 0.13], "roughness": 0.9},
+   "mask": {"source": "preset", "name": "ground_dirt"},
+   "detail": {"source": "grunge", "name": "dust", "color": 0.35}}
+ ]
+}
+```
+
+## Library
+
+| | What | In a recipe |
+|---|---|---|
+| Scans | 48 scanned surface materials (wood, metal, rust, concrete, plaster, brick, stone, ground, asphalt, tiles, roofing, fabric, leather), downloaded on first use and cached | `{"textures": "scan:rough_wood", "scan_res": "4k"}` |
+| Materials | 12 procedural PBR materials (bare, painted and galvanized steel, rusted iron, aluminum, copper, brass, rubber, plastic, concrete, painted plaster, cardboard) | `{"material": "steel_painted"}` |
+| Mask presets | 12 wear and dirt masks (edge wear, chips, cavity dirt, ground dirt, top dust, drips, rust, water stains, scratches, sun fade, handling wear) | `{"source": "preset", "name": "edge_wear"}` |
+| Grunges | 12 procedural grunges (spots, speckle, pitting, blotches, mottle, scratches, fibers, smudges, cracks, leaks, dust, splatter) | `{"source": "grunge", "name": "leaks"}` |
+
+See [`library/README.md`](library/README.md). Contact sheets: `tools/material_sheet.py`,
+`tools/mask_sheet.py`, `tools/grunge_sheet.py`.
+
+## Setup
+
+Requirements: Rust 1.85+, Python 3.11+, Blender 4.2+ (baking and previews), and
+[just](https://github.com/casey/just) (optional).
+
+```
+cargo build --release      # the vtd CLI: seamless tiling, tiling check, normal from height, ORM packing
+just python-deps           # .venv with numpy, pillow and numba (multi-threaded compositing)
+just fetch-scans           # optional: download the whole scan library for offline work
+```
+
+## Using it with AI agents
+
+[`skills/`](skills/README.md) holds agent skills (`SKILL.md` files). `vtd-texturing` teaches
+the pipeline; `vtd-realistic` teaches how to make it look real: physical value ranges, the
+storytelling rules for wear and dirt, colour change over time, and the visual checks to run
+before calling a texture done. Point your agent at them and describe the object.
+
+## Credits
+
+Scanned materials and the jerrycan and barrier models come from
+[Poly Haven](https://polyhaven.com) (CC0) through its public API; they are not stored in
+this repository. `tools/fetch_material.py` can also fetch CC0 materials from
+[ambientCG](https://ambientcg.com).
+
+## License
+
+MIT, see [`LICENSE`](LICENSE). Copyright (c) 2026 Cortez Productions. Downloaded scans and
+models keep their own license (CC0).

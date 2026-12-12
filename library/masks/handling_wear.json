@@ -1,0 +1,64 @@
+{
+ "name": "handling_wear",
+ "description": "Polished and worn spots where hands touch: upper edges and high points, in palm-sized rubbed patches.",
+ "params": {
+  "levels_low": {
+   "default": 0.55,
+   "min": 0,
+   "max": 1,
+   "doc": "Mask starts here: raise for less coverage."
+  },
+  "levels_high": {
+   "default": 0.68,
+   "min": 0,
+   "max": 1,
+   "doc": "Mask is fully on here: lower for harder edges."
+  },
+  "scale": {
+   "default": 5,
+   "min": 1,
+   "max": 20,
+   "doc": "Noise cells across the object: size of the touched patches."
+  },
+  "seed": {
+   "default": 0,
+   "doc": "Random seed."
+  }
+ },
+ "spec": {
+  "source": {
+   "source": "map:curvature",
+   "levels": [
+    0.5,
+    0.75
+   ],
+   "blur": 8
+  },
+  "ops": [
+   {
+    "source": "map:position",
+    "channel": "g",
+    "levels": [
+     0.35,
+     0.85
+    ],
+    "op": "multiply"
+   }
+  ],
+  "levels": [
+   "$levels_low",
+   "$levels_high"
+  ],
+  "warp": {
+   "amount": 5,
+   "scale": 20,
+   "seed": 3
+  },
+  "breakup": {
+   "amount": 0.9,
+   "spread": 20,
+   "scale": "$scale",
+   "seed": "$seed"
+  }
+ }
+}

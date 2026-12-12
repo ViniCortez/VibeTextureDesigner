@@ -1,0 +1,94 @@
+{
+ "name": "drips",
+ "description": "Dirt or rust run-off streaking down from convex edges, ledges and random points; long soft streaks, heaviest near the source.",
+ "params": {
+  "levels_low": {
+   "default": 0.08,
+   "min": 0,
+   "max": 1,
+   "doc": "Mask starts here: raise for less coverage."
+  },
+  "levels_high": {
+   "default": 0.7,
+   "min": 0,
+   "max": 1,
+   "doc": "Mask is fully on here: lower for harder edges."
+  },
+  "length": {
+   "default": 0.12,
+   "min": 0.02,
+   "max": 1.0,
+   "doc": "Streak length in meters."
+  },
+  "width": {
+   "default": 0.006,
+   "min": 0.001,
+   "max": 0.05,
+   "doc": "Streak width at the source in meters."
+  },
+  "seed": {
+   "default": 0,
+   "doc": "Random seed."
+  }
+ },
+ "spec": {
+  "source": "streaks",
+  "length": "$length",
+  "width": "$width",
+  "depth": 0.012,
+  "from": {
+   "source": {
+    "source": "map:curvature",
+    "levels": [
+     0.8,
+     0.85
+    ]
+   },
+   "ops": [
+    {
+     "source": "noise",
+     "scale": 14,
+     "seed": "$seed",
+     "octaves": 5,
+     "gain": 0.5,
+     "levels": [
+      0.62,
+      0.66
+     ],
+     "op": "multiply"
+    },
+    {
+     "source": "map:position",
+     "channel": "g",
+     "levels": [
+      0.1,
+      0.12
+     ],
+     "op": "multiply"
+    }
+   ]
+  },
+  "ops": [
+   {
+    "source": "noise",
+    "scale": [
+     40,
+     6,
+     40
+    ],
+    "seed": "$seed",
+    "octaves": 5,
+    "gain": 0.5,
+    "levels": [
+     0.2,
+     0.7
+    ],
+    "op": "multiply"
+   }
+  ],
+  "levels": [
+   "$levels_low",
+   "$levels_high"
+  ]
+ }
+}

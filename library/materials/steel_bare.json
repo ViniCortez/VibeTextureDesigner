@@ -1,0 +1,205 @@
+{
+ "name": "steel_bare",
+ "description": "Machined / brushed bare steel: sharp highlights, directional brushing, polish cloudiness and fine scratches.",
+ "params": {
+  "color": {
+   "default": [
+    0.77,
+    0.775,
+    0.78
+   ],
+   "doc": "steel reflectance F0, sRGB-encoded (linear 0.56-0.58)"
+  },
+  "roughness": {
+   "default": 0.28,
+   "doc": "base roughness of the polished metal (0.15 mirror-like .. 0.5 satin)"
+  },
+  "brushed": {
+   "default": 0.6,
+   "doc": "strength of the directional brushing, 0 = none"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 1.0,
+    "height": 0.5
+   }
+  },
+  {
+   "name": "tone_dark",
+   "fill": {
+    "basecolor": [
+     0,
+     0,
+     0
+    ]
+   },
+   "opacity": 0.1,
+   "mask": {
+    "source": "noise",
+    "scale": 4,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.2,
+     0.95
+    ]
+   }
+  },
+  {
+   "name": "tone_light",
+   "fill": {
+    "basecolor": [
+     0.8,
+     0.82,
+     0.86
+    ]
+   },
+   "opacity": 0.14,
+   "mask": {
+    "source": "noise",
+    "scale": 4,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.6,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "polish_cloud",
+   "fill": {
+    "roughness": 0.78
+   },
+   "opacity": 0.35,
+   "mask": {
+    "source": "noise",
+    "scale": 4,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.5,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "micro_rough",
+   "fill": {
+    "roughness": 0.0
+   },
+   "opacity": 0.3,
+   "mask": {
+    "source": "noise",
+    "scale": 190,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.2,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "brush_dull",
+   "fill": {
+    "roughness": 0.62
+   },
+   "opacity": "$brushed",
+   "mask": {
+    "source": "noise",
+    "scale": [
+     3,
+     1,
+     700
+    ],
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.3,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "brush_bright",
+   "fill": {
+    "roughness": 0.0
+   },
+   "opacity": 0.45,
+   "mask": {
+    "source": "noise",
+    "scale": [
+     3,
+     1,
+     700
+    ],
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.7,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "brush_height",
+   "fill": {
+    "height": 0.6
+   },
+   "opacity": "$brushed",
+   "mask": {
+    "source": "noise",
+    "scale": [
+     2,
+     1,
+     1700
+    ],
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.25,
+     0.85
+    ]
+   }
+  },
+  {
+   "name": "scratches",
+   "fill": {
+    "basecolor": [
+     0.78,
+     0.78,
+     0.8
+    ],
+    "roughness": 0.58,
+    "height": 0.4
+   },
+   "opacity": 0.8,
+   "mask": {
+    "source": "grunge",
+    "name": "scratches",
+    "seed": "$seed",
+    "levels": [
+     0.0,
+     0.5
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,187 @@
+---
+name: vtd-texturing
+description: Use when texturing a 3D model or making PBR textures with VibeTextureDesigner (vtd) - baking mesh maps, wear and dirt masks (edge wear, dirt, rust, scratches, dust), procedural grunges and materials from the vtd library, scanned CC0 materials, layering them into basecolor/roughness/metallic/normal/ORM maps, previewing in Blender (stills and a turntable GIF), and reporting the tokens the texturing used. Pair it with vtd-realistic for photoreal results (or a stylized skill for stylized ones).
+---
+
+# VibeTextureDesigner texturing pipeline
+
+`vtd` is an agent-first CLI. Every command prints JSON; read it instead of guessing. Tools
+under `tools/` chain `vtd` calls into a full texturing job. All paths below are relative to
+the VibeTextureDesigner checkout.
+
+## 0. Setup (once per machine)
+
+`cargo build --release`, then `just python-deps` (numpy, pillow and numba in `.venv`; without numba the compositor still works, single-threaded and several times slower).
+Blender 4.2+ is needed for baking and previews (`blender -b --factory-startup -P ...`).
+
+## 1. Start the token meter
+
+Texturing cost is reported to the user at the end of every job. Modeling is excluded unless
+the user asks for it.
+
+```
+python tools/token_report.py mark start --label texturing
+```
+Before any modeling or mesh fixing, `mark pause --label texturing` (and optionally
+`mark start --label modeling`); `mark resume --label texturing` when back to texturing.
+Mesh-map baking counts as texturing. Forgot a mark? Add it afterwards with `--at <ISO time>`.
+
+Then gather references (mandatory, see vtd-realistic "References are mandatory"): the
+user's, plus 8-15 web photos of the exact object requested, in the same condition, from
+several searches (whole object, condition, material close-ups, each visible face). Every
+layer of the recipe must point to something seen in them.
+
+Keep the meter honest: pause it for anything that is not texturing of the requested
+asset - modeling, fixing the mesh, changing tools or skills, unrelated questions - and
+resume it when texturing continues. Reference search, baking, masks, recipe, previews and
+render iterations count as texturing.
+
+## 2. Mesh requirements
+
+- One non-overlapping 0-1 UV layout, islands padded, texel density as even as possible
+  (`uv_overlap_pct` 0). Masks and materials are laid out in that UV space.
+- Real-world scale in meters, bevels/rounded edges where the real object has them:
+  curvature-driven wear only appears on edges that exist in the geometry.
+- Separate parts that are separate in reality (lids, caps, handles) can share one UV set.
+
+## 3. Bake mesh maps
+
+```
+blender -b --factory-startup -P tools/blender/bake_mesh_maps.py -- --mesh <asset> --out <job>/maps --size 2048
+```
+Writes 16-bit `world_space_normals`, `position`, `curvature`, `ambient_occlusion` in the
+Y-up convention the masks expect (GPU automatically; seconds, not minutes). Tune
+`--curvature-distance` (default 0.012 m) to the bevel size of the asset and
+`--ao-distance` to its scale. Check the maps visually before going on: curvature bright on
+convex edges, dark in creases; down-facing faces purple in world normals.
+
+## 4. Find assets
+
+Base materials for natural surfaces (wood, stone, ground, worn metal) come from scans first:
+the built-in scan library (`python tools/vtd_scans.py list`, 48 Poly Haven CC0 surfaces,
+used as `{"textures": "scan:<id>"}` and cached on first use; `just fetch-scans` downloads
+them all for offline work), then other CC0 scans via `tools/fetch_material.py`, then edited
+photos; procedural library materials last. See vtd-realistic section 2. A downloaded folder
+is layered with `{"textures": "<folder>"}` (basecolor, roughness, normal, height); delete
+such one-off downloads once the final maps are composited. Never delete the scan cache.
+Set `tile` from the object's size and the scan's real size (`size_m` in the list): a 1 m
+scan on a 0.5 m board is `tile` 0.5.
+
+Mask order is source, channel, ops, warp, blur, breakup, invert, levels. `invert` therefore also
+inverts what the ops multiplied in: to keep "crevices × noise", make the noise the source
+and put the inverted AO in an op (`{"op": "multiply", "source": "<ao>", "invert": true,
+"levels": [0.55, 0.85]}`). Inverting AO × noise gives camouflage blotches everywhere.
+
+glTF import shares one mesh between identical parts: make every part's mesh single-user
+before writing per-part or per-island attributes, or several parts share one id.
+
+
+## 5. The vtd library
+
+Everything below is evaluated in 3D on the baked position map, so nothing tiles and nothing
+breaks at UV seams.
+
+- **Grunges** (`python tools/vtd_grunge.py` lists them): procedural fields such as spots,
+  speckle, blotches, scratches, leaks, cracks, pitting, fibers, mottle, splatter, dust,
+  smudges. Use as a mask source: `{"source": "grunge", "name": "scratches", "scale": 1.0,
+  "seed": 3}`. `python tools/grunge_sheet.py` shows them on a maps folder.
+- **Mask presets** (`library/masks/README.md`): ready wear and dirt masks such as edge wear,
+  cavity dirt, ground dirt, top dust, drips, rust, water stains, scratches, sun fade,
+  handling wear. Use as `{"source": "preset", "name": "edge_wear", "params": {...}}`;
+  `levels`, `invert` and `ops` next to it still apply. `tools/mask_sheet.py` previews them.
+- **Materials** (`library/materials/README.md`): basic procedural PBR materials (bare,
+  painted and galvanized steel, rusted iron, aluminum, copper, brass, rubber, plastic,
+  concrete, plaster, ...). Use as a layer: `{"name": "body", "material": "steel_painted",
+  "params": {"color": [0.1, 0.25, 0.15]}}`. `tools/material_sheet.py` previews them.
+
+Natural materials (wood, stone, soil) still come from CC0 scans first (section 4).
+Every surface needs roughness variation: metals show sharp highlights where worn
+(roughness 0.2-0.4, metallic 1), rust and dirt are rough non-metals, damp or handled spots
+are smoother. A recipe with a narrow roughness range renders flat and matte.
+
+## 6. Layer materials into texture maps
+
+Write a recipe (bottom layer first) and run:
+```
+.venv/Scripts/python tools/layer_composite.py <job>/recipe.json --out <job>/textures
+```
+Layer keys: `material` (library id) with `params`; `textures` (folder of scanned maps)
+with `tile`, `detile` (always on when `tile` > 1: removes visible repetition), `uv_rotate`,
+`part_offset`; or `fill` (flat basecolor/roughness/metallic/height, any subset). All take
+`roughness_remap`, `normal_strength`, `tint`, `saturation`, `brightness`, `opacity`.
+
+`mask` is a mask spec, and `mask_ops` combine more specs (`multiply`/`max`/`min`/
+`subtract`/`add`/`screen`). A spec has a `source` (image path, `"noise"`, a nested
+spec, `"map:<name>"` for a baked map, `"grunge"`, `"preset"`) and optional `channel` ("g" of world_space_normals = up-facing), `warp`, `blur`,
+`invert`, `levels`, `gamma`, `grow` (spread out from the mask), `edge_falloff` (collect
+along the inside edge of a panel, where it meets a wall or fitting) and `border` (a ring
+along the mask edge: tide lines, stain rings). A spec's own `ops` combine fields BEFORE its
+levels (ops: multiply, max, min, subtract, add, screen, average), e.g. noise averaged with
+an edge falloff, then thresholded, so puddles form against the rim.
+`breakup` (`{"amount": 1.0, "spread": 16, "scale": 8, "seed": 0}`) shifts the field with 3D
+noise before `levels`, so wear, rust and dirt spread into the face in some stretches and
+vanish in others, with a jagged border. Use it on every curvature/AO-based damage mask:
+a grunge multiplied on top only cuts holes in a strip that still follows the edge.
+`grow`, `blur`, `edge_falloff`, `border` and `warp` work in UV pixels: values assume a
+2048 map (scale them with `size`), and UV island borders count as edges, so they suit
+panels whose island ends where the real edge is. On meshes cut into many small islands
+(crates, kits, anything with per-face UVs) never `warp` or blur a mask that varies between
+parts: it pulls values from the neighbouring island (bottom dirt appeared as patches on a
+lid). Break such masks with `ops` (`average` with `noise`, then `levels`) instead.
+The `streaks` source draws run-off below emitters (rust under nails and brackets, dirt under
+ledges) in 3D, so "down" is right on every island; give the recipe `bbox_size` in meters,
+emitters with `from` (e.g. a part-kind attribute map), and multiply the result by a
+side-facing mask so it lands only on vertical faces. The `noise` source is 3D fractal noise on the
+position map (`scale` as one number or [x, up, depth]; stretched along up it gives
+vertical streaks): it never tiles. Run with `--save-masks` to write every layer's final
+mask for checking. The full key list is in the tool's docstring;
+`examples/oil_drum/recipe.json` and `examples/wooden_crate/recipe.json` are complete
+worked examples.
+
+Output: `basecolor`, `roughness`, `metallic`, `height` (16-bit), `normal` (OpenGL),
+`orm` (AO/roughness/metallic packed for game engines). Material normals that come out
+DirectX are detected and flipped automatically; the log says so. For DirectX targets
+(Unreal), flip the green channel of `normal.png` at export.
+
+The log prints each layer's `coverage` (mean mask). Use it to calibrate amounts.
+
+Check repetition on every result: `vtd tiling check <textures>/basecolor.png` (and
+`roughness.png`). `verdict` must be `no_repetition`; on `faint_repetition` or
+`repetition_visible` (`period_px` gives the repeat offset) turn on `detile` (plus `rotate`
+for materials without direction), lower `tile`, or break the layer with a grunge mask.
+
+## 7. Preview and iterate
+
+```
+blender -b --factory-startup -P tools/blender/render_preview.py -- --mesh <asset> --textures <job>/textures --out <job>/render/v1 --samples 96 --resolution 1200 --turntable 36
+python tools/turntable_gif.py <job>/render/v1_turntable <job>/render/v1_turntable.gif
+```
+Renders with EEVEE by default (real-time, a few seconds for all views); pass
+`--engine cycles` only for a path-traced beauty shot. Renders `hero`, `top`, `detail` stills on a flat dark grey background (the HDRI still
+lights the asset; `--background hdri` shows it) and, with `--turntable N`, N light frames
+(512 px, 16 samples, denoised) of the asset turning once, made into a GIF. The whole run
+takes about two minutes on a GPU; keep it light, it is for judging textures, not beauty
+shots. Look at the stills and the GIF before changing anything, list what looks wrong
+(roughness and highlights show best in the GIF), change the recipe, and re-run steps 6-7
+(masks are cached).
+
+## 8. Single-image utilities
+
+- Make any image tileable: `vtd seamless fix in.png out.png`; verify with `vtd seamless check`.
+- Score visible repetition of any map: `vtd tiling check map.png` (score 0..1, verdict, repeat offset).
+- `vtd pbr normal height.png normal.png`, `vtd pbr pack-orm --roughness ... --output orm.png`.
+- Quick flat preview of a texture folder without a 3D render: `python tools/preview_flat.py
+  <textures> out.jpg`.
+
+## 9. Report
+
+Finish with `python tools/token_report.py mark stop --label texturing` and
+`python tools/token_report.py report --label texturing`. Tell the user the texturing cost:
+`output_tokens`, `fresh_input` and `cache_read_input_tokens`, plus model calls and minutes.
+Report modeling tokens (`--label modeling`) only when asked. Also hand over the preview
+renders and the texture folder path.
+
+## Known limits
+
+- The thickness map is not baked.
+- `grow`, `blur`, `warp`, `edge_falloff` and `border` work in UV pixels (see section 6).

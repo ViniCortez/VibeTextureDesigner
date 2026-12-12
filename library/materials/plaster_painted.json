@@ -1,0 +1,244 @@
+{
+ "name": "plaster_painted",
+ "description": "Painted plaster wall: satin emulsion over rendered plaster, roller stipple, soft waviness, uneven sheen and hairline cracks.",
+ "params": {
+  "color": {
+   "default": [
+    0.78,
+    0.76,
+    0.7
+   ],
+   "doc": "paint albedo (sRGB 0-1)"
+  },
+  "roughness": {
+   "default": 0.62,
+   "doc": "paint roughness (0.45 satin .. 0.85 flat matt)"
+  },
+  "texture": {
+   "default": 0.8,
+   "doc": "roller stipple and plaster waviness, 0 = smooth"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   }
+  },
+  {
+   "name": "tone_dark",
+   "fill": {
+    "basecolor": [
+     0,
+     0,
+     0
+    ]
+   },
+   "opacity": 0.06,
+   "mask": {
+    "source": "noise",
+    "scale": 5,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.3,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "tone_light",
+   "fill": {
+    "basecolor": [
+     1,
+     1,
+     0.95
+    ]
+   },
+   "opacity": 0.05,
+   "mask": {
+    "source": "noise",
+    "scale": 5,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "invert": true,
+    "levels": [
+     0.55,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "sheen_var",
+   "fill": {
+    "roughness": 0.0
+   },
+   "opacity": 0.3,
+   "mask": {
+    "source": "noise",
+    "scale": 5,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.4,
+     0.95
+    ]
+   }
+  },
+  {
+   "name": "dull_var",
+   "fill": {
+    "roughness": 1.0
+   },
+   "opacity": 0.2,
+   "mask": {
+    "source": "noise",
+    "scale": 5,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "invert": true,
+    "levels": [
+     0.5,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "waviness",
+   "fill": {
+    "height": 0.58
+   },
+   "opacity": "$texture",
+   "mask": {
+    "source": "noise",
+    "scale": 5,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.1,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "stipple",
+   "fill": {
+    "height": 0.57
+   },
+   "opacity": "$texture",
+   "mask": {
+    "source": "noise",
+    "scale": 150,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.1,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "stipple_rough",
+   "fill": {
+    "roughness": 1.0
+   },
+   "opacity": 0.15,
+   "mask": {
+    "source": "noise",
+    "scale": 150,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.5,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "roller",
+   "fill": {
+    "height": 0.55
+   },
+   "opacity": "$texture",
+   "mask": {
+    "source": "noise",
+    "scale": [
+     30,
+     3,
+     6
+    ],
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.2,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "specks",
+   "fill": {
+    "basecolor": [
+     0.3,
+     0.27,
+     0.22
+    ],
+    "height": 0.3
+   },
+   "opacity": 0.7,
+   "mask": {
+    "source": "noise",
+    "scale": 150,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "invert": true,
+    "levels": [
+     0.88,
+     0.95
+    ]
+   }
+  },
+  {
+   "name": "hairline",
+   "fill": {
+    "basecolor": [
+     0.25,
+     0.23,
+     0.2
+    ],
+    "roughness": 0.9,
+    "height": 0.3
+   },
+   "opacity": 0.5,
+   "mask": {
+    "source": "noise",
+    "scale": 11,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.5,
+     0.515
+    ],
+    "border": 3
+   }
+  }
+ ]
+}
