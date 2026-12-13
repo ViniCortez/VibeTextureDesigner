@@ -265,7 +265,7 @@ Every effect follows a cause. Place it only where the cause exists:
 | Rust | exposed metal + moisture | grows out of chips and scratches, in seams and crevices where water stays, under rims | preset `rust_edges` x grown edge-wear mask (`mask_ops` multiply with `grow`), `rust_spots` on flats, max with `drips` levelled to the strongest drips |
 | Rust drips | water carrying oxide down | below rusty rims, bolts, seams; always vertical, downward | preset `drips` or the `streaks` source; never on up-facing surfaces |
 | Cavity grime | dirt carried into recesses | AO-dark creases, inner corners, around bolts | preset `cavity_dirt` |
-| Ground dirt | splashes from the floor | bottom 5-20 % of height, soft upward gradient | preset `ground_dirt`, low opacity |
+| Ground dirt | splashes from the floor | bottom 5-20 % of height on props, up to ~1 m on vehicles and machines, soft upward gradient, heaviest at the wheels/tracks | preset `ground_dirt` (`reach_m` caps it in meters), low opacity |
 | Dust | settling particles | up-facing surfaces only, a thin film everywhere and thick against walls, rims and fittings; cleaner where touched | up-facing x patchy `noise` x AO with `edge_falloff` (100-200 px), `levels` with a negative low end keeps a thin film in the open |
 | Standing water | rain on horizontal panels | recessed lids, trays, floors; water runs to the low side and against walls, so puddles hug the rim instead of floating in the middle | puddle field = `noise` (scale 2-3) `average`d with AO `edge_falloff` (~200 px) inside the spec's `ops`, then tight `levels`; faint sediment fill (opacity 0.2) broken by fine `noise`. Plain thresholded noise gives large flat "continents": wrong |
 | Tide lines | puddles drying out | several faint, broken rings at older water levels, never one continuous dark line (that reads as a crack) | the same puddle field at two or three `levels`, each with `border` 4-8 px, opacity 0.2-0.35, x broken `noise` |
@@ -282,7 +282,27 @@ Coverage targets (from the composite log `coverage`, on the used UV area):
 - Light use: edge wear 1-4 %, scratches 1-3 %, rust 0-2 %, dirt 5-15 %.
 - Moderate use: edge wear 4-10 %, scratches 3-6 %, rust 2-8 %, dirt 10-25 %.
 - Heavy / abandoned: edge wear 10-25 %, rust 10-40 %, dirt 20-40 %.
-More is not more realistic. Prefer fewer, well-placed effects.
+More is not more realistic. Prefer fewer, well-placed effects. The recipe's `"wear"` level
+does this globally: start at `"light"` (default) and raise it only when the story says
+so (`"medium"` working machine, `"heavy"` wreck).
+
+**Every material ages its own way.** One wear stack applied to the whole object is the
+most common mistake on multi-material assets (painted body, rubber hoses, glass, lamps,
+chrome rods). Bake with material ids, check the classes in the log, and let
+`library/material_rules.json` hold each effect to the materials it happens on:
+- Rubber (hoses, tyres, seals): never chipped, never rusted, never metallic. It gets dust,
+  dirt, grey sun-faded patches and, where it rests on rusty steel, a little orange rust
+  dust (run-off), not rust patches.
+- Glass and lamp lenses: dust and grime in the corners, film on the low part, no chips, no
+  rust, no paint; their paint never runs past the lens mesh (`"only": "lens"`).
+- Chrome rods: clean and bright where the seal wipes them, dirt at the ends, no fading.
+- Bare steel (tracks, teeth, buckets): polished by use on contact faces, rust in recesses,
+  no paint chips (there is no paint).
+- Paint: chips on edges hit by use, fading on top, ground dirt from the bottom.
+
+**Scale is part of the story.** A 9 m machine is not a 1.6 m prop scaled up: chips stay a
+few centimeters, mud reaches about a meter, dust settles on the top surfaces. Keep the
+recipe's `physical_scale` on and never scale preset sizes by hand for a big object.
 
 ## 6. Breaking the procedural look
 

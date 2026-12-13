@@ -1,0 +1,15 @@
+{
+ "doc": "Which wear effects each material class takes, used when the maps folder has material_id.png. 1 = as painted by the layer, 0 = never, 0-1 = weaker, \"runoff\" = only as color/roughness stain next to and below parts that have it (rust dust running onto a hose). \"metallic\": false forces metallic 0 on that class in the final maps. Effects: chips (paint flaking to metal), wear (worn/polished edges and grips), rust, dirt (cavity, ground and grime), dust, fade (sun bleaching), scratches, stains (drips, water marks). Override per recipe with \"material_rules\": {\"rubber\": {\"dust\": 0.5}}.",
+ "classes": {
+  "paint":   {"chips": 1, "wear": 1, "rust": 1, "dirt": 1, "dust": 1, "fade": 1, "scratches": 1, "stains": 1, "metallic": true},
+  "metal":   {"chips": 0, "wear": 1, "rust": 1, "dirt": 1, "dust": 1, "fade": 0, "scratches": 1, "stains": 1, "metallic": true},
+  "chrome":  {"chips": 0, "wear": 0.3, "rust": 0.15, "dirt": 0.4, "dust": 0.5, "fade": 0, "scratches": 0.5, "stains": 0.5, "metallic": true},
+  "rubber":  {"chips": 0, "wear": 0.5, "rust": "runoff", "dirt": 1, "dust": 1, "fade": 0.6, "scratches": 0.2, "stains": 0.7, "metallic": false},
+  "glass":   {"chips": 0, "wear": 0, "rust": "runoff", "dirt": 0.35, "dust": 0.6, "fade": 0, "scratches": 0.3, "stains": 0.6, "metallic": false},
+  "lens":    {"chips": 0, "wear": 0, "rust": "runoff", "dirt": 0.4, "dust": 0.6, "fade": 0.3, "scratches": 0.4, "stains": 0.6, "metallic": false},
+  "plastic": {"chips": 0, "wear": 0.6, "rust": "runoff", "dirt": 1, "dust": 1, "fade": 1, "scratches": 0.8, "stains": 1, "metallic": false},
+  "wood":    {"chips": 0.5, "wear": 1, "rust": "runoff", "dirt": 1, "dust": 1, "fade": 1, "scratches": 1, "stains": 1, "metallic": false},
+  "fabric":  {"chips": 0, "wear": 0.6, "rust": "runoff", "dirt": 1, "dust": 1, "fade": 1, "scratches": 0, "stains": 1, "metallic": false},
+  "unknown": {"chips": 1, "wear": 1, "rust": 1, "dirt": 1, "dust": 1, "fade": 1, "scratches": 1, "stains": 1, "metallic": true}
+ }
+}

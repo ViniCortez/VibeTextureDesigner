@@ -1,0 +1,209 @@
+"""Tests for the compositor features added for large, multi-material assets.
+
+Run from the repo root:  python -m pytest tests -q
+They need numpy and Pillow only (no Blender, no numba, no vtd binary: recipes here use
+fills and the built-in presets, which the compositor handles in Python).
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS = ROOT / "tools"
+sys.path.insert(0, str(TOOLS))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import synthetic_maps  # noqa: E402
+import vtd_image  # noqa: E402
+import vtd_regions  # noqa: E402
+import layer_composite  # noqa: E402
+
+SIZE = 256
+
+
+@pytest.fixture(scope="module")
+def big_maps(tmp_path_factory):
+    """A 9 x 3 x 3 m box with a painted body, a rubber hose strip and a lamp."""
+    out = tmp_path_factory.mktemp("big") / "maps"
+    synthetic_maps.build(out, SIZE, (9.0, 3.0, 3.0), 0.04)
+    return out
+
+
+@pytest.fixture(scope="module")
+def small_maps(tmp_path_factory):
+    out = tmp_path_factory.mktemp("small") / "maps"
+    synthetic_maps.build(out, SIZE, (1.2, 0.8, 0.6), 0.01)
+    return out
+
+
+def run_recipe(maps: Path, layers: list, tmp_path: Path, **extra) -> tuple[dict, Path]:
+    recipe = {"size": SIZE, "maps": str(maps), "layers": layers, **extra}
+    path = tmp_path / "recipe.json"
+    path.write_text(json.dumps(recipe))
+    out = tmp_path / "out"
+    proc = subprocess.run([sys.executable, str(TOOLS / "layer_composite.py"), str(path), "--out", str(out)],
+                          capture_output=True, text=True, check=True)
+    return json.loads(proc.stdout[proc.stdout.index("{"):]), out
+
+
+def load(path: Path) -> np.ndarray:
+    return np.asarray(Image.open(path), np.float32) / 255.0
+
+
+def ids(maps: Path) -> np.ndarray:
+    return np.asarray(Image.open(maps / "material_id.png").convert("RGB"))[..., 0]
+
+
+# ------------------------------------------------------------------ performance paths
+
+def test_box_blur_matches_naive():
+    rng = np.random.default_rng(1)
+    image = rng.random((64, 48)).astype(np.float32)
+    radius = 3
+    padded = np.pad(image.astype(np.float64), radius, mode="edge")
+    naive = np.zeros_like(image, dtype=np.float64)
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            naive += padded[radius + dy:radius + dy + 64, radius + dx:radius + dx + 48]
+    naive /= (2 * radius + 1) ** 2
+    assert np.allclose(layer_composite.box_blur(image, radius), naive, atol=1e-4)
+
+
+def test_fbm3_only_valid_texels_change():
+    rng = np.random.default_rng(2)
+    position = rng.random((32, 32, 3)).astype(np.float32)
+    valid = rng.random((32, 32)) > 0.3
+    full = vtd_image.fbm3(position, 4.0, 3, 0.5, 7, None)
+    masked = vtd_image.fbm3(position, 4.0, 3, 0.5, 7, valid)
+    assert masked.shape == full.shape
+    assert np.isfinite(masked).all()
+    assert masked[valid].min() >= 0.0 and masked[valid].max() <= 1.0
+
+
+# ------------------------------------------------------------------ material regions
+
+@pytest.mark.parametrize("name,expected", [
+    ("M_Hydraulic_Hose", "rubber"), ("Mangueira_Borracha", "rubber"), ("TailLamp", "lens"),
+    ("Cabin_Glass", "glass"), ("Piston_Chrome", "chrome"), ("M_Paint_Yellow", "paint"),
+    ("Tyre", "rubber"), ("Product_Label", "unknown"),
+])
+def test_classify_names(name, expected):
+    entry = {"material": name, "object": "", "color": [0.5, 0.5, 0.5], "metallic": 0.0,
+             "roughness": 0.5, "alpha": 1.0, "transmission": 0.0}
+    assert vtd_regions.classify(entry)[0] == expected
+
+
+def test_rubber_gets_no_rust_or_metal(big_maps, tmp_path):
+    layers = [
+        {"name": "paint", "fill": {"basecolor": [0.8, 0.6, 0.1], "roughness": 0.4, "metallic": 0.0}},
+        {"name": "rust", "fill": {"basecolor": [0.4, 0.15, 0.05], "roughness": 0.9, "metallic": 1.0},
+         "effect": "rust", "mask": {"source": "preset", "name": "rust_edges"}},
+    ]
+    report, out = run_recipe(big_maps, layers, tmp_path, wear="medium")
+    material = ids(big_maps)
+    metallic = load(out / "metallic.png")
+    hose = material == 2
+    body = material == 1
+    assert hose.sum() > 30
+    assert metallic[hose].max() < 0.02, "rubber must not turn metallic"
+    assert metallic[body].max() > 0.5, "the painted body still rusts"
+    classes = {m["material"]: m["class"] for m in report["materials"]}
+    assert classes["M_Hydraulic_Hose"] == "rubber" and classes["M_Lamp_Red"] == "lens"
+
+
+def test_only_clips_layer_to_material(big_maps, tmp_path):
+    layers = [
+        {"name": "paint", "fill": {"basecolor": [1.0, 1.0, 1.0]}},
+        {"name": "hose", "only": "rubber", "fill": {"basecolor": [0.0, 0.0, 0.0]}},
+    ]
+    _, out = run_recipe(big_maps, layers, tmp_path)
+    color = load(out / "basecolor.png")[..., 0]
+    material = ids(big_maps)
+    inner = material == 2
+    assert color[inner].mean() < 0.05
+    assert color[material == 1].mean() > 0.95
+
+
+# ------------------------------------------------------------------ physical scale
+
+def test_small_objects_keep_cell_scale(small_maps, tmp_path):
+    ctx, _ = layer_composite.build_context({"maps": str(small_maps), "bbox_size": [1.2, 0.8, 0.6]},
+                                           tmp_path, tmp_path / "work", SIZE)
+    assert list(ctx.noise_gain) == [1.0, 1.0, 1.0]
+    assert ctx.noise_scale({"scale": 4}) == [4.0, 4.0, 4.0]
+    assert ctx.resolvable_octaves({"scale": 400, "octaves": 5}, [400.0] * 3) == 5
+
+
+def test_large_objects_scale_noise_in_meters(big_maps, tmp_path):
+    ctx, _ = layer_composite.build_context({"maps": str(big_maps)}, tmp_path, tmp_path / "work", SIZE)
+    assert ctx.extent == pytest.approx([9.0, 3.0, 3.0], rel=1e-3)
+    # 4 cells across a 1.6 m prop = 0.4 m features; on 9 m that is ~22 cells, not 4.
+    assert ctx.noise_scale({"scale": 4})[0] == pytest.approx(4 * 9.0 / 1.6, rel=1e-3)
+    assert ctx.noise_scale({"size_m": 0.5})[0] == pytest.approx(18.0, rel=1e-3)
+    # micro grain far below a texel of a 9 m box at 256 px is dropped, not aliased.
+    assert ctx.resolvable_octaves({"scale": 700, "octaves": 3}, ctx.noise_scale({"scale": 700})) == 0
+
+
+def test_ground_dirt_reaches_about_a_meter(big_maps, tmp_path):
+    layers = [{"name": "base", "fill": {"basecolor": [1, 1, 1]}},
+              {"name": "ground", "fill": {"basecolor": [0, 0, 0]},
+               "mask": {"source": "preset", "name": "ground_dirt"}}]
+    _, out = run_recipe(big_maps, layers, tmp_path, wear="medium", material_rules={})
+    dark = 1.0 - load(out / "basecolor.png")[..., 0]
+    up = load(big_maps / "position.png")[..., 1] * 3.0
+    valid = load(big_maps / "position.png").sum(axis=2) > 0
+    assert dark[valid & (up < 0.3)].mean() > 0.4
+    assert dark[valid & (up > 1.5)].mean() < 0.02, "a 3 m tall box is not dirty to the roof"
+
+
+# ------------------------------------------------------------------ wear intensity
+
+def test_intensity_levels_are_ordered():
+    rng = np.random.default_rng(3)
+    mask = (vtd_image.fbm3(rng.random((128, 128, 3)).astype(np.float32), 3.0, 3, 0.5, 1, None) > 0.6)
+    mask = layer_composite.box_blur(mask.astype(np.float32), 2)
+    blur = lambda m, px: layer_composite.box_blur(m, max(1, int(px)))  # noqa: E731
+    noise = lambda: np.full(mask.shape, 0.7, np.float32)  # noqa: E731
+    cover = {level: vtd_regions.apply_intensity(mask, vtd_regions.intensity_value(level), blur, noise).mean()
+             for level in ("none", "light", "medium", "heavy")}
+    assert cover["none"] == 0.0
+    assert cover["light"] < cover["medium"] < cover["heavy"]
+    assert np.array_equal(vtd_regions.apply_intensity(mask, 0.5, blur, noise), mask)
+
+
+# ------------------------------------------------------------------ decals and preview
+
+def test_decal_lands_on_the_facing_side_only(big_maps, tmp_path):
+    decal = tmp_path / "square.png"
+    Image.new("RGBA", (64, 64), (0, 0, 0, 255)).save(decal)
+    layers = [{"name": "base", "fill": {"basecolor": [1, 1, 1]}},
+              {"name": "sticker", "decal": {"image": str(decal), "at": [0.5, 0.5, 0.0],
+                                            "normal": [0, 0, -1], "size_m": 0.8}}]
+    _, out = run_recipe(big_maps, layers, tmp_path)
+    color = load(out / "basecolor.png")[..., 0]
+    normals = load(big_maps / "world_space_normals.png") * 2.0 - 1.0
+    hit = color < 0.5
+    assert hit.sum() > 20
+    assert (normals[hit][:, 2] < -0.9).all(), "the decal stays on the face it points at"
+
+
+def test_preview_writes_a_sheet(big_maps, tmp_path):
+    recipe = {"size": SIZE, "maps": str(big_maps), "layers": [
+        {"name": "base", "fill": {"basecolor": [0.8, 0.6, 0.1]}},
+        {"name": "edges", "fill": {"basecolor": [0.3, 0.3, 0.3]}, "mask": {"source": "preset", "name": "edge_chips"}},
+        {"name": "dust", "fill": {"basecolor": [0.6, 0.6, 0.6]}, "mask": {"source": "preset", "name": "top_dust"}}]}
+    path = tmp_path / "recipe.json"
+    path.write_text(json.dumps(recipe))
+    subprocess.run([sys.executable, str(TOOLS / "layer_composite.py"), str(path), "--out", str(tmp_path / "p"),
+                    "--preview", "128", "--until", "edges"], check=True, capture_output=True)
+    sheet = Image.open(tmp_path / "p" / "preview_sheet.png")
+    assert sheet.size[0] >= 128 * 2  # base and edges, dust skipped by --until
+    assert (tmp_path / "p" / "basecolor.png").is_file()

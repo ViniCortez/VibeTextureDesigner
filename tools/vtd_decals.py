@@ -1,0 +1,153 @@
+"""Decals projected onto the mesh in 3D: stickers, stencilled numbers, warning labels, logos.
+
+A recipe layer with "decal" places an RGBA image on the surface through the baked position
+and normal maps, so it lands on the right part however the UVs are cut, with no script of
+your own. Wear layers above it (chips, dirt, dust) then age the decal with the paint.
+
+  {"name": "warning_sticker", "decal": {
+      "image": "decals/warning.png",       RGBA image, relative to the recipe
+      "at": [0.42, 0.55, 0.0],             center, 0-1 of the bounding box [x, up, depth]
+                                           (or "at_m": meters from the box's low corner)
+      "normal": [0, 0, -1],                the direction the decal faces (out of the surface)
+      "size_m": [0.6, 0.2],                width and height in meters (one number: width,
+                                           height from the image's aspect)
+      "up": [0, 1, 0],                     decal "up" (default world up), "rotate": degrees
+      "depth_m": 0.1,                      how far in front of / behind the center plane it
+                                           still projects (default half its smaller side)
+      "angle": 60,                         faces turned further than this from "normal" get
+                                           none (soft falloff), so it never smears onto sides
+      "roughness": 0.35, "metallic": 0,    optional: the decal's own roughness / metallic
+      "height": 0.002                      optional: added height (a thick sticker edge)
+  }, "opacity": 0.95}
+
+Find "at" and "normal" by pointing at a texel of any texture of the set (e.g. the
+basecolor opened in an image editor):
+
+  python tools/vtd_decals.py locate <maps dir> <x px> <y px> [--image-size 2048]
+
+The layer's own "mask" still applies (multiplied in), and the mask source
+{"source": "decal", ...same keys...} gives the decal's coverage alone, e.g. to keep dirt
+off a fresh sticker.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vtd_image import load_rgb  # noqa: E402
+
+
+def _unit(v) -> np.ndarray:
+    v = np.asarray(v, np.float64)
+    return v / max(np.linalg.norm(v), 1e-9)
+
+
+def frame(normal, up=(0.0, 1.0, 0.0), rotate: float = 0.0):
+    """Right, up and normal axes of a decal facing `normal` (x, up, depth frame)."""
+    n = _unit(normal)
+    u = np.asarray(up, np.float64)
+    if abs(float(np.dot(_unit(u), n))) > 0.95:  # facing up or down: use depth as up
+        u = np.array([0.0, 0.0, -1.0])
+    u = _unit(u - n * np.dot(u, n))
+    r = _unit(np.cross(u, n))
+    if rotate:
+        a = np.radians(float(rotate))
+        r, u = r * np.cos(a) + u * np.sin(a), -r * np.sin(a) + u * np.cos(a)
+    return r, u, n
+
+
+def _sample(image: np.ndarray, u: np.ndarray, v: np.ndarray) -> np.ndarray:
+    """Bilinear lookup, clamped at the image border; u, v in 0-1 (v up)."""
+    h, w = image.shape[:2]
+    x = np.clip(u * w - 0.5, 0, w - 1)
+    y = np.clip((1.0 - v) * h - 0.5, 0, h - 1)
+    x0, y0 = np.floor(x).astype(np.int64), np.floor(y).astype(np.int64)
+    x1, y1 = np.minimum(x0 + 1, w - 1), np.minimum(y0 + 1, h - 1)
+    tx, ty = (x - x0)[..., None], (y - y0)[..., None]
+    top = image[y0, x0] * (1 - tx) + image[y0, x1] * tx
+    bottom = image[y1, x0] * (1 - tx) + image[y1, x1] * tx
+    return top * (1 - ty) + bottom * ty
+
+
+def project(spec: dict, ctx) -> tuple[dict, np.ndarray]:
+    """(maps, alpha) of a decal spec on the context's mesh maps."""
+    position, valid = ctx.position()
+    extent = np.asarray(ctx.extent, np.float64)
+    meters = position.astype(np.float64) * extent
+    normals = load_rgb(ctx.maps / "world_space_normals.png", ctx.size).astype(np.float64) * 2.0 - 1.0
+    image = Image.open((ctx.base / spec["image"]).resolve()).convert("RGBA")
+    if spec.get("at_m") is not None:
+        center = np.asarray(spec["at_m"], np.float64)
+    else:
+        center = np.asarray(spec["at"], np.float64) * extent
+    size = spec.get("size_m", 0.3)
+    if np.isscalar(size):
+        size = [float(size), float(size) * image.size[1] / image.size[0]]
+    width, height = (float(v) for v in size)
+    right, up, n = frame(spec.get("normal", (0.0, 0.0, -1.0)), spec.get("up", (0.0, 1.0, 0.0)),
+                         float(spec.get("rotate", 0.0)))
+    depth = float(spec.get("depth_m", 0.5 * min(width, height)))
+    rel = meters - center
+    u = rel @ right / width + 0.5
+    v = rel @ up / height + 0.5
+    d = rel @ n
+    inside = valid & (u >= 0) & (u <= 1) & (v >= 0) & (v <= 1) & (np.abs(d) <= depth)
+    cos_limit = np.cos(np.radians(float(spec.get("angle", 60.0))))
+    facing = np.clip((normals @ n - cos_limit) / 0.15, 0.0, 1.0)
+    # Prefilter the image to about one texel per decal texel, so small decals do not alias.
+    texel = ctx.texel_m() or 0.001
+    target = max(8, int(np.ceil(width / texel)))
+    if target < image.size[0]:
+        image = image.resize((target, max(8, int(round(target * image.size[1] / image.size[0])))), Image.LANCZOS)
+    pixels = np.asarray(image, np.float32) / 255.0
+    rgba = np.zeros(position.shape[:2] + (4,), np.float32)
+    rgba[inside] = _sample(pixels, u[inside], v[inside])
+    alpha = (rgba[..., 3] * facing * inside).astype(np.float32)
+    maps = {"basecolor": rgba[..., :3].copy()}
+    shape = alpha.shape
+    if "roughness" in spec:
+        maps["roughness"] = np.full(shape, float(spec["roughness"]), np.float32)
+    if "metallic" in spec:
+        maps["metallic"] = np.full(shape, float(spec["metallic"]), np.float32)
+    if "height" in spec:
+        maps["height_add"] = float(spec["height"])
+    return maps, alpha
+
+
+def locate(maps: Path, x: float, y: float, image_size: int | None = None) -> dict:
+    """3D position and normal of a texel, in the units a decal's "at" and "normal" take."""
+    info_path = maps / "mesh_info.json"
+    extent = json.loads(info_path.read_text())["bbox_size_m"] if info_path.is_file() else [1.0, 1.0, 1.0]
+    position = load_rgb(maps / "position.png", Image.open(maps / "position.png").size[0])
+    normals = load_rgb(maps / "world_space_normals.png", position.shape[0]) * 2.0 - 1.0
+    scale = position.shape[0] / float(image_size or position.shape[0])
+    px, py = int(x * scale), int(y * scale)
+    p, n = position[py, px], normals[py, px]
+    if p.sum() <= 1e-4:
+        raise SystemExit(f"texel ({x}, {y}) is outside the UV islands")
+    n = n / max(np.linalg.norm(n), 1e-9)
+    return {"at": [round(float(v), 4) for v in p], "at_m": [round(float(v * e), 4) for v, e in zip(p, extent)],
+            "normal": [round(float(v), 3) for v in n]}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+    loc = sub.add_parser("locate", help="print at / at_m / normal for a texel")
+    loc.add_argument("maps", type=Path)
+    loc.add_argument("x", type=float)
+    loc.add_argument("y", type=float)
+    loc.add_argument("--image-size", type=int, help="size of the image the pixel was read on")
+    args = parser.parse_args()
+    print(json.dumps(locate(args.maps, args.x, args.y, args.image_size)))
+
+
+if __name__ == "__main__":
+    main()

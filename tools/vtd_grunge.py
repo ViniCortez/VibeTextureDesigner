@@ -424,6 +424,19 @@ def _quantile(x, q):
     return np.quantile(x[..., ::step], q)
 
 
+def _thin_fade(real_half_width, half_min, texel):
+    """Brightness factor for a stroke drawn wider than it is (clamped to ~1.5 texels).
+
+    On a coarse map (a big object at 1K, texels of a centimeter or more) a 1 mm scratch drawn
+    1.5 texels wide would cover the surface many times over and read as white salt-and-pepper.
+    Dimming it by how much it was widened keeps its average coverage right. Maps with texels
+    of 2.5 mm or less (props at 2K) are left exactly as before."""
+    coarse = np.clip((texel - 0.0025) / 0.005, 0.0, 1.0)
+    if coarse <= 0.0:
+        return 1.0
+    return 1.0 - coarse * (1.0 - np.clip(real_half_width / half_min, 0.0, 1.0))
+
+
 def _stroke_xy(dx, dy, dz, e1, e2, ang):
     """Coordinates (along, across) of the point relative to a stroke centered on the feature."""
     x1 = -(dx * e1[:, 0] + dy * e1[:, 1] + dz * e1[:, 2])
@@ -653,8 +666,9 @@ def scratches(meters, valid, rng, scale=1.0, density=0.4, length=0.05, direction
         b = b + sgn * 0.10 * _u(h, 12) * s * s / hl
         t = np.abs(s) / hl
         along = smoothstep(1.0, 0.75, t)
-        wd = np.maximum(0.5 * width * scale * (0.6 + 0.8 * _u(h, 9)), half_min) * (0.5 + 0.5 * along)
-        cov = np.clip((wd - np.abs(b)) / aa + 0.5, 0.0, 1.0)
+        real = 0.5 * width * scale * (0.6 + 0.8 * _u(h, 9))
+        wd = np.maximum(real, half_min) * (0.5 + 0.5 * along)
+        cov = np.clip((wd - np.abs(b)) / aa + 0.5, 0.0, 1.0) * _thin_fade(real, half_min, ctx.texel)
         phase = _u(h, 13) * 6.28
         dash = 0.5 + 0.5 * np.sin(s * (6.28 / (0.3 * hl + 1e-6)) + phase)
         gaps = smoothstep(0.1, 0.45, dash + 0.55 * (1.0 - 0.7))
@@ -692,8 +706,9 @@ def fibers(meters, valid, rng, scale=1.0, density=0.5, length=0.012, direction="
         sgn = np.where(_u(h, 11) < 0.5, -1.0, 1.0)
         b = b + sgn * curl * 0.5 * s * s / hl + 0.12 * curl * hl * np.sin(s * 6.28 / hl + _u(h, 13) * 6.28)
         along = smoothstep(1.0, 0.6, np.abs(s) / hl)
-        wd = np.maximum(0.5 * 0.0004 * scale * (0.7 + 0.6 * _u(h, 9)), half_min)
-        cov = np.clip((wd - np.abs(b)) / aa + 0.5, 0.0, 1.0)
+        real = 0.5 * 0.0004 * scale * (0.7 + 0.6 * _u(h, 9))
+        wd = np.maximum(real, half_min)
+        cov = np.clip((wd - np.abs(b)) / aa + 0.5, 0.0, 1.0) * _thin_fade(real, half_min, ctx.texel)
         key = p.ctypes.data
         if key not in clump_cache:
             clump_cache[key] = smoothstep(0.25, 0.65, fbm(p, 1.0 / (0.1 * scale), 2, seed + 4))

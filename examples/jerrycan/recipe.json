@@ -2,6 +2,7 @@
  "story": "Military 20 l steel fuel can, ten-plus years in service. Carried by its three handles, filled and poured from the spout, dropped and dragged on concrete and gravel, strapped upright to a vehicle outdoors. The enamel has aged to a matte, chalky film; on the handles it is worn through to dark oxidized steel with only a little polished metal; the base edges are chipped and rusting; fuel runs down below the spout; dirt packs the pressed recesses and dust sits on top.",
  "size": 4096,
  "maps": "maps",
+ "wear": "medium",
  "bbox_size": [
   0.35,
   0.455,

@@ -6,7 +6,9 @@ map, so it lives in object space: it never repeats and has no UV seams.
 
 from __future__ import annotations
 
+import os
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -112,6 +114,61 @@ OCTAVE_ROTATIONS = [_rotation(0.0, 0.0, 0.0), _rotation(0.6, 0.3, 0.9), _rotatio
 FAST_ROTATIONS = np.ascontiguousarray(np.stack(OCTAVE_ROTATIONS), dtype=np.float32)
 
 
+def _fbm3_points(points: np.ndarray, scale: np.ndarray, octaves: int, gain: float, seed: int) -> np.ndarray:
+    """Unnormalized fractal value noise for points (N, 3); the same math as value_noise3,
+    with the lattice hash split per axis so the eight corners share most of the work."""
+    p = points * scale
+    total, amp, norm = 0.0, 1.0, 0.0
+    for octave in range(int(octaves)):
+        rotated = p @ OCTAVE_ROTATIONS[octave % len(OCTAVE_ROTATIONS)].T + octave * 17.31
+        i = np.floor(rotated).astype(np.int64)
+        f = (rotated - i).astype(np.float32)
+        f = f * f * f * (f * (f * 6 - 15) + 10)
+        s = (seed + octave * 101) * 2654435761
+        hx = (i[:, 0] * 73856093, (i[:, 0] + 1) * 73856093)
+        hy = (i[:, 1] * 19349663, (i[:, 1] + 1) * 19349663)
+        hz = (i[:, 2] * 83492791, (i[:, 2] + 1) * 83492791)
+        value = 0.0
+        for dz in (0, 1):
+            wz = f[:, 2] if dz else 1 - f[:, 2]
+            for dy in (0, 1):
+                wy = f[:, 1] if dy else 1 - f[:, 1]
+                hyz = hy[dy] ^ hz[dz] ^ s
+                for dx in (0, 1):
+                    wx = f[:, 0] if dx else 1 - f[:, 0]
+                    h = hx[dx] ^ hyz
+                    h = (h ^ (h >> 13)) * 1274126177
+                    h = h ^ (h >> 16)
+                    corner = (h & 0xFFFFFF).astype(np.float32) / float(0xFFFFFF)
+                    value = value + corner * wx * wy * wz
+        total = total + value * amp
+        norm += amp
+        amp *= gain
+        p = p * 2.0
+    return (total / norm).astype(np.float32)
+
+
+_THREADS = max(1, min(8, os.cpu_count() or 1))
+_CHUNK = 1 << 16
+
+
+def parallel_points(fn, points: np.ndarray, *args) -> np.ndarray:
+    """Runs fn(points_chunk, *args) -> (n,) over chunks of points in threads. numpy releases
+    the GIL in its array loops, so chunks run in parallel; small chunks also stay in cache."""
+    n = points.shape[0]
+    if n <= _CHUNK or _THREADS == 1:
+        return fn(points, *args)
+    out = np.empty(n, np.float32)
+    starts = range(0, n, _CHUNK)
+
+    def run(start):
+        out[start:start + _CHUNK] = fn(points[start:start + _CHUNK], *args)
+
+    with ThreadPoolExecutor(_THREADS) as pool:
+        list(pool.map(run, starts))
+    return out
+
+
 def fbm3(position: np.ndarray, scale, octaves: int = 5, gain: float = 0.5, seed: int = 0,
          valid: np.ndarray | None = None) -> np.ndarray:
     """Fractal noise over a position map (..., 3), stretched to 0-1 on the valid pixels.
@@ -124,19 +181,16 @@ def fbm3(position: np.ndarray, scale, octaves: int = 5, gain: float = 0.5, seed:
         flat = np.ascontiguousarray(position.reshape(-1, 3), dtype=np.float32)
         total = vtd_fast.fbm3_raw(flat, np.ascontiguousarray(scale), FAST_ROTATIONS, int(octaves),
                                   float(gain), int(seed)).reshape(position.shape[:-1])
-        ref = total[valid] if valid is not None and valid.any() else total
-        low, high = np.percentile(ref, (1, 99))
-        return np.clip((total - low) / max(high - low, 1e-5), 0.0, 1.0).astype(np.float32)
-    p = position * scale
-    total, amp, norm = 0.0, 1.0, 0.0
-    for octave in range(int(octaves)):
-        # A fixed rotation per octave hides the axis-aligned lattice of value noise.
-        rotated = p @ OCTAVE_ROTATIONS[octave % len(OCTAVE_ROTATIONS)].T
-        total = total + value_noise3(rotated + octave * 17.31, seed + octave * 101) * amp
-        norm += amp
-        amp *= gain
-        p = p * 2.0
-    total = total / norm
+    else:
+        # Only texels covered by the mesh are evaluated; the empty ones sit at the origin.
+        flat = np.asarray(position, np.float32).reshape(-1, 3)
+        total = np.empty(flat.shape[0], np.float32)
+        keep = valid.reshape(-1) if valid is not None else np.ones(flat.shape[0], bool)
+        points = np.ascontiguousarray(flat[keep])
+        total[keep] = parallel_points(_fbm3_points, points, scale, octaves, gain, seed)
+        if not keep.all():
+            total[~keep] = _fbm3_points(np.zeros((1, 3), np.float32), scale, octaves, gain, seed)[0]
+        total = total.reshape(position.shape[:-1])
     ref = total[valid] if valid is not None and valid.any() else total
     low, high = np.percentile(ref, (1, 99))
     return np.clip((total - low) / max(high - low, 1e-5), 0.0, 1.0).astype(np.float32)

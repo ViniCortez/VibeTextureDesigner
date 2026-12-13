@@ -2,6 +2,7 @@
  "story": "Precast concrete road barrier, several years on a roadside. Lifted by forklift and set down hard, so the top ridge and the foot corners are crumbled back to the aggregate. Rain runs off the top and streaks the faces; tyre spray and road grime darken the lower band and pack onto the foot ledge; the sun keeps the upper faces warm and bleached; a few hairline shrinkage cracks run across the faces.",
  "size": 4096,
  "maps": "maps",
+ "wear": "medium",
  "bbox_size": [
   1.567,
   1.112,
