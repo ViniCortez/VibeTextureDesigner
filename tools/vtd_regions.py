@@ -54,8 +54,27 @@ def _norm(text: str) -> str:
     return text.lower()
 
 
+def _color_hint(entry: dict) -> tuple[str, str] | None:
+    """Unmistakable classes from a color-id color (bake --id-attribute), which names cannot
+    give when one part holds several materials: saturated red/amber = a lamp lens, near-white
+    neutral grey = chrome or polished metal."""
+    if not entry.get("id_color"):
+        return None
+    r, g, b = (int(entry["id_color"][i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+    top, low = max(r, g, b), min(r, g, b)
+    saturation = (top - low) / top if top > 0 else 0.0
+    if r > 0.45 and saturation > 0.85 and g < 0.25:
+        return "lens", f"red color id {entry['id_color']}"
+    if low > 0.78 and saturation < 0.08:
+        return "chrome", f"near-white color id {entry['id_color']}"
+    return None
+
+
 def classify(entry: dict) -> tuple[str, str]:
-    """Class of a material slot and the reason, from its names, then its own values."""
+    """Class of a material slot and the reason, from its color id, its names, then its values."""
+    hint = _color_hint(entry)
+    if hint:
+        return hint
     names = _norm(f"{entry.get('material', '')} {entry.get('object', '')}")
     for cls, pattern in KEYWORDS:
         match = re.search(rf"(?<![a-z])(?:{pattern})", names)  # word starts only: no "rod" in "product"
@@ -74,7 +93,12 @@ def classify(entry: dict) -> tuple[str, str]:
 
 
 def _matches(entry: dict, pattern: str) -> bool:
-    keys = (entry.get("material", ""), entry.get("object", ""), f"{entry.get('object', '')}/{entry.get('material', '')}")
+    """fnmatch against the material, the object, "object/material", and with a color id (bake
+    --id-attribute) the same followed by the color: "*Hoses*#3c3f42", "#dadddf", "TS_Body#000000"."""
+    material, obj, color = entry.get("material", ""), entry.get("object", ""), entry.get("id_color", "")
+    keys = [material, obj, f"{obj}/{material}"]
+    if color:
+        keys += [color, f"{material}{color}", f"{obj}{color}", f"{obj}/{material}{color}"]
     return any(fnmatch.fnmatchcase(_norm(k), _norm(pattern)) for k in keys)
 
 
@@ -165,7 +189,8 @@ class Regions:
 
     def report(self) -> list:
         total = max(1, int((self.ids > 0).sum()))
-        return [{"id": e["id"], "object": e["object"], "material": e["material"], "class": e["class"],
+        return [{"id": e["id"], "object": e["object"], "material": e["material"],
+                 **({"id_color": e["id_color"]} if e.get("id_color") else {}), "class": e["class"],
                  "why": e["why"], "share": round(float((self.ids == e["id"]).sum()) / total, 4)}
                 for e in self.entries]
 

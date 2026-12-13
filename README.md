@@ -64,7 +64,9 @@ repository. Each folder in [`examples/`](examples) has its recipe and the steps 
 
 1. **Bake mesh maps** in Blender: world-space normals, position, curvature, ambient
    occlusion and a material id map (`tools/blender/bake_mesh_maps.py`). Several texture
-   sets baked from one file share one 3D frame, so the ground is in the same place for all.
+   sets baked from one file share one 3D frame, so the ground is in the same place for all
+   (`--material TS_Body` bakes one set; `--id-attribute` splits parts by a color-id vertex
+   color when the set names do not say what is paint, rubber or chrome).
 2. **Write a recipe**: material layers from bottom to top, each limited by a mask, plus the
    object's story.
 3. **Composite** with `tools/layer_composite.py`: basecolor, roughness, metallic, 16-bit

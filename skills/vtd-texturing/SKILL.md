@@ -55,6 +55,15 @@ Y-up convention the masks expect (GPU automatically; seconds, not minutes). Tune
 `--ao-distance` to its scale. Check the maps visually before going on: curvature bright on
 convex edges, dark in creases; down-facing faces purple in world normals.
 
+Game-ready assets split into texture sets (`TS_Body`, `TS_Bucket`...): bake one maps folder
+per set with `--material TS_Body` (every object using that material, one shared 3D frame).
+When the set names say nothing about the physical material but the mesh carries a color-id
+vertex color (one flat color per part), add `--id-attribute <name>`: each id color becomes its
+own region, listed with its `id_color`, and recipes select it as `"only": "*#e7ad19"` or
+classify it with `"material_classes": {"*Hoses*#3c3f42": "rubber", "#959799": "metal"}`.
+Saturated red ids are taken as lenses and near-white neutral ids as chrome unless the recipe
+says otherwise (a red safety latch is paint: override it).
+
 The bake also writes `material_id.png` + `material_ids.json` (which material slot each texel
 belongs to, with its base color, metallic, roughness, alpha) and `mesh_info.json` (bounding
 box in meters, texel size). The compositor reads them: no `bbox_size` needed, and material
@@ -192,7 +201,11 @@ python tools/turntable_gif.py <job>/render/v1_turntable <job>/render/v1_turntabl
 Renders with EEVEE by default (real-time, a few seconds for all views); pass
 `--engine cycles` only for a path-traced beauty shot. Renders `hero`, `top`, `detail` stills on a flat dark grey background (the HDRI still
 lights the asset; `--background hdri` shows it) and, with `--turntable N`, N light frames
-(512 px, 16 samples, denoised) of the asset turning once, made into a GIF. The whole run
+(512 px, 16 samples, denoised) of the asset turning once, made into a GIF. For several
+texture sets, give `--textures` a folder with one subfolder per material name
+(`<dir>/TS_Body/basecolor.png`...); a set whose name contains "glass" renders as glass.
+`--orbit 35,145,215,325 --orbit-height 0.28 --lens 40 --width 1400 --margin 0.8` adds views
+from around the asset. The whole run
 takes about two minutes on a GPU; keep it light, it is for judging textures, not beauty
 shots. Look at the stills and the GIF before changing anything, list what looks wrong
 (roughness and highlights show best in the GIF), change the recipe, and re-run steps 6-7

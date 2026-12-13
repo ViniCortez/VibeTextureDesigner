@@ -27,7 +27,9 @@ Recipe keys:
                               bigger, and pixel radii follow the texel size, so 1K and 2K maps
                               look alike. Objects up to 1.6 m with 2.5 mm texels are unchanged.
                               Noise detail finer than two texels is dropped (no speckle).
-  material_classes            {"M_Hose_01": "rubber", ...}: overrides the automatic material
+  material_classes            {"M_Hose_01": "rubber", "*Hoses*#3c3f42": "rubber", "#dadddf":
+                              "chrome", ...}: patterns (later ones win) over the material, the
+                              object and, with a color-id bake, the id color; overrides the automatic material
                               classes (from material_id.png and material_ids.json, written by
                               bake_mesh_maps.py; see tools/vtd_regions.py for the classes)
   material_rules              per class and effect, overrides library/material_rules.json:
@@ -466,9 +468,10 @@ class MaskContext:
 
     def resolvable_octaves(self, spec: dict, scale) -> int:
         """Octaves of a noise that the texture can show. When physical scale makes the noise
-        finer than about two texels (a 1.6 m prop's micro grain on a 9 m machine at 1K), those
-        octaves only add salt-and-pepper aliasing, so they are dropped; with none left the
-        noise is replaced by its average. Off for objects at or under the reference size, so
+        finer than about four texels (a 1.6 m prop's micro grain on a 9 m machine at 1K), those
+        octaves only add salt-and-pepper aliasing or blobs a texel or two wide that read as
+        pixelated paint up close, so they are dropped; with none left the noise is replaced by
+        its average. Off for objects at or under the reference size, so
         small props keep their look exactly."""
         octaves = int(spec.get("octaves", 5))
         if not self.physical or (float(np.max(self.noise_gain)) <= 1.0 and spec.get("size_m") is None):
@@ -479,7 +482,7 @@ class MaskContext:
         cells = np.broadcast_to(np.asarray(scale if scale is not None else 4.0, np.float64), (3,))
         finest_cell = float(np.min(np.asarray(self.extent, np.float64) / np.maximum(cells, 1e-6)))
         keep = 0
-        while keep < octaves and finest_cell / (2.0 ** keep) >= 2.0 * texel:
+        while keep < octaves and finest_cell / (2.0 ** keep) >= 4.0 * texel:
             keep += 1
         return keep
 
@@ -1264,7 +1267,8 @@ def build_context(recipe: dict, base: Path, work: Path, size: int, px_scale: flo
                       antialias=recipe.get("antialias", True))
     if regions.available:
         for row in regions.report():
-            log(f"material {row['id']}: {row['material'] or row['object']} -> {row['class']} ({row['why']}), "
+            log(f"material {row['id']}: {row['material'] or row['object']}"
+                f"{'/' + row['object'] if row.get('id_color') else ''}{row.get('id_color', '')} -> {row['class']} ({row['why']}), "
                 f"{row['share'] * 100:.1f} % of the texels")
     return ctx, Story(recipe, ctx.regions)
 

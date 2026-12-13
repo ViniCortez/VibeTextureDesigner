@@ -207,3 +207,17 @@ def test_preview_writes_a_sheet(big_maps, tmp_path):
     sheet = Image.open(tmp_path / "p" / "preview_sheet.png")
     assert sheet.size[0] >= 128 * 2  # base and edges, dust skipped by --until
     assert (tmp_path / "p" / "basecolor.png").is_file()
+
+
+def test_color_ids_classify_and_match():
+    """Texture sets named after the mesh (TS_Body) carry their materials as color ids."""
+    rod = {"object": "SM_Boom", "material": "TS_Attachment", "id_color": "#dadddf"}
+    lens = {"object": "SM_Upper", "material": "TS_Body", "id_color": "#8d0202"}
+    hose = {"object": "SM_EX_Hoses", "material": "TS_Hoses", "id_color": "#3c3f42"}
+    assert vtd_regions.classify(rod)[0] == "chrome"
+    assert vtd_regions.classify(lens)[0] == "lens"
+    assert vtd_regions._matches(hose, "*Hoses*#3c3f42")
+    assert vtd_regions._matches(hose, "#3c3f42")
+    assert vtd_regions._matches(hose, "TS_Hoses#3c3f42")
+    assert not vtd_regions._matches(hose, "*#000000")
+    assert not vtd_regions._matches(rod, "*Hoses*")

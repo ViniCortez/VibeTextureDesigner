@@ -5,6 +5,13 @@ Run:
       --mesh <file.blend|.glb|.gltf|.fbx|.obj> --out <dir> [--size 2048] [--object NAME] \
       [--curvature-distance 0.012] [--curvature-gain 3.0] [--ao-distance 0.25] [--cpu]
       [--attribute NAME ...] [--bbox scene|selected] [--no-material-id]
+      [--material NAME ...] [--id-attribute NAME]
+
+  --material TS_Body bakes every object that uses that material: one call per texture set
+  of a game-ready asset split into several sets (all calls share one 3D frame).
+  --id-attribute NAME: a color-id vertex color (one flat color per part: paint, rubber,
+  chrome, lens...) splits material_id.png by color as well, so parts that share a texture
+  set still get their own regions; material_ids.json then lists each id's "id_color".
 
 Writes 16-bit PNG maps (8-bit position maps quantize tri-planar projections into blocks) into <dir> using the Y-up convention the masks expect:
   world_space_normals.png  0.5 + 0.5 * (Nx, Nz, -Ny)
@@ -16,13 +23,15 @@ Writes 16-bit PNG maps (8-bit position maps quantize tri-planar projections into
   ambient_occlusion.png    1 open, 0 occluded
   <NAME>.png               each --attribute: a color attribute baked as is, e.g. a random
                            value per board or part ("part_id") so masks can vary per piece
-  material_id.png          one flat id per (object, material slot): red = id / 255
+  material_id.png          one flat id per (object, material slot[, id color]): red = id / 255
   material_ids.json        the ids with object and material names and the material's own
                            base color, metallic, roughness and alpha (for automatic
                            paint / rubber / glass / chrome separation, see tools/vtd_regions.py)
   mesh_info.json           bounding box in meters ([x, up, depth]), texel density, objects
 The mesh needs one non-overlapping UV layout (0-1). Several selected objects bake into
-the same maps when they share that layout.
+the same maps when they share that layout. Every map is baked without Blender's margin and
+padded afterwards (see baked_pixels): Blender pads per object, so on a texture set shared by
+several objects the padding of one object used to overwrite the islands of the others.
 """
 
 import argparse
@@ -44,6 +53,11 @@ def parse_args():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--size", type=int, default=2048)
     parser.add_argument("--object", action="append", default=[])
+    parser.add_argument("--material", action="append", default=[],
+                        help="bake the objects that use this material, e.g. one texture set (repeatable)")
+    parser.add_argument("--id-attribute", default=None,
+                        help="color attribute that tells materials apart inside a mesh (a color-id "
+                             "vertex color): every color becomes its own material id")
     parser.add_argument("--curvature-distance", type=float, default=0.012)
     parser.add_argument("--curvature-gain", type=float, default=3.0)
     parser.add_argument("--ao-distance", type=float, default=0.25)
@@ -219,26 +233,61 @@ def principled_values(material):
     return {}
 
 
-def material_slots(objects):
-    """(object, slot) entries and each face's slot, captured before the bakes replace the materials
-    (clearing a mesh's materials resets its faces to slot 0)."""
+def face_colors(mesh, name):
+    """sRGB byte color of every face from a color attribute (first corner / vertex), or None."""
+    attr = mesh.color_attributes.get(name) if name else None
+    if attr is None:
+        return None
+    data = np.empty(len(attr.data) * 4, dtype=np.float32)
+    attr.data.foreach_get("color_srgb", data)
+    data = data.reshape(-1, 4)[:, :3]
+    if attr.domain == "CORNER":
+        first = np.empty(len(mesh.polygons), dtype=np.int64)
+        mesh.polygons.foreach_get("loop_start", first)
+    else:
+        first = np.empty(len(mesh.loops), dtype=np.int64)
+        mesh.loops.foreach_get("vertex_index", first)
+        start = np.empty(len(mesh.polygons), dtype=np.int64)
+        mesh.polygons.foreach_get("loop_start", start)
+        first = first[start]
+    return np.clip(np.round(data[first] * 255.0), 0, 255).astype(np.int64)
+
+
+def material_slots(objects, id_attribute=None):
+    """Material id entries and each face's entry, captured before the bakes replace the materials
+    (clearing a mesh's materials resets its faces to slot 0). One entry per (object, slot), or
+    per (object, slot, color) when the mesh has the --id-attribute color attribute."""
     entries = []
     for obj in objects:
-        index = np.empty(len(obj.data.polygons), dtype=np.int32)
-        obj.data.polygons.foreach_get("material_index", index)
-        obj["vtd_material_index"] = index.tolist()
+        slot = np.empty(len(obj.data.polygons), dtype=np.int64)
+        obj.data.polygons.foreach_get("material_index", slot)
         slots = obj.data.materials[:] or [None]
-        for index, material in enumerate(slots):
-            entries.append({"id": len(entries) + 1, "object": obj.name, "slot": index,
-                            "material": material.name if material else "",
-                            **principled_values(material)})
+        slot = np.clip(slot, 0, len(slots) - 1)
+        colors = face_colors(obj.data, id_attribute)
+        keys = slot if colors is None else (slot << 24) | (colors[:, 0] << 16) | (colors[:, 1] << 8) | colors[:, 2]
+        unique, local = np.unique(keys, return_inverse=True)
+        obj["vtd_face_entry"] = local.astype(np.int32).tolist()
+        for key in unique.tolist():
+            material = slots[key >> 24 if colors is not None else key]
+            entry = {"id": len(entries) + 1, "object": obj.name, "slot": int(key >> 24 if colors is not None else key),
+                     "material": material.name if material else "", **principled_values(material)}
+            if colors is not None:
+                rgb = [(key >> 16) & 255, (key >> 8) & 255, key & 255]
+                entry["id_color"] = "#%02x%02x%02x" % tuple(rgb)
+                if "color" in entry:
+                    entry["material_color"] = entry["color"]
+                # The color id usually is the part's real color: use it for the class hints.
+                entry["color"] = [round(((c / 255.0 + 0.055) / 1.055) ** 2.4 if c > 10 else c / 255.0 / 12.92, 4)
+                                  for c in rgb]
+            entries.append(entry)
     if len(entries) > 255:
-        raise SystemExit(f"{len(entries)} material slots: material_id.png holds at most 255")
+        raise SystemExit(f"{len(entries)} material ids: material_id.png holds at most 255")
     return entries
 
 
 def bake_material_ids(objects, entries, out_dir, size):
-    img = bpy.data.images.new("material_id", size, size, float_buffer=True)
+    img = bpy.data.images.new("material_id", size, size, alpha=True, float_buffer=True)
+    img.generated_color = (0.0, 0.0, 0.0, 0.0)  # alpha 0 = not baked (see baked_pixels)
     img.colorspace_settings.name = "Non-Color"
     by_object = {}
     for entry in entries:
@@ -253,12 +302,10 @@ def bake_material_ids(objects, entries, out_dir, size):
             node.image = img
             mat.node_tree.nodes.active = node
             obj.data.materials.append(mat)
-        obj.data.polygons.foreach_set("material_index", np.asarray(obj["vtd_material_index"], np.int32))
+        obj.data.polygons.foreach_set("material_index", np.asarray(obj["vtd_face_entry"], np.int32))
         obj.data.update()
-    bpy.ops.object.bake(type="EMIT", margin=16, margin_type="EXTEND")
-    pixels = np.empty(size * size * 4, dtype=np.float32)
-    img.pixels.foreach_get(pixels)
-    write_png16(out_dir / "material_id.png", pixels.reshape(size, size, 4)[::-1, :, :3])
+    bpy.ops.object.bake(type="EMIT", margin=0)
+    write_png16(out_dir / "material_id.png", baked_pixels(img, size, nearest=True))
     log("material_id written")
 
 
@@ -295,6 +342,46 @@ def curvature_builder(distance, gain):
     return build
 
 
+MARGIN_PX = 16
+
+
+def baked_pixels(img, size: int, margin: int = MARGIN_PX, nearest: bool = False) -> np.ndarray:
+    """Pixels of a bake made with margin=0, with our own margin added (rows top to bottom).
+
+    Blender applies the bake margin per object: when several objects share one image (a
+    texture set), each object's margin is painted over the islands of the objects baked
+    before it, so on a tightly packed atlas whole islands end up holding another part's
+    occlusion, curvature or position. Baking without margin and growing every island into the
+    empty texels afterwards keeps each island's own values. nearest=True copies one neighbour
+    instead of averaging (material ids must never blend)."""
+    pixels = np.empty(size * size * 4, dtype=np.float32)
+    img.pixels.foreach_get(pixels)
+    pixels = pixels.reshape(size, size, 4)[::-1].copy()
+    filled = pixels[:, :, 3] > 0.5
+    rgb = pixels[:, :, :3]
+    rgb[~filled] = 0.0
+    shifts = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)]
+    for _ in range(margin):
+        if filled.all():
+            break
+        total = np.zeros_like(rgb)
+        count = np.zeros(filled.shape, np.float32)
+        pick = np.zeros_like(rgb)
+        picked = np.zeros(filled.shape, bool)
+        for dy, dx in shifts:
+            src_filled = np.roll(filled, (dy, dx), axis=(0, 1))
+            src_rgb = np.roll(rgb, (dy, dx), axis=(0, 1))
+            total += src_rgb * src_filled[..., None]
+            count += src_filled
+            take = src_filled & ~picked
+            pick[take] = src_rgb[take]
+            picked |= take
+        grow = ~filled & (count > 0)
+        rgb[grow] = pick[grow] if nearest else total[grow] / count[grow][:, None]
+        filled = filled | grow
+    return rgb
+
+
 def write_png16(path: Path, pixels: np.ndarray) -> None:
     """Write an RGB 16-bit PNG from float pixels (rows top to bottom)."""
     data = (np.clip(pixels, 0.0, 1.0) * 65535.0 + 0.5).astype(">u2")
@@ -310,7 +397,8 @@ def write_png16(path: Path, pixels: np.ndarray) -> None:
 
 
 def bake(objects, out_dir, size, name, bake_type, material=None):
-    img = bpy.data.images.new(name, size, size, float_buffer=True)
+    img = bpy.data.images.new(name, size, size, alpha=True, float_buffer=True)
+    img.generated_color = (0.0, 0.0, 0.0, 0.0)  # alpha 0 = not baked (see baked_pixels)
     img.colorspace_settings.name = "Non-Color"
     mat = material or bpy.data.materials.new(f"M_bake_{name}")
     mat.use_nodes = True
@@ -320,10 +408,8 @@ def bake(objects, out_dir, size, name, bake_type, material=None):
     for obj in objects:
         obj.data.materials.clear()
         obj.data.materials.append(mat)
-    bpy.ops.object.bake(type=bake_type, margin=16, margin_type="EXTEND")
-    pixels = np.empty(size * size * 4, dtype=np.float32)
-    img.pixels.foreach_get(pixels)
-    write_png16(out_dir / f"{name}.png", pixels.reshape(size, size, 4)[::-1, :, :3])
+    bpy.ops.object.bake(type=bake_type, margin=0)
+    write_png16(out_dir / f"{name}.png", baked_pixels(img, size))
     log(f"{name} written")
 
 
@@ -335,7 +421,8 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     load_mesh(args.mesh)
     scene = bpy.context.scene
-    objects = [o for o in scene.objects if o.type == "MESH" and (not args.object or o.name in args.object)]
+    objects = [o for o in scene.objects if o.type == "MESH" and (not args.object or o.name in args.object)
+               and (not args.material or any(m and m.name in args.material for m in o.data.materials))]
     if not objects:
         raise SystemExit("No mesh objects to bake")
     for obj in objects:
@@ -345,7 +432,7 @@ def main():
     frame_objects = objects if args.bbox == "selected" else \
         [o for o in scene.objects if o.type == "MESH"]
     bbox_min, bbox_size = world_bbox(frame_objects)
-    entries = material_slots(objects)
+    entries = material_slots(objects, args.id_attribute)
     surface, uv_area = surface_and_uv_area(objects)
     meters_per_px = float(np.sqrt(surface / max(uv_area, 1e-9))) / args.size
     bpy.ops.object.select_all(action="DESELECT")

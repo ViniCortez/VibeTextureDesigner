@@ -5,7 +5,8 @@ Run:
       --mesh <file.blend|.glb|.fbx|.obj> --textures <dir> --out <prefix> \
       [--ground <dir>] [--hdri <file.exr>] [--engine eevee|cycles] [--samples 256] [--resolution 1600] \
       [--views hero,top,detail] [--hdri-rotation 110] [--sun 3.0] \
-      [--background 0.035 | --background hdri] [--turntable 36 --turntable-size 512]
+      [--background 0.035 | --background hdri] [--turntable 36 --turntable-size 512] \
+      [--orbit 35,145,215,325 --orbit-height 0.3]
 
 The HDRI lights the asset; the camera sees a flat dark grey background unless
 --background hdri is given. --turntable N also renders N light frames (16 samples,
@@ -13,7 +14,11 @@ denoised) of the asset turning once around its up axis into <prefix>_turntable/;
 into a GIF with tools/turntable_gif.py.
 
 <dir> holds basecolor.png, roughness.png, metallic.png and normal.png (OpenGL) as written by
-tools/layer_composite.py; every mesh object gets that material. --ground takes a folder with
+tools/layer_composite.py; every mesh object gets that material. For an asset with several
+texture sets, <dir> can instead hold one folder per material name (<dir>/<material>/basecolor.png
+...); each material slot then gets its own maps, and a material whose folder holds an
+opacity.png, or whose name contains "glass", renders as tinted glass. --orbit renders extra
+views from these azimuths in degrees (0 = +X, counter-clockwise from above) around the asset. --ground takes a folder with
 *_basecolor/_roughness/_normal PNGs (e.g. a scanned ground material). The default
 HDRI is the courtyard studio light bundled with Blender. Cameras frame the asset bounds.
 """
@@ -46,6 +51,11 @@ def parse_args():
     parser.add_argument("--turntable", type=int, default=0, help="number of turntable frames (0 = none)")
     parser.add_argument("--turntable-size", type=int, default=512)
     parser.add_argument("--turntable-samples", type=int, default=16)
+    parser.add_argument("--orbit", default="", help="comma separated azimuths for orbit_<deg> views")
+    parser.add_argument("--orbit-height", type=float, default=0.3, help="camera elevation as sin of the angle")
+    parser.add_argument("--lens", type=float, default=60.0)
+    parser.add_argument("--margin", type=float, default=1.15, help="camera distance over the bounding sphere fit (lower = closer)")
+    parser.add_argument("--width", type=int, default=0, help="image width (default: square)")
     return parser.parse_args(argv)
 
 
@@ -63,7 +73,7 @@ def load_scene(path: Path):
      ".fbx": bpy.ops.import_scene.fbx, ".obj": bpy.ops.wm.obj_import}[suffix](filepath=str(path))
 
 
-def pbr_material(name, maps, uv_scale=1.0):
+def pbr_material(name, maps, uv_scale=1.0, glass=False):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -92,6 +102,18 @@ def pbr_material(name, maps, uv_scale=1.0):
         nmap = nt.nodes.new("ShaderNodeNormalMap")
         nt.links.new(tex(maps["normal"]).outputs[0], nmap.inputs["Color"])
         nt.links.new(nmap.outputs[0], bsdf.inputs["Normal"])
+    if glass:
+        # Thin tinted glass: mostly transmissive, dirt (opacity map or dark base colour) stays solid.
+        bsdf.inputs["Transmission Weight"].default_value = 1.0
+        bsdf.inputs["IOR"].default_value = 1.45
+        if maps.get("opacity"):
+            invert = nt.nodes.new("ShaderNodeMath")
+            invert.operation = "SUBTRACT"
+            invert.inputs[0].default_value = 1.0
+            nt.links.new(tex(maps["opacity"]).outputs[0], invert.inputs[1])
+            nt.links.new(invert.outputs[0], bsdf.inputs["Transmission Weight"])
+        if hasattr(mat, "surface_render_method"):
+            mat.surface_render_method = "BLENDED"
     return mat
 
 
@@ -133,13 +155,32 @@ def main():
     if not meshes:
         raise SystemExit("No mesh objects found")
 
-    maps = {c: find(args.textures, c) for c in ("basecolor", "roughness", "metallic", "normal")}
-    if not maps["basecolor"] or not maps["roughness"]:
-        raise SystemExit(f"basecolor/roughness maps missing in {args.textures}")
-    material = pbr_material("MAT_Preview", maps)
-    for obj in meshes:
-        obj.data.materials.clear()
-        obj.data.materials.append(material)
+    channels = ("basecolor", "roughness", "metallic", "normal", "opacity")
+    per_material = {m.name: args.textures / m.name for m in bpy.data.materials
+                    if (args.textures / m.name / "basecolor.png").is_file()}
+    if per_material:
+        built = {}
+        for name, folder in per_material.items():
+            maps = {c: find(folder, c) for c in channels}
+            glass = bool(maps["opacity"]) or "glass" in name.lower()
+            built[name] = pbr_material(f"MAT_{name}", maps, glass=glass)
+            log(f"{name}: maps from {folder}{' (glass)' if glass else ''}")
+        for obj in meshes:
+            for slot in obj.material_slots:
+                if slot.material and slot.material.name in built:
+                    slot.material = built[slot.material.name]
+        missing = {s.material.name for o in meshes for s in o.material_slots
+                   if s.material and not s.material.name.startswith("MAT_")}
+        if missing:
+            log(f"no maps for: {', '.join(sorted(missing))}")
+    else:
+        maps = {c: find(args.textures, c) for c in channels}
+        if not maps["basecolor"] or not maps["roughness"]:
+            raise SystemExit(f"basecolor/roughness maps missing in {args.textures}")
+        material = pbr_material("MAT_Preview", maps)
+        for obj in meshes:
+            obj.data.materials.clear()
+            obj.data.materials.append(material)
 
     corners = [obj.matrix_world @ Vector(c) for obj in meshes for c in obj.bound_box]
     low = Vector((min(c.x for c in corners), min(c.y for c in corners), min(c.z for c in corners)))
@@ -187,7 +228,7 @@ def main():
         scene.collection.objects.link(sun)
 
     cam = bpy.data.objects.new("CAM_Preview", bpy.data.cameras.new("CAM_Preview"))
-    cam.data.lens = 60
+    cam.data.lens = args.lens
     scene.collection.objects.link(cam)
     scene.camera = cam
     if args.engine == "eevee":
@@ -203,18 +244,27 @@ def main():
         setup_gpu(scene)
         scene.cycles.samples = args.samples
         scene.cycles.use_denoising = True
-    scene.render.resolution_x = scene.render.resolution_y = args.resolution
+    scene.render.resolution_x = args.width or args.resolution
+    scene.render.resolution_y = args.resolution
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
 
-    distance = radius / math.tan(math.radians(17)) * 1.15
+    # Fit the bounding sphere in the narrower side of the frame.
+    sensor_half = math.atan(18.0 / args.lens * min(1.0, args.resolution / (args.width or args.resolution)))
+    distance = radius / math.tan(sensor_half) * args.margin
     views = {
         "hero": (Vector((0.62, -0.7, 0.32)).normalized() * distance, center),
         "top": (Vector((0.3, -0.42, 0.86)).normalized() * distance * 0.85, center + Vector((0, 0, extent.z * 0.35))),
         "detail": (Vector((0.75, -0.66, 0.1)).normalized() * distance * 0.33, center - Vector((0, 0, extent.z * 0.1))),
     }
+    for azimuth in [float(a) for a in args.orbit.split(",") if a.strip()]:
+        a, h = math.radians(azimuth), args.orbit_height
+        flat = math.sqrt(max(0.0, 1 - h * h))
+        views[f"orbit_{azimuth:g}"] = (Vector((flat * math.cos(a), flat * math.sin(a), h)) * distance, center)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    for name in [v.strip() for v in args.views.split(",") if v.strip()]:
+    names = [v.strip() for v in args.views.split(",") if v.strip()]
+    names += [n for n in views if n.startswith("orbit_")]
+    for name in names:
         offset, target = views[name]
         cam.location = target + offset
         cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
