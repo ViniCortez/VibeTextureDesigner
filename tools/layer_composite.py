@@ -9,6 +9,9 @@ is packed with `vtd pbr pack-orm`.
 
 Recipe keys:
   size, ambient_occlusion, height_normal_strength (default 6.0)
+  base_normal                 the mesh's own tangent normal map (OpenGL; "base_normal_directx":
+                              true for DirectX), e.g. baked from a high-poly: kept under every
+                              layer, so retexturing a game-ready asset keeps its bolts and vents
   bbox_size                   [x, up, depth] meters of the baked mesh bounds. Optional when the
                               maps folder has mesh_info.json (bake_mesh_maps.py writes it).
   maps                        mesh map folder (position, world_space_normals, ...); needed by
@@ -77,7 +80,7 @@ Recipe keys:
                               hex tiling, removes visible repetition of tiled materials. Use
                               rotate only for materials without direction (no brushing/grain).
     roughness_remap           [min, max]: rescales the material roughness into a physical range
-    normal_strength           scales the material normal (0 flattens it), default 1
+    normal_strength           scales the material normal and its height relief (0 flattens both), default 1
     height_offset             added to the layer height (negative = chipped below paint)
     height_edge               "soft" (default): height blends through a softened mask, so a
                               dirt or stain edge never draws a ridge in the normal map;
@@ -1169,6 +1172,11 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
         if "normal" in maps and not ("fill" in layer and "normal_strength" not in layer):
             # A fill's normal is flat (0, 0, 1) already: nothing to scale or renormalize.
             maps["normal"] = scale_normal(maps["normal"], float(layer.get("normal_strength", 1.0)))
+        if "height" in maps and "normal_strength" in layer:
+            # The height relief turns into normal detail at the end, so scale it with the normal:
+            # otherwise a flattened paint still comes out hammered from its height map.
+            mean = float(np.mean(maps["height"]))
+            maps["height"] = mean + (maps["height"] - mean) * float(layer["normal_strength"])
         if "height" not in maps:
             maps["height"] = result["height"].copy() + float(maps.pop("height_add", 0.0))
         maps["height"] = maps["height"] + float(layer.get("height_offset", 0.0))
@@ -1342,6 +1350,14 @@ def main() -> None:
     height = np.clip(result["height"], 0, 1)
     detail = normal_from_height(height, float(recipe.get("height_normal_strength", 6.0)) * size / 1024.0)
     normal = rnm(result["normal"] / np.linalg.norm(result["normal"], axis=2, keepdims=True), detail)
+    if recipe.get("base_normal"):
+        # The mesh's own normal map (baked from a high-poly: bolts, vents, embossed letters)
+        # under everything the layers add.
+        base_n = load((base / recipe["base_normal"]).resolve(), True)
+        base_n = decode_normal(resize(base_n, size))
+        if recipe.get("base_normal_directx"):
+            base_n[..., 1] = -base_n[..., 1]
+        normal = rnm(base_n / np.linalg.norm(base_n, axis=2, keepdims=True), normal)
 
     Image.fromarray((np.clip(result["basecolor"], 0, 1) * 255).astype(np.uint8)).save(out / "basecolor.png")
     for channel in ("roughness", "metallic"):

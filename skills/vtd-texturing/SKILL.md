@@ -117,6 +117,27 @@ Every surface needs roughness variation: metals show sharp highlights where worn
 (roughness 0.2-0.4, metallic 1), rust and dirt are rough non-metals, damp or handled spots
 are smoother. A recipe with a narrow roughness range renders flat and matte.
 
+Bake options: `--island` also writes `island.png` (one id per UV island, red = id % 256,
+green = id // 256), which `vtd_reference.py ids` needs; `--only curvature --only position`
+bakes just those maps; `--samples` (default 96) sets the curvature and AO samples (12 is
+plenty for a test run on CPU, where 96 at 2K takes over 20 minutes).
+
+### Retexturing an asset that already has textures
+
+When the job is to rebuild or match a finished texture set (a Poly Haven model, a client's
+old textures), read the regions and the shape detail from it with `tools/vtd_reference.py`
+and make only the colors and the wear with VTD. Steps and a full worked example:
+`examples/polyhaven_generator/README.md`. In short: convert the textures to PNG
+(`tools/blender/convert_textures.py`), `ids` (regions from swatches, island by island),
+`clean-normal` + `detail-curvature` (bolts and ribs that exist only in the normal map),
+`labels` (printed art kept from the original, under the wear), then tune the recipe until
+`compare` stops dropping. Hard-won rules:
+- Fill `basecolor` and material `color` params are sRGB, as a hex swatch reads.
+- Used metal is dull: dark film fill first, the metal material at 40-70 % opacity on top.
+- `normal_strength` 0.2-0.3 on `steel_painted` for smooth factory paint at 2K and above.
+- Every wear layer subtracts the label mask (`mask_ops` subtract with its path).
+- `"base_normal": "<clean normal>"` carries the original's shape detail into the output.
+
 ## 6. Layer materials into texture maps
 
 Write a recipe (bottom layer first) and run:
@@ -126,7 +147,7 @@ Write a recipe (bottom layer first) and run:
 Layer keys: `material` (library id) with `params`; `textures` (folder of scanned maps)
 with `tile`, `detile` (always on when `tile` > 1: removes visible repetition), `uv_rotate`,
 `part_offset`; or `fill` (flat basecolor/roughness/metallic/height, any subset). All take
-`roughness_remap`, `normal_strength`, `tint`, `saturation`, `brightness`, `opacity`.
+`roughness_remap`, `normal_strength` (scales the layer's normal and height relief), `tint`, `saturation`, `brightness`, `opacity`.
 
 `mask` is a mask spec, and `mask_ops` combine more specs (`multiply`/`max`/`min`/
 `subtract`/`add`/`screen`). A spec has a `source` (image path, `"noise"`, a nested

@@ -1,0 +1,530 @@
+"""Match an existing texture set: retexture a finished asset with VTD, or check VTD against it.
+
+A finished asset (a Poly Haven model, a client's old textures) already says which part is
+painted, bare metal or rubber, what the clean colors are and how worn it is. This tool reads
+that from its maps so a VTD recipe can rebuild them procedurally and be measured against them.
+
+  python tools/vtd_reference.py ids <reference dir> <maps dir> --swatches swatches.json
+      material_id.png + material_ids.json from the reference: every texel goes to the nearest
+      swatch (color, metallic, roughness), then every UV island takes its majority swatch,
+      so worn specks (a chip showing metal on yellow paint, a smear of dirt) never become
+      a region of their own. Islands without a clear majority keep a per-texel map with the
+      specks voted away. The swatch's "class" (paint, metal, rubber, ...) is written to the
+      json, so material rules and "only"/"except" work as with a baked id map. Needs
+      island.png in the maps folder: bake it with bake_mesh_maps.py --island.
+      Ids that already exist and match --keep (e.g. "*glass*", a separate material slot)
+      keep their texels.
+
+  python tools/vtd_reference.py measure <texture dir> <maps dir>
+      per region: clean color (median), roughness (median and 10-90 % spread), metallic, how
+      much of the region is worn (texels far from its clean color) and how much the color
+      varies. JSON with --json.
+
+  python tools/vtd_reference.py compare <reference dir> <result dir> <maps dir>
+      measure both and print the differences per region: color distance (CIE76 delta E of
+      the clean colors), roughness, metallic, worn share and variation. The weighted total
+      at the end is the number to bring down while tuning a recipe.
+
+  python tools/vtd_reference.py detail-curvature <normal map> <maps dir> [--gain 4]
+      curvature (and a little cavity occlusion) from a tangent-space normal map, added to the
+      baked curvature.png and ambient_occlusion.png. A low-poly mesh with a normal map baked
+      from a high-poly carries its bolts, ribs, embossed letters and panel lines only in the
+      normal map; without this, edge wear and cavity dirt never find them. The mesh-only
+      maps are kept as curvature_mesh.png and ambient_occlusion_mesh.png.
+
+  python tools/vtd_reference.py clean-normal <normal map> <out.png> [--threshold 0.1]
+      the reference's normal map with its shallow slopes flattened: dents, scratches, chip
+      edges and surface grain go, bolts, ribs, vents, panel lines and embossed letters stay
+      (they tilt the normal much more). Use it as the recipe's "base_normal" and as the
+      input of detail-curvature, so the old wear neither shows through nor steers the new.
+
+  python tools/vtd_reference.py labels <reference dir> --boxes boxes.json --out <dir>
+      cuts printed art (stickers, stencilled names, gauge faces) out of the reference into a
+      texture folder and a mask, for a "textures" layer under the wear: the boxes (pixels of
+      the reference, [x0, y0, x1, y1], drawn a few texels larger than the art) say where to
+      look, and inside each box only the texels that differ from the surface around the art
+      (the median of the box's outer ring) are kept.
+
+Texture folders hold basecolor (or diff/albedo/color), roughness (rough), metallic (metal,
+metalness) and normal (nor_gl) as PNG or JPG. Convert EXR maps first with
+tools/blender/convert_textures.py.
+"""
+
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import json
+import shutil
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vtd_image import read_png16_rgb  # noqa: E402
+
+NAMES = {
+    "basecolor": ("basecolor", "base_color", "albedo", "diff", "diffuse", "color", "col"),
+    "roughness": ("roughness", "rough"),
+    "metallic": ("metallic", "metalness", "metal"),
+    "normal": ("normal", "nor_gl", "normal_gl", "nor"),
+}
+
+
+# ---------------------------------------------------------------- io
+def find_map(folder: Path, channel: str) -> Path | None:
+    files = [p for p in folder.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg")]
+    for name in NAMES[channel]:
+        for path in sorted(files):
+            stem = path.stem.lower()
+            if stem == name or stem.endswith("_" + name) or f"_{name}_" in stem:
+                return path
+    return None
+
+
+def read_image(path: Path, size: int | None = None) -> np.ndarray:
+    """Float 0-1 image, RGB or gray, 16-bit PNGs at full precision."""
+    data = read_png16_rgb(path) if path.suffix.lower() == ".png" else None
+    if data is None:
+        image = Image.open(path)
+        if image.mode.startswith("I;16") or image.mode == "I":
+            data = np.asarray(image, np.float32) / 65535.0
+        else:
+            data = np.asarray(image.convert("RGB"), np.float32) / 255.0
+    if size and data.shape[0] != size:
+        channels = [data] if data.ndim == 2 else [data[..., c] for c in range(data.shape[2])]
+        resized = [np.asarray(Image.fromarray(c.astype(np.float32)).resize((size, size), Image.BILINEAR))
+                   for c in channels]
+        data = resized[0] if data.ndim == 2 else np.stack(resized, axis=2)
+    return data.astype(np.float32)
+
+
+def gray(data: np.ndarray) -> np.ndarray:
+    return data if data.ndim == 2 else data[..., 0]
+
+
+def load_set(folder: Path, size: int) -> dict:
+    out = {}
+    for channel in NAMES:
+        path = find_map(folder, channel)
+        if path is None:
+            if channel in ("basecolor",):
+                raise SystemExit(f"no basecolor map in {folder}")
+            continue
+        data = read_image(path, size)
+        out[channel] = data if channel in ("basecolor", "normal") else gray(data)
+        if channel == "basecolor" and data.ndim == 2:
+            out[channel] = np.repeat(data[..., None], 3, axis=2)
+    out.setdefault("roughness", np.full((size, size), 0.5, np.float32))
+    out.setdefault("metallic", np.zeros((size, size), np.float32))
+    return out
+
+
+def write_png16(path: Path, pixels: np.ndarray) -> None:
+    """RGB 16-bit PNG (what bake_mesh_maps.py writes; read back at full precision)."""
+    import struct
+    import zlib
+    if pixels.ndim == 2:
+        pixels = np.repeat(pixels[..., None], 3, axis=2)
+    data = (np.clip(pixels, 0.0, 1.0) * 65535.0 + 0.5).astype(">u2")
+    height, width, _ = data.shape
+    raw = b"".join(b"\x00" + row.tobytes() for row in data)
+
+    def chunk(tag: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body) & 0xFFFFFFFF)
+
+    header = struct.pack(">IIBBBBB", width, height, 16, 2, 0, 0, 0)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+                     + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+
+
+def write_gray8(path: Path, data: np.ndarray) -> None:
+    Image.fromarray((np.clip(data, 0, 1) * 255 + 0.5).astype(np.uint8)).save(path)
+
+
+# ---------------------------------------------------------------- color
+def hex_srgb(value: str) -> np.ndarray:
+    value = value.lstrip("#")
+    return np.array([int(value[i:i + 2], 16) / 255.0 for i in (0, 2, 4)], np.float32)
+
+
+def to_hex(srgb) -> str:
+    return "#" + "".join(f"{int(round(float(np.clip(c, 0, 1)) * 255)):02x}" for c in srgb)
+
+
+def srgb_to_linear(c: np.ndarray) -> np.ndarray:
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4).astype(np.float32)
+
+
+def srgb_to_lab(c: np.ndarray) -> np.ndarray:
+    lin = srgb_to_linear(np.clip(c, 0, 1))
+    m = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]], np.float32)
+    xyz = lin @ m.T / np.array([0.95047, 1.0, 1.08883], np.float32)
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+
+
+# ---------------------------------------------------------------- filters
+def box(data: np.ndarray, radius: int) -> np.ndarray:
+    if radius < 1:
+        return data
+    out = data.astype(np.float32)
+    for axis in (0, 1):
+        pad = [(0, 0)] * out.ndim
+        pad[axis] = (radius + 1, radius)
+        c = np.cumsum(np.pad(out, pad, mode="edge"), axis=axis, dtype=np.float64)
+        w = 2 * radius + 1
+        out = ((np.take(c, range(w, c.shape[axis]), axis=axis)
+                - np.take(c, range(0, c.shape[axis] - w), axis=axis)) / w).astype(np.float32)
+    return out
+
+
+def island_ids(maps: Path, size: int) -> np.ndarray:
+    path = maps / "island.png"
+    if not path.is_file():
+        raise SystemExit(f"{path} missing: bake it with bake_mesh_maps.py --island")
+    data = read_image(path)
+    ids = np.rint(data[..., 0] * 255).astype(np.int64) + 256 * np.rint(data[..., 1] * 255).astype(np.int64)
+    if ids.shape[0] != size:
+        pick = ((np.arange(size) + 0.5) * ids.shape[0] / size).astype(np.int64)
+        ids = ids[pick][:, pick]
+    return ids
+
+
+def material_ids(maps: Path, size: int):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from vtd_regions import load_ids
+    meta = maps / "material_ids.json"
+    if not meta.is_file():
+        raise SystemExit(f"{meta} missing (bake_mesh_maps.py or vtd_reference.py ids)")
+    entries = json.loads(meta.read_text(encoding="utf-8"))["entries"]
+    return load_ids(maps / "material_id.png", size, [e["id"] for e in entries]), entries
+
+
+# ---------------------------------------------------------------- ids
+def cmd_ids(args) -> None:
+    swatches = json.loads(Path(args.swatches).read_text(encoding="utf-8"))
+    swatches = {k: v for k, v in swatches.items() if not k.startswith("_")}
+    names = list(swatches)
+    ref = load_set(Path(args.reference), args.size)
+    size = args.size
+    islands = island_ids(Path(args.maps), size)
+
+    lab = srgb_to_lab(ref["basecolor"])
+    cost = np.empty((len(names), size, size), np.float32)
+    for i, name in enumerate(names):
+        sw = swatches[name]
+        d = np.linalg.norm(lab - srgb_to_lab(hex_srgb(sw["basecolor"])), axis=-1) / 100.0
+        d += args.metal_weight * np.abs(ref["metallic"] - float(sw.get("metallic", 0.0)))
+        if "roughness" in sw:
+            d += args.rough_weight * np.abs(ref["roughness"] - float(sw["roughness"]))
+        cost[i] = d
+    label = cost.argmin(0)
+
+    # Specks voted away inside each island, then islands with a clear winner take it whole.
+    votes = np.stack([box((label == i).astype(np.float32), args.speck) for i in range(len(names))])
+    smooth = votes.argmax(0)
+    flat_island = islands.ravel()
+    order = np.argsort(flat_island, kind="stable")
+    bounds = np.flatnonzero(np.diff(flat_island[order])) + 1
+    out = smooth.ravel().copy()
+    whole = 0
+    for group in np.split(order, bounds):
+        if flat_island[group[0]] == 0 or len(group) == 0:
+            continue
+        counts = np.bincount(label.ravel()[group], minlength=len(names))
+        top = counts.argmax()
+        if counts[top] >= args.island_share * len(group):
+            out[group] = top
+            whole += 1
+    out = out.reshape(size, size)
+
+    maps = Path(args.maps)
+    keep_ids, keep_entries = None, []
+    if (maps / "material_ids.json").is_file():
+        for name, backup in (("material_id.png", "material_id_mesh.png"),
+                             ("material_ids.json", "material_ids_mesh.json")):
+            if not (maps / backup).exists():  # the baked map, kept once (a rerun reads it back)
+                shutil.copy(maps / name, maps / backup)
+        from vtd_regions import load_ids
+        old_entries = json.loads((maps / "material_ids_mesh.json").read_text(encoding="utf-8"))["entries"]
+        old_ids = load_ids(maps / "material_id_mesh.png", size, [e["id"] for e in old_entries])
+        if args.keep:
+            keep_entries = [e for e in old_entries
+                            if any(fnmatch.fnmatchcase(e.get("material", "").lower(), k.lower())
+                                   or fnmatch.fnmatchcase(e.get("object", "").lower(), k.lower()) for k in args.keep)]
+            keep_ids = np.isin(old_ids, [e["id"] for e in keep_entries])
+    entries, ids = [], np.zeros((size, size), np.int32)
+    for i, name in enumerate(names):
+        sw = swatches[name]
+        srgb = hex_srgb(sw["basecolor"])
+        entries.append({"id": i + 1, "object": "reference", "slot": 0, "material": name,
+                        "class": sw.get("class", "unknown"), "color": [round(float(v), 4) for v in srgb_to_linear(srgb)],
+                        "metallic": float(sw.get("metallic", 0.0)), "roughness": float(sw.get("roughness", 0.5)),
+                        "alpha": 1.0, "transmission": 0.0, "swatch": sw["basecolor"]})
+        ids[out == i] = i + 1
+    for j, entry in enumerate(keep_entries):
+        new_id = len(names) + j + 1
+        old = dict(entry, id=new_id)
+        from vtd_regions import classify
+        old.setdefault("class", classify(old)[0])
+        entries.append(old)
+        ids[keep_ids & (old_ids == entry["id"])] = new_id
+    covered = islands > 0
+    if ids.max() > 255:
+        raise SystemExit("more than 255 regions")
+    pixels = np.zeros((size, size, 3), np.float32)
+    pixels[..., 0] = ids / 255.0
+    write_png16(maps / "material_id.png", pixels)
+    (maps / "material_ids.json").write_text(json.dumps(
+        {"encoding": "material_id.png red = id / 255", "source": f"vtd_reference.py ids {args.reference}",
+         "entries": entries}, indent=1), encoding="utf-8")
+    total = max(1, int(covered.sum()))
+    print(f"{whole} islands took one swatch whole")
+    for e in entries:
+        print(f"  {e['id']:3d} {e['material']:<22} {e.get('class', ''):<8} {100.0 * (ids == e['id'])[covered].sum() / total:5.1f} %")
+    if args.preview:
+        # Distinct colors (not the swatches: dark swatches look alike), legend printed above.
+        palette = ["#e6194b", "#3cb44b", "#ffe119", "#4363d8", "#f58231", "#911eb4", "#46f0f0", "#f032e6",
+                   "#bcf60c", "#fabebe", "#008080", "#e6beff", "#9a6324", "#fffac8", "#800000", "#aaffc3"]
+        colors = np.vstack([[0, 0, 0]] + [hex_srgb(palette[i % len(palette)]) for i in range(len(entries))])
+        Image.fromarray((colors[ids] * 255).astype(np.uint8)).save(args.preview)
+        print("preview: " + ", ".join(f"{e['material']} {palette[i % len(palette)]}" for i, e in enumerate(entries)))
+
+
+# ---------------------------------------------------------------- measure / compare
+def region_stats(tex: dict, ids: np.ndarray, entries: list, worn_delta: float) -> dict:
+    lab = srgb_to_lab(tex["basecolor"])
+    stats = {}
+    for e in entries:
+        sel = ids == e["id"]
+        if sel.sum() < 64:
+            continue
+        region_lab = lab[sel]
+        clean_lab = np.median(region_lab, axis=0)
+        clean_rgb = np.median(tex["basecolor"][sel], axis=0)
+        dist = np.linalg.norm(region_lab - clean_lab, axis=1)
+        metal = tex["metallic"][sel]
+        worn = (dist > worn_delta) | (np.abs(metal - np.median(metal)) > 0.35)
+        rough = tex["roughness"][sel]
+        stats[e["material"]] = {
+            "class": e.get("class", ""), "share": float(sel.mean()),
+            "clean": to_hex(clean_rgb), "clean_lab": [round(float(v), 2) for v in clean_lab],
+            "roughness": [round(float(np.percentile(rough, p)), 3) for p in (10, 50, 90)],
+            "metallic": round(float(metal.mean()), 3),
+            "worn": round(float(worn.mean()), 3),
+            "variation": round(float(np.percentile(dist, 75)), 2),
+        }
+    return stats
+
+
+def cmd_measure(args) -> None:
+    tex = load_set(Path(args.textures), args.size)
+    ids, entries = material_ids(Path(args.maps), args.size)
+    stats = region_stats(tex, ids, entries, args.worn_delta)
+    if args.json:
+        print(json.dumps(stats, indent=1))
+        return
+    print(f"{'region':<22} {'share':>6} {'clean':>8} {'rough 10/50/90':>16} {'metal':>6} {'worn':>6} {'var':>5}")
+    for name, s in stats.items():
+        r = "/".join(f"{v:.2f}" for v in s["roughness"])
+        print(f"{name:<22} {100 * s['share']:5.1f}% {s['clean']:>8} {r:>16} {s['metallic']:6.2f} {s['worn']:6.2f} {s['variation']:5.1f}")
+
+
+def cmd_compare(args) -> None:
+    size = args.size
+    ids, entries = material_ids(Path(args.maps), size)
+    ref = region_stats(load_set(Path(args.reference), size), ids, entries, args.worn_delta)
+    res = region_stats(load_set(Path(args.result), size), ids, entries, args.worn_delta)
+    rows, total, weight = [], 0.0, 0.0
+    for name, a in ref.items():
+        b = res.get(name)
+        if not b:
+            continue
+        de = float(np.linalg.norm(np.array(a["clean_lab"]) - np.array(b["clean_lab"])))
+        dr = b["roughness"][1] - a["roughness"][1]
+        dm = b["metallic"] - a["metallic"]
+        dw = b["worn"] - a["worn"]
+        dv = b["variation"] - a["variation"]
+        # One number per region: 1 delta E ~ 0.02 roughness ~ 0.02 metallic ~ 1 % worn texels.
+        score = de + 50 * abs(dr) + 50 * abs(dm) + 100 * abs(dw) + 0.5 * abs(dv)
+        total += score * a["share"]
+        weight += a["share"]
+        rows.append((name, a, b, de, dr, dm, dw, dv, score))
+    if args.json:
+        print(json.dumps({"regions": {r[0]: {"reference": r[1], "result": r[2], "delta_e": round(r[3], 2),
+                                             "roughness": round(r[4], 3), "metallic": round(r[5], 3),
+                                             "worn": round(r[6], 3), "variation": round(r[7], 2),
+                                             "score": round(r[8], 2)} for r in rows},
+                          "total": round(total / max(weight, 1e-9), 2)}, indent=1))
+        return
+    print(f"{'region':<22} {'share':>6} {'ref':>8} {'vtd':>8} {'dE':>5} {'rough':>6} {'metal':>6} "
+          f"{'worn ref/vtd':>13} {'var ref/vtd':>12} {'score':>6}")
+    for name, a, b, de, dr, dm, dw, dv, score in sorted(rows, key=lambda r: -r[1]["share"]):
+        print(f"{name:<22} {100 * a['share']:5.1f}% {a['clean']:>8} {b['clean']:>8} {de:5.1f} {dr:+6.2f} {dm:+6.2f} "
+              f"{a['worn']:6.2f}/{b['worn']:.2f} {a['variation']:5.1f}/{b['variation']:<5.1f} {score:6.1f}")
+    print(f"weighted score {total / max(weight, 1e-9):.1f} (0 = same clean colors, roughness, metallic and wear share)")
+
+
+# ---------------------------------------------------------------- detail curvature
+def cmd_detail_curvature(args) -> None:
+    maps = Path(args.maps)
+    curv_path = maps / "curvature.png"
+    if not curv_path.is_file():
+        raise SystemExit(f"{curv_path} missing: bake the mesh maps first")
+    mesh_curv = maps / "curvature_mesh.png"
+    mesh_ao = maps / "ambient_occlusion_mesh.png"
+    if not mesh_curv.exists():
+        shutil.copy(curv_path, mesh_curv)
+    if (maps / "ambient_occlusion.png").is_file() and not mesh_ao.exists():
+        shutil.copy(maps / "ambient_occlusion.png", mesh_ao)
+    base = read_image(mesh_curv)
+    size = base.shape[0]
+    n = read_image(Path(args.normal), size)[..., :3] * 2.0 - 1.0
+    if args.directx:
+        n[..., 1] = -n[..., 1]
+    nx, ny = n[..., 0], n[..., 1]
+    # Divergence of the surface slope: > 0 on bumps (convex), < 0 in grooves. Rows run down
+    # while OpenGL green points up the texture, hence the minus on the vertical term.
+    texel_scale = size / 2048.0
+    detail = np.zeros((size, size), np.float32)
+    for radius, w in ((1, 0.5), (2, 0.3), (4, 0.2)):
+        r = max(1, int(round(radius * texel_scale)))
+        sx, sy = box(nx, r), box(ny, r)
+        div = (np.roll(sx, -r, 1) - np.roll(sx, r, 1) - (np.roll(sy, -r, 0) - np.roll(sy, r, 0))) / (2.0 * r)
+        detail += w * div * radius  # wider scales see gentler slopes: weight them up
+    # A normal map changes direction abruptly at island borders: ignore those jumps.
+    edge = np.abs(np.roll(n[..., 2], 1, 0) - n[..., 2]) + np.abs(np.roll(n[..., 2], 1, 1) - n[..., 2])
+    detail[box((edge > 0.6).astype(np.float32), 2) > 0] = 0.0
+    # Soft threshold: faint slope changes (surface grain, old wear) add nothing.
+    detail = np.sign(detail) * np.maximum(np.abs(detail) - args.threshold, 0.0)
+    detail = np.clip(detail * args.gain, -0.5, 0.5)
+    base = gray(base)
+    curvature = np.clip(base + detail, 0.0, 1.0)
+    write_png16(curv_path, curvature)
+    write_png16(maps / "curvature_detail.png", 0.5 + detail)
+    print(f"curvature.png: mesh curvature + normal-map detail (gain {args.gain}); "
+          f"{100 * (np.abs(detail) > 0.1).mean():.1f} % of texels changed noticeably")
+    if mesh_ao.exists() and args.cavity > 0:
+        ao = gray(read_image(mesh_ao, size))
+        cavity = np.clip(-box(detail, max(1, int(round(3 * texel_scale)))) * 2.0, 0.0, 1.0)
+        write_png16(maps / "ambient_occlusion.png", np.clip(ao * (1.0 - args.cavity * cavity), 0.0, 1.0))
+        print(f"ambient_occlusion.png: mesh occlusion darkened in normal-map grooves (cavity {args.cavity})")
+
+
+# ---------------------------------------------------------------- clean normal
+def cmd_clean_normal(args) -> None:
+    rgb = read_image(Path(args.normal))[..., :3]
+    n = rgb * 2.0 - 1.0
+    xy = n[..., :2]
+    m = np.linalg.norm(xy, axis=-1, keepdims=True)
+    t = args.threshold
+    # Soft knee: below t the tilt goes to 0, above 2t it is kept as is.
+    keep = np.clip((m - t) / t, 0.0, 1.0) ** 2
+    xy = xy * keep
+    z = np.sqrt(np.clip(1.0 - np.sum(xy * xy, axis=-1, keepdims=True), 0.0, 1.0))
+    out = np.concatenate([xy, z], axis=-1)
+    out = out / np.maximum(np.linalg.norm(out, axis=-1, keepdims=True), 1e-6)
+    write_png16(Path(args.out), out * 0.5 + 0.5)
+    print(f"{args.out}: {100 * (m[..., 0] > 2 * t).mean():.1f} % of texels keep their full tilt, "
+          f"{100 * (m[..., 0] < t).mean():.1f} % flattened")
+
+
+# ---------------------------------------------------------------- labels
+def cmd_labels(args) -> None:
+    ref_dir = Path(args.reference)
+    probe = read_image(find_map(ref_dir, "basecolor"))
+    size = probe.shape[0]
+    ref = load_set(ref_dir, size)
+    boxes = json.loads(Path(args.boxes).read_text(encoding="utf-8"))
+    boxes = boxes.get("boxes", boxes) if isinstance(boxes, dict) else boxes
+    lab = srgb_to_lab(ref["basecolor"])
+    mask = np.zeros((size, size), np.float32)
+    for b in boxes:
+        x0, y0, x1, y1 = (int(round(v * size / args.box_size)) for v in (b[:4] if isinstance(b, list) else b["box"]))
+        part_lab = lab[y0:y1, x0:x1]
+        # The surface the art is printed on: the median of the box's outer ring (draw the box
+        # a few texels larger than the sticker). Whatever differs from it is the art.
+        ring = np.ones(part_lab.shape[:2], bool)
+        ring[3:-3, 3:-3] = False
+        surface = np.median(part_lab[ring], axis=0)
+        part = np.linalg.norm(part_lab - surface, axis=-1) > args.delta
+        if args.skip_metal:  # leave out bare-metal chips (but metal name plates go too)
+            part &= ref["metallic"][y0:y1, x0:x1] < 0.5
+        mask[y0:y1, x0:x1] = np.maximum(mask[y0:y1, x0:x1], part)
+    # Close the letters' small gaps, then soften by one texel.
+    mask = (box(mask, 2) > 0.3).astype(np.float32)
+    mask = (box(mask, 2) > 0.7).astype(np.float32)
+    mask = box(mask, 1)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    Image.fromarray((np.clip(ref["basecolor"], 0, 1) * 255 + 0.5).astype(np.uint8)).save(out / "basecolor.png")
+    write_gray8(out / "roughness.png", ref["roughness"])
+    write_gray8(out / "metallic.png", ref["metallic"])
+    write_gray8(out / "mask.png", mask)
+    print(f"labels: {100 * (mask > 0.5).mean():.2f} % of the texture kept from the reference -> {out}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("ids", help="material id map from a reference texture set")
+    p.add_argument("reference")
+    p.add_argument("maps")
+    p.add_argument("--swatches", required=True, help='{"yellow_paint": {"class": "paint", "basecolor": "#9a7726", '
+                                                     '"metallic": 0, "roughness": 0.35}, ...}')
+    p.add_argument("--size", type=int, default=2048)
+    p.add_argument("--island-share", type=float, default=0.55, help="majority that makes an island one region")
+    p.add_argument("--speck", type=int, default=6, help="radius (px) of the vote that removes worn specks")
+    p.add_argument("--metal-weight", type=float, default=0.6)
+    p.add_argument("--rough-weight", type=float, default=0.15)
+    p.add_argument("--keep", action="append", default=[], help="existing material/object patterns to keep")
+    p.add_argument("--preview", help="write a color preview of the regions")
+    p.set_defaults(func=cmd_ids)
+
+    for name, func in (("measure", cmd_measure), ("compare", cmd_compare)):
+        p = sub.add_parser(name)
+        if name == "measure":
+            p.add_argument("textures")
+        else:
+            p.add_argument("reference")
+            p.add_argument("result")
+        p.add_argument("maps")
+        p.add_argument("--size", type=int, default=1024)
+        p.add_argument("--worn-delta", type=float, default=15.0, help="delta E from the clean color that counts as worn")
+        p.add_argument("--json", action="store_true")
+        p.set_defaults(func=func)
+
+    p = sub.add_parser("detail-curvature")
+    p.add_argument("normal")
+    p.add_argument("maps")
+    p.add_argument("--gain", type=float, default=4.0)
+    p.add_argument("--cavity", type=float, default=0.35, help="how much grooves darken the occlusion (0 = leave it)")
+    p.add_argument("--directx", action="store_true", help="the normal map is DirectX (green down)")
+    p.add_argument("--threshold", type=float, default=0.03, help="detail below this is ignored")
+    p.set_defaults(func=cmd_detail_curvature)
+
+    p = sub.add_parser("clean-normal")
+    p.add_argument("normal")
+    p.add_argument("out")
+    p.add_argument("--threshold", type=float, default=0.1, help="tilt (0-1) under which a slope is flattened")
+    p.set_defaults(func=cmd_clean_normal)
+
+    p = sub.add_parser("labels")
+    p.add_argument("reference")
+    p.add_argument("--boxes", required=True)
+    p.add_argument("--box-size", type=int, default=2048, help="texture size the box pixels refer to")
+    p.add_argument("--delta", type=float, default=18.0)
+    p.add_argument("--skip-metal", action="store_true", help="leave metallic texels out of the art")
+    p.add_argument("--out", required=True)
+    p.set_defaults(func=cmd_labels)
+
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
