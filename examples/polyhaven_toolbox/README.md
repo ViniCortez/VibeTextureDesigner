@@ -1,7 +1,7 @@
 # Metal toolbox: rebuilding a finished asset's textures
 
 Poly Haven's [Metal Toolbox](https://polyhaven.com/a/metal_toolbox) (CC0, 2K): olive-green
-painted steel, edges chipped to rusty steel, rust blooms, long fine scratches, brass latches
+painted steel, edges chipped to rusty steel, long fine scratches, brass latches
 and a "Steelbox Tools" badge. Same method as [`polyhaven_generator`](../polyhaven_generator):
 regions, shape detail and the badge come from the original; colors and all wear are VTD's.
 The model and textures are not in the repository.
@@ -24,7 +24,7 @@ python tools/vtd_reference.py compare tb/ref tb/out/vtd tb/maps
 
 ## Result
 
-Weighted gap 8.1, microsurface gap 0.02. The green paint (96 % of the texels) is 2.2
+Weighted gap 7.9, microsurface gap 0.01. The green paint (96 % of the texels) is 2.2
 delta E from the original, roughness within 0.01. Steel is 3.2 delta E off but less metallic
 than the original (its oil film), brass 7.5 delta E (a little darker).
 
@@ -44,3 +44,6 @@ so the recipe uses the `scratches` grunge instead.
 - **Chips on old steel are rust, not bright metal.** Paint chipped long ago shows brown rust
   with the rust material, at the chip mask's density, not its levels (the edge mask is almost
   binary on a small box).
+- **Rust blooms are a strong statement.** `iron_rusted` keeps its own bright orange layers
+  whatever color is passed, so `rust_spots` on flat panels read as large orange blotches the
+  original never had. Leave blooms out unless the reference shows them.

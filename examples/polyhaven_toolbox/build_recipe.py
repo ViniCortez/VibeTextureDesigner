@@ -26,7 +26,7 @@ LABELS = [{"name": "badge", "textures": str(G / "labels"), "effect": "base", "ma
 NO_LABEL = [{"op": "subtract", "source": LABEL_MASK}]
 
 STORY = ("An old army-green steel toolbox: paint chipped to rusty steel on the edges and corners "
-         "it is carried and dropped on, a few rust blooms on the flat panels, long fine scratches "
+         "it is carried and dropped on, long fine scratches "
          "everywhere from tools thrown inside, grime in the corners and seams.")
 
 WEAR = [
@@ -35,9 +35,6 @@ WEAR = [
      "params": {"color": srgb("#6b4a38"), "bare_metal": 0.2}, "height_offset": -0.015, "height_edge": "sharp",
      "mask_ops": NO_LABEL,
      "mask": {"source": "preset", "name": "edge_chips", "params": {"seed": 5, "density": p("chip_density", 0.45)}}},
-    {"name": "rust blooms", "only": ["green_paint"], "material": "iron_rusted", "opacity": p("bloom_op", 0.45),
-     "params": {"color": srgb("#6b4a38")}, "mask_ops": NO_LABEL,
-     "mask": {"source": "preset", "name": "rust_spots", "params": {"seed": 9}}},
     # Scratches through the paint film show the dark, rust-stained primer: color and roughness
     # only (library/microsurface.json gives scratches no relief).
     {"name": "scratches", "only": ["green_paint"], "effect": "scratches",

@@ -56,7 +56,7 @@ for agents in [`skills/`](skills/README.md):
 | **Wooden crate** | Shipping crate: grime and polish on the hand-holds, dragged bottom edges, damp base, nails bleeding rust | 4096², scanned wood and rusted steel |
 | **Oil drum** | 55-gallon drum: hoops worn by rolling, chime worn by tipping, oil spilled from the bung and run down one side | 4096², procedural paint and steel |
 | **Portable generator** | Poly Haven's generator rebuilt to match its hand-made textures: chipped yellow tank, oily engine, dull steel frame; measured region by region against the original | 2048², regions and labels read from the original |
-| **Metal toolbox** | Poly Haven's olive-green toolbox rebuilt to match its textures: edges chipped to rust, rust blooms, fine scratches, brass latches | 2048², regions and badge read from the original |
+| **Metal toolbox** | Poly Haven's olive-green toolbox rebuilt to match its textures: edges chipped to rust, fine scratches, brass latches | 2048², regions and badge read from the original |
 
 The jerrycan and the barrier use CC0 models from [Poly Haven](https://polyhaven.com) for
 geometry only; every texture is made by the tool. The crate and the drum are modelled in the
