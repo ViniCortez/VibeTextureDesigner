@@ -9,9 +9,38 @@ is packed with `vtd pbr pack-orm`.
 
 Recipe keys:
   size, ambient_occlusion, height_normal_strength (default 6.0)
-  bbox_size                   [x, up, depth] meters of the baked mesh bounds ("streaks" masks)
+  bbox_size                   [x, up, depth] meters of the baked mesh bounds. Optional when the
+                              maps folder has mesh_info.json (bake_mesh_maps.py writes it).
   maps                        mesh map folder (position, world_space_normals, ...); needed by
                               "noise" masks. Default: "maps" next to the recipe.
+  wear                        global wear intensity: "none" | "light" (default) | "medium" |
+                              "heavy", or a number 0-1, or per effect {"default": "light",
+                              "rust": "medium", "dirt": "heavy"}. "medium" leaves every mask as
+                              authored (how recipes looked before this key existed); "light"
+                              keeps only the strongest, most plausible wear. Layers are tagged
+                              with an effect (chips, wear, rust, dirt, dust, fade, scratches,
+                              stains) by their "effect" key or by the preset their mask uses;
+                              a layer with "intensity": false is never scaled.
+  physical_scale              true (default): presets and noise keep their real size in meters
+                              on any object. A preset tuned on a 1.6 m prop gets the same
+                              centimeter-sized patches on a 9 m machine instead of patches 6x
+                              bigger, and pixel radii follow the texel size, so 1K and 2K maps
+                              look alike. Objects up to 1.6 m with 2.5 mm texels are unchanged.
+                              Noise detail finer than two texels is dropped (no speckle).
+  material_classes            {"M_Hose_01": "rubber", "*Hoses*#3c3f42": "rubber", "#dadddf":
+                              "chrome", ...}: patterns (later ones win) over the material, the
+                              object and, with a color-id bake, the id color; overrides the automatic material
+                              classes (from material_id.png and material_ids.json, written by
+                              bake_mesh_maps.py; see tools/vtd_regions.py for the classes)
+  material_rules              per class and effect, overrides library/material_rules.json:
+                              {"rubber": {"rust": 0, "dirt": 1}}. 0 = never, 1 = full, a
+                              fraction, or "runoff" (only as residue next to a class that has
+                              it, e.g. rust dust on a hose resting on rusty steel). {} disables
+                              every rule. "metallic": false keeps a class non-metallic.
+  ground_m                    height of the ground in meters from the bottom of the bounds
+                              (default 0: the lowest point). Used by the "height" mask source.
+  antialias                   true (default): mask "levels" never cut harder than the texel size,
+                              so low resolution masks get smooth instead of stair-stepped edges.
   layers[]:
     name                      unique label
     material | textures | fill
@@ -54,6 +83,16 @@ Recipe keys:
                               dirt or stain edge never draws a ridge in the normal map;
                               "sharp" for real steps (paint chips, cuts, scratches)
     opacity                   0-1
+    only | except             material selection: a class ("rubber"), a material name pattern
+                              ("M_Hose*"), a list, or {"class": [...], "name": [...]}. The layer
+                              is hard clipped to (or kept off) those materials, so a lamp's
+                              paint never leaks past the lamp's own mesh.
+    effect                    wear category of the layer (see "wear"); "base" for a layer that
+                              is a material, not wear. Presets set it automatically.
+    rules                     false: ignore the per-material rules for this layer
+    intensity                 false: ignore the global wear intensity for this layer
+    decal                     instead of material/textures/fill: an RGBA image projected in 3D
+                              (see tools/vtd_decals.py for the keys). Wear above ages it.
     mask                      a mask spec (below), or a path with the legacy keys mask_invert,
                               mask_levels, mask_blur, mask_channel
     mask_ops                  [{"op": "multiply"|..., ...spec}] applied after the mask spec
@@ -73,8 +112,15 @@ Mask spec (every key optional except the source):
   grunge only: "name" (see `python tools/vtd_grunge.py`), "scale", "seed" and the grunge's
               own params. Evaluated in 3D meters on the position map: no tiling, no seams.
   preset only: "name" of library/masks/<name>.json and "params": {...}.
-  noise only: "scale": float or [x, up, depth] cells across the object, "octaves" (5),
-              "gain" (0.5), "seed". Evaluated in 3D on the position map: no tiling, no seams.
+  noise only: "scale": float or [x, up, depth] cells across the object (in physical mode:
+              across a 1.6 m object, so features keep their size in meters), or "size_m":
+              feature size in meters; "octaves" (5), "gain" (0.5), "seed". Evaluated in 3D
+              on the position map: no tiling, no seams.
+  "height" source: 1 near the ground, fading upward. "range_m": [full, zero] meters above
+              the ground, or "full"/"zero" as fractions of the object's height with
+              "max_m" capping them in meters (ground dirt reaches ~1 m on a tall machine).
+  "material" source: 1 on the selected materials ("select": same as a layer's "only").
+  "decal" source: the coverage of a decal spec (e.g. to keep dirt off a fresh sticker).
   "channel": "r"|"g"|"b"     e.g. "g" of world_space_normals = up-facing amount
   "warp": {"amount": a, "scale": s, "seed": n}   breaks the mask edge with 3D noise added
                              before the levels (a / 40 = value swing; 8-16 typical). It is
@@ -117,6 +163,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -129,6 +176,8 @@ from vtd_common import default_vtd  # noqa: E402
 import vtd_grunge  # noqa: E402
 import vtd_fast  # noqa: E402
 import vtd_scans  # noqa: E402
+import vtd_regions  # noqa: E402
+import vtd_decals  # noqa: E402
 
 LIBRARY = Path(__file__).resolve().parent.parent / "library"
 from vtd_image import fbm3, hex_detile, load_rgb, sample_wrap, uv_grid  # noqa: E402
@@ -180,20 +229,47 @@ def tile(data: np.ndarray, repeat, size: int) -> np.ndarray:
     return resize(np.tile(data, reps), size)
 
 
+def _box_blur_axis(data: np.ndarray, radius: int, axis: int) -> np.ndarray:
+    """Edge-clamped running mean along one axis (cumulative sums, sliced views)."""
+    pad = [(0, 0), (0, 0)]
+    pad[axis] = (radius + 1, radius)
+    cumsum = np.cumsum(np.pad(data, pad, mode="edge"), axis=axis, dtype=np.float64)
+    width = 2 * radius + 1
+    if axis == 0:
+        upper, lower = cumsum[width:], cumsum[:-width]
+    else:
+        upper, lower = cumsum[:, width:], cumsum[:, :-width]
+    return ((upper - lower) / width).astype(np.float32)
+
+
+_BLUR_THREADS = max(1, min(8, os.cpu_count() or 1))
+
+
 def box_blur(data: np.ndarray, radius: int) -> np.ndarray:
     if radius < 1:
         return data
     if vtd_fast.AVAILABLE and data.ndim == 2:
         return vtd_fast.box_blur(data, radius)
-    out = data
-    for axis in (0, 1):
-        pad = [(0, 0), (0, 0)]
-        pad[axis] = (radius + 1, radius)
-        padded = np.pad(out, pad, mode="edge")
-        cumsum = np.cumsum(padded, axis=axis, dtype=np.float64)
-        upper = np.take(cumsum, np.arange(2 * radius + 1, cumsum.shape[axis]), axis=axis)
-        lower = np.take(cumsum, np.arange(0, cumsum.shape[axis] - 2 * radius - 1), axis=axis)
-        out = ((upper - lower) / (2 * radius + 1)).astype(np.float32)
+    if data.ndim != 2 or data.shape[0] < 256 or _BLUR_THREADS == 1:
+        out = data
+        for axis in (0, 1):
+            out = _box_blur_axis(out, radius, axis)
+        return out
+    # Without numba: each pass splits the other axis into bands that run in threads
+    # (numpy's cumsum releases the GIL), so all cores work on large maps.
+    from concurrent.futures import ThreadPoolExecutor
+    out = np.asarray(data, np.float32)
+    with ThreadPoolExecutor(_BLUR_THREADS) as pool:
+        for axis in (0, 1):
+            other = out.shape[1 - axis]
+            bands = [(a, min(a + other // _BLUR_THREADS + 1, other)) for a in range(0, other, other // _BLUR_THREADS + 1)]
+            src = out
+            if axis == 0:
+                parts = pool.map(lambda b: _box_blur_axis(src[:, b[0]:b[1]], radius, 0), bands)
+                out = np.concatenate(list(parts), axis=1)
+            else:
+                parts = pool.map(lambda b: _box_blur_axis(src[b[0]:b[1]], radius, 1), bands)
+                out = np.concatenate(list(parts), axis=0)
     return out
 
 
@@ -265,12 +341,81 @@ def rnm(base: np.ndarray, detail: np.ndarray) -> np.ndarray:
 
 
 # ---------------------------------------------------------------- masks
+# Mask presets and library materials were tuned on props up to about this size (the
+# examples: 0.45-1.6 m). Larger objects get their noise and pixel radii converted so that
+# features keep their real size instead of growing with the object.
+REFERENCE_SIZE_M = 1.6
+# Pixel radii (blur, grow, spread, ...) were tuned at about this texel size on a 2048 map.
+REFERENCE_TEXEL_M = 0.0025
+
+
 class MaskContext:
-    def __init__(self, base: Path, maps: Path, size: int, work: Path, extent=(1.0, 1.0, 1.0)):
+    def __init__(self, base: Path, maps: Path, size: int, work: Path, extent=(1.0, 1.0, 1.0),
+                 physical: bool = False, px_scale: float = 1.0, ground_m: float = 0.0,
+                 regions=None, antialias: bool = True):
         self.base, self.maps, self.size, self.work = base, maps, size, work
         self.extent = [float(v) for v in extent]
+        self.physical = bool(physical)
+        self.px_scale = float(px_scale)  # < 1 when previewing a recipe at a smaller size
+        self.ground_m = float(ground_m)
+        self.regions = regions
+        self.antialias = antialias
+        # Noise "scale" is cells across the bounding box: on a 9 m machine scale 6 made 1.5 m
+        # blotches (and stretched them, 9 m x 3 m). Physical mode multiplies the cells per
+        # axis so a cell keeps the size it has on a REFERENCE_SIZE_M prop.
+        self.noise_gain = np.maximum(1.0, np.asarray(self.extent) / REFERENCE_SIZE_M) if self.physical \
+            else np.ones(3)
         self._position = None
         self._valid = None
+        self._coverage = {}
+        self._px_factor = None
+
+    # ------------------------------------------------------------ scale
+    def texel_m(self) -> float:
+        """Median 3D distance between neighbouring texels of the same island (meters)."""
+        if getattr(self, "_texel", None) is None:
+            self._texel = self._measure_texel()
+        return self._texel
+
+    def _measure_texel(self) -> float:
+        position, valid = self.position()
+        meters = position * np.asarray(self.extent, np.float32)
+        d = []
+        for axis in (0, 1):
+            a = np.take(meters, range(0, self.size - 1), axis=axis)
+            b = np.take(meters, range(1, self.size), axis=axis)
+            both = np.take(valid, range(0, self.size - 1), axis=axis) & np.take(valid, range(1, self.size), axis=axis)
+            d.append(np.linalg.norm(a - b, axis=2)[both])
+        d = np.concatenate(d)
+        d = d[d > 0]
+        return float(np.median(d)) if d.size else 0.0
+
+    def px_factor(self) -> float:
+        """Multiplier for pixel radii: the preview scale, times (physical mode) the ratio of the
+        reference texel size to this map's, so a blur covers the same centimeters."""
+        if self._px_factor is None:
+            factor = self.px_scale
+            if self.physical and (self.maps / "position.png").is_file():
+                texel = self.texel_m() * self.size / 2048.0  # texel size of the same mesh at 2048
+                if texel > REFERENCE_TEXEL_M:
+                    factor *= REFERENCE_TEXEL_M / texel
+                    log(f"physical scale: {texel * 1000:.1f} mm per texel (at 2048): pixel radii x {factor:.2f}")
+            self._px_factor = factor
+        return self._px_factor
+
+    def px(self, value) -> int:
+        """A pixel radius from a recipe, converted to this map (see px_factor)."""
+        value = float(value or 0)
+        return 0 if value <= 0 else max(1, int(round(value * self.px_factor())))
+
+    def noise_scale(self, spec: dict) -> list:
+        """Cells across the bounding box for a noise spec: "scale" (cells, converted in
+        physical mode) or "size_m" (feature size in meters, per axis or one number)."""
+        if spec.get("size_m") is not None:
+            size_m = np.broadcast_to(np.asarray(spec["size_m"], np.float64), (3,))
+            return [float(v) for v in np.asarray(self.extent) / np.maximum(size_m, 1e-4)]
+        scale = np.broadcast_to(np.asarray(spec.get("scale", 4.0), np.float64), (3,))
+        return [float(v) for v in scale * self.noise_gain]
 
     def position(self) -> tuple[np.ndarray, np.ndarray]:
         if self._position is None:
@@ -291,11 +436,20 @@ class MaskContext:
         _, valid = self.position()
         weight = valid.astype(np.float32)
         total = soft_blur(mask * weight, pixels)
-        coverage = soft_blur(weight, pixels)
+        coverage = self._coverage.get(int(pixels))
+        if coverage is None:  # the same for every mask blurred by this radius
+            coverage = self._coverage[int(pixels)] = soft_blur(weight, pixels)
         return np.where(coverage > 1e-3, total / np.maximum(coverage, 1e-3), mask).astype(np.float32)
 
     def noise(self, spec: dict) -> np.ndarray:
-        params = {key: spec.get(key) for key in ("scale", "octaves", "gain", "seed")}
+        params = {key: spec.get(key) for key in ("octaves", "gain", "seed")}
+        params["scale"] = self.noise_scale(spec)
+        resolved = self.resolvable_octaves(spec, params["scale"])
+        if resolved != int(spec.get("octaves", 5)):
+            params["resolved_octaves"] = resolved
+        if params["scale"] == [float(v) for v in np.broadcast_to(np.asarray(spec.get("scale", 4.0), np.float64), (3,))] \
+                and spec.get("size_m") is None:
+            params["scale"] = spec.get("scale")  # unchanged: keep the cache key of earlier runs
         position = self.maps / "position.png"
         stamp = [position.stat().st_mtime_ns, position.stat().st_size] if position.is_file() else None
         key = hashlib.sha1(json.dumps([params, self.size, str(self.maps), stamp]).encode()).hexdigest()[:12]
@@ -303,10 +457,34 @@ class MaskContext:
         if cached.is_file():
             return np.load(cached)
         position, valid = self.position()
-        data = fbm3(position, spec.get("scale", 4.0), int(spec.get("octaves", 5)),
-                    float(spec.get("gain", 0.5)), int(spec.get("seed", 0)), valid)
+        octaves = self.resolvable_octaves(spec, params["scale"])
+        if octaves == 0:
+            data = np.where(valid, 0.5, 0.0).astype(np.float32)  # finer than a texel: its average
+        else:
+            data = fbm3(position, params["scale"] if params["scale"] is not None else 4.0, octaves,
+                        float(spec.get("gain", 0.5)), int(spec.get("seed", 0)), valid)
         np.save(cached, data)
         return data
+
+    def resolvable_octaves(self, spec: dict, scale) -> int:
+        """Octaves of a noise that the texture can show. When physical scale makes the noise
+        finer than about four texels (a 1.6 m prop's micro grain on a 9 m machine at 1K), those
+        octaves only add salt-and-pepper aliasing or blobs a texel or two wide that read as
+        pixelated paint up close, so they are dropped; with none left the noise is replaced by
+        its average. Off for objects at or under the reference size, so
+        small props keep their look exactly."""
+        octaves = int(spec.get("octaves", 5))
+        if not self.physical or (float(np.max(self.noise_gain)) <= 1.0 and spec.get("size_m") is None):
+            return octaves
+        texel = self.texel_m()
+        if texel <= 0.0:
+            return octaves
+        cells = np.broadcast_to(np.asarray(scale if scale is not None else 4.0, np.float64), (3,))
+        finest_cell = float(np.min(np.asarray(self.extent, np.float64) / np.maximum(cells, 1e-6)))
+        keep = 0
+        while keep < octaves and finest_cell / (2.0 ** keep) >= 4.0 * texel:
+            keep += 1
+        return keep
 
     def grunge(self, spec: dict) -> np.ndarray:
         """Procedural grunge from the library (tools/vtd_grunge.py), evaluated in meters."""
@@ -339,7 +517,7 @@ class MaskContext:
         # Erode the emitters: texels on island borders mix neighbouring parts' values and
         # would create emitters where there are none.
         emit = (self.evaluate(spec["from"]) > 0.95).astype(np.float32)
-        erode = int(spec.get("erode", 2))
+        erode = self.px(spec.get("erode", 2))
         if erode:
             emit = 1.0 - grow(1.0 - emit, erode)
         emit = (emit > 0.5) & valid
@@ -397,7 +575,7 @@ class MaskContext:
         near the mask ("reach"), so no specks appear far from it."""
         options = options if isinstance(options, dict) else {}
         amount = float(options.get("amount", 0.35))
-        spread = int(round(float(options.get("spread", 8)) * self.size / 2048))  # px of a 2048 map
+        spread = int(round(float(options.get("spread", 8)) * self.size / 2048 * self.px_factor() / self.px_scale))  # px of a 2048 map
         scale = float(options.get("scale", 20))
         seed = int(options.get("seed", 0))
         mask = np.clip(mask, 0.0, 1.0)
@@ -409,6 +587,55 @@ class MaskContext:
         shift = (big - 0.5) + (fine - 0.5) * float(options.get("detail", 0.6))
         shift = np.clip(shift / (shift.std() * 1.5 + 1e-6), -1.0, 1.0)
         return np.clip(mask + shift * amount * reach, 0.0, 1.0)
+
+    def height(self, spec: dict) -> np.ndarray:
+        """1 at the ground, fading to 0 higher up, in meters above the ground.
+
+        {"source": "height", "range_m": [full, zero]}: 1 up to `full` meters, 0 from `zero`.
+        {"source": "height", "full": 0.45, "zero": 1.0, "max_m": 1.0}: the same as fractions
+        of the object's height, with `zero` capped at max_m meters (so a 3 m machine gets a
+        splash band of at most a meter, while small props keep the fraction).
+        The ground sits at the bottom of the bounding box unless the recipe sets "ground_m"
+        (meters above the box bottom). The band is bent by 3D noise like map:position."""
+        position, _ = self.position()
+        g = position[..., 1]
+        wobble = spec.get("wobble", 0.03)
+        if wobble:
+            bend = (self.noise({"scale": 5, "octaves": 4, "gain": 0.55, "seed": 92}) - 0.5) * 2.0
+            g = g + bend * float(wobble) / float(self.noise_gain[1])
+        top = self.extent[1]
+        h = g * top - self.ground_m
+        if spec.get("range_m") is not None:
+            full, zero = (float(v) for v in spec["range_m"])
+        else:
+            full, zero = float(spec.get("full", 0.45)) * top, float(spec.get("zero", 1.0)) * top
+            if spec.get("max_m") is not None and zero > float(spec["max_m"]):
+                ratio = float(spec["max_m"]) / zero
+                full, zero = full * ratio, zero * ratio
+        return np.clip((zero - h) / max(zero - full, 1e-5), 0.0, 1.0).astype(np.float32)
+
+    def levels(self, mask: np.ndarray, invert: bool, levels) -> np.ndarray:
+        """remap() with anti-aliasing: where the field changes faster per texel than the levels
+        range, the range is widened to about 1.5 texels, so tight levels (hard chips, puddle
+        outlines) get a smooth one-texel edge instead of jagged stair steps at 1K-2K."""
+        if not levels or not self.antialias:
+            return remap(mask, invert, levels)
+        if invert:
+            mask = 1.0 - mask
+        low, high = float(levels[0]), float(levels[1])
+        half = (high - low) / 2.0
+        gx = np.abs(np.roll(mask, -1, 1) - np.roll(mask, 1, 1)) * 0.5
+        gy = np.abs(np.roll(mask, -1, 0) - np.roll(mask, 1, 0)) * 0.5
+        if (self.maps / "position.png").is_file():
+            _, valid = self.position()  # no widening across island borders (other parts)
+            gx = np.where(valid & np.roll(valid, -1, 1) & np.roll(valid, 1, 1), gx, 0.0)
+            gy = np.where(valid & np.roll(valid, -1, 0) & np.roll(valid, 1, 0), gy, 0.0)
+        widen = np.minimum(np.maximum(gx, gy), 0.25) * 0.75
+        if not (widen > half).any():
+            return remap(mask, False, levels)
+        width = np.maximum(half, widen)
+        center = (low + high) / 2.0
+        return np.clip((mask - center) / (2.0 * width) + 0.5, 0.0, 1.0).astype(np.float32)
 
     def evaluate(self, spec) -> np.ndarray:
         if isinstance(spec, str):
@@ -424,6 +651,14 @@ class MaskContext:
             mask = self.grunge(spec)
         elif source == "preset":
             mask = self.evaluate(load_preset(spec))
+        elif source == "height":
+            mask = self.height(spec)
+        elif source == "material":
+            if self.regions is None:
+                raise SystemExit("material masks need material_id.png (bake_mesh_maps.py)")
+            mask = self.regions.select(spec.get("select", {k: spec[k] for k in ("class", "name") if k in spec}))
+        elif source == "decal":
+            mask = vtd_decals.project(spec, self)[1]
         elif isinstance(source, str) and source.startswith("map:"):
             mask = resize(load(self.maps / f"{source[4:]}.png", False, spec.get("channel")), self.size)
             if source == "map:position" and spec.get("wobble", 0.03):
@@ -431,6 +666,8 @@ class MaskContext:
                 # tubes and panels. Bending the plane with 3D noise keeps every region mask
                 # organic, continuous across UV seams, and never adds mask elsewhere.
                 amount = float(spec.get("wobble", 0.03))
+                axis = max(0, "rgb".find(spec.get("channel") or "r"))
+                amount /= float(self.noise_gain[axis])  # physical mode: the bend keeps its size in meters
                 seed = 91 + "rgb".find(spec.get("channel") or "r")
                 bend = (self.noise({"scale": 5, "octaves": 4, "gain": 0.55, "seed": seed}) - 0.5) * 2.0
                 mask = mask + bend * amount
@@ -449,19 +686,19 @@ class MaskContext:
             edge = 4.0 * np.clip(mask, 0, 1) * (1.0 - np.clip(mask, 0, 1))
             mask = mask + (wobble - 0.5) * 2.0 * strength * edge
         if spec.get("blur"):
-            mask = self.island_blur(mask, int(spec["blur"]))
+            mask = self.island_blur(mask, self.px(spec["blur"]))
         if spec.get("breakup"):
             mask = self.breakup(mask, spec["breakup"])
-        mask = remap(mask, bool(spec.get("invert")), spec.get("levels"))
+        mask = self.levels(mask, bool(spec.get("invert")), spec.get("levels"))
         if spec.get("gamma"):
             mask = np.power(mask, float(spec["gamma"]))
         if spec.get("grow"):
-            mask = np.clip(np.maximum(mask, self.island_blur(mask, int(spec["grow"])) * 2.5), 0.0, 1.0)
+            mask = np.clip(np.maximum(mask, self.island_blur(mask, self.px(spec["grow"])) * 2.5), 0.0, 1.0)
         if spec.get("edge_falloff"):
             inside = mask
-            mask = inside * np.clip((1.0 - self.island_blur(inside, int(spec["edge_falloff"]))) * 2.0, 0.0, 1.0)
+            mask = inside * np.clip((1.0 - self.island_blur(inside, self.px(spec["edge_falloff"]))) * 2.0, 0.0, 1.0)
         if spec.get("border"):
-            band = self.island_blur(mask, int(spec["border"]))
+            band = self.island_blur(mask, self.px(spec["border"]))
             mask = np.clip(4.0 * band * (1.0 - band), 0.0, 1.0)
         return mask.astype(np.float32)
 
@@ -854,21 +1091,57 @@ def library_material(layer: dict, ctx: MaskContext, work: Path, size: int) -> di
     # The key covers everything a material reads: baked maps, mask presets and the code.
     sources = sorted(ctx.maps.glob("*.png")) + sorted((LIBRARY / "masks").glob("*.json")) \
         + sorted(Path(__file__).resolve().parent.glob("*.py"))
-    stamp = [ctx.extent] + [[f.name, f.stat().st_mtime_ns, f.stat().st_size] for f in sources]
+    stamp = [ctx.extent, ctx.physical, ctx.px_factor() if ctx.physical or ctx.px_scale != 1 else 1.0] \
+        + [[f.name, f.stat().st_mtime_ns, f.stat().st_size] for f in sources]
     key = hashlib.sha1(json.dumps([layers, size, str(ctx.maps), stamp, CACHE_VERSION],
                                   sort_keys=True, default=str).encode()).hexdigest()[:12]
     cached = work / f"material_{layer['material']}_{key}.npz"
     if cached.is_file():
         with np.load(cached) as data:
             return {name: data[name].astype(np.float32) for name in data.files}
-    maps, _ = composite_layers(layers, ctx, LIBRARY / "materials", work, size, None)
+    maps, _ = composite_layers(layers, ctx, LIBRARY / "materials", work, size, None)  # no story rules inside a material
     # height stays float32: half precision steps would show in the normal derived from it
     np.savez(cached, **{name: np.asarray(value, np.float32 if name == "height" else np.float16)
                         for name, value in maps.items()})
     return maps
 
 
-def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, size: int, mask_dir) -> tuple[dict, list]:
+class Story:
+    """Recipe-level wear settings for the top-level layer stack (not library materials).
+
+    wear: "light" (default), "medium", "heavy", "none", a number 0-1, or a dict
+          {"default": "light", "rust": "medium", ...} per effect. "medium" leaves masks as
+          they are, which is how recipes written before this option looked.
+    """
+
+    def __init__(self, recipe: dict, regions):
+        wear = recipe.get("wear", "light")
+        if not isinstance(wear, dict):
+            wear = {"default": wear}
+        self.levels = {key: vtd_regions.intensity_value(value) for key, value in wear.items()}
+        self.regions = regions
+
+    def level(self, effect: str) -> float:
+        return self.levels.get(effect, self.levels.get("default", 0.25))
+
+
+def selection(layer: dict, regions, size: int):
+    """Hard clip of a layer to material regions ("only") or away from them ("except")."""
+    keep = None
+    if "only" in layer or "except" in layer:
+        if regions is None or not regions.available:
+            log(f"WARNING {layer['name']}: \"only\"/\"except\" need material_id.png (re-bake); ignored")
+            return None
+        if "only" in layer:
+            keep = regions.select(layer["only"]).copy()
+        if "except" in layer:
+            out = 1.0 - regions.select(layer["except"])
+            keep = out if keep is None else keep * out
+    return keep
+
+
+def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, size: int, mask_dir,
+                     story: Story | None = None, on_layer=None, until: str | None = None) -> tuple[dict, list]:
     result = {
         "basecolor": np.full((size, size, 3), 0.5, np.float32),
         "roughness": np.full((size, size), 0.5, np.float32),
@@ -877,9 +1150,13 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
         "normal": np.broadcast_to(np.array([0, 0, 1], np.float32), (size, size, 3)).copy(),
     }
     report = []
+    regions = story.regions if story else None
     for layer in layers:
+        decal_alpha = None
         if "adjust" in layer:
             maps = adjust_maps(result, layer["adjust"])
+        elif "decal" in layer:
+            maps, decal_alpha = vtd_decals.project(layer["decal"], ctx)
         elif "material" in layer:
             maps = finish_texture_maps(layer, library_material(layer, ctx, work, size), ctx, size, None)
         elif "textures" in layer:
@@ -889,19 +1166,53 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
         if "roughness_remap" in layer and "roughness" in maps:
             low, high = layer["roughness_remap"]
             maps["roughness"] = low + maps["roughness"] * (high - low)
-        if "normal" in maps:
+        if "normal" in maps and not ("fill" in layer and "normal_strength" not in layer):
+            # A fill's normal is flat (0, 0, 1) already: nothing to scale or renormalize.
             maps["normal"] = scale_normal(maps["normal"], float(layer.get("normal_strength", 1.0)))
         if "height" not in maps:
-            maps["height"] = result["height"].copy()
+            maps["height"] = result["height"].copy() + float(maps.pop("height_add", 0.0))
         maps["height"] = maps["height"] + float(layer.get("height_offset", 0.0))
         if layer.get("detail"):
             apply_detail(maps, layer["detail"], ctx)
         for warning in lint_spec(layer.get("mask"), layer["name"]):
             log(f"WARNING {warning}")
         alpha = layer_mask(layer, ctx)
+        if decal_alpha is not None:
+            alpha = alpha * decal_alpha
+        entry = {"layer": layer["name"]}
+        stain = None
+        if story is not None:
+            effect = vtd_regions.layer_effect(layer)
+            entry["effect"] = effect
+            if effect not in ("base", "decal") and layer.get("intensity", True):
+                opacity = float(layer.get("opacity", 1.0))
+                level = story.level(effect)
+                if opacity > 0 and abs(level - 0.5) > 1e-6:
+                    seed = sum(map(ord, effect)) * 7  # one dropout pattern per effect: rust and chips co-occur
+                    alpha = vtd_regions.apply_intensity(
+                        alpha / opacity, level, lambda m, px: ctx.island_blur(m, ctx.px(px)),
+                        lambda: ctx.noise({"size_m": 0.5, "octaves": 3, "gain": 0.5, "seed": 700 + seed})) * opacity
+            keep = selection(layer, regions, size)
+            if keep is not None:
+                alpha = alpha * keep
+            allow = regions.allow(effect) if regions is not None and layer.get("rules", True) else None
+            if allow is not None:
+                full, runoff_to = allow
+                alpha_full = alpha * full
+                if runoff_to.any():
+                    # Rust and the like reach rubber, glass, plastic... only as dust or a stain that
+                    # ran off the neighbouring metal: color and roughness, never metal or relief.
+                    position, valid = ctx.position()
+                    meters = position * np.asarray(ctx.extent, np.float32)
+                    if keep is not None:
+                        runoff_to = runoff_to * keep
+                    near = vtd_regions.runoff(alpha_full, runoff_to, meters, valid)
+                    stain = np.maximum(alpha_full, near * 0.55 * alpha.max(initial=0.0)).astype(np.float32)
+                alpha = alpha_full.astype(np.float32)
         if mask_dir is not None:
             mask_dir.mkdir(parents=True, exist_ok=True)
-            Image.fromarray((np.clip(alpha, 0, 1) * 255).astype(np.uint8)).save(mask_dir / f"{layer['name']}.png")
+            shown = alpha if stain is None else stain
+            Image.fromarray((np.clip(shown, 0, 1) * 255).astype(np.uint8)).save(mask_dir / f"{layer['name']}.png")
         # Height steps at a mask edge become a ridge line in the normal map. Unless the layer
         # asks for a crisp step (chips, scratches: "height_edge": "sharp"), its height is
         # blended through a softened copy of the mask.
@@ -910,16 +1221,72 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
             height_alpha = ctx.island_blur(alpha, max(2, size // 512))
         for channel, data in maps.items():
             a = height_alpha if channel == "height" else alpha
+            if stain is not None and channel in ("basecolor", "roughness"):
+                a = stain
             if vtd_fast.AVAILABLE and result[channel].shape == np.shape(data) \
                     and result[channel].dtype == np.float32 and result[channel].flags.writeable:
                 blend = vtd_fast.blend3d if data.ndim == 3 else vtd_fast.blend2d
                 blend(result[channel], np.asarray(data), np.asarray(a, np.float32))
                 continue
             a = a[..., None] if data.ndim == 3 else a
-            result[channel] = result[channel] * (1 - a) + data * a
-        report.append({"layer": layer["name"], "coverage": round(float(alpha.mean()), 4)})
-        log(f"{layer['name']}: coverage {alpha.mean():.3f}")
+            if result[channel].dtype == np.float32 and result[channel].flags.writeable \
+                    and result[channel].shape == np.shape(data):
+                result[channel] += (data - result[channel]) * a  # in place: no full-size temporaries
+            else:
+                result[channel] = result[channel] * (1 - a) + data * a
+        entry["coverage"] = round(float(alpha.mean()), 4)
+        if stain is not None:
+            entry["runoff_coverage"] = round(float((stain - alpha).mean()), 4)
+        report.append(entry)
+        log(f"{layer['name']}: coverage {alpha.mean():.3f}" + (f" ({entry['effect']})" if "effect" in entry else ""))
+        if on_layer is not None:
+            on_layer(layer, alpha if stain is None else stain, result, entry)
+        if until is not None and layer["name"] == until:
+            break
+    if regions is not None:
+        nonmetal = regions.nonmetal()
+        if nonmetal is not None:  # rubber, glass, plastic... are never metal, whatever a layer painted
+            result["metallic"] *= 1.0 - nonmetal
     return result, report
+
+
+def mesh_info(maps: Path) -> dict:
+    path = maps / "mesh_info.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+def build_context(recipe: dict, base: Path, work: Path, size: int, px_scale: float = 1.0):
+    """MaskContext, material regions and story settings for a recipe."""
+    maps = (base / recipe.get("maps", "maps")).resolve()
+    info = mesh_info(maps)
+    extent = recipe.get("bbox_size") or info.get("bbox_size_m") or (1.0, 1.0, 1.0)
+    physical = recipe.get("physical_scale", True)
+    regions = vtd_regions.Regions(maps, size, recipe.get("material_classes"), recipe.get("material_rules"))
+    ctx = MaskContext(base, maps, size, work, extent, physical=physical, px_scale=px_scale,
+                      ground_m=float(recipe.get("ground_m", 0.0)), regions=regions if regions.available else None,
+                      antialias=recipe.get("antialias", True))
+    if regions.available:
+        for row in regions.report():
+            log(f"material {row['id']}: {row['material'] or row['object']}"
+                f"{'/' + row['object'] if row.get('id_color') else ''}{row.get('id_color', '')} -> {row['class']} ({row['why']}), "
+                f"{row['share'] * 100:.1f} % of the texels")
+    return ctx, Story(recipe, ctx.regions)
+
+
+def preview_sheet(frames: list, out: Path, thumb: int = 256) -> Path:
+    """One row per layer: its mask, the basecolor so far and the roughness so far."""
+    from PIL import ImageDraw
+    label_h = 18
+    sheet = Image.new("RGB", (thumb * 3, (thumb + label_h) * len(frames)), (24, 24, 24))
+    draw = ImageDraw.Draw(sheet)
+    for row, (title, mask, color, rough) in enumerate(frames):
+        y = row * (thumb + label_h)
+        draw.text((4, y + 3), title, fill=(230, 230, 230))
+        for col, image in enumerate((mask, color, rough)):
+            sheet.paste(image.resize((thumb, thumb), Image.BILINEAR), (col * thumb, y + label_h))
+    path = out / "preview_sheet.png"
+    sheet.save(path)
+    return path
 
 
 def main() -> None:
@@ -928,19 +1295,48 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--vtd", default=None)
     parser.add_argument("--save-masks", action="store_true", help="write each layer's final mask")
+    parser.add_argument("--preview", type=int, metavar="SIZE",
+                        help="fast look at a smaller size (e.g. 512): writes preview_sheet.png with every "
+                             "layer's mask and the result after it; pixel radii are scaled to match")
+    parser.add_argument("--until", metavar="LAYER", help="stop after this layer (with --preview: iterate on one layer)")
+    parser.add_argument("--size", type=int, help="override the recipe size")
     args = parser.parse_args()
 
-    args.vtd = args.vtd or default_vtd()
     recipe = json.loads(args.recipe.read_text(encoding="utf-8"))
     base = args.recipe.resolve().parent
-    size = int(recipe.get("size", 2048))
+    recipe_size = int(recipe.get("size", 2048))
+    size = int(args.preview or args.size or recipe_size)
     work = args.out / "work"
     work.mkdir(parents=True, exist_ok=True)
-    ctx = MaskContext(base, (base / recipe.get("maps", "maps")).resolve(), size, work,
-                      recipe.get("bbox_size", (1.0, 1.0, 1.0)))
+    if not vtd_fast.AVAILABLE:
+        log("numba is not installed: compositing runs on numpy (all cores, but several times slower); "
+            "pip install numba")
+    ctx, story = build_context(recipe, base, work, size, px_scale=size / recipe_size)
+    log(f"object {ctx.extent} m, wear {recipe.get('wear', 'light')}, physical scale "
+        f"{'on' if ctx.physical else 'off'}")
 
     mask_dir = args.out / "masks" if args.save_masks else None
-    result, report = composite_layers(recipe["layers"], ctx, base, work, size, mask_dir)
+    frames = []
+
+    def keep_frame(layer, alpha, result, entry):
+        if args.preview:
+            def gray(a):
+                return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).convert("RGB")
+            frames.append((f"{layer['name']}  [{entry.get('effect', '')}]  coverage {entry['coverage'] * 100:.1f} %",
+                           gray(alpha), Image.fromarray((np.clip(result["basecolor"], 0, 1) * 255).astype(np.uint8)),
+                           gray(result["roughness"])))
+
+    result, report = composite_layers(recipe["layers"], ctx, base, work, size, mask_dir, story,
+                                      on_layer=keep_frame, until=args.until)
+    regions = ctx.regions.report() if ctx.regions is not None else []
+    if args.preview:
+        out = args.out
+        Image.fromarray((np.clip(result["basecolor"], 0, 1) * 255).astype(np.uint8)).save(out / "basecolor.png")
+        sheet = preview_sheet(frames, out)
+        print(json.dumps({"out": str(out), "size": size, "preview": str(sheet), "layers": report,
+                          "materials": regions}, indent=2))
+        return
+    args.vtd = args.vtd or default_vtd()
 
     out = args.out
     height = np.clip(result["height"], 0, 1)
@@ -960,7 +1356,8 @@ def main() -> None:
         Image.fromarray((np.clip(ao, 0, 1) * 255).astype(np.uint8)).save(work / "orm_ao.png")
         orm_cmd += ["--ao", str(work / "orm_ao.png")]
     run(orm_cmd)
-    print(json.dumps({"out": str(out), "size": size, "normal": "OpenGL", "layers": report}, indent=2))
+    print(json.dumps({"out": str(out), "size": size, "normal": "OpenGL", "layers": report,
+                      "materials": regions}, indent=2))
 
 
 if __name__ == "__main__":

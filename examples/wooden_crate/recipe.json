@@ -1,6 +1,7 @@
 {
  "size": 4096,
  "maps": "maps",
+ "wear": "medium",
  "bbox_size": [
   0.6486,
   0.4625,

@@ -62,8 +62,11 @@ repository. Each folder in [`examples/`](examples) has its recipe and the steps 
 
 ## How it works
 
-1. **Bake mesh maps** in Blender: world-space normals, position, curvature and ambient
-   occlusion (`tools/blender/bake_mesh_maps.py`).
+1. **Bake mesh maps** in Blender: world-space normals, position, curvature, ambient
+   occlusion and a material id map (`tools/blender/bake_mesh_maps.py`). Several texture
+   sets baked from one file share one 3D frame, so the ground is in the same place for all
+   (`--material TS_Body` bakes one set; `--id-attribute` splits parts by a color-id vertex
+   color when the set names do not say what is paint, rubber or chrome).
 2. **Write a recipe**: material layers from bottom to top, each limited by a mask, plus the
    object's story.
 3. **Composite** with `tools/layer_composite.py`: basecolor, roughness, metallic, 16-bit
@@ -71,7 +74,24 @@ repository. Each folder in [`examples/`](examples) has its recipe and the steps 
 4. **Check**: `vtd tiling check` scores visible repetition, `tools/map_stats.py` compares
    against a scanned reference.
 5. **Preview** with `tools/blender/render_preview.py`: hero, top and detail views plus a
-   turntable GIF, rendered in real time with EEVEE.
+   turntable GIF, rendered in real time with EEVEE. While tuning layers,
+   `layer_composite.py --preview 512` writes a contact sheet of every layer's mask and its
+   effect on color and roughness in seconds (`--until <layer>` stops early).
+
+Big, multi-material assets (vehicles, machines, props over ~2 m) are handled for you:
+
+- **Real-world scale.** Presets and noise keep their size in meters, so a 9 m excavator gets
+  centimeter chips and a meter of ground dirt, not patches sized for a jerrycan.
+- **Material regions.** The bake writes which material each texel belongs to; names such as
+  `hose`, `tyre`, `glass`, `lamp`, `chrome` (English or Portuguese) become classes. Layers take
+  `"only": "rubber"` or `"except": ["glass", "lens"]`, and the rules in
+  [`library/material_rules.json`](library/material_rules.json) keep chips, rust and metallic off
+  rubber, glass and plastic automatically (rubber next to rusty steel still gets rust dust).
+- **Global wear level.** `"wear": "light"` (default), `"medium"` or `"heavy"` scales every wear
+  and dirt layer at once; `"medium"` is how presets looked before.
+- **Decals.** A `"decal"` layer projects a PNG (numbers, warning labels, logos) onto the mesh in
+  3D, wherever the UVs are; the wear layers above age it with the paint
+  (`tools/vtd_decals.py locate` finds the spot from a pixel of the texture).
 
 ```json
 {
@@ -110,7 +130,9 @@ Requirements: Rust 1.85+, Python 3.11+, Blender 4.2+ (baking and previews), and
 
 ```
 cargo build --release      # the vtd CLI: seamless tiling, tiling check, normal from height, ORM packing
-just python-deps           # .venv with numpy, pillow and numba (multi-threaded compositing)
+just python-deps           # .venv with numpy, pillow and numba (fastest compositing; without
+                           # numba it runs multi-threaded numpy, about 3-5x slower than numba)
+python -m pytest tests -q  # compositor tests (numpy and pillow only)
 just fetch-scans           # optional: download the whole scan library for offline work
 ```
 

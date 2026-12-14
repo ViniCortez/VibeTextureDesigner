@@ -1,6 +1,6 @@
 {
  "name": "ground_dirt",
- "description": "Grime and splashed mud rising from the bottom of the object, with a ragged upper boundary.",
+ "description": "Grime and splashed mud rising from the ground, with a ragged upper boundary. The band is a fraction of the object's height, capped at reach_m meters, so a 9 m machine gets a splash zone of about a meter, not its whole lower half.",
  "params": {
   "levels_low": {
    "default": 0.58,
@@ -25,17 +25,20 @@
   "seed": {
    "default": 0,
    "doc": "Random seed."
+  },
+  "reach_m": {
+   "default": 1.0,
+   "min": 0.1,
+   "max": 5.0,
+   "doc": "Highest the splash band reaches above the ground, in meters (small props use the fraction of their height instead)."
   }
  },
  "spec": {
   "source": {
-   "source": "map:position",
-   "channel": "g",
-   "levels": [
-    0.0,
-    0.55
-   ],
-   "invert": true
+   "source": "height",
+   "full": 0.45,
+   "zero": 1.0,
+   "max_m": "$reach_m"
   },
   "ops": [
    {

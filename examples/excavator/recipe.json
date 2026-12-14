@@ -1,0 +1,148 @@
+{
+ "size": 1024,
+ "maps": "maps",
+ "wear": "light",
+ "story": "A mid-sized excavator on a building site: tracks and bucket teeth in the mud every day, the boom and arm knocked at the edges, hydraulic hoses flexing over the boom, a cab that gets wiped now and then. Paint chips only on edges that get hit, mud no higher than about a meter, rubber and glass never rust or chip.",
+ "layers": [
+  {
+   "name": "paint",
+   "material": "steel_painted",
+   "params": {
+    "color": [
+     0.85,
+     0.55,
+     0.05
+    ]
+   }
+  },
+  {
+   "name": "metal",
+   "only": "metal",
+   "material": "steel_bare",
+   "params": {
+    "color": [
+     0.2,
+     0.19,
+     0.18
+    ],
+    "roughness": 0.6
+   }
+  },
+  {
+   "name": "chrome",
+   "only": "chrome",
+   "fill": {
+    "basecolor": [
+     0.86,
+     0.86,
+     0.86
+    ],
+    "metallic": 1.0,
+    "roughness": 0.12
+   }
+  },
+  {
+   "name": "rubber",
+   "only": "rubber",
+   "material": "rubber"
+  },
+  {
+   "name": "glass",
+   "only": "glass",
+   "fill": {
+    "basecolor": [
+     0.05,
+     0.07,
+     0.07
+    ],
+    "metallic": 0.0,
+    "roughness": 0.05
+   }
+  },
+  {
+   "name": "lamp",
+   "only": "lens",
+   "fill": {
+    "basecolor": [
+     0.7,
+     0.03,
+     0.03
+    ],
+    "metallic": 0.0,
+    "roughness": 0.12
+   }
+  },
+  {
+   "name": "chips",
+   "material": "steel_bare",
+   "height_offset": -0.02,
+   "height_edge": "sharp",
+   "mask": {
+    "source": "preset",
+    "name": "edge_chips"
+   }
+  },
+  {
+   "name": "rust",
+   "material": "iron_rusted",
+   "mask": {
+    "source": "preset",
+    "name": "rust_edges"
+   }
+  },
+  {
+   "name": "cavity",
+   "fill": {
+    "basecolor": [
+     0.16,
+     0.13,
+     0.1
+    ],
+    "roughness": 0.85
+   },
+   "opacity": 0.8,
+   "mask": {
+    "source": "preset",
+    "name": "cavity_dirt"
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "dust",
+    "seed": 37,
+    "color": 0.35
+   }
+  },
+  {
+   "name": "ground",
+   "fill": {
+    "basecolor": [
+     0.24,
+     0.19,
+     0.13
+    ],
+    "roughness": 0.9
+   },
+   "opacity": 0.7,
+   "mask": {
+    "source": "preset",
+    "name": "ground_dirt"
+   }
+  },
+  {
+   "name": "dust",
+   "fill": {
+    "basecolor": [
+     0.45,
+     0.42,
+     0.37
+    ],
+    "roughness": 0.92
+   },
+   "opacity": 0.5,
+   "mask": {
+    "source": "preset",
+    "name": "top_dust"
+   }
+  }
+ ]
+}
