@@ -1,0 +1,5 @@
+{"_doc": "clean swatches of the Poly Haven metal toolbox (sRGB base color, metallic, roughness)",
+ "green_paint": {"class": "paint", "basecolor": "#6a7063", "metallic": 0.0, "roughness": 0.4},
+ "brass": {"class": "metal", "basecolor": "#bfb087", "metallic": 1.0, "roughness": 0.56},
+ "steel": {"class": "metal", "basecolor": "#84847e", "metallic": 1.0, "roughness": 0.54},
+ "dark_steel": {"class": "metal", "basecolor": "#3a3a38", "metallic": 1.0, "roughness": 0.5}}
