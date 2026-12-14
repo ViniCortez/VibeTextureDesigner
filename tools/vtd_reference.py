@@ -105,6 +105,9 @@ def gray(data: np.ndarray) -> np.ndarray:
     return data if data.ndim == 2 else data[..., 0]
 
 
+IGNORED: set = set()  # (folder, channel) of reference maps left out as broken
+
+
 def load_set(folder: Path, size: int) -> dict:
     out = {}
     for channel in NAMES:
@@ -114,6 +117,13 @@ def load_set(folder: Path, size: int) -> dict:
                 raise SystemExit(f"no basecolor map in {folder}")
             continue
         data = read_image(path, size)
+        if channel in ("roughness", "metallic") and float(np.ptp(data)) < 1e-3 and float(np.max(data)) > 0.99:
+            # A map that is white everywhere is a broken or placeholder download (Poly Haven's
+            # ammo_box: metal and roughness both flat white). Scoring against it would charge
+            # every texel; leave it out, as if the map were missing.
+            print(f"WARNING {path}: flat white {channel} map ignored (broken or placeholder file)", file=sys.stderr)
+            IGNORED.add((str(folder), channel))
+            continue
         out[channel] = data if channel in ("basecolor", "normal") else gray(data)
         if channel == "basecolor" and data.ndim == 2:
             out[channel] = np.repeat(data[..., None], 3, axis=2)
@@ -358,8 +368,9 @@ def cmd_compare(args) -> None:
         if not b:
             continue
         de = float(np.linalg.norm(np.array(a["clean_lab"]) - np.array(b["clean_lab"])))
-        dr = b["roughness"][1] - a["roughness"][1]
-        dm = b["metallic"] - a["metallic"]
+        skip = {c for f, c in IGNORED if f == str(Path(args.reference))}
+        dr = 0.0 if "roughness" in skip else b["roughness"][1] - a["roughness"][1]
+        dm = 0.0 if "metallic" in skip else b["metallic"] - a["metallic"]
         dw = b["worn"] - a["worn"]
         dv = b["variation"] - a["variation"]
         # One number per region: 1 delta E ~ 0.02 roughness ~ 0.02 metallic ~ 1 % worn texels.
@@ -384,6 +395,9 @@ def cmd_compare(args) -> None:
               f"{a['worn']:6.2f}/{b['worn']:.2f} {a['variation']:5.1f}/{b['variation']:<5.1f} "
               f"{a.get('bump', 0):6.2f}/{b.get('bump', 0):<6.2f} {score:6.1f}")
     print(f"weighted score {total / max(weight, 1e-9):.1f} (0 = same clean colors, roughness, metallic and wear share)")
+    skipped = sorted(c for f, c in IGNORED if f == str(Path(args.reference)))
+    if skipped:
+        print(f"left out of the score (flat white in the reference, broken file): {', '.join(skipped)}")
     if bump_gap:
         print(f"microsurface gap {bump_gap / max(weight, 1e-9):.2f} (fine normal relief, x100; 0 = as smooth or as rough as the reference)")
 

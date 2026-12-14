@@ -10,7 +10,7 @@ read). The briefs in this folder are the final versions.
 | Fire alarm | 107.9 | 44.9 | 45.3 (1.44 / 0.77) | the original's body carries 60 % worn texels (grime, shading); raised letters' sides |
 | Welding cart | 62.6 | 48.1 | 26.6 (0.59 / 0.26) | brass too dark; hoses share the frame's color |
 | Small LPG tank | 34.1 | 32.7 | 22.0 (2.04 / 1.42) | the original's dented, textured body is still about twice our fine relief |
-| Ammo box | 112.2 | 96.7 | 91.2 (0.25 / 0.90) | the original marks every texel metallic (about 50 points alone) and is brown all over |
+| Ammo box | 112.2 | 96.7 | 32.2 (0.25 / 0.90) | too much rust and too little olive paint; the original's metallic and roughness files are broken and left out (was 91.2 with them) |
 | Television | 45.7 | 24.7 | 24.4 (0.07 / 0.09) | front frame worn to metal in the original |
 
 Score: 0 = same clean colors, roughness, metallic and wear share; 1 delta E = 0.02 roughness =
@@ -55,8 +55,10 @@ At 1024 the composite takes seconds, so iterate there and render or export at 20
 - **Glossy plastic starts at roughness 0.1**: the material's own variation and the wear bring
   it to the 0.15-0.3 the original reads. The welding cart's paint and the ammo can are matte
   (0.55-0.8): read gloss from the photo's highlights.
-- **Some originals are not physical.** The ammo can's metallic map is 1 everywhere, so its
-  paint renders as dark metal; VTD keeps paint non-metallic and loses about 50 points there.
+- **Some downloads are broken.** The ammo can's metallic and roughness EXRs decode to 1.0
+  everywhere (10 KB each, a placeholder), so the original rendered as black matte metal and
+  cost about 60 points that were never VTD's. The tools now flag and leave out such maps;
+  the ammo can scores 32.2 without them.
 
 ## Second pass: compared map against map
 
@@ -82,3 +84,9 @@ stats) showed why, and each finding is now a rule:
   below 70 % of the height. A general "only edges sharper than their surroundings" rule broke
   the cart, whose thin tubes really are worn across, so this stays a per-object call.
 - **Compare and render at 2048.** At 1024 none of the above shows.
+
+## Comparison renders: same lighting
+
+Renders of original and VTD now use `render_preview.py --compare` on both sides (courtyard HDRI
+2.5, sun 1.2). The other four props were already lit alike (object brightness within 10 %); the
+dark Poly Haven side was the ammo can's broken maps, not the light.

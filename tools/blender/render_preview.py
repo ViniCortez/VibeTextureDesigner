@@ -26,6 +26,8 @@ HDRI is the courtyard studio light bundled with Blender. Cameras frame the asset
 import argparse
 import math
 import sys
+
+import numpy as np  # before bpy
 from pathlib import Path
 
 import bpy
@@ -42,6 +44,12 @@ def parse_args():
     parser.add_argument("--hdri", type=Path)
     parser.add_argument("--hdri-rotation", type=float, default=110.0)
     parser.add_argument("--sun", type=float, default=3.0)
+    parser.add_argument("--hdri-strength", type=float, default=1.0,
+                        help="HDRI light strength. Metals only reflect the environment, so with a dim HDRI and a "
+                             "strong sun a fully metallic texture set renders near black next to painted ones")
+    parser.add_argument("--compare", action="store_true",
+                        help="lighting for comparing texture sets side by side: brighter HDRI, softer sun "
+                             "(--hdri-strength 2.5 --sun 1.2) so metal and paint get comparable light")
     parser.add_argument("--samples", type=int, default=256)
     parser.add_argument("--engine", choices=("eevee", "cycles"), default="eevee",
                         help="eevee (default): real-time, seconds per image; cycles: path traced, slow")
@@ -56,7 +64,13 @@ def parse_args():
     parser.add_argument("--lens", type=float, default=60.0)
     parser.add_argument("--margin", type=float, default=1.15, help="camera distance over the bounding sphere fit (lower = closer)")
     parser.add_argument("--width", type=int, default=0, help="image width (default: square)")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.compare:
+        if "--hdri-strength" not in argv:
+            args.hdri_strength = 2.5
+        if "--sun" not in argv:
+            args.sun = 1.2
+    return args
 
 
 def log(message):
@@ -95,7 +109,11 @@ def pbr_material(name, maps, uv_scale=1.0, glass=False):
         return node
 
     nt.links.new(tex(maps["basecolor"], True).outputs[0], bsdf.inputs["Base Color"])
-    nt.links.new(tex(maps["roughness"]).outputs[0], bsdf.inputs["Roughness"])
+    if maps.get("roughness"):
+        nt.links.new(tex(maps["roughness"]).outputs[0], bsdf.inputs["Roughness"])
+    else:
+        # Roughness map ignored as broken: a neutral satin value keeps the render readable.
+        bsdf.inputs["Roughness"].default_value = 0.5
     if maps.get("metallic"):
         nt.links.new(tex(maps["metallic"]).outputs[0], bsdf.inputs["Metallic"])
     if maps.get("normal"):
@@ -119,10 +137,23 @@ def pbr_material(name, maps, uv_scale=1.0, glass=False):
 
 def find(folder: Path, channel: str):
     exact = folder / f"{channel}.png"
-    if exact.is_file():
-        return exact
-    found = sorted(folder.glob(f"*_{channel}.png"))
-    return found[0] if found else None
+    found = [exact] if exact.is_file() else sorted(folder.glob(f"*_{channel}.png"))
+    path = found[0] if found else None
+    if path is not None and channel in ("roughness", "metallic") and flat_white(path):
+        # A white-everywhere roughness or metallic map is a broken download (Poly Haven's
+        # ammo_box): it renders the asset as a black, fully metallic, fully matte box.
+        log(f"WARNING {path}: flat white {channel} map ignored (broken or placeholder file)")
+        return None
+    return path
+
+
+def flat_white(path: Path) -> bool:
+    img = bpy.data.images.load(str(path))
+    img.colorspace_settings.name = "Non-Color"
+    pixels = np.empty(img.size[0] * img.size[1] * 4, np.float32)
+    img.pixels.foreach_get(pixels)
+    bpy.data.images.remove(img)
+    return float(pixels[0::4].min()) > 0.99
 
 
 def setup_gpu(scene):
@@ -175,8 +206,8 @@ def main():
             log(f"no maps for: {', '.join(sorted(missing))}")
     else:
         maps = {c: find(args.textures, c) for c in channels}
-        if not maps["basecolor"] or not maps["roughness"]:
-            raise SystemExit(f"basecolor/roughness maps missing in {args.textures}")
+        if not maps["basecolor"]:
+            raise SystemExit(f"basecolor map missing in {args.textures}")
         material = pbr_material("MAT_Preview", maps)
         for obj in meshes:
             obj.data.materials.clear()
@@ -207,6 +238,7 @@ def main():
     nt.links.new(mapping.outputs[0], env.inputs[0])
     background = nt.nodes["Background"]
     nt.links.new(env.outputs[0], background.inputs[0])
+    background.inputs["Strength"].default_value = args.hdri_strength
     if args.background != "hdri":  # camera rays see flat grey, everything else the HDRI
         grey = float(args.background)
         flat = nt.nodes.new("ShaderNodeBackground")

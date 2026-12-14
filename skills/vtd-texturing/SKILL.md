@@ -322,6 +322,14 @@ shots. Look at the stills and the GIF before changing anything, list what looks 
 (roughness and highlights show best in the GIF), change the recipe, and re-run steps 6-7
 (masks are cached).
 
+**Side by side with an original.** Render both with `--compare` (brighter HDRI 2.5, softer sun
+1.2, same for both sides) and the same `--orbit`, so lighting never decides the comparison. If
+one side comes out near-black, check its maps before the lights: a roughness or metallic map
+that is white everywhere is a broken download (Poly Haven's ammo can arrived that way and
+rendered as black matte metal). `render_preview.py`, `vtd_reference.py compare` and
+`convert_textures.py` now warn about such maps; render and score leave them out, and the user
+should re-download that file.
+
 ## 8. Single-image utilities
 
 - Make any image tileable: `vtd seamless fix in.png out.png`; verify with `vtd seamless check`.

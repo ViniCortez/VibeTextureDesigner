@@ -97,6 +97,12 @@ def main() -> None:
             pixels[..., 0] = pixels[..., 3]
         save_png16(dst / f"{channel}.png", pixels, 1 if gray else 3)
         print(f"{path.name} -> {channel}.png ({w}x{h})")
+        if gray and channel != "opacity" and float(np.ptp(pixels[..., 0])) < 1e-3:
+            # Poly Haven's ammo_box download: metal and roughness were flat white (10 KB EXRs),
+            # so the "original" rendered as a black, fully metallic, fully matte box.
+            print(f"WARNING {path.name}: the whole map is {pixels[0, 0, 0]:.3f}. A flat {channel} map is "
+                  f"almost always a broken or placeholder file: re-download it before comparing; "
+                  f"vtd_reference.py compare leaves it out of the score")
     if skipped:
         print("skipped (unknown channel):", ", ".join(skipped))
 
