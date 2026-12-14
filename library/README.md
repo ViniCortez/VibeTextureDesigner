@@ -12,3 +12,9 @@
 
 Scanned materials: Poly Haven (polyhaven.com), CC0 1.0. They are not stored in this
 repository; the tool downloads them from Poly Haven's public API.
+
+## Microsurface
+
+`microsurface.json` gives the fine relief (normal and height) of each material, each material
+class and each wear effect, and what each condition (new, used, worn, weathered, corroded) does
+to a surface. The compositor applies it to every top-level recipe layer; see the file's `doc`.

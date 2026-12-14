@@ -134,7 +134,6 @@ and make only the colors and the wear with VTD. Steps and a full worked example:
 `compare` stops dropping. Hard-won rules:
 - Fill `basecolor` and material `color` params are sRGB, as a hex swatch reads.
 - Used metal is dull: dark film fill first, the metal material at 40-70 % opacity on top.
-- `normal_strength` 0.2-0.3 on `steel_painted` for smooth factory paint at 2K and above.
 - Every wear layer subtracts the label mask (`mask_ops` subtract with its path).
 - `"base_normal": "<clean normal>"` carries the original's shape detail into the output.
 
@@ -207,6 +206,25 @@ compositor handles it:
   writes `preview_sheet.png` (mask, basecolor and roughness after every layer) in seconds.
 - Several texture sets: run one composite per set (each with its own `maps`), in parallel
   processes when the machine has the cores; they share the 3D frame from the bake.
+
+**Microsurface: smooth or rough?** Decide this before any wear. The normal map carries only
+relief you could feel with a fingernail; everything else is roughness and color.
+`library/microsurface.json` holds the defaults the compositor applies to every top-level
+layer (`relief` scales a layer's own normal and height: 0 = roughness and color only):
+- Smooth (relief 0.15-0.25): factory paint and powder coat, molded plastic, machined or
+  brushed steel, aluminum, copper, brass. Gloss differences, orange peel, brushing and
+  scuffs show as roughness, not bumps. Chrome and glass: none.
+- Satin (0.2-0.35): molded rubber, galvanized zinc. Tread, ribs and knurling are mesh detail.
+- Rough (0.6-1): rust scale, concrete, plaster texture, cardboard, wood grain, scans.
+- Wear: scratches, polished edges, dirt, dust, stains and fade have no relief at all. A use
+  scratch is a lighter, glossier line (fill with a lighter color and lower roughness);
+  chips keep a shallow step (0.5); rust 0.6.
+- Condition rarely adds relief: new, used, worn and weathered surfaces keep the material's
+  relief and change roughness and color; only corrosion (scale, pits, blistered or flaking
+  paint) adds real relief.
+Set `"normal_strength"` (or `"relief"`) on a layer to override, `"microsurface": false` on the
+recipe to keep every layer as drawn. `vtd_reference.py compare` prints a `bump` column (fine
+normal relief per region) to check this against a reference.
 
 Check repetition on every result: `vtd tiling check <textures>/basecolor.png` (and
 `roughness.png`). `verdict` must be `no_repetition`; on `faint_repetition` or

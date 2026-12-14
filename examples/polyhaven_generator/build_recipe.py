@@ -18,8 +18,7 @@ def p(k, d): return P.get(k, d)
 
 BASE = [
     {"name": "yellow paint", "only": "yellow_paint", "material": "steel_painted",
-     "params": {"color": srgb(p("yellow", "#9a7828")), "roughness": p("yellow_rough", 0.33)},
-     "normal_strength": p("paint_normal", 0.25)},
+     "params": {"color": srgb(p("yellow", "#9a7828")), "roughness": p("yellow_rough", 0.33)}},
     # Metals of a used engine are never bare: a film of oil and dust dulls them evenly, which
     # the reference shows as metallic 0.4-0.7 everywhere. Grime film first, metal through it.
     {"name": "frame film", "only": "black_frame", "fill": {"basecolor": srgb("#24221f"), "metallic": 0.0, "roughness": 0.3}},
@@ -37,7 +36,7 @@ BASE = [
     {"name": "steel", "only": "steel_light", "material": "steel_bare", "opacity": 0.72,
      "params": {"color": srgb("#aaa8a5"), "roughness": 0.42, "brushed": 0.4}},
     {"name": "black plastic", "only": "black_plastic", "material": "plastic",
-     "params": {"color": srgb("#363431"), "roughness": 0.5, "scuffs": 0.4}},
+     "params": {"color": srgb("#363431"), "roughness": 0.5, "scuffs": p("plastic_scuffs", 0.2)}},
     {"name": "grey sheet film", "only": "plastic_grey", "fill": {"basecolor": srgb("#76716c"), "metallic": 0.0, "roughness": 0.56}},
     {"name": "grey sheet", "only": "plastic_grey", "material": "steel_bare", "opacity": 0.2,
      "params": {"color": srgb("#8a8782"), "roughness": 0.5, "brushed": 0.3}},
@@ -62,8 +61,11 @@ WEAR = [
      "mask_ops": [{"op": "subtract", "source": LABEL_MASK}],
      "mask": {"source": "preset", "name": "edge_chips", "params": {"seed": 3, "levels_low": p("chip_lo", 0.4),
                                                                    "levels_high": p("chip_hi", 0.48)}}},
-    {"name": "scratches", "only": ["yellow_paint"], "material": "steel_bare",
-     "params": {"color": srgb("#5a5650"), "roughness": 0.45}, "opacity": 0.3,
+    # Use scratches cut the paint's surface, not its film: a lighter, glossier line in color
+    # and roughness, nothing in the normal map (library/microsurface.json: scratches relief 0).
+    {"name": "scratches", "only": ["yellow_paint"], "effect": "scratches",
+     "fill": {"basecolor": srgb(p("scratch_color", "#b39a5c")), "roughness": p("scratch_rough", 0.2)},
+     "opacity": p("scratch_op", 0.45),
      "mask_ops": [{"op": "subtract", "source": LABEL_MASK}],
      "mask": {"source": "preset", "name": "surface_scratches", "params": {"seed": 8}}},
     {"name": "rust", "material": "iron_rusted", "effect": "rust", "opacity": 0.6,

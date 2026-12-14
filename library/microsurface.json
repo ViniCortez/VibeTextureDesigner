@@ -1,0 +1,39 @@
+{
+ "doc": "How much fine relief (normal map and height) each material and each kind of wear really has. A surface reads as smooth or rough mostly through roughness and color; the normal map only carries relief you could feel with a fingernail. 'relief' scales a layer's own normal and height relief: 1 = as the material draws it, 0 = none (roughness and color only). The compositor applies it to top-level recipe layers unless the layer sets 'normal_strength' or 'relief', or the recipe sets \"microsurface\": false. Override per recipe with \"microsurface\": {\"materials\": {\"plastic\": 0.5}, \"effects\": {\"chips\": 1}}.",
+ "materials": {
+  "steel_painted":   {"relief": 0.25, "surface": "smooth", "roughness": [0.25, 0.5], "why": "factory enamel or powder coat: orange peel is under 0.1 mm and barely bends a highlight; gloss differences live in roughness"},
+  "plaster_painted": {"relief": 0.7,  "surface": "textured", "roughness": [0.6, 0.9], "why": "trowel and roller texture is real relief"},
+  "plastic":         {"relief": 0.15, "surface": "smooth", "roughness": [0.3, 0.6], "why": "injection-molded plastic is smooth to the touch; mold texture, scuffs and gloss patches are roughness and color"},
+  "rubber":          {"relief": 0.2,  "surface": "satin", "roughness": [0.7, 0.9], "why": "molded rubber is smooth with a fine matte skin; only tyre tread, ribs and knurling are relief, and those belong to the mesh"},
+  "steel_bare":      {"relief": 0.15, "surface": "smooth", "roughness": [0.2, 0.5], "why": "machined or brushed steel: brushing lines are microns deep, visible as stretched highlights (roughness), not as bumps"},
+  "aluminum":        {"relief": 0.2,  "surface": "smooth", "roughness": [0.25, 0.55], "why": "cast or sheet aluminum: casting grain is fine; oxidation is a dull film (roughness, color)"},
+  "steel_galvanized":{"relief": 0.35, "surface": "satin", "roughness": [0.35, 0.6], "why": "zinc spangle is a crystal pattern in color and roughness with very little relief"},
+  "copper":          {"relief": 0.2,  "surface": "smooth", "roughness": [0.2, 0.5], "why": "polished or tarnished sheet: tarnish is a film"},
+  "brass":           {"relief": 0.2,  "surface": "smooth", "roughness": [0.2, 0.5], "why": "machined brass, as copper"},
+  "iron_rusted":     {"relief": 0.8,  "surface": "rough", "roughness": [0.75, 0.95], "why": "rust scale, flakes and pits are real relief"},
+  "concrete":        {"relief": 1.0,  "surface": "rough", "roughness": [0.75, 0.95], "why": "pores, aggregate and form marks are real relief"},
+  "cardboard":       {"relief": 0.6,  "surface": "textured", "roughness": [0.75, 0.95], "why": "fluting and crushed corners show; the fibre is roughness"}
+ },
+ "classes": {
+  "paint": 0.25, "metal": 0.15, "chrome": 0.05, "rubber": 0.2, "glass": 0.0, "lens": 0.0,
+  "plastic": 0.15, "wood": 0.8, "fabric": 0.6, "unknown": 1.0
+ },
+ "effects": {
+  "scratches": {"relief": 0.0, "why": "use scratches (keys, tools, cleaning) are too shallow for the normal map: a brighter or duller line in roughness and a line of lighter color"},
+  "wear":      {"relief": 0.0, "why": "polished edges and grips are smoother, not lower: roughness down, color through the coating"},
+  "dirt":      {"relief": 0.0, "why": "grime and cavity dirt are a film: color and roughness"},
+  "dust":      {"relief": 0.0, "why": "dust is a film"},
+  "stains":    {"relief": 0.0, "why": "oil, water marks and drips are films"},
+  "fade":      {"relief": 0.0, "why": "sun fade is color and roughness only"},
+  "chips":     {"relief": 0.5, "why": "a chip is a step through the paint film (0.05-0.2 mm): keep the edge, not the texture inside"},
+  "rust":      {"relief": 0.6, "why": "rust scale and pits are real relief, but thin on a part that is only starting to rust"}
+ },
+ "conditions": {
+  "doc": "What changes the surface over a life, for choosing roughness and relief by hand. Roughness values are the usual range for the condition.",
+  "new":        "smooth parts stay smooth (relief as the material table), roughness at the low end of the material's range, no wear relief",
+  "used":       "same relief; roughness spreads up (0.05-0.15) in handled and dirty areas and down on polished grips; scratches in roughness only",
+  "worn":       "chips through paint (a shallow step), polished edges smoother and brighter, grime film in cavities; the base surface keeps its relief",
+  "weathered":  "paint chalks (roughness up 0.1-0.2, color lighter and less saturated); still no relief unless the coating flakes",
+  "corroded":   "the only common condition that adds real relief: rust scale, pitting, blistered or flaking paint"
+ }
+}

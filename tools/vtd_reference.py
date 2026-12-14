@@ -297,6 +297,7 @@ def cmd_ids(args) -> None:
 # ---------------------------------------------------------------- measure / compare
 def region_stats(tex: dict, ids: np.ndarray, entries: list, worn_delta: float) -> dict:
     lab = srgb_to_lab(tex["basecolor"])
+    bump = microsurface(tex.get("normal"))
     stats = {}
     for e in entries:
         sel = ids == e["id"]
@@ -317,7 +318,20 @@ def region_stats(tex: dict, ids: np.ndarray, entries: list, worn_delta: float) -
             "worn": round(float(worn.mean()), 3),
             "variation": round(float(np.percentile(dist, 75)), 2),
         }
+        if bump is not None:
+            stats[e["material"]]["bump"] = round(float(np.median(bump[sel])), 2)
     return stats
+
+
+def microsurface(normal: np.ndarray | None) -> np.ndarray | None:
+    """Fine surface relief per texel (x100): how far the normal tilts away from its own
+    3-texel average. Grain, orange peel, scratches and pitting raise it; the shape detail of
+    the model (panel bends, bolts, ribs) is smooth at that scale and barely counts."""
+    if normal is None:
+        return None
+    xy = normal[..., :2] * 2.0 - 1.0
+    hf = xy - np.stack([box(xy[..., c], 1) for c in (0, 1)], axis=-1)
+    return np.linalg.norm(hf, axis=-1) * 100.0
 
 
 def cmd_measure(args) -> None:
@@ -338,7 +352,7 @@ def cmd_compare(args) -> None:
     ids, entries = material_ids(Path(args.maps), size)
     ref = region_stats(load_set(Path(args.reference), size), ids, entries, args.worn_delta)
     res = region_stats(load_set(Path(args.result), size), ids, entries, args.worn_delta)
-    rows, total, weight = [], 0.0, 0.0
+    rows, total, weight, bump_gap = [], 0.0, 0.0, 0.0
     for name, a in ref.items():
         b = res.get(name)
         if not b:
@@ -353,19 +367,25 @@ def cmd_compare(args) -> None:
         total += score * a["share"]
         weight += a["share"]
         rows.append((name, a, b, de, dr, dm, dw, dv, score))
+        if "bump" in a and "bump" in b:
+            bump_gap += abs(b["bump"] - a["bump"]) * a["share"]
     if args.json:
         print(json.dumps({"regions": {r[0]: {"reference": r[1], "result": r[2], "delta_e": round(r[3], 2),
                                              "roughness": round(r[4], 3), "metallic": round(r[5], 3),
                                              "worn": round(r[6], 3), "variation": round(r[7], 2),
                                              "score": round(r[8], 2)} for r in rows},
-                          "total": round(total / max(weight, 1e-9), 2)}, indent=1))
+                          "total": round(total / max(weight, 1e-9), 2),
+                          "microsurface_gap": round(bump_gap / max(weight, 1e-9), 2)}, indent=1))
         return
     print(f"{'region':<22} {'share':>6} {'ref':>8} {'vtd':>8} {'dE':>5} {'rough':>6} {'metal':>6} "
-          f"{'worn ref/vtd':>13} {'var ref/vtd':>12} {'score':>6}")
+          f"{'worn ref/vtd':>13} {'var ref/vtd':>12} {'bump ref/vtd':>13} {'score':>6}")
     for name, a, b, de, dr, dm, dw, dv, score in sorted(rows, key=lambda r: -r[1]["share"]):
         print(f"{name:<22} {100 * a['share']:5.1f}% {a['clean']:>8} {b['clean']:>8} {de:5.1f} {dr:+6.2f} {dm:+6.2f} "
-              f"{a['worn']:6.2f}/{b['worn']:.2f} {a['variation']:5.1f}/{b['variation']:<5.1f} {score:6.1f}")
+              f"{a['worn']:6.2f}/{b['worn']:.2f} {a['variation']:5.1f}/{b['variation']:<5.1f} "
+              f"{a.get('bump', 0):6.2f}/{b.get('bump', 0):<6.2f} {score:6.1f}")
     print(f"weighted score {total / max(weight, 1e-9):.1f} (0 = same clean colors, roughness, metallic and wear share)")
+    if bump_gap:
+        print(f"microsurface gap {bump_gap / max(weight, 1e-9):.2f} (fine normal relief, x100; 0 = as smooth or as rough as the reference)")
 
 
 # ---------------------------------------------------------------- detail curvature

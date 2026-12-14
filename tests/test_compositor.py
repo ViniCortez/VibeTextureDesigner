@@ -45,6 +45,7 @@ def small_maps(tmp_path_factory):
 
 
 def run_recipe(maps: Path, layers: list, tmp_path: Path, **extra) -> tuple[dict, Path]:
+    tmp_path.mkdir(parents=True, exist_ok=True)
     recipe = {"size": SIZE, "maps": str(maps), "layers": layers, **extra}
     path = tmp_path / "recipe.json"
     path.write_text(json.dumps(recipe))
@@ -221,3 +222,29 @@ def test_color_ids_classify_and_match():
     assert vtd_regions._matches(hose, "TS_Hoses#3c3f42")
     assert not vtd_regions._matches(hose, "*#000000")
     assert not vtd_regions._matches(rod, "*Hoses*")
+
+
+# ------------------------------------------------------------------ microsurface
+
+def relief(out: Path) -> float:
+    """Spread of the 16-bit height map: the relief that ends up in the normal map."""
+    return float(np.asarray(Image.open(out / "height.png"), np.float32).std())
+
+
+def test_scratches_stay_out_of_the_normal_map(small_maps, tmp_path):
+    """Use scratches are roughness and color only (library/microsurface.json)."""
+    layers = [{"name": "paint", "fill": {"basecolor": [0.6, 0.5, 0.1], "roughness": 0.4}},
+              {"name": "scratches", "material": "steel_bare", "effect": "scratches",
+               "mask": {"source": "noise", "scale": 4, "levels": [0.3, 0.6]}}]
+    _, out = run_recipe(small_maps, layers, tmp_path / "default", wear="medium")
+    _, raw = run_recipe(small_maps, layers, tmp_path / "raw", wear="medium", microsurface=False)
+    assert relief(out) < 1.0  # flat as the fill below
+    assert relief(raw) > 50.0  # the material's own brushing and scratch relief
+    assert not np.allclose(load(out / "roughness.png"), 0.4, atol=0.01)  # still visible in roughness
+
+
+def test_smooth_materials_get_less_relief(small_maps, tmp_path):
+    layers = [{"name": "plastic", "material": "plastic", "params": {"scuffs": 0.5}}]
+    _, smooth = run_recipe(small_maps, layers, tmp_path / "default")
+    _, raw = run_recipe(small_maps, layers, tmp_path / "raw", microsurface=False)
+    assert relief(smooth) < 0.25 * relief(raw)

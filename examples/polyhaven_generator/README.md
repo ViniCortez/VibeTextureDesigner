@@ -67,6 +67,13 @@ within 0.08 and metallic within 0.06, except a tiny red part.
 | black plastic | 12 % | `#33312e` | `#39322d` | 4.1 |
 | grey sheet | 8 % | `#716c69` | `#78746f` | 3.0 |
 
+The `bump` column of `compare` measures fine relief in the normal map (how much each texel
+tilts away from its neighbours). The first version had twice the original's relief on the
+black plastic and almost three times on the rubber, and its scratches were cut into the
+normal map. With the microsurface defaults (`library/microsurface.json`) the gap went from
+0.60 to 0.31: black plastic 4.55 to 2.17 (original 1.98), rubber 4.13 to 2.54 (1.50), and
+the scratches are only lighter, glossier lines in color and roughness.
+
 What still differs: the original's wear is painted by hand and follows the story of each
 part (a scrape where the handle rubs, oil under the filler cap). VTD's comes from
 curvature, cavities and noise, so it is evenly spread and a little busier on the bright steel
@@ -77,9 +84,12 @@ and aluminum.
 - **Fill colors are sRGB.** A fill's `basecolor` and a library material's `color` are the
   color as you see it (a hex code from a swatch), not linear. Converting them to linear made
   every region about twice too dark.
-- **Hammered paint at high resolution.** `normal_strength` now also scales the layer's
-  height relief, which turns into normal detail at the end. At 0.25, `steel_painted` reads
-  as smooth factory paint instead of a hammered finish.
+- **Smooth stays smooth.** Scratches of use, polished edges, grime, dust and oil never
+  reach the normal map: they are roughness and color. Paint, molded plastic and machined
+  metal carry very little relief (0.15 to 0.25 of what the library materials draw); only rust
+  scale, concrete and the like are really rough. This is now the compositor's default
+  (`library/microsurface.json`), and `normal_strength` also scales a layer's height relief,
+  so a smooth paint no longer comes out hammered at 2K.
 - **Used metals are dull.** The original's engine, frame and steel parts sit at metallic
   0.4 to 0.7, never 1. A dark film fill first and the metal material at 40 to 70 % opacity
   on top matches that; bare metal at full strength looks brand new.

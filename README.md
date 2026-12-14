@@ -91,6 +91,10 @@ Big, multi-material assets (vehicles, machines, props over ~2 m) are handled for
   `"only": "rubber"` or `"except": ["glass", "lens"]`, and the rules in
   [`library/material_rules.json`](library/material_rules.json) keep chips, rust and metallic off
   rubber, glass and plastic automatically (rubber next to rusty steel still gets rust dust).
+- **Smooth stays smooth.** [`library/microsurface.json`](library/microsurface.json) says how much
+  fine relief each material and each kind of wear really has: paint, plastic and machined metal
+  get a little, rust and concrete a lot, and scratches, dirt, dust and stains none (they show in
+  roughness and color only, as on a real object).
 - **Global wear level.** `"wear": "light"` (default), `"medium"` or `"heavy"` scales every wear
   and dirt layer at once; `"medium"` is how presets looked before.
 - **Decals.** A `"decal"` layer projects a PNG (numbers, warning labels, logos) onto the mesh in
