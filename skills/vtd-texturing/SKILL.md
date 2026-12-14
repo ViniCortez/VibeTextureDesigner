@@ -117,6 +117,26 @@ Every surface needs roughness variation: metals show sharp highlights where worn
 (roughness 0.2-0.4, metallic 1), rust and dirt are rough non-metals, damp or handled spots
 are smoother. A recipe with a narrow roughness range renders flat and matte.
 
+Bake options: `--island` also writes `island.png` (one id per UV island, red = id % 256,
+green = id // 256), which `vtd_reference.py ids` needs; `--only curvature --only position`
+bakes just those maps; `--samples` (default 96) sets the curvature and AO samples (12 is
+plenty for a test run on CPU, where 96 at 2K takes over 20 minutes).
+
+### Retexturing an asset that already has textures
+
+When the job is to rebuild or match a finished texture set (a Poly Haven model, a client's
+old textures), read the regions and the shape detail from it with `tools/vtd_reference.py`
+and make only the colors and the wear with VTD. Steps and a full worked example:
+`examples/polyhaven_generator/README.md`. In short: convert the textures to PNG
+(`tools/blender/convert_textures.py`), `ids` (regions from swatches, island by island),
+`clean-normal` + `detail-curvature` (bolts and ribs that exist only in the normal map),
+`labels` (printed art kept from the original, under the wear), then tune the recipe until
+`compare` stops dropping. Hard-won rules:
+- Fill `basecolor` and material `color` params are sRGB, as a hex swatch reads.
+- Used metal is dull: dark film fill first, the metal material at 40-70 % opacity on top.
+- Every wear layer subtracts the label mask (`mask_ops` subtract with its path).
+- `"base_normal": "<clean normal>"` carries the original's shape detail into the output.
+
 ## 6. Layer materials into texture maps
 
 Write a recipe (bottom layer first) and run:
@@ -126,7 +146,7 @@ Write a recipe (bottom layer first) and run:
 Layer keys: `material` (library id) with `params`; `textures` (folder of scanned maps)
 with `tile`, `detile` (always on when `tile` > 1: removes visible repetition), `uv_rotate`,
 `part_offset`; or `fill` (flat basecolor/roughness/metallic/height, any subset). All take
-`roughness_remap`, `normal_strength`, `tint`, `saturation`, `brightness`, `opacity`.
+`roughness_remap`, `normal_strength` (scales the layer's normal and height relief), `tint`, `saturation`, `brightness`, `opacity`.
 
 `mask` is a mask spec, and `mask_ops` combine more specs (`multiply`/`max`/`min`/
 `subtract`/`add`/`screen`). A spec has a `source` (image path, `"noise"`, a nested
@@ -186,6 +206,25 @@ compositor handles it:
   writes `preview_sheet.png` (mask, basecolor and roughness after every layer) in seconds.
 - Several texture sets: run one composite per set (each with its own `maps`), in parallel
   processes when the machine has the cores; they share the 3D frame from the bake.
+
+**Microsurface: smooth or rough?** Decide this before any wear. The normal map carries only
+relief you could feel with a fingernail; everything else is roughness and color.
+`library/microsurface.json` holds the defaults the compositor applies to every top-level
+layer (`relief` scales a layer's own normal and height: 0 = roughness and color only):
+- Smooth (relief 0.15-0.25): factory paint and powder coat, molded plastic, machined or
+  brushed steel, aluminum, copper, brass. Gloss differences, orange peel, brushing and
+  scuffs show as roughness, not bumps. Chrome and glass: none.
+- Satin (0.2-0.35): molded rubber, galvanized zinc. Tread, ribs and knurling are mesh detail.
+- Rough (0.6-1): rust scale, concrete, plaster texture, cardboard, wood grain, scans.
+- Wear: scratches, polished edges, dirt, dust, stains and fade have no relief at all. A use
+  scratch is a lighter, glossier line (fill with a lighter color and lower roughness);
+  chips keep a shallow step (0.5); rust 0.6.
+- Condition rarely adds relief: new, used, worn and weathered surfaces keep the material's
+  relief and change roughness and color; only corrosion (scale, pits, blistered or flaking
+  paint) adds real relief.
+Set `"normal_strength"` (or `"relief"`) on a layer to override, `"microsurface": false` on the
+recipe to keep every layer as drawn. `vtd_reference.py compare` prints a `bump` column (fine
+normal relief per region) to check this against a reference.
 
 Check repetition on every result: `vtd tiling check <textures>/basecolor.png` (and
 `roughness.png`). `verdict` must be `no_repetition`; on `faint_repetition` or

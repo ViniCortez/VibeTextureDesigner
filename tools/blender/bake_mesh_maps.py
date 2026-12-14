@@ -5,7 +5,7 @@ Run:
       --mesh <file.blend|.glb|.gltf|.fbx|.obj> --out <dir> [--size 2048] [--object NAME] \
       [--curvature-distance 0.012] [--curvature-gain 3.0] [--ao-distance 0.25] [--cpu]
       [--attribute NAME ...] [--bbox scene|selected] [--no-material-id]
-      [--material NAME ...] [--id-attribute NAME]
+      [--material NAME ...] [--id-attribute NAME] [--island] [--only NAME ...] [--samples 96]
 
   --material TS_Body bakes every object that uses that material: one call per texture set
   of a game-ready asset split into several sets (all calls share one 3D frame).
@@ -27,6 +27,8 @@ Writes 16-bit PNG maps (8-bit position maps quantize tri-planar projections into
   material_ids.json        the ids with object and material names and the material's own
                            base color, metallic, roughness and alpha (for automatic
                            paint / rubber / glass / chrome separation, see tools/vtd_regions.py)
+  island.png               with --island: one id per UV island (red + 256 * green, / 255),
+                           used by tools/vtd_reference.py ids to vote regions per island
   mesh_info.json           bounding box in meters ([x, up, depth]), texel density, objects
 The mesh needs one non-overlapping UV layout (0-1). Several selected objects bake into
 the same maps when they share that layout. Every map is baked without Blender's margin and
@@ -68,6 +70,13 @@ def parse_args():
                         help="box the position map is normalized to: every mesh in the file (default) "
                              "or only the baked objects")
     parser.add_argument("--no-material-id", action="store_true", help="skip material_id.png")
+    parser.add_argument("--samples", type=int, default=96,
+                        help="samples for curvature and occlusion (16-32 is plenty when a normal "
+                             "map adds the fine detail, see vtd_reference.py detail-curvature)")
+    parser.add_argument("--island", action="store_true", help="also bake island.png (one id per UV island)")
+    parser.add_argument("--only", action="append", default=[],
+                        help="bake only these maps (world_space_normals, position, curvature, "
+                             "ambient_occlusion, material_id, island, or an --attribute name)")
     return parser.parse_args(argv)
 
 
@@ -309,6 +318,56 @@ def bake_material_ids(objects, entries, out_dir, size):
     log("material_id written")
 
 
+def add_island_attribute(objects, name="vtd_island"):
+    """Face-corner color attribute holding one id per UV island (faces joined by edges whose
+    two sides share the same UVs), counted across all baked objects."""
+    import bmesh
+    next_id = 0
+    for obj in objects:
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bm.faces.ensure_lookup_table()
+        uv = bm.loops.layers.uv.active
+        parent = list(range(len(bm.faces)))
+
+        def root(i):
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+
+        for edge in bm.edges:
+            if len(edge.link_faces) != 2:
+                continue
+            a, b = edge.link_faces
+            ua = {l.vert.index: l[uv].uv.copy() for l in a.loops}
+            ub = {l.vert.index: l[uv].uv.copy() for l in b.loops}
+            if all((ua[v.index] - ub[v.index]).length < 1e-5 for v in edge.verts):
+                parent[root(a.index)] = root(b.index)
+        ids = {}
+        face_id = []
+        for face in bm.faces:
+            r = root(face.index)
+            if r not in ids:
+                next_id += 1
+                ids[r] = next_id
+            face_id.append(ids[r])
+        bm.free()
+        mesh = obj.data
+        attr = mesh.color_attributes.new(name, "FLOAT_COLOR", "CORNER")
+        colors = np.zeros((len(mesh.loops), 4), np.float32)
+        colors[:, 3] = 1.0
+        for poly in mesh.polygons:
+            i = face_id[poly.index]
+            colors[poly.loop_start:poly.loop_start + poly.loop_total, 0] = (i % 256) / 255.0
+            colors[poly.loop_start:poly.loop_start + poly.loop_total, 1] = (i // 256) / 255.0
+        attr.data.foreach_set("color", colors.ravel())
+    if next_id >= 65536:
+        raise SystemExit("more than 65535 UV islands")
+    log(f"{next_id} UV islands")
+    return name
+
+
 def attribute_builder(name):
     def build(nt, target):
         attr = nt.nodes.new("ShaderNodeAttribute")
@@ -396,7 +455,7 @@ def write_png16(path: Path, pixels: np.ndarray) -> None:
                      + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
 
 
-def bake(objects, out_dir, size, name, bake_type, material=None):
+def bake(objects, out_dir, size, name, bake_type, material=None, nearest=False):
     img = bpy.data.images.new(name, size, size, alpha=True, float_buffer=True)
     img.generated_color = (0.0, 0.0, 0.0, 0.0)  # alpha 0 = not baked (see baked_pixels)
     img.colorspace_settings.name = "Non-Color"
@@ -409,7 +468,7 @@ def bake(objects, out_dir, size, name, bake_type, material=None):
         obj.data.materials.clear()
         obj.data.materials.append(mat)
     bpy.ops.object.bake(type=bake_type, margin=0)
-    write_png16(out_dir / f"{name}.png", baked_pixels(img, size))
+    write_png16(out_dir / f"{name}.png", baked_pixels(img, size, nearest=nearest))
     log(f"{name} written")
 
 
@@ -446,18 +505,29 @@ def main():
     scene.world = world
     scene.world.light_settings.distance = args.ao_distance
 
+    wanted = lambda name: not args.only or name in args.only
     scene.cycles.samples = 8
-    bake(objects, args.out, args.size, "world_space_normals", "EMIT", emission_material("M_wsn", build_normal))
-    bake(objects, args.out, args.size, "position", "EMIT",
-         emission_material("M_pos", position_builder(bbox_min, bbox_size)))
-    scene.cycles.samples = 96
-    bake(objects, args.out, args.size, "curvature", "EMIT",
-         emission_material("M_curv", curvature_builder(args.curvature_distance, args.curvature_gain)))
-    bake(objects, args.out, args.size, "ambient_occlusion", "AO")
+    if wanted("world_space_normals"):
+        bake(objects, args.out, args.size, "world_space_normals", "EMIT", emission_material("M_wsn", build_normal))
+    if wanted("position"):
+        bake(objects, args.out, args.size, "position", "EMIT",
+             emission_material("M_pos", position_builder(bbox_min, bbox_size)))
+    scene.cycles.samples = args.samples
+    if wanted("curvature"):
+        bake(objects, args.out, args.size, "curvature", "EMIT",
+             emission_material("M_curv", curvature_builder(args.curvature_distance, args.curvature_gain)))
+    if wanted("ambient_occlusion"):
+        bake(objects, args.out, args.size, "ambient_occlusion", "AO")
     scene.cycles.samples = 1
     for name in args.attribute:
-        bake(objects, args.out, args.size, name, "EMIT", emission_material(f"M_attr_{name}", attribute_builder(name)))
-    if not args.no_material_id:
+        if wanted(name):
+            # Attributes are usually ids (part_id, island): the margin copies one neighbour, never an average.
+            bake(objects, args.out, args.size, name, "EMIT",
+                 emission_material(f"M_attr_{name}", attribute_builder(name)), nearest=True)
+    if args.island and wanted("island"):
+        bake(objects, args.out, args.size, "island", "EMIT",
+             emission_material("M_island", attribute_builder(add_island_attribute(objects))), nearest=True)
+    if not args.no_material_id and wanted("material_id"):
         bake_material_ids(objects, entries, args.out, args.size)
         (args.out / "material_ids.json").write_text(json.dumps(
             {"encoding": "material_id.png red = id / 255", "entries": entries}, indent=1), encoding="utf-8")

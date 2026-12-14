@@ -9,6 +9,9 @@ is packed with `vtd pbr pack-orm`.
 
 Recipe keys:
   size, ambient_occlusion, height_normal_strength (default 6.0)
+  base_normal                 the mesh's own tangent normal map (OpenGL; "base_normal_directx":
+                              true for DirectX), e.g. baked from a high-poly: kept under every
+                              layer, so retexturing a game-ready asset keeps its bolts and vents
   bbox_size                   [x, up, depth] meters of the baked mesh bounds. Optional when the
                               maps folder has mesh_info.json (bake_mesh_maps.py writes it).
   maps                        mesh map folder (position, world_space_normals, ...); needed by
@@ -21,6 +24,13 @@ Recipe keys:
                               with an effect (chips, wear, rust, dirt, dust, fade, scratches,
                               stains) by their "effect" key or by the preset their mask uses;
                               a layer with "intensity": false is never scaled.
+  microsurface                true (default): each top-level layer gets the relief that
+                              library/microsurface.json gives its material or wear effect
+                              (scratches, dirt, dust, stains, fade, polished wear: none, so they
+                              are roughness and color only; paint 0.25, plastic 0.15, machined
+                              steel 0.15, rust 0.6...). false keeps every layer's relief as
+                              drawn; {"materials": {"plastic": 0.4}, "effects": {"chips": 1}}
+                              overrides entries.
   physical_scale              true (default): presets and noise keep their real size in meters
                               on any object. A preset tuned on a 1.6 m prop gets the same
                               centimeter-sized patches on a 9 m machine instead of patches 6x
@@ -77,7 +87,10 @@ Recipe keys:
                               hex tiling, removes visible repetition of tiled materials. Use
                               rotate only for materials without direction (no brushing/grain).
     roughness_remap           [min, max]: rescales the material roughness into a physical range
-    normal_strength           scales the material normal (0 flattens it), default 1
+    normal_strength           scales the layer's normal and height relief (0 = roughness and color only);
+                              "relief" is the same key. Unset, library/microsurface.json decides
+                              for top-level layers: wear effects such as scratches, dirt and stains
+                              get none, smooth materials (paint, plastic, machined metal) a little
     height_offset             added to the layer height (negative = chipped below paint)
     height_edge               "soft" (default): height blends through a softened mask, so a
                               dirt or stain edge never draws a ridge in the normal map;
@@ -1106,6 +1119,20 @@ def library_material(layer: dict, ctx: MaskContext, work: Path, size: int) -> di
     return maps
 
 
+def load_microsurface(setting) -> dict | None:
+    """Relief per library material and per wear effect (library/microsurface.json), with a
+    recipe's "microsurface" overrides. False turns the defaults off."""
+    if setting is False:
+        return None
+    table = json.loads((LIBRARY / "microsurface.json").read_text(encoding="utf-8"))
+    out = {"materials": {k: float(v["relief"]) for k, v in table["materials"].items()},
+           "effects": {k: float(v["relief"]) for k, v in table["effects"].items()}}
+    if isinstance(setting, dict):
+        for group in ("materials", "effects"):
+            out[group].update({k: float(v) for k, v in setting.get(group, {}).items()})
+    return out
+
+
 class Story:
     """Recipe-level wear settings for the top-level layer stack (not library materials).
 
@@ -1120,6 +1147,18 @@ class Story:
             wear = {"default": wear}
         self.levels = {key: vtd_regions.intensity_value(value) for key, value in wear.items()}
         self.regions = regions
+        self.micro = load_microsurface(recipe.get("microsurface", True))
+
+    def relief(self, layer: dict) -> float | None:
+        """Default relief of a layer from library/microsurface.json (None = leave it as drawn)."""
+        if self.micro is None or "fill" in layer or "adjust" in layer or "decal" in layer:
+            return None
+        effect = vtd_regions.layer_effect(layer)
+        if effect not in ("base", "decal"):
+            return self.micro["effects"].get(effect)
+        if "material" in layer:
+            return self.micro["materials"].get(layer["material"])
+        return None  # scans are measured surfaces: their relief is real
 
     def level(self, effect: str) -> float:
         return self.levels.get(effect, self.levels.get("default", 0.25))
@@ -1166,9 +1205,29 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
         if "roughness_remap" in layer and "roughness" in maps:
             low, high = layer["roughness_remap"]
             maps["roughness"] = low + maps["roughness"] * (high - low)
-        if "normal" in maps and not ("fill" in layer and "normal_strength" not in layer):
-            # A fill's normal is flat (0, 0, 1) already: nothing to scale or renormalize.
-            maps["normal"] = scale_normal(maps["normal"], float(layer.get("normal_strength", 1.0)))
+        # Relief: how much of the layer's own normal and height detail reaches the result.
+        # "normal_strength" (or "relief") wins; otherwise the microsurface table decides, so
+        # scratches, dirt and films stay out of the normal map and smooth materials stay smooth.
+        relief = layer.get("normal_strength", layer.get("relief"))
+        if relief is None and story is not None:
+            relief = story.relief(layer)
+        if relief is not None:
+            relief = float(relief)
+            entry_relief = relief
+            if relief <= 0.0:
+                maps.pop("normal", None)
+                if "height" in maps:
+                    maps["height"] = result["height"].copy()
+            else:
+                if "normal" in maps and "fill" not in layer:
+                    maps["normal"] = scale_normal(maps["normal"], relief)
+                if "height" in maps:
+                    # The height turns into normal detail at the end, so it is scaled too:
+                    # otherwise a flattened paint still comes out hammered from its height map.
+                    mean = float(np.mean(maps["height"]))
+                    maps["height"] = mean + (maps["height"] - mean) * relief
+        else:
+            entry_relief = None
         if "height" not in maps:
             maps["height"] = result["height"].copy() + float(maps.pop("height_add", 0.0))
         maps["height"] = maps["height"] + float(layer.get("height_offset", 0.0))
@@ -1180,6 +1239,8 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
         if decal_alpha is not None:
             alpha = alpha * decal_alpha
         entry = {"layer": layer["name"]}
+        if entry_relief is not None:
+            entry["relief"] = entry_relief
         stain = None
         if story is not None:
             effect = vtd_regions.layer_effect(layer)
@@ -1342,6 +1403,14 @@ def main() -> None:
     height = np.clip(result["height"], 0, 1)
     detail = normal_from_height(height, float(recipe.get("height_normal_strength", 6.0)) * size / 1024.0)
     normal = rnm(result["normal"] / np.linalg.norm(result["normal"], axis=2, keepdims=True), detail)
+    if recipe.get("base_normal"):
+        # The mesh's own normal map (baked from a high-poly: bolts, vents, embossed letters)
+        # under everything the layers add.
+        base_n = load((base / recipe["base_normal"]).resolve(), True)
+        base_n = decode_normal(resize(base_n, size))
+        if recipe.get("base_normal_directx"):
+            base_n[..., 1] = -base_n[..., 1]
+        normal = rnm(base_n / np.linalg.norm(base_n, axis=2, keepdims=True), normal)
 
     Image.fromarray((np.clip(result["basecolor"], 0, 1) * 255).astype(np.uint8)).save(out / "basecolor.png")
     for channel in ("roughness", "metallic"):

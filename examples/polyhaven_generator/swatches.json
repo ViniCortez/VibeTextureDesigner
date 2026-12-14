@@ -1,0 +1,69 @@
+{
+ "_doc": "clean swatches of the Poly Haven portable generator (sRGB base color, metallic, roughness)",
+ "yellow_paint": {
+  "class": "paint",
+  "basecolor": "#a07c2a",
+  "metallic": 0.0,
+  "roughness": 0.35
+ },
+ "black_plastic": {
+  "class": "plastic",
+  "basecolor": "#302d2a",
+  "metallic": 0.0,
+  "roughness": 0.45
+ },
+ "engine_grime": {
+  "class": "metal",
+  "basecolor": "#3f382e",
+  "metallic": 0.0,
+  "roughness": 0.68
+ },
+ "black_frame": {
+  "class": "paint",
+  "basecolor": "#34312e",
+  "metallic": 0.45,
+  "roughness": 0.36
+ },
+ "aluminum": {
+  "class": "metal",
+  "basecolor": "#8a8680",
+  "metallic": 0.6,
+  "roughness": 0.47
+ },
+ "steel_light": {
+  "class": "metal",
+  "basecolor": "#929090",
+  "metallic": 0.8,
+  "roughness": 0.49
+ },
+ "plastic_grey": {
+  "class": "metal",
+  "basecolor": "#7d7871",
+  "metallic": 0.1,
+  "roughness": 0.55
+ },
+ "white_plastic": {
+  "class": "plastic",
+  "basecolor": "#d0cec6",
+  "metallic": 0.0,
+  "roughness": 0.5
+ },
+ "rubber": {
+  "class": "rubber",
+  "basecolor": "#1e1d1c",
+  "metallic": 0.0,
+  "roughness": 0.8
+ },
+ "red_part": {
+  "class": "plastic",
+  "basecolor": "#a03028",
+  "metallic": 0.0,
+  "roughness": 0.4
+ },
+ "orange_part": {
+  "class": "plastic",
+  "basecolor": "#c08030",
+  "metallic": 0.0,
+  "roughness": 0.4
+ }
+}

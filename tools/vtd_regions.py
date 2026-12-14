@@ -71,7 +71,10 @@ def _color_hint(entry: dict) -> tuple[str, str] | None:
 
 
 def classify(entry: dict) -> tuple[str, str]:
-    """Class of a material slot and the reason, from its color id, its names, then its values."""
+    """Class of a material slot and the reason: a class written in material_ids.json (e.g. by
+    vtd_reference.py ids), its color id, its names, then its values."""
+    if entry.get("class") in CLASSES:
+        return entry["class"], "class set in material_ids.json"
     hint = _color_hint(entry)
     if hint:
         return hint

@@ -55,6 +55,7 @@ for agents in [`skills/`](skills/README.md):
 | **Concrete road barrier** | Roadside barrier: crumbled edges, road grime band at the base, rain runs, rust bleeding from the lifting loops | 4096², scanned concrete |
 | **Wooden crate** | Shipping crate: grime and polish on the hand-holds, dragged bottom edges, damp base, nails bleeding rust | 4096², scanned wood and rusted steel |
 | **Oil drum** | 55-gallon drum: hoops worn by rolling, chime worn by tipping, oil spilled from the bung and run down one side | 4096², procedural paint and steel |
+| **Portable generator** | Poly Haven's generator rebuilt to match its hand-made textures: chipped yellow tank, oily engine, dull steel frame; measured region by region against the original | 2048², regions and labels read from the original |
 
 The jerrycan and the barrier use CC0 models from [Poly Haven](https://polyhaven.com) for
 geometry only; every texture is made by the tool. The crate and the drum are modelled in the
@@ -73,6 +74,9 @@ repository. Each folder in [`examples/`](examples) has its recipe and the steps 
    height, OpenGL normal and a packed ORM map.
 4. **Check**: `vtd tiling check` scores visible repetition, `tools/map_stats.py` compares
    against a scanned reference.
+   To match an asset's existing textures, `tools/vtd_reference.py` reads its regions,
+   shape detail and printed art, and `compare` scores the result against it region by region
+   ([`examples/polyhaven_generator`](examples/polyhaven_generator)).
 5. **Preview** with `tools/blender/render_preview.py`: hero, top and detail views plus a
    turntable GIF, rendered in real time with EEVEE. While tuning layers,
    `layer_composite.py --preview 512` writes a contact sheet of every layer's mask and its
@@ -87,6 +91,10 @@ Big, multi-material assets (vehicles, machines, props over ~2 m) are handled for
   `"only": "rubber"` or `"except": ["glass", "lens"]`, and the rules in
   [`library/material_rules.json`](library/material_rules.json) keep chips, rust and metallic off
   rubber, glass and plastic automatically (rubber next to rusty steel still gets rust dust).
+- **Smooth stays smooth.** [`library/microsurface.json`](library/microsurface.json) says how much
+  fine relief each material and each kind of wear really has: paint, plastic and machined metal
+  get a little, rust and concrete a lot, and scratches, dirt, dust and stains none (they show in
+  roughness and color only, as on a real object).
 - **Global wear level.** `"wear": "light"` (default), `"medium"` or `"heavy"` scales every wear
   and dirt layer at once; `"medium"` is how presets looked before.
 - **Decals.** A `"decal"` layer projects a PNG (numbers, warning labels, logos) onto the mesh in
