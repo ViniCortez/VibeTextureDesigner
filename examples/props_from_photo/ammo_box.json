@@ -1,0 +1,47 @@
+{
+ "object": "military steel ammo can, olive drab paint heavily worn to dark rusty steel on edges and faces, yellow stencilled text",
+ "condition": "heavy",
+ "parts": [
+  {
+   "name": "body",
+   "material": "steel_painted",
+   "color": "#30321f",
+   "roughness": 0.78
+  }
+ ],
+ "decals": [
+  {
+   "text": "200 CARTRIGES\n7.62 MM,   M18\nCARTONS  M31",
+   "color": "#b8a052",
+   "font": "stencil",
+   "align": "left",
+   "at": [
+    0.0,
+    0.45,
+    0.45
+   ],
+   "normal": [
+    -1,
+    0,
+    0
+   ],
+   "size_m": 0.15,
+   "opacity": 0.85
+  }
+ ],
+ "occlusion": 0.4,
+ "skip": [
+  "drips",
+  "fade"
+ ],
+ "tweak": {
+  "chips": {
+   "params": {
+    "color": "#3d2412"
+   }
+  },
+  "rust_spots": {
+   "opacity": 0.5
+  }
+ }
+}

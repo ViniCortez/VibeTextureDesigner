@@ -145,6 +145,41 @@ and make only the colors and the wear with VTD. Steps and a full worked example:
 - Worked examples: `examples/polyhaven_generator`, `examples/polyhaven_toolbox`.
 - `"base_normal": "<clean normal>"` carries the original's shape detail into the output.
 
+### A prop from one photo, or from a description only
+
+Most requests bring a mesh and a photo, or a mesh and a sentence. `tools/vtd_prop.py` turns a
+short brief (parts, colors, condition, text) into the recipe. Worked examples, with scores
+against the original textures: `examples/props_from_photo/README.md`.
+
+1. Bake with `--island`. `vtd_prop.py islands <maps> --out <dir>` paints each UV island with its
+   number; render that folder with `render_preview.py --textures <dir>` from the photo's side
+   and the back. The printed list gives each island's share and center (0-1 of the box), which
+   tells front from back and top from bottom without a render.
+2. Name the parts: one per material the photo shows. The biggest part is `"rest"`; the others
+   take `{"islands": [..]}`, or a rule for many small islands at once (raised letters, rivets):
+   `{"islands": {"max_share": 0.45, "center": {"depth": [0.86, 1]}}}`. Read each big island's
+   role from the sheet, not from its size: on the TV the biggest front island was the frame,
+   not the screen; on the fire alarm the island beside the white panel was red frame.
+3. Colors: `vtd_prop.py palette <photo>` gives the photo's dominant colors. Use them almost as
+   they are: on these renders the photo's main cluster was within 1 to 4 delta E of the
+   original albedo (fire alarm red, gas bottle red, TV case). Do not brighten a dark photo:
+   the ammo can's dark olive read right, and "correcting" it lighter cost 4 points.
+4. Condition: `clean`, `light`, `used`, `worn` or `heavy` (library/conditions.json), picked by
+   counting chipped edges, rust and grime in the photo. `skip` and `tweak` adjust single layers.
+5. Text: transcribe it from the photo into `"decals"` with `at` (0-1 of the box), `normal`
+   (the face it is on) and `size_m`; the decal lands on the right island however the UVs are
+   cut. Raised letters are geometry: give them a part, not a decal.
+6. `"occlusion": 0.3-0.6` darkens deep recesses (inner walls, the inside of a frame), which
+   most texture sets show. `"relief"` scales the library's fine relief; it follows the
+   asset's author, not texel size (0.5 on the toolbox, 8 on the fire alarm), so leave it at 1
+   unless a reference says otherwise.
+7. No reference at all: `vtd_prop.py defaults "<description>"` prints the parts, materials,
+   colors and condition library/object_types.json suggests for that kind of object; the
+   request's own words win over them.
+
+Glossy plastic: give `plastic` a roughness of about 0.1; its own variation and the wear
+layers bring it to the 0.15-0.3 a glossy original reads.
+
 ## 6. Layer materials into texture maps
 
 Write a recipe (bottom layer first) and run:

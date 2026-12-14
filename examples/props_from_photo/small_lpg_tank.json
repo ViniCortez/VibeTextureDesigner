@@ -1,0 +1,85 @@
+{
+ "object": "small LPG gas bottle, dark red paint worn and grimy, faded stencilled brand letters, dark steel valve",
+ "condition": "worn",
+ "parts": [
+  {
+   "name": "body",
+   "material": "steel_painted",
+   "color": "#742a25",
+   "roughness": 0.5
+  },
+  {
+   "name": "valve",
+   "material": "steel_bare",
+   "color": "#4a4542",
+   "roughness": 0.55,
+   "where": {
+    "islands": {
+     "max_share": 0.8,
+     "center": {
+      "up": [
+       0.86,
+       0.97
+      ],
+      "x": [
+       0.3,
+       0.7
+      ],
+      "depth": [
+       0.3,
+       0.7
+      ]
+     }
+    }
+   }
+  }
+ ],
+ "decals": [
+  {
+   "text": "Green\nGas",
+   "color": "#a07670",
+   "font": "bold",
+   "at": [
+    0.5,
+    0.45,
+    0.0
+   ],
+   "normal": [
+    0,
+    0,
+    -1
+   ],
+   "size_m": 0.22,
+   "opacity": 0.45
+  },
+  {
+   "text": "WARNING",
+   "color": "#d8d4cc",
+   "font": "condensed",
+   "at": [
+    0.5,
+    0.74,
+    0.0
+   ],
+   "normal": [
+    0,
+    0,
+    -1
+   ],
+   "size_m": 0.06,
+   "opacity": 0.8
+  }
+ ],
+ "tweak": {
+  "grime": {
+   "opacity": 0.55
+  },
+  "ground_dirt": {
+   "opacity": 0.6
+  },
+  "rust_edges": {
+   "opacity": 0.3
+  }
+ },
+ "occlusion": 0.4
+}

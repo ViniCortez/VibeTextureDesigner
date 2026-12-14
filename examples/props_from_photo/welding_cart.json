@@ -1,0 +1,93 @@
+{
+ "object": "oxy-acetylene welding cart: green tubular steel trolley, tall green oxygen cylinder, shorter red acetylene cylinder, brass regulators, rubber hoses and tyres, used workshop condition",
+ "condition": "worn",
+ "parts": [
+  {
+   "name": "frame",
+   "material": "steel_painted",
+   "color": "#4a5040",
+   "roughness": 0.6
+  },
+  {
+   "name": "oxygen",
+   "material": "steel_painted",
+   "color": "#335832",
+   "roughness": 0.55,
+   "where": {
+    "islands": [
+     102,
+     111
+    ]
+   }
+  },
+  {
+   "name": "acetylene",
+   "material": "steel_painted",
+   "color": "#7a2a26",
+   "roughness": 0.55,
+   "where": {
+    "islands": [
+     108
+    ]
+   }
+  },
+  {
+   "name": "tyres",
+   "material": "rubber",
+   "color": "#3e3a33",
+   "roughness": 0.85,
+   "where": {
+    "islands": [
+     27,
+     28
+    ]
+   }
+  },
+  {
+   "name": "brass",
+   "material": "brass",
+   "color": "#b99b5c",
+   "roughness": 0.4,
+   "where": {
+    "islands": {
+     "max_share": 0.4,
+     "center": {
+      "up": [
+       0.6,
+       0.8
+      ],
+      "x": [
+       0.25,
+       0.75
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "glass",
+   "fill": {
+    "basecolor": "#525250",
+    "roughness": 0.05,
+    "metallic": 0
+   },
+   "class": "glass",
+   "where": {
+    "mesh_material": "portable_welding_cart_glass"
+   }
+  }
+ ],
+ "occlusion": 0.3,
+ "skip": [
+  "rust_edges",
+  "fade"
+ ],
+ "tweak": {
+  "chips": {
+   "material": "steel_bare",
+   "params": {
+    "color": "#5a5850"
+   }
+  }
+ }
+}

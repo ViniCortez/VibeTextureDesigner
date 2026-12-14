@@ -1,0 +1,85 @@
+{
+ "object": "1970s portable CRT television: wood-grain top and side, dark grey case, grey painted front frame and silver control panel worn to metal, dark greenish glass screen, two black knobs",
+ "condition": "used",
+ "parts": [
+  {
+   "name": "case",
+   "material": "steel_painted",
+   "color": "#393837",
+   "roughness": 0.5
+  },
+  {
+   "name": "veneer",
+   "material": "wood_varnished",
+   "color": "#5a4a40",
+   "roughness": 0.55,
+   "params": {
+    "varnish": 0.3
+   },
+   "where": {
+    "islands": [
+     3,
+     7
+    ]
+   }
+  },
+  {
+   "name": "frame",
+   "material": "steel_painted",
+   "color": "#6a6766",
+   "roughness": 0.45,
+   "where": {
+    "islands": [
+     6
+    ]
+   }
+  },
+  {
+   "name": "panel",
+   "material": "steel_painted",
+   "color": "#a09e9c",
+   "roughness": 0.4,
+   "where": {
+    "islands": [
+     39
+    ]
+   },
+   "params": {
+    "wear": 0.6
+   }
+  },
+  {
+   "name": "screen",
+   "fill": {
+    "basecolor": "#383d37",
+    "roughness": 0.08,
+    "metallic": 0
+   },
+   "class": "glass",
+   "where": {
+    "islands": [
+     76
+    ]
+   }
+  }
+ ],
+ "decals": [
+  {
+   "text": "VTECH",
+   "color": "#d0d0cc",
+   "font": "bold",
+   "at": [
+    0.86,
+    0.86,
+    1.0
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size_m": 0.05
+  }
+ ],
+ "occlusion": 0.3
+}

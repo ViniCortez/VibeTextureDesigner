@@ -1,0 +1,107 @@
+{
+ "object": "wall-mounted fire alarm call point, glossy red molded plastic, white pull panel, raised white letters, keyed lock",
+ "condition": "light",
+ "parts": [
+  {
+   "name": "body",
+   "material": "plastic",
+   "color": "#ad3331",
+   "roughness": 0.1,
+   "params": {
+    "scuffs": 0.2
+   }
+  },
+  {
+   "name": "back",
+   "material": "steel_bare",
+   "color": "#bcbcbc",
+   "roughness": 0.4,
+   "where": {
+    "islands": [
+     40
+    ]
+   }
+  },
+  {
+   "name": "panel",
+   "material": "plastic",
+   "color": "#d6cfc5",
+   "roughness": 0.35,
+   "where": {
+    "islands": [
+     235
+    ]
+   }
+  },
+  {
+   "name": "inner",
+   "material": "plastic",
+   "color": "#4a453f",
+   "roughness": 0.4,
+   "where": {
+    "islands": [
+     233
+    ]
+   }
+  },
+  {
+   "name": "letters",
+   "material": "plastic",
+   "color": "#e8e6e2",
+   "roughness": 0.3,
+   "where": {
+    "islands": {
+     "max_share": 0.45,
+     "center": {
+      "depth": [
+       0.86,
+       1.0
+      ]
+     },
+     "except": [
+      50
+     ]
+    }
+   }
+  },
+  {
+   "name": "lock",
+   "material": "steel_bare",
+   "color": "#b8b8b4",
+   "roughness": 0.3,
+   "where": {
+    "islands": [
+     50
+    ]
+   }
+  }
+ ],
+ "decals": [
+  {
+   "text": "PULL      DOWN",
+   "color": "#b32a29",
+   "font": "condensed",
+   "at": [
+    0.5,
+    0.58,
+    1.0
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size_m": 0.06
+  }
+ ],
+ "occlusion": 0.5,
+ "relief": 3.0,
+ "tweak": {
+  "handling": {
+   "opacity": 0.15
+  },
+  "grime": {
+   "opacity": 0.15
+  }
+ }
+}

@@ -57,6 +57,7 @@ for agents in [`skills/`](skills/README.md):
 | **Oil drum** | 55-gallon drum: hoops worn by rolling, chime worn by tipping, oil spilled from the bung and run down one side | 4096², procedural paint and steel |
 | **Portable generator** | Poly Haven's generator rebuilt to match its hand-made textures: chipped yellow tank, oily engine, dull steel frame; measured region by region against the original | 2048², regions and labels read from the original |
 | **Metal toolbox** | Poly Haven's olive-green toolbox rebuilt to match its textures: edges chipped to rust, fine scratches, brass latches | 2048², regions and badge read from the original |
+| **Props from one photo** | Five Poly Haven props (fire alarm, welding cart, gas bottle, ammo can, TV) textured from a single reference photo with `tools/vtd_prop.py`, scored against the originals | parts from numbered UV islands, text as 3D decals, wear from `library/conditions.json` |
 
 The jerrycan and the barrier use CC0 models from [Poly Haven](https://polyhaven.com) for
 geometry only; every texture is made by the tool. The crate and the drum are modelled in the
@@ -78,6 +79,9 @@ repository. Each folder in [`examples/`](examples) has its recipe and the steps 
    To match an asset's existing textures, `tools/vtd_reference.py` reads its regions,
    shape detail and printed art, and `compare` scores the result against it region by region
    ([`examples/polyhaven_generator`](examples/polyhaven_generator)).
+   With only a photo, or only a description, `tools/vtd_prop.py` builds the recipe from a
+   short brief: parts on numbered UV islands, colors read from the photo, a wear condition and
+   text decals ([`examples/props_from_photo`](examples/props_from_photo)).
 5. **Preview** with `tools/blender/render_preview.py`: hero, top and detail views plus a
    turntable GIF, rendered in real time with EEVEE. While tuning layers,
    `layer_composite.py --preview 512` writes a contact sheet of every layer's mask and its

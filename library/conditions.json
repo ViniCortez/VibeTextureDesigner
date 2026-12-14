@@ -1,0 +1,79 @@
+{
+ "doc": "Wear stacks by condition, for props built from a brief (tools/vtd_prop.py) when there is no texture to copy wear from. Each layer is an ordinary recipe layer; its \"effect\" lets library/material_rules.json weigh it per material class (no chips on plastic, no rust on rubber), and \"classes\" limits it to those classes. Colors are sRGB hex. \"{dark}\" in a fill color is replaced by a darker, greyer version of each part's own color, so one layer serves every part. Conditions read from the reference photo: count chipped edges, rust and grime, then pick the closest. Learned on Poly Haven props (examples/polyhaven_*): scratches carry color and roughness only (library/microsurface.json), old chips show dark steel and rust, grime sits in cavities and low on the object, glossy plastic stays glossy and only dulls where handled.",
+ "aliases": {"new": "clean", "pristine": "clean", "light": "light", "used": "used", "medium": "used", "worn": "worn", "old": "worn", "heavy": "heavy", "abandoned": "heavy"},
+ "conditions": {
+  "clean": [
+   {"name": "dust", "effect": "dust", "fill": {"basecolor": "#8a8475", "roughness": 0.85}, "opacity": 0.05,
+    "mask": {"source": "preset", "name": "top_dust", "params": {"seed": 4}}}
+  ],
+  "light": [
+   {"name": "fine_scratches", "effect": "scratches", "fill": {"roughness": 0.55}, "opacity": 0.35,
+    "mask": {"source": "grunge", "name": "scratches", "seed": 11, "levels": [0.3, 0.6]}},
+   {"name": "handling", "effect": "wear", "classes": ["plastic", "paint"], "fill": {"roughness": 0.5}, "opacity": 0.3,
+    "mask": {"source": "preset", "name": "handling_wear", "params": {"seed": 2}}},
+   {"name": "grime", "effect": "dirt", "fill": {"basecolor": "#3a362e", "roughness": 0.75}, "opacity": 0.2,
+    "mask": {"source": "preset", "name": "cavity_dirt", "params": {"seed": 7, "levels_low": 0.7, "levels_high": 0.9}}},
+   {"name": "dust", "effect": "dust", "fill": {"basecolor": "#8a8475", "roughness": 0.85}, "opacity": 0.08,
+    "mask": {"source": "preset", "name": "top_dust", "params": {"seed": 4}}}
+  ],
+  "used": [
+   {"name": "edge_wear", "effect": "wear", "classes": ["paint", "metal"], "fill": {"basecolor": "{light}", "roughness": 0.35}, "opacity": 0.5,
+    "mask": {"source": "preset", "name": "edge_wear", "params": {"seed": 3}}},
+   {"name": "chips", "effect": "chips", "classes": ["paint"], "material": "steel_bare",
+    "params": {"color": "#4d4339"}, "height_offset": -0.015, "height_edge": "sharp",
+    "mask": {"source": "preset", "name": "edge_chips", "params": {"seed": 5, "density": 0.35}}},
+   {"name": "scratches", "effect": "scratches", "fill": {"basecolor": "{dark}", "roughness": 0.58}, "opacity": 0.55,
+    "mask": {"source": "grunge", "name": "scratches", "seed": 11, "levels": [0.25, 0.5]}},
+   {"name": "handling", "effect": "wear", "classes": ["plastic", "paint"], "fill": {"roughness": 0.52}, "opacity": 0.4,
+    "mask": {"source": "preset", "name": "handling_wear", "params": {"seed": 2}}},
+   {"name": "grime", "effect": "dirt", "fill": {"basecolor": "#353128", "roughness": 0.78}, "opacity": 0.3,
+    "mask": {"source": "preset", "name": "cavity_dirt", "params": {"seed": 7, "levels_low": 0.6, "levels_high": 0.85}}},
+   {"name": "ground_dirt", "effect": "dirt", "fill": {"basecolor": "#4a4234", "roughness": 0.85}, "opacity": 0.3,
+    "mask": {"source": "preset", "name": "ground_dirt", "params": {"seed": 8}}},
+   {"name": "dust", "effect": "dust", "fill": {"basecolor": "#8a8475", "roughness": 0.88}, "opacity": 0.1,
+    "mask": {"source": "preset", "name": "top_dust", "params": {"seed": 4}}}
+  ],
+  "worn": [
+   {"name": "fade", "effect": "fade", "fill": {"basecolor": "{light}"}, "opacity": 0.25,
+    "mask": {"source": "noise", "scale": 4, "octaves": 3, "seed": 21, "levels": [0.3, 0.8]}},
+   {"name": "edge_wear", "effect": "wear", "classes": ["paint", "metal"], "fill": {"basecolor": "{light}", "roughness": 0.35}, "opacity": 0.6,
+    "mask": {"source": "preset", "name": "edge_wear", "params": {"seed": 3}}},
+   {"name": "chips", "effect": "chips", "classes": ["paint"], "material": "iron_rusted",
+    "params": {"color": "#5a4030"}, "height_offset": -0.015, "height_edge": "sharp",
+    "mask": {"source": "preset", "name": "edge_chips", "params": {"seed": 5, "density": 0.6}}},
+   {"name": "scratches", "effect": "scratches", "fill": {"basecolor": "{dark}", "roughness": 0.6}, "opacity": 0.7,
+    "mask": {"source": "grunge", "name": "scratches", "seed": 11, "levels": [0.2, 0.45]}},
+   {"name": "rust_edges", "effect": "rust", "material": "iron_rusted", "opacity": 0.6,
+    "mask": {"source": "preset", "name": "rust_edges", "params": {"seed": 6}}},
+   {"name": "stains", "effect": "stains", "fill": {"basecolor": "#3d3529", "roughness": 0.7}, "opacity": 0.25,
+    "mask": {"source": "preset", "name": "water_stains", "params": {"seed": 9}}},
+   {"name": "grime", "effect": "dirt", "fill": {"basecolor": "#2f2b23", "roughness": 0.8}, "opacity": 0.4,
+    "mask": {"source": "preset", "name": "cavity_dirt", "params": {"seed": 7, "levels_low": 0.55, "levels_high": 0.8}}},
+   {"name": "ground_dirt", "effect": "dirt", "fill": {"basecolor": "#4a4234", "roughness": 0.88}, "opacity": 0.45,
+    "mask": {"source": "preset", "name": "ground_dirt", "params": {"seed": 8}}},
+   {"name": "dust", "effect": "dust", "fill": {"basecolor": "#8a8475", "roughness": 0.9}, "opacity": 0.14,
+    "mask": {"source": "preset", "name": "top_dust", "params": {"seed": 4}}}
+  ],
+  "heavy": [
+   {"name": "fade", "effect": "fade", "fill": {"basecolor": "{light}"}, "opacity": 0.35,
+    "mask": {"source": "noise", "scale": 4, "octaves": 3, "seed": 21, "levels": [0.25, 0.75]}},
+   {"name": "chips", "effect": "chips", "classes": ["paint"], "material": "iron_rusted",
+    "params": {"color": "#5a3a28"}, "height_offset": -0.02, "height_edge": "sharp",
+    "mask": {"source": "preset", "name": "edge_chips", "params": {"seed": 5, "density": 0.9}}},
+   {"name": "scratches", "effect": "scratches", "fill": {"basecolor": "{dark}", "roughness": 0.62}, "opacity": 0.8,
+    "mask": {"source": "grunge", "name": "scratches", "seed": 11, "levels": [0.15, 0.4]}},
+   {"name": "rust_spots", "effect": "rust", "material": "iron_rusted", "opacity": 0.7,
+    "mask": {"source": "preset", "name": "rust_spots", "params": {"seed": 12}}},
+   {"name": "rust_edges", "effect": "rust", "material": "iron_rusted", "opacity": 0.8,
+    "mask": {"source": "preset", "name": "rust_edges", "params": {"seed": 6}}},
+   {"name": "drips", "effect": "stains", "fill": {"basecolor": "#5a3a24", "roughness": 0.75}, "opacity": 0.4,
+    "mask": {"source": "preset", "name": "drips", "params": {"seed": 13}}},
+   {"name": "grime", "effect": "dirt", "fill": {"basecolor": "#2a261f", "roughness": 0.82}, "opacity": 0.5,
+    "mask": {"source": "preset", "name": "cavity_dirt", "params": {"seed": 7, "levels_low": 0.5, "levels_high": 0.75}}},
+   {"name": "ground_dirt", "effect": "dirt", "fill": {"basecolor": "#4a4234", "roughness": 0.9}, "opacity": 0.6,
+    "mask": {"source": "preset", "name": "ground_dirt", "params": {"seed": 8}}},
+   {"name": "dust", "effect": "dust", "fill": {"basecolor": "#8a8475", "roughness": 0.9}, "opacity": 0.18,
+    "mask": {"source": "preset", "name": "top_dust", "params": {"seed": 4}}}
+  ]
+ }
+}
