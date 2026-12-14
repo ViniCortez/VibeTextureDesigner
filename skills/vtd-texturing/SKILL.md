@@ -180,6 +180,35 @@ against the original textures: `examples/props_from_photo/README.md`.
 Glossy plastic: give `plastic` a roughness of about 0.1; its own variation and the wear
 layers bring it to the 0.15-0.3 a glossy original reads.
 
+Finish: `"finish": "smooth" | "satin" | "textured" | "rough"` (brief or part) scales the fine
+relief of the base material's grain. It is a separate call from the color: on Poly Haven the
+ammo can and the TV are smooth (fine relief 0.1-0.3), the welding cart's tubes satin (1.0), the
+fire alarm and the LPG tank textured (1.8-3.3). In a photo: crisp, unbroken highlights =
+smooth; highlights broken into a fine sparkle = textured.
+
+#### How worn paint really looks (measured on Poly Haven maps)
+
+Compared map against map, at a chip edge and on a flat area (`tools/vtd_reference.py compare`
+plus ring profiles around the exposed metal):
+
+- **Exposed metal is torn paint, not round spots.** The worn zone has a fractal, ragged outline
+  with islands of paint left inside it. Build it from curvature times a multi-octave noise
+  (gain about 0.6), warped, then broken with a fine breakup; round grunge spots read as
+  stickers. On the welding cart this alone took the frame from 72 to 33.
+- **The edge is a transition, not a cut.** Metallic fades over 2 to 10 mm past the chip as
+  grains of metal in crumbling paint (`"halo": {"fringe": ..., "granular": true}`), and the
+  paint within 5 to 15 mm of it is darker and greyer, sometimes rougher (`"halo": {"adjust"}`).
+  A smooth blur instead of grains reads as a smudge.
+- **The step is small.** The chip edge is a mild step in the normal map (ring slope about twice
+  the flat paint), not a carved trench: height_offset about -0.006.
+- **Flat paint is never flat.** Poly Haven paint, plastic and metal carry 2 to 4 times the fine
+  color and roughness variation of a clean fill; without it the result looks low-res. vtd_prop
+  adds `grain` (library/microsurface.json) to every base material, blurred to about 3 texels:
+  per-texel speckle in the height doubles the fine relief.
+- **Exposed steel is mid grey with a varied metallic** (0.4-0.9), lighter than the "dark dull
+  steel" of old rusty chips: read it from the photo.
+- **Compare at 2048.** Scores and renders at 1024 hide all of the above.
+
 ## 6. Layer materials into texture maps
 
 Write a recipe (bottom layer first) and run:

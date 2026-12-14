@@ -1,6 +1,7 @@
 {
  "object": "small LPG gas bottle, dark red paint worn and grimy, faded stencilled brand letters, dark steel valve",
  "condition": "worn",
+ "finish": "textured",
  "parts": [
   {
    "name": "body",
@@ -79,7 +80,61 @@
   },
   "rust_edges": {
    "opacity": 0.3
+  },
+  "chips": {
+   "mask": {
+    "source": {
+     "source": "map:curvature",
+     "levels": [
+      0.5,
+      0.7
+     ],
+     "blur": 10
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.05,
+      "octaves": 6,
+      "gain": 0.62,
+      "seed": 5,
+      "levels": [
+       0.45,
+       0.7
+      ]
+     },
+     {
+      "op": "subtract",
+      "source": {
+       "source": "map:position",
+       "channel": "g",
+       "levels": [
+        0.7,
+        0.74
+       ]
+      }
+     }
+    ],
+    "warp": {
+     "amount": 10,
+     "scale": 60,
+     "seed": 5
+    },
+    "breakup": {
+     "amount": 0.7,
+     "spread": 6,
+     "scale": 300,
+     "detail": 0.9,
+     "seed": 17
+    },
+    "levels": [
+     0.3,
+     0.42
+    ]
+   }
   }
  },
- "occlusion": 0.4
+ "occlusion": 0.4,
+ "notes_chips": "The original keeps the top collar painted: chips are kept below 70 % of the height."
 }

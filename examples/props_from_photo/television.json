@@ -1,6 +1,7 @@
 {
  "object": "1970s portable CRT television: wood-grain top and side, dark grey case, grey painted front frame and silver control panel worn to metal, dark greenish glass screen, two black knobs",
  "condition": "used",
+ "finish": "smooth",
  "parts": [
   {
    "name": "case",
@@ -81,5 +82,6 @@
    "size_m": 0.05
   }
  ],
- "occlusion": 0.3
+ "occlusion": 0.3,
+ "relief": 0.3
 }

@@ -5,13 +5,13 @@ copy from. Each prop was textured from its photo with `tools/vtd_prop.py`, then 
 `vtd_reference.py compare` against the original Poly Haven textures (which the brief never
 read). The briefs in this folder are the final versions.
 
-| Prop | Photo only (first brief) | After one correction | Biggest remaining gap |
-|---|---|---|---|
-| Fire alarm | 107.9 | 44.9 | the original's body carries 60 % worn texels (grime, shading); raised letters' sides |
-| Welding cart | 62.6 | 48.1 | the frame's worn share (55 % in the original, 6 % here); brass too dark |
-| Small LPG tank | 34.1 | 32.7 | body 1 delta E from the original; valve painted, not metal |
-| Ammo box | 112.2 | 96.7 | the original marks every texel metallic (about 50 points alone) and is brown all over |
-| Television | 45.7 | 24.7 | front frame worn to metal in the original |
+| Prop | Photo only (first brief) | After one correction | Map comparison, 2K (fine relief gap before/after) | Biggest remaining gap |
+|---|---|---|---|---|
+| Fire alarm | 107.9 | 44.9 | 45.3 (1.44 / 0.77) | the original's body carries 60 % worn texels (grime, shading); raised letters' sides |
+| Welding cart | 62.6 | 48.1 | 26.6 (0.59 / 0.26) | brass too dark; hoses share the frame's color |
+| Small LPG tank | 34.1 | 32.7 | 22.0 (2.04 / 1.42) | the original's dented, textured body is still about twice our fine relief |
+| Ammo box | 112.2 | 96.7 | 91.2 (0.25 / 0.90) | the original marks every texel metallic (about 50 points alone) and is brown all over |
+| Television | 45.7 | 24.7 | 24.4 (0.07 / 0.09) | front frame worn to metal in the original |
 
 Score: 0 = same clean colors, roughness, metallic and wear share; 1 delta E = 0.02 roughness =
 1 % worn texels. The correction pass used one thing a photo-only job would not have: the
@@ -57,3 +57,28 @@ At 1024 the composite takes seconds, so iterate there and render or export at 20
   (0.55-0.8): read gloss from the photo's highlights.
 - **Some originals are not physical.** The ammo can's metallic map is 1 everywhere, so its
   paint renders as dark metal; VTD keeps paint non-metallic and loses about 50 points there.
+
+## Second pass: compared map against map
+
+Vini's review: chip masks cut hard, no paint change near exposed metal, no gradient or noise
+in edge wear, wrong microsurface, a low-res look. Comparing VTD's maps with Poly Haven's at a
+chip edge and on flat paint (ring profiles around the exposed metal, per-region fine-detail
+stats) showed why, and each finding is now a rule:
+
+- **Exposed metal is torn paint.** Poly Haven's worn zones have a fractal, ragged outline with
+  paint islands left inside; VTD drew round spots. The chips in library/conditions.json are now
+  curvature times a multi-octave noise, warped and finely broken up. Welding cart 48 to 27.
+- **A transition, not a cut.** Metallic fades 2 to 10 mm past the chip as grains of metal; the
+  paint within 5 to 15 mm is darker and greyer. New layer key `halo` (tools/layer_composite.py).
+- **Bare steel, not rust, on worn paint.** Worn chips now expose mid-grey steel; rust stays a
+  layer of its own. LPG tank 38 to 22.
+- **Flat surfaces are never flat.** The originals carry 2 to 4 times the fine color and
+  roughness variation of a clean fill. vtd_prop now adds `grain` (library/microsurface.json) to
+  every base material, and `"finish"` (smooth, satin, textured, rough) sets its relief.
+- **Smooth objects stay smooth.** The TV and the ammo can are smooth in the original (fine
+  relief 0.1-0.3): `"finish": "smooth"` and `"relief": 0.3`. TV fine relief gap 0.42 to 0.09.
+- **Chips follow the object, not only the curvature.** The LPG collar's thin walls read as
+  edge everywhere and came out bare; the original keeps it painted, so its brief keeps chips
+  below 70 % of the height. A general "only edges sharper than their surroundings" rule broke
+  the cart, whose thin tubes really are worn across, so this stays a per-object call.
+- **Compare and render at 2048.** At 1024 none of the above shows.

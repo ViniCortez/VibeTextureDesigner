@@ -1,6 +1,7 @@
 {
  "object": "wall-mounted fire alarm call point, glossy red molded plastic, white pull panel, raised white letters, keyed lock",
  "condition": "light",
+ "finish": "textured",
  "parts": [
   {
    "name": "body",

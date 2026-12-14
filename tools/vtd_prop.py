@@ -252,6 +252,12 @@ def find_font(kind: str) -> str:
     raise SystemExit(f"font {kind!r} not found; install DejaVu fonts or pass a .ttf path")
 
 
+# Fine relief of a surface, read from the reference (or the photo's highlights): Poly Haven's
+# ammo can and TV paint are smooth (fine relief 0.1-0.3), the welding cart's tubes satin (1.0),
+# the fire alarm and the LPG tank textured (1.8-3.3). Scales the grain's height only.
+FINISH = {"smooth": 0.1, "satin": 1.0, "textured": 2.0, "rough": 3.5}
+
+
 def texel_mm(maps: Path, size: int) -> float | None:
     info = maps / "mesh_info.json"
     if not info.is_file():
@@ -303,6 +309,8 @@ def cmd_build(args) -> None:
         print(f"  {e['id']:3d} {e['material']:<16} {e['class']:<8} {100.0 * (ids == e['id']).mean():5.1f} %")
 
     # Base layers.
+    grains = {m: e["grain"] for m, e in json.loads((LIBRARY / "microsurface.json").read_text(
+        encoding="utf-8"))["materials"].items() if isinstance(e, dict) and "grain" in e}
     layers = []
     for part in parts:
         layer = {"name": part["name"], "only": part["name"], "effect": "base"}
@@ -315,6 +323,22 @@ def cmd_build(args) -> None:
             if "roughness" in part:
                 params["roughness"] = part["roughness"]
             layer.update(material=part.get("material", "plastic"), params=params)
+        # Grain: Poly Haven paint, plastic and metal carry 2-4x the fine color and roughness
+        # variation of a clean procedural fill, and a fine relief (normal slope ~0.04 on flat
+        # paint at 1 mm texels). Without it the surface reads as low-res and plastic-smooth.
+        grain = grains.get(part.get("material", "plastic"))
+        if grain and part.get("grain", 1.0):
+            k = float(part.get("grain", 1.0)) * float(brief.get("grain", 1.0))
+            finish = part.get("finish", brief.get("finish", "satin"))
+            if finish not in FINISH:
+                raise SystemExit(f"part {part['name']}: finish must be one of {', '.join(FINISH)}")
+            grain = dict(grain, height=grain["height"] * FINISH[finish])
+            seed = 40 + len(layers)
+            layer["detail"] = {"source": "grunge", "name": "speckle", "density": 0.9, "clustering": 0.3,
+                               "contrast": 0.8, "seed": seed, "blur": 1,
+                               "ops": [{"op": "average", "source": "grunge", "name": "mottle", "scale": 0.25,
+                                        "grain": 0.8, "seed": seed + 1}],
+                               **{key: round(v * k, 4) for key, v in grain.items()}}
         layers.append(layer)
 
     decal_dir = out.parent / "decals"

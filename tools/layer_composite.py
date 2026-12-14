@@ -106,6 +106,11 @@ Recipe keys:
     intensity                 false: ignore the global wear intensity for this layer
     decal                     instead of material/textures/fill: an RGBA image projected in 3D
                               (see tools/vtd_decals.py for the keys). Wear above ages it.
+    halo                      {"fringe_mm", "fringe", "granular", "width_mm", "adjust", "noise",
+                              "lip_mm", "lip"}: soft transition around a hard-edged layer
+                              (paint chips): the chip material crumbles out in grains, the
+                              paint near it turns darker, greyer and rougher, and its edge
+                              gets a small step. See apply_halo. Measured on Poly Haven maps.
     mask                      a mask spec (below), or a path with the legacy keys mask_invert,
                               mask_levels, mask_blur, mask_channel
     mask_ops                  [{"op": "multiply"|..., ...spec}] applied after the mask spec
@@ -1042,6 +1047,79 @@ def fill_maps(fill: dict, size: int) -> dict:
     return maps
 
 
+
+def mm_px(ctx: MaskContext, mm: float) -> int:
+    """Pixels on this map for a width in millimeters (from the baked texel size)."""
+    texel = ctx.texel_m() if (ctx.maps / "position.png").is_file() else 0.0
+    if texel <= 0:
+        return ctx.px(mm)  # no position map: treat as px of a 2048 map
+    return max(1, int(round(float(mm) / 1000.0 / texel)))
+
+
+def apply_halo(result: dict, maps: dict, alpha: np.ndarray, keep, halo: dict, ctx: MaskContext,
+               name: str) -> None:
+    """Soft transition around a hard-edged layer (paint chips), measured on Poly Haven maps.
+
+    Around a chip the paint does not stop at a line: it thins out, so the metal shows through
+    a few millimeters past the chip (metallic and color fade out, not cut), and the paint near
+    it is darker, greyer and often rougher (old, broken paint film) for 5 to 15 mm. Its edge
+    is a small step in the normal map. halo = {
+      "fringe_mm": 3, "fringe": 0.35       chip material bleeding out, fading to 0 (thin paint)
+      "granular": true                      ...as crumbling grains of metal, not a blurred ring
+      "width_mm": 10, "adjust": {...}       paint change near chips (adjust_maps keys)
+      "strength": 1, "noise": 0.5, "noise_mm": 8, "seed": n   irregular, not an even ring
+      "gain": 6                             how far the blurred chip mask counts as "near"
+      "lip_mm": 1, "lip": 0.004             height raised just outside the chip (paint edge)
+    }"""
+    outside = 1.0 - np.clip(alpha, 0, 1)
+    if keep is not None:
+        outside = outside * keep
+    amount = float(halo.get("noise", 0.5))
+    if amount > 0:
+        n = ctx.noise({"size_m": float(halo.get("noise_mm", 8)) / 1000.0, "octaves": 4, "gain": 0.55,
+                       "seed": int(halo.get("seed", 31))})
+        n = np.clip((n - 0.5) * 2.2 + 0.5, 0, 1)
+        outside = outside * np.clip(1.0 - amount + amount * 2.0 * n, 0, 1.6)
+
+    def ring(mm: float, gamma: float = 1.0) -> np.ndarray:
+        spread = ctx.island_blur(alpha, mm_px(ctx, mm))
+        return np.clip(spread * float(halo.get("gain", 6.0)), 0, 1) ** gamma * outside
+
+    log_parts = []
+    if halo.get("adjust"):
+        a = np.clip(ring(float(halo.get("width_mm", 10)), 1.0) * float(halo.get("strength", 1.0)), 0, 1)
+        changed = adjust_maps(result, halo["adjust"])
+        for channel, data in changed.items():
+            if channel in ("height", "normal"):
+                continue
+            w = a[..., None] if data.ndim == 3 else a
+            result[channel] = result[channel] + (data - result[channel]) * w
+        log_parts.append(f"halo {a.mean():.3f}")
+    if halo.get("fringe"):
+        spread = ctx.island_blur(alpha, mm_px(ctx, float(halo.get("fringe_mm", 3))))
+        if halo.get("granular", True):
+            # Paint crumbles into grains near a chip instead of fading like a blur: grains of
+            # metal show through, more of them the closer to the chip (Poly Haven welding cart).
+            seed = int(halo.get("seed", 31))
+            n = ctx.noise({"size_m": 0.0025, "octaves": 2, "gain": 0.7, "seed": seed + 6})
+            n = (n - n[n > 0].mean()) / max(float(n[n > 0].std()), 1e-3)  # zero mean, unit spread
+            a = np.clip((spread * 2.5 - 0.55 + n * 0.25) * 4.0, 0, 1) * outside
+        else:
+            a = np.clip(spread * float(halo.get("gain", 6.0)), 0, 1) * outside
+        a = np.clip(a * float(halo["fringe"]), 0, 1)
+        for channel in ("basecolor", "roughness", "metallic"):
+            if channel in maps:
+                data = np.asarray(maps[channel], np.float32)
+                w = a[..., None] if data.ndim == 3 else a
+                result[channel] = result[channel] + (data - result[channel]) * w
+        log_parts.append(f"fringe {a.mean():.3f}")
+    if halo.get("lip"):
+        lip = ring(float(halo.get("lip_mm", 1.0)), 1.0)
+        result["height"] = result["height"] + lip * float(halo["lip"])
+        log_parts.append("lip")
+    log(f"{name}: " + ", ".join(log_parts))
+
+
 def adjust_maps(result: dict, adjust: dict) -> dict:
     """Relative change of what is already painted: ageing that shifts colour instead of covering it.
 
@@ -1295,6 +1373,8 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
                 result[channel] += (data - result[channel]) * a  # in place: no full-size temporaries
             else:
                 result[channel] = result[channel] * (1 - a) + data * a
+        if layer.get("halo") and float(alpha.max(initial=0.0)) > 0:
+            apply_halo(result, maps, alpha, keep if story is not None else None, layer["halo"], ctx, layer["name"])
         entry["coverage"] = round(float(alpha.mean()), 4)
         if stain is not None:
             entry["runoff_coverage"] = round(float((stain - alpha).mean()), 4)

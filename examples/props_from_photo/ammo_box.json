@@ -1,6 +1,7 @@
 {
  "object": "military steel ammo can, olive drab paint heavily worn to dark rusty steel on edges and faces, yellow stencilled text",
  "condition": "heavy",
+ "finish": "smooth",
  "parts": [
   {
    "name": "body",
@@ -43,5 +44,6 @@
   "rust_spots": {
    "opacity": 0.5
   }
- }
+ },
+ "relief": 0.3
 }
