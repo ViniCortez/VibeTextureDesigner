@@ -24,7 +24,7 @@ python tools/vtd_reference.py compare tb/ref tb/out/vtd tb/maps
 
 ## Result
 
-Weighted gap 7.9, microsurface gap 0.01. The green paint (96 % of the texels) is 2.2
+Weighted gap 7.1, microsurface gap 0.06. The green paint (96 % of the texels) is 1.8
 delta E from the original, roughness within 0.01. Steel is 3.2 delta E off but less metallic
 than the original (its oil film), brass 7.5 delta E (a little darker).
 
@@ -41,9 +41,14 @@ so the recipe uses the `scratches` grunge instead.
   (1.2 mm texels) came out twice too bumpy here (0.54 mm texels): the height turns into
   steeper slopes on a denser map. Check `compare`'s `bump` column and lower the paint's relief
   with `"microsurface": {"materials": {"steel_painted": 0.12}}`.
-- **Chips on old steel are rust, not bright metal.** Paint chipped long ago shows brown rust
-  with the rust material, at the chip mask's density, not its levels (the edge mask is almost
-  binary on a small box).
+- **Sheet metal broke the curvature bake.** The box's walls are about 1 mm thick, so the
+  convex probe (12 mm) hit the other side of the wall and 93 % of the texels read as sharp
+  edges. Every edge mask then covered the flat panels: the chips came out as round blobs all
+  over the box. `bake_mesh_maps.py` now checks the curvature map and bakes it again with a
+  probe 15 times shorter when most of it is saturated.
+- **Chips stay on the edges and show dark old steel.** With a sane curvature map a tight band
+  (`levels` 0.6-0.72, 2 px blur) and small spots keep the chips on corners and rims. Steel
+  under paint chipped long ago is dark and dull, not bright metal.
 - **Rust blooms are a strong statement.** `iron_rusted` keeps its own bright orange layers
   whatever color is passed, so `rust_spots` on flat panels read as large orange blotches the
   original never had. Leave blooms out unless the reference shows them.

@@ -31,10 +31,16 @@ STORY = ("An old army-green steel toolbox: paint chipped to rusty steel on the e
 
 WEAR = [
     # Chips go through the paint to steel that has rusted: rust material with a shallow step.
-    {"name": "chips", "only": ["green_paint"], "material": "iron_rusted", "effect": "chips",
-     "params": {"color": srgb("#6b4a38"), "bare_metal": 0.2}, "height_offset": -0.015, "height_edge": "sharp",
+    # Chips stay on the edges: the stock edge_chips preset reads curvature through a 10 px blur,
+    # which on a small box (0.54 mm texels) spreads over the flat panels as round blobs. A tight
+    # curvature band and small spots keep them on the corners. Exposed old steel, not orange rust.
+    {"name": "chips", "only": ["green_paint"], "material": "steel_bare", "effect": "chips",
+     "params": {"color": srgb(p("chip_color", "#4d4339"))}, "height_offset": -0.015, "height_edge": "sharp",
      "mask_ops": NO_LABEL,
-     "mask": {"source": "preset", "name": "edge_chips", "params": {"seed": 5, "density": p("chip_density", 0.45)}}},
+     "mask": {"source": {"source": "map:curvature", "levels": p("chip_curv", [0.6, 0.72]), "blur": 2},
+              "ops": [{"source": "grunge", "name": "spots", "density": p("chip_density", 0.6), "size": 0.6,
+                       "seed": 5, "levels": [0.0, 0.25], "op": "multiply"}],
+              "warp": {"amount": 3, "scale": 45, "seed": 5}, "levels": [0.3, 0.4]}},
     # Scratches through the paint film show the dark, rust-stained primer: color and roughness
     # only (library/microsurface.json gives scratches no relief).
     {"name": "scratches", "only": ["green_paint"], "effect": "scratches",
