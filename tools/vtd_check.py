@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""vtd_check: automatic checks for the feedback Vini already gave, so it never comes back.
+
+Every rule in skills/vtd-texturing/SKILL.md ("Feedback rules, never regress") has a check here.
+Run it on every prop after compositing; a FAIL is a regression to fix before anyone looks at
+the renders.
+
+    python3 tools/vtd_check.py RECIPE OUT [--maps BAKED] [--ref REF_TEXTURES] [--json]
+
+RECIPE is the recipe vtd_prop.py built (its parts, layers and microsurface), OUT the folder
+layer_composite.py wrote with --save-masks (maps + masks/<layer>.png), BAKED the baked maps
+(position, island ids) and REF the original texture set when there is one. Without a reference
+the checks use fixed limits measured on Poly Haven props; with one they compare to it.
+
+Measured on Poly Haven references (median per-texel change x100, 2K maps):
+  normal 1-texel band 3-4 on painted metal and plastic bodies, the 2-8 texel bands lower;
+  roughness 1-texel 0.7-1.3; basecolor 1-texel only 0.1-0.3 (color varies at 9-24 px and up).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vtd_reference import box, find_map, read_image, srgb_to_lab  # noqa: E402
+
+SIZE = 2048
+FILM_EFFECTS = ("scratches", "wear", "dirt", "dust", "stains", "fade")
+DAMAGE_EFFECTS = ("chips", "rust")
+
+LIMITS = {
+    "color_texel": 0.6,      # basecolor 1-texel band x100: above reads as salt-and-pepper noise
+    "color_texel_ref": 2.5,  # or this many times the reference's
+    "blob_ratio": 1.15,      # normal 2-3 + 4-8 bands over the 1-texel band: above reads as orange peel / blur
+    "blob_ref": 1.6,         # or this many times the reference's mid bands
+    "film_relief": 1.25,     # normal tilt inside a film layer over the part around it
+    "film_floor": 0.3,       # x100 tilt a film may add on a near-smooth surface (noise, seams)
+    "rust_relief": 1.1,      # rust must be rougher in the normal map than the paint around it
+    "metal_min": 0.5,        # metal parts keep metallic after dirt
+    "damage_ref": 1.5,       # damage share of a part at most this times the reference's (+1 %)
+    "grime_corr": 0.3,       # height profile of darkening against the reference
+    "part_de": 12.0,         # mean color difference per part (CIELAB dE)
+}
+
+
+def gray(a: np.ndarray) -> np.ndarray:
+    return a[..., :3].mean(-1) if a.ndim == 3 else a
+
+
+def load(folder: Path, channel: str) -> np.ndarray | None:
+    path = find_map(folder, channel) if folder else None
+    return read_image(path, SIZE) if path else None
+
+
+def bands(data: np.ndarray, sel: np.ndarray) -> list:
+    """Median change between box blurs of 0, 1, 3, 8 and 24 texels, inside sel (x100)."""
+    data = data if data.ndim == 3 else data[..., None]
+    lv = [data] + [np.stack([box(data[..., c], r) for c in range(data.shape[-1])], -1) for r in (1, 3, 8, 24)]
+    return [float(np.median(np.linalg.norm(a - b, axis=-1)[sel]) * 100) for a, b in zip(lv[:-1], lv[1:])]
+
+
+def normal_xy(n: np.ndarray) -> np.ndarray:
+    return n[..., :2] * 2 - 1
+
+
+def tilt(n: np.ndarray) -> np.ndarray:
+    """Local relief: change of the normal against its 3-texel average."""
+    xy = normal_xy(n)
+    return np.linalg.norm(xy - np.stack([box(xy[..., c], 3) for c in (0, 1)], -1), axis=-1)
+
+
+def mask(out: Path, name: str) -> np.ndarray | None:
+    path = out / "masks" / f"{name}.png"
+    return gray(read_image(path, SIZE)) if path.is_file() else None
+
+
+class Report:
+    def __init__(self):
+        self.rows = []
+
+    def add(self, rule: str, ok: bool | None, detail: str):
+        self.rows.append({"rule": rule, "status": "skip" if ok is None else ("ok" if ok else "FAIL"),
+                          "detail": detail})
+
+    def failed(self) -> int:
+        return sum(r["status"] == "FAIL" for r in self.rows)
+
+
+def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
+    rep = Report()
+    o = {c: load(out, c) for c in ("basecolor", "roughness", "metallic", "normal")}
+    r = {c: load(ref, c) for c in ("basecolor", "roughness", "metallic", "normal")} if ref else {}
+    layers = recipe["layers"]
+    parts = [layer for layer in layers if layer.get("effect") == "base"]
+    part_sel = {p["name"]: m > 0.5 for p in parts if (m := mask(out, p["name"])) is not None}
+    rough_t = load(out, "roughness")
+    # Texels a few px from a UV island border carry the bake's padding and seams, and texels
+    # under chips and rust carry relief on purpose: the relief checks leave both out.
+    clean = np.ones((SIZE, SIZE), bool)
+    if maps is not None and (maps / "position.png").is_file():
+        clean &= read_image(maps / "position.png", SIZE)[..., :3].sum(-1) > 0  # covered texels only
+    if maps is not None and (maps / "island_edge.png").is_file():
+        clean &= gray(read_image(maps / "island_edge.png", SIZE)) < 0.94
+    for layer in layers:
+        if layer.get("effect") in DAMAGE_EFFECTS and (m := mask(out, layer["name"])) is not None:
+            clean &= box(m, 6) < 0.005
+
+    # 1. No flat-white or empty maps (a broken download or a failed bake reads as wrong lighting).
+    for c, data in list(o.items()) + [(f"ref {c}", d) for c, d in r.items()]:
+        if data is None or c.endswith("normal") or c.endswith("basecolor"):
+            continue
+        g = gray(data)
+        rep.add("no flat-white maps", not (g.min() > 0.98), f"{c} min {g.min():.2f}")
+
+    # 2. Scratches, wear, dirt, dust, stains and fade carry no relief (feedback 14/12 morning).
+    micro = recipe.get("microsurface", {}).get("effects", {})
+    lib = json.loads((Path(__file__).resolve().parent.parent / "library/microsurface.json").read_text())["effects"]
+    for eff in FILM_EFFECTS:
+        relief = micro.get(eff, lib.get(eff, {}).get("relief", 0))
+        rep.add("films have no relief (recipe)", relief == 0, f"{eff} relief {relief}")
+    if o["normal"] is not None:
+        t = tilt(o["normal"])
+        for layer in layers:
+            if layer.get("effect") not in FILM_EFFECTS or "decal" in layer:
+                continue
+            m = mask(out, layer["name"])
+            if m is None or (m > 0.5).sum() < 500:
+                continue
+            inside, near = (m > 0.5) & clean, (m < 0.05) & (box(m, 8) > 0.05) & clean
+            if near.sum() < 500 or inside.sum() < 500:
+                continue
+            ti, tn = float(np.median(t[inside])) * 100, float(np.median(t[near])) * 100
+            ok = ti <= tn * LIMITS["film_relief"] + LIMITS["film_floor"]
+            rep.add("films have no relief (maps)", ok, f"{layer['name']}: tilt inside {ti:.2f}, around {tn:.2f} (x100)")
+
+    # 3. Crisp detail, not blur: no per-texel color noise, relief at 1 texel, not 2-8 (15/12).
+    for name, sel in part_sel.items():
+        if sel.sum() < 4000:
+            continue
+        cb = bands(o["basecolor"][..., :3], sel)
+        lim = max(LIMITS["color_texel"], LIMITS["color_texel_ref"] * bands(r["basecolor"][..., :3], sel)[0]) \
+            if r.get("basecolor") is not None else LIMITS["color_texel"]
+        rep.add("no per-texel color noise", cb[0] <= lim, f"{name}: basecolor 1-texel {cb[0]:.2f} (limit {lim:.2f})")
+        if o["normal"] is not None and (sel & clean).sum() > 2000:
+            sel = sel & clean
+            nb = bands(normal_xy(o["normal"]), sel)
+            mid = nb[1] + nb[2]
+            if r.get("normal") is not None:
+                rb = bands(normal_xy(r["normal"]), sel)
+                ok = mid <= max(LIMITS["blob_ref"] * (rb[1] + rb[2]), 0.5)
+                rep.add("relief is crisp, not blobs", ok,
+                        f"{name}: normal 2-8 texels {mid:.2f} vs ref {rb[1] + rb[2]:.2f} (1-texel {nb[0]:.2f} / {rb[0]:.2f})")
+            elif nb[0] > 0.2:
+                rep.add("relief is crisp, not blobs", mid <= LIMITS["blob_ratio"] * nb[0] * 2,
+                        f"{name}: normal 1-texel {nb[0]:.2f}, 2-8 {mid:.2f}")
+
+    # 4. Metal parts stay metal (cart hubcaps came out brown under dirt, 15/12).
+    if o["metallic"] is not None:
+        for p in parts:
+            if p.get("class") == "metal" or p.get("material", "").startswith(("steel_bare", "aluminum", "brass", "copper", "chrome")):
+                sel = part_sel.get(p["name"])
+                if sel is not None and sel.sum() > 500:
+                    v = float(gray(o["metallic"])[sel].mean())
+                    rep.add("metal parts stay metal", v >= LIMITS["metal_min"], f"{p['name']}: metallic {v:.2f}")
+
+    # 5. No damage the reference does not show (the TV got rust, 15/12); damage under control.
+    wear = recipe.get("wear", {})
+    for layer in layers:
+        eff = layer.get("effect")
+        if eff not in DAMAGE_EFFECTS:
+            continue
+        m = mask(out, layer["name"])
+        if m is None:
+            continue
+        share = float((m > 0.5).mean() * 100)
+        if wear.get(layer["name"]) == "none" or layer.get("opacity", 1) == 0:
+            rep.add("no damage the brief does not ask for", share < 0.05, f"{layer['name']} {share:.2f} %")
+    if r.get("basecolor") is not None:
+        # Bare wood under peeled paint is caramel, not rust: parts whose damage shows wood skip this.
+        wood_under = {n for layer in layers if str(layer.get("material", "")).startswith("wood")
+                      for n in ([layer["only"]] if isinstance(layer.get("only"), str) else layer.get("only") or [])
+                      if layer.get("effect") != "base"}
+        for name, sel in part_sel.items():
+            if sel.sum() < 4000 or name in wood_under:
+                continue
+            ro, rr = rust_share(o, sel), rust_share(r, sel)
+            rep.add("rust no more than the reference", ro <= LIMITS["damage_ref"] * rr + 1.0,
+                    f"{name}: rust-colored {ro:.1f} % vs ref {rr:.1f} %")
+
+    # 6. Rust has relief where there is rust (ammo box rust was flat, 15/12).
+    if o["normal"] is not None:
+        t = tilt(o["normal"])
+        for layer in layers:
+            if layer.get("effect") != "rust":
+                continue
+            m = mask(out, layer["name"])
+            if m is None or (m > 0.5).sum() < 2000:
+                continue
+            inside, near = m > 0.5, (m < 0.05) & (box(m, 12) > 0.05)
+            if near.sum() < 500:
+                continue
+            ratio = float(np.median(t[inside]) / max(np.median(t[near]), 1e-6))
+            rep.add("rust has relief", ratio >= LIMITS["rust_relief"], f"{layer['name']}: tilt inside/around {ratio:.2f}")
+
+    # 7. Glass and glossy parts carry roughness-only imperfections, rougher at the edge (TV screen).
+    if rough_t is not None and maps is not None and (maps / "island_edge.png").is_file():
+        edge = gray(read_image(maps / "island_edge.png", SIZE))
+        for p in parts:
+            if p.get("class") != "glass":
+                continue
+            sel = part_sel.get(p["name"])
+            if sel is None or sel.sum() < 4000:
+                continue
+            g = gray(rough_t)
+            spread = float(np.percentile(g[sel], 95) - np.percentile(g[sel], 5))
+            rep.add("glass has roughness imperfections", spread > 0.04, f"{p['name']}: roughness 5-95 % spread {spread:.3f}")
+            e, c = g[sel & (edge > 0.6)], g[sel & (edge < 0.1)]
+            if e.size > 200 and c.size > 200:
+                want = True
+                if r.get("roughness") is not None:
+                    rg = gray(r["roughness"])
+                    want = rg[sel & (edge > 0.6)].mean() > rg[sel & (edge < 0.1)].mean() + 0.01
+                ok = (e.mean() > c.mean() + 0.01) if want else True
+                rep.add("glass rougher at the edge (dust)", ok, f"{p['name']}: edge {e.mean():.3f} centre {c.mean():.3f}")
+
+    # 8. Grime where the reference has it, not a generic band (LPG shoulder grime, 15/12).
+    if r.get("basecolor") is not None and maps is not None and (maps / "position.png").is_file():
+        pos = read_image(maps / "position.png", SIZE)[..., 1]
+        for name, sel in part_sel.items():
+            if sel.sum() < 0.05 * SIZE * SIZE:  # small parts give noisy height profiles
+                continue
+            po, pr = dark_profile(o["basecolor"], sel, pos), dark_profile(r["basecolor"], sel, pos)
+            ok = np.isfinite(po) & np.isfinite(pr)
+            if ok.sum() < 4 or np.std(pr[ok]) < 1.5:  # no clear grime structure in the reference
+                continue
+            corr = float(np.corrcoef(po[ok], pr[ok])[0, 1])
+            rep.add("grime placed like the reference", corr >= LIMITS["grime_corr"], f"{name}: height profile r={corr:.2f}")
+
+    # 9. Color like the reference, per part (ammo box color, 15/12).
+    if r.get("basecolor") is not None:
+        lo = srgb_to_lab(o["basecolor"][..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)
+        lr = srgb_to_lab(r["basecolor"][..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)
+        for name, sel in part_sel.items():
+            if sel.sum() < 4000:
+                continue
+            de = float(np.linalg.norm(np.median(lo[sel], 0) - np.median(lr[sel], 0)))
+            rep.add("part color like the reference", de <= LIMITS["part_de"], f"{name}: median dE {de:.1f}")
+    return rep
+
+
+def rust_share(maps: dict, sel: np.ndarray) -> float:
+    """% of the part in rust colors: orange-brown, saturated, not too light."""
+    bc = maps["basecolor"][..., :3][sel]
+    lab = srgb_to_lab(bc)
+    hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1]))
+    chroma = np.hypot(lab[:, 1], lab[:, 2])
+    rust = (hue > 35) & (hue < 75) & (chroma > 18) & (lab[:, 0] > 15) & (lab[:, 0] < 60)
+    # A red or brown paint is not rust: only count texels well away from the part's own color.
+    rust &= np.linalg.norm(lab - np.median(lab, axis=0), axis=-1) > 15
+    return float(rust.mean() * 100)
+
+
+def dark_profile(bc: np.ndarray, sel: np.ndarray, up: np.ndarray, bins: int = 10):
+    """Per height band: how much darker the part is than its own median (L*)."""
+    L = srgb_to_lab(bc[..., :3][sel])[:, 0]
+    h = up[sel]
+    med = np.median(L)
+    prof = []
+    for i in range(bins):
+        m = (h >= i / bins) & (h < (i + 1) / bins)
+        prof.append(float(np.mean(np.clip(med - L[m], 0, None))) if m.sum() >= 300 else np.nan)
+    return np.array(prof)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("recipe", type=Path)
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--maps", type=Path)
+    ap.add_argument("--ref", type=Path)
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+    recipe = json.loads(a.recipe.read_text())
+    maps = a.maps or (Path(recipe["maps"]) if "maps" in recipe else None)
+    rep = run(recipe, a.out, maps, a.ref)
+    if a.json:
+        print(json.dumps(rep.rows, indent=1))
+    else:
+        for row in rep.rows:
+            print(f"{row['status']:<5} {row['rule']:<38} {row['detail']}")
+        print(f"\n{rep.failed()} failed of {sum(r['status'] != 'skip' for r in rep.rows)}")
+    sys.exit(1 if rep.failed() else 0)
+
+
+if __name__ == "__main__":
+    main()

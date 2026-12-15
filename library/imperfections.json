@@ -1,0 +1,146 @@
+{
+ "doc": "Imperfections: marks that live mostly in the roughness map, with little or no color and no relief. Measured on Poly Haven's TV screen (examples/props_from_photo): the glass is glossy (roughness 0.1-0.2) in the middle and turns rougher toward its frame (dust settles along the edges, 0.4-0.6 within the outer 5-10 %), with smudges and specks scattered over the rest. Painted and plastic surfaces carry the same kinds of marks at lower strength. Per part in a brief: \"imperfections\": {\"edge_dust\": 1, \"smudges\": 0.6} (amount scales opacity). Glass, glossy plastic, chrome and polished metal show them first; read them from the reference's highlights, not from its colors. Imperfection layers ignore library/material_rules.json (\"rules\": false): they are asked for part by part, so glass gets its smudges.",
+ "kinds": {
+  "edge_dust": {
+   "why": "dust and grime settle along the edges of a recessed panel or a screen (Poly Haven TV screen: roughness 0.15 in the middle, 0.5 at the frame). The band is thin (a few percent of the screen) and soft, not a wide noisy frame (Vini, 15/12).",
+   "layer": {
+    "effect": "dust",
+    "adjust": {
+     "roughness": 0.4,
+     "brightness": 0.025,
+     "saturation": -0.15
+    },
+    "opacity": 0.9,
+    "mask": {
+     "source": "map:island_edge",
+     "levels": [
+      0.86,
+      1.0
+     ],
+     "breakup": {
+      "amount": 0.15,
+      "spread": 6,
+      "scale": 160,
+      "detail": 0.9,
+      "seed": 62
+     }
+    },
+    "rules": false
+   }
+  },
+  "smudges": {
+   "why": "finger wipes and rubbed smears: roughness only, no color",
+   "layer": {
+    "effect": "wear",
+    "adjust": {
+     "roughness": 0.22
+    },
+    "opacity": 0.8,
+    "mask": {
+     "source": "grunge",
+     "name": "smudges",
+     "density": 0.7,
+     "softness": 0.45,
+     "length": 0.08,
+     "seed": 63,
+     "levels": [
+      0.03,
+      0.3
+     ]
+    },
+    "rules": false
+   }
+  },
+  "fingerprints": {
+   "why": "small oval prints near where an object is held: roughness only",
+   "layer": {
+    "effect": "wear",
+    "adjust": {
+     "roughness": 0.18
+    },
+    "opacity": 0.7,
+    "mask": {
+     "source": "grunge",
+     "name": "smudges",
+     "density": 0.8,
+     "softness": 0.3,
+     "length": 0.02,
+     "seed": 64,
+     "levels": [
+      0.03,
+      0.3
+     ]
+    },
+    "rules": false
+   }
+  },
+  "specks": {
+   "why": "dust motes and dried droplets: tiny crisp dots, rougher and a little lighter",
+   "layer": {
+    "effect": "dust",
+    "adjust": {
+     "roughness": 0.35,
+     "brightness": 0.03
+    },
+    "opacity": 0.8,
+    "mask": {
+     "source": "grunge",
+     "name": "speckle",
+     "density": 0.3,
+     "clustering": 0.6,
+     "contrast": 1.0,
+     "seed": 65,
+     "levels": [
+      0.3,
+      0.6
+     ]
+    },
+    "rules": false
+   }
+  },
+  "hairline_scratches": {
+   "why": "fine wiping scratches that only catch the light: roughness only",
+   "layer": {
+    "effect": "scratches",
+    "adjust": {
+     "roughness": 0.2
+    },
+    "opacity": 0.7,
+    "mask": {
+     "source": "grunge",
+     "name": "scratches",
+     "density": 0.6,
+     "seed": 66,
+     "levels": [
+      0.12,
+      0.45
+     ]
+    },
+    "rules": false
+   }
+  },
+  "water_spots": {
+   "why": "dried drops: small rings and dots of higher roughness",
+   "layer": {
+    "effect": "stains",
+    "adjust": {
+     "roughness": 0.25
+    },
+    "opacity": 0.6,
+    "mask": {
+     "source": "grunge",
+     "name": "spots",
+     "density": 0.2,
+     "softness": 0.2,
+     "scale": 0.3,
+     "seed": 67,
+     "levels": [
+      0.1,
+      0.4
+     ]
+    },
+    "rules": false
+   }
+  }
+ }
+}

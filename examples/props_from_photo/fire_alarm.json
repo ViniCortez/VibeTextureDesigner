@@ -1,7 +1,7 @@
 {
  "object": "wall-mounted fire alarm call point, glossy red molded plastic, white pull panel, raised white letters, keyed lock",
  "condition": "light",
- "finish": "textured",
+ "finish": 1.9,
  "parts": [
   {
    "name": "body",
@@ -10,18 +10,26 @@
    "roughness": 0.1,
    "params": {
     "scuffs": 0.2
+   },
+   "imperfections": {
+    "hairline_scratches": 0.8,
+    "fingerprints": 0.4
    }
   },
   {
    "name": "back",
-   "material": "steel_bare",
-   "color": "#bcbcbc",
-   "roughness": 0.4,
    "where": {
     "islands": [
      40
     ]
-   }
+   },
+   "finish": 0.1,
+   "fill": {
+    "basecolor": "#bcbcbc",
+    "roughness": 0.4,
+    "metallic": 1.0
+   },
+   "class": "metal"
   },
   {
    "name": "panel",
@@ -32,7 +40,8 @@
     "islands": [
      235
     ]
-   }
+   },
+   "finish": 0.2
   },
   {
    "name": "inner",
@@ -43,7 +52,8 @@
     "islands": [
      233
     ]
-   }
+   },
+   "finish": "rough"
   },
   {
    "name": "letters",
@@ -63,18 +73,27 @@
       50
      ]
     }
-   }
+   },
+   "finish": 0.9,
+   "wear": {
+    "scratches": 0
+   },
+   "mottle": 0.5
   },
   {
    "name": "lock",
-   "material": "steel_bare",
-   "color": "#b8b8b4",
-   "roughness": 0.3,
    "where": {
     "islands": [
      50
     ]
-   }
+   },
+   "finish": 0.3,
+   "fill": {
+    "basecolor": "#b8b8b4",
+    "roughness": 0.3,
+    "metallic": 1.0
+   },
+   "class": "metal"
   }
  ],
  "decals": [
@@ -95,8 +114,8 @@
    "size_m": 0.06
   }
  ],
- "occlusion": 0.5,
- "relief": 3.0,
+ "occlusion": 0.3,
+ "relief": 1.0,
  "tweak": {
   "handling": {
    "opacity": 0.15
@@ -104,5 +123,6 @@
   "grime": {
    "opacity": 0.15
   }
- }
+ },
+ "notes": "Round 3 (Vini, 2026-12-15): measured per band on the original: the body's fine relief is per-texel grain (normal 1-texel band 3.9 x100, weaker at 2-8 texels), the inner recess rougher (8.9), the white panel, the metal back and the lock nearly smooth. Finish numbers per part follow those bands; tools/vtd_check.py holds them."
 }

@@ -25,6 +25,30 @@
   "seed": {
    "default": 0,
    "doc": "random seed"
+  },
+  "figure": {
+   "default": 0.28,
+   "min": 0,
+   "max": 1,
+   "doc": "darkness of the long growth bands (figure); 0.28 plain veneer, 0.5-0.7 old raw boards"
+  },
+  "fibers": {
+   "default": 0.22,
+   "min": 0,
+   "max": 1,
+   "doc": "darkness of the fine fibers; raise with figure for raw or weathered wood"
+  },
+  "tone": {
+   "default": 0.06,
+   "min": 0,
+   "max": 1,
+   "doc": "large light/dark patches across boards; 0.2-0.4 for old mismatched boards"
+  },
+  "streaks": {
+   "default": 0.0,
+   "min": 0,
+   "max": 1,
+   "doc": "long fine streaks along the grain (stretched noise): 0.4-0.6 for planed boards seen up close"
   }
  },
  "layers": [
@@ -46,7 +70,7 @@
      0
     ]
    },
-   "opacity": 0.28,
+   "opacity": "$figure",
    "mask": {
     "source": "grunge",
     "name": "fibers",
@@ -64,6 +88,31 @@
    }
   },
   {
+   "name": "streaks",
+   "fill": {
+    "basecolor": [
+     0,
+     0,
+     0
+    ]
+   },
+   "opacity": "$streaks",
+   "mask": {
+    "source": "grunge",
+    "name": "peel",
+    "direction": "$direction",
+    "size": 0.12,
+    "stretch": 30.0,
+    "gain": 0.7,
+    "bend": 0.15,
+    "seed": "$seed",
+    "levels": [
+     0.25,
+     1.0
+    ]
+   }
+  },
+  {
    "name": "grain",
    "fill": {
     "basecolor": [
@@ -73,7 +122,7 @@
     ],
     "height": 0.49
    },
-   "opacity": 0.22,
+   "opacity": "$fibers",
    "mask": {
     "source": "grunge",
     "name": "fibers",
@@ -98,7 +147,7 @@
      1
     ]
    },
-   "opacity": 0.06,
+   "opacity": "$tone",
    "mask": {
     "source": "noise",
     "scale": 5,

@@ -43,6 +43,22 @@ The brief (sRGB hex colors; "where" is checked in order, later parts win):
 params get "color", "roughness" and any "params"; "fill" is a plain fill. The class of a
 part (paint, metal, plastic, rubber, glass, wood, ...) decides which wear it takes
 (library/material_rules.json); it follows the material unless "class" says otherwise.
+
+Where: {"islands": [..]} or {"islands": {"max_share", "center": {"x": [lo, hi] or a list of
+ranges, "up", "depth"}, "except": [..]}}, {"position": ...}, {"mask": file}, and "and":
+[where, ...] to intersect (the TV's speaker grille is island 6 inside a box).
+
+Wear (copy it from the reference, effect by effect; the condition is only the start):
+  "wear": {"chips": 0.6, "rust_spots": 0, "fine_scratches": {"amount": 0.6, "off": ["screen"]},
+           "grime": {"amount": 0.8, "where": {"up": [0.3, 0.85], "cavity": true}, "color": "#3a3a2e"}}
+  0 drops the effect, 1 is as the condition draws it, 2 heavy; "on"/"off" name parts. A part
+  opts out with its own "wear": {"grime": 0}. "effect_relief": {"rust": 1.4} gives an effect
+  more microsurface (pitted rust). "crisp" (default 0.6) breaks soft transitions with crisp
+  noise so nothing reads blurred.
+Imperfections (roughness-only marks, library/imperfections.json), per part:
+  "imperfections": {"edge_dust": 1, "smudges": 0.6, "fingerprints": 0.5, "specks": 0.8}
+Finish: "smooth" | "satin" | "textured" | "rough" or a number (scales the grain's height).
+Extra "layers": raw recipe layers appended last (e.g. grime placed from the reference).
 """
 from __future__ import annotations
 
@@ -57,7 +73,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from vtd_reference import hex_srgb, island_ids, read_image, srgb_to_lab, srgb_to_linear, to_hex, write_png16  # noqa: E402
+from vtd_reference import box, hex_srgb, island_ids, read_image, srgb_to_lab, srgb_to_linear, to_hex, write_png16  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "library"
@@ -173,7 +189,11 @@ def part_mask(where, maps: Path, size: int, ids_cache: dict) -> np.ndarray:
     if where in (None, "rest"):
         return np.ones((size, size), bool)
     mask = np.zeros((size, size), bool)
+    if set(where) == {"and"}:
+        mask[:] = True
     for key, value in where.items():
+        if key == "and":  # intersect: {"islands": [6], "and": {"position": {...}}}
+            continue
         if key == "islands":
             if "ids" not in ids_cache:
                 ids_cache["ids"] = island_ids(maps, size)
@@ -196,7 +216,10 @@ def part_mask(where, maps: Path, size: int, ids_cache: dict) -> np.ndarray:
         elif key == "mask":
             mask |= read_image(Path(value), size)[..., 0] > 0.5
         else:
-            raise SystemExit(f"unknown \"where\" key {key!r}: islands, position, mesh_material or mask")
+            raise SystemExit(f"unknown \"where\" key {key!r}: islands, position, mesh_material, mask or and")
+    if "and" in where:
+        for sub in (where["and"] if isinstance(where["and"], list) else [where["and"]]):
+            mask &= part_mask(sub, maps, size, ids_cache)
     return mask
 
 
@@ -212,9 +235,13 @@ def pick_islands(rule: dict, cache: dict, maps: Path, size: int) -> list:
         cache["stats"] = (100.0 * count / max(1, (ids > 0).sum()), centers)
     share, centers = cache["stats"]
     ok = (share >= rule.get("min_share", 0.0)) & (share <= rule.get("max_share", 100.0))
-    for axis, (lo, hi) in rule.get("center", {}).items():
+    for axis, span in rule.get("center", {}).items():
         a = {"x": 0, "up": 1, "depth": 2}[axis]
-        ok &= (centers[:, a] >= lo) & (centers[:, a] <= hi)
+        spans = span if isinstance(span[0], (list, tuple)) else [span]  # [[0, 0.14], [0.86, 1]]: both wheels
+        inside = np.zeros_like(ok)
+        for lo, hi in spans:
+            inside |= (centers[:, a] >= lo) & (centers[:, a] <= hi)
+        ok &= inside
     ok[0] = False
     picked = [int(i) for i in np.nonzero(ok)[0] if i not in rule.get("except", [])]
     return picked + [int(i) for i in rule.get("plus", [])]
@@ -268,6 +295,167 @@ def texel_mm(maps: Path, size: int) -> float | None:
     return float(data["meters_per_px"]) * 1000.0 * data.get("bake_size", size) / size
 
 
+def where_ops(where: dict) -> list:
+    """Mask ops that keep a wear effect inside a band of the object: {"up": [0.55, 0.8]} (0-1 of
+    the bounding box, also "x" and "depth"), soft over "fade" (default 0.04) and wobbly, so the
+    grime of the LPG tank's shoulder sits where the reference has it instead of everywhere."""
+    ops, fade = [], float(where.get("fade", 0.04))
+    for axis, channel in (("x", "r"), ("up", "g"), ("depth", "b")):
+        if axis not in where:
+            continue
+        lo, hi = where[axis]
+        if lo > 0:
+            ops.append({"op": "multiply", "source": {"source": "map:position", "channel": channel,
+                                                     "levels": [lo - fade, lo + fade]}})
+        if hi < 1:
+            ops.append({"op": "multiply", "source": {"source": "map:position", "channel": channel,
+                                                     "levels": [1 - hi - fade, 1 - hi + fade], "invert": True}})
+            # invert runs before the levels: 1 below hi, 0 above
+    if where.get("cavity"):
+        ops.append({"op": "multiply", "source": {"source": "map:ambient_occlusion", "invert": True,
+                                                 "levels": [0.2, 0.7]}})
+    return ops
+
+
+def island_edge_map(maps: Path, size: int, reach: int = 96) -> None:
+    """island_edge.png: 1 on the border of each UV island, fading to 0 `reach` px inside (2048
+    map). Dust along a screen's frame, grime where a panel meets its rim: "map:island_edge"."""
+    out = maps / "island_edge.png"
+    if out.is_file():
+        return
+    ids = island_ids(maps, size)
+    border = np.zeros(ids.shape, bool)
+    for axis in (0, 1):
+        for step in (1, -1):
+            border |= ids != np.roll(ids, step, axis)
+    border &= ids > 0
+    reach = max(4, reach * size // 2048)
+    dist = np.full(ids.shape, reach, np.float32)
+    front = border.copy()
+    dist[front] = 0
+    for k in range(1, reach):
+        grown = front.copy()
+        for axis in (0, 1):
+            for step in (1, -1):
+                grown |= np.roll(front, step, axis) & (np.roll(ids, step, axis) == ids)
+        new = grown & ~front & (ids > 0)
+        dist[new] = k
+        front = grown
+    value = np.where(ids > 0, 1.0 - dist / reach, 0.0).astype(np.float32)
+    Image.fromarray((value * 255).astype(np.uint8)).save(out)
+
+
+def fold_edge_map(maps: Path, size: int, band_m: float = 0.04) -> None:
+    """fold_edge.png: 1 on and near a fold of the surface (where the world normal turns inside
+    a UV island), fading out over about band_m. island_edge only knows island borders, and an
+    island usually wraps round the edge of a board, so a door's front edge is no border at all;
+    the curvature bake can saturate on small separate objects. Masks read it as map:fold_edge."""
+    out = maps / "fold_edge.png"
+    if out.is_file() or not (maps / "world_space_normals.png").is_file():
+        return
+    ids = island_ids(maps, size)
+    n = read_image(maps / "world_space_normals.png", size)[..., :3] * 2 - 1
+    turn = np.zeros(ids.shape, np.float32)
+    for axis in (0, 1):
+        a, b = np.roll(n, 1, axis), np.roll(n, -1, axis)
+        same = (np.roll(ids, 1, axis) == ids) & (np.roll(ids, -1, axis) == ids) & (ids > 0)
+        turn = np.maximum(turn, np.where(same, np.linalg.norm(a - b, axis=-1), 0))
+    fold = (turn > 0.25).astype(np.float32)
+    info = json.loads((maps / "mesh_info.json").read_text(encoding="utf-8")) if (maps / "mesh_info.json").is_file() else {}
+    r = max(2, int(round(band_m / float(info.get("meters_per_px", 0.002)) * 2048 / size)))
+    near = (box(fold, r) > 1e-3).astype(np.float32)  # within r texels of a fold
+    band = np.clip(box(near, max(1, r // 2)), 0, 1) * (ids > 0)
+    Image.fromarray((band * 255).astype(np.uint8)).save(out)
+
+
+def grain_dir_map(maps: Path, size: int, part_ids: np.ndarray | None = None) -> None:
+    """grain_dir.png: per texel, the direction of the wood grain (unit vector in the x, up, depth
+    frame of position.png, stored as (v + 1) / 2). Each UV island of a wooden piece is a board
+    or a panel, and its grain runs along its longest side: the principal axis of the island's
+    3D texels. A near-square island (a door panel) takes the up axis on a standing face and
+    the object's longest horizontal axis on a lying one. Masks read it with
+    `"direction": "grain"` (grunges peel, fibers, scratches): paint peels along the grain,
+    vertical on stiles, horizontal on rails."""
+    out = maps / "grain_dir.png"
+    if out.is_file():
+        return
+    ids = island_ids(maps, size)
+    pos = read_image(maps / "position.png", size)[..., :3].astype(np.float64)
+    info = json.loads((maps / "mesh_info.json").read_text(encoding="utf-8")) if (maps / "mesh_info.json").is_file() else {}
+    extent = np.asarray(info.get("bbox_size_m", [1.0, 1.0, 1.0]), np.float64)
+    meters = pos * extent
+    wn = read_image(maps / "world_space_normals.png", size)[..., :3] * 2 - 1 \
+        if (maps / "world_space_normals.png").is_file() else None
+    flat_axis = np.array([1.0, 0, 0]) if extent[0] >= extent[2] else np.array([0, 0, 1.0])
+    grain = np.zeros(ids.shape + (3,), np.float32)
+    pu_all, pv_all = np.gradient(meters, axis=1), np.gradient(meters, axis=0)
+    vv, uu = np.mgrid[0:size, 0:size]
+    # One UV island can fold over several faces (a side panel and the top in one piece), each
+    # its own board: split islands by the dominant axis of the world normal.
+    seg = ids.astype(np.int64) * 8
+    if wn is not None:
+        ax = np.abs(wn).argmax(-1)
+        sgn = np.take_along_axis(wn, ax[..., None], -1)[..., 0] > 0
+        seg = np.where(ids > 0, seg + ax * 2 + sgn, 0)
+    if part_ids is not None:  # and by part: a painted panel and a varnished board can share one
+        seg = np.where(seg > 0, seg * 64 + part_ids, 0)
+    for i in np.unique(seg):
+        if i <= 0:
+            continue
+        sel = seg == i
+        pts = meters[sel]
+        if len(pts) < 64:
+            continue
+        # First choice: the island's long side in UV. Artists lay a board out along its grain,
+        # and one island can wrap several faces (a drawer front with its edges), which blurs
+        # the 3D principal axis; the UV layout does not.
+        uvp = np.stack([uu[sel], vv[sel]], -1).astype(np.float64)
+        wu, vu = np.linalg.eigh(np.cov((uvp - uvp.mean(0)).T))
+        if wu[1] >= 4.0 * wu[0]:
+            au, av = vu[:, 1]
+            t3 = pu_all[sel] * au + pv_all[sel] * av
+            t3 = t3[np.linalg.norm(t3, axis=-1) < 0.05]  # drop UV seams
+            if len(t3) > 16:
+                axis = t3.mean(0)
+                if np.linalg.norm(axis) > 1e-9:
+                    axis /= np.linalg.norm(axis)
+                    grain[sel] = axis * np.sign(axis[np.argmax(np.abs(axis))])
+                    continue
+        cov = np.cov((pts - pts.mean(0)).T)
+        w, v = np.linalg.eigh(cov)
+        axis = v[:, 2]
+        if w[2] < 2.25 * w[1]:  # no clear long side: a panel
+            n = wn[sel].mean(0) if wn is not None else v[:, 0]
+            n /= max(np.linalg.norm(n), 1e-9)
+            axis = np.array([0, 1.0, 0]) if abs(n[1]) < 0.7 else flat_axis
+            axis = axis - n * (n @ axis)
+            axis /= max(np.linalg.norm(axis), 1e-9)
+        grain[sel] = axis * np.sign(axis[np.argmax(np.abs(axis))])
+    # Near a board's edge the grain runs along the edge: one UV island is often a whole door
+    # (two stiles and two rails round a panel), and the rails' grain is horizontal. The island
+    # edge field (island_edge.png) gives the direction to the nearest border in UV; its
+    # tangent, carried to 3D through the position map's UV derivatives, is the local grain.
+    edge_file = maps / "island_edge.png"
+    if edge_file.is_file():
+        edge = read_image(edge_file, size)
+        edge = edge[..., 0] if edge.ndim == 3 else edge
+        soft = box(box(edge, 6), 6)
+        gy, gx = np.gradient(soft)
+        tu, tv = -gy, gx
+        pu = np.gradient(meters, axis=1)
+        pv = np.gradient(meters, axis=0)
+        same = (ids == np.roll(ids, 1, 1)) & (ids == np.roll(ids, -1, 1)) & (ids == np.roll(ids, 1, 0)) & (ids == np.roll(ids, -1, 0))
+        t3 = pu * tu[..., None] + pv * tv[..., None]
+        ln = np.linalg.norm(t3, axis=-1)
+        ok = same & (ids > 0) & (ln > 1e-9) & (np.hypot(gx, gy) > 1e-4)
+        t3 = t3 / np.maximum(ln, 1e-12)[..., None]
+        t3 *= np.sign(np.take_along_axis(t3, np.abs(t3).argmax(-1)[..., None], -1))
+        w = np.clip((edge - 0.55) / 0.25, 0.0, 1.0)[..., None] * ok[..., None]
+        mixed = (1 - w) * grain + w * t3
+        grain = (mixed / np.maximum(np.linalg.norm(mixed, axis=-1, keepdims=True), 1e-9)).astype(np.float32)
+    Image.fromarray(((grain + 1) * 127.5).clip(0, 255).astype(np.uint8)).save(out)
+
+
 def resolve(value, part_color: str | None):
     if isinstance(value, str) and value.startswith("{"):
         base = part_color or "#808080"
@@ -308,6 +496,11 @@ def cmd_build(args) -> None:
     for e in entries:
         print(f"  {e['id']:3d} {e['material']:<16} {e['class']:<8} {100.0 * (ids == e['id']).mean():5.1f} %")
 
+    island_edge_map(maps, size)
+    fold_edge_map(maps, size)
+    if (maps / "position.png").is_file():
+        grain_dir_map(maps, size, ids)
+
     # Base layers.
     grains = {m: e["grain"] for m, e in json.loads((LIBRARY / "microsurface.json").read_text(
         encoding="utf-8"))["materials"].items() if isinstance(e, dict) and "grain" in e}
@@ -323,6 +516,8 @@ def cmd_build(args) -> None:
             if "roughness" in part:
                 params["roughness"] = part["roughness"]
             layer.update(material=part.get("material", "plastic"), params=params)
+        if "relief" in part:  # per part multiplier on the material's relief (0 = flat, like a smooth tyre)
+            layer["_relief"] = float(part["relief"])
         # Grain: Poly Haven paint, plastic and metal carry 2-4x the fine color and roughness
         # variation of a clean procedural fill, and a fine relief (normal slope ~0.04 on flat
         # paint at 1 mm texels). Without it the surface reads as low-res and plastic-smooth.
@@ -330,15 +525,24 @@ def cmd_build(args) -> None:
         if grain and part.get("grain", 1.0):
             k = float(part.get("grain", 1.0)) * float(brief.get("grain", 1.0))
             finish = part.get("finish", brief.get("finish", "satin"))
-            if finish not in FINISH:
-                raise SystemExit(f"part {part['name']}: finish must be one of {', '.join(FINISH)}")
-            grain = dict(grain, height=grain["height"] * FINISH[finish])
+            if not isinstance(finish, (int, float)) and finish not in FINISH:
+                raise SystemExit(f"part {part['name']}: finish must be a number or one of {', '.join(FINISH)}")
+            grain = dict(grain, height=grain["height"] * (float(finish) if isinstance(finish, (int, float)) else FINISH[finish]))
             seed = 40 + len(layers)
-            layer["detail"] = {"source": "grunge", "name": "speckle", "density": 0.9, "clustering": 0.3,
-                               "contrast": 0.8, "seed": seed, "blur": 1,
-                               "ops": [{"op": "average", "source": "grunge", "name": "mottle", "scale": 0.25,
-                                        "grain": 0.8, "seed": seed + 1}],
-                               **{key: round(v * k, 4) for key, v in grain.items()}}
+            k_grain = {key: round(v * k, 4) for key, v in grain.items()}
+            # Measured per band on the Poly Haven references (median per-texel change x100):
+            # roughness and normal carry their fine detail at 1 texel (crisp: 0.7-1.3 and 3-4 on
+            # paint), color hardly any (0.1-0.3) and its variation sits at 1-2 cm and larger.
+            # A blurred speckle moved relief to 2-8 texels (orange peel, "low res"); a per-texel
+            # speckle in color reads as salt-and-pepper noise. So: color from a soft mottle,
+            # roughness and height from per-texel grain (texel_grain).
+            layer["detail"] = [
+                {"source": "grunge", "name": "mottle", "scale": 0.25, "grain": 0.8, "seed": seed + 1,
+                 "color": round(k_grain.get("color", 0) * float(part.get("mottle", 1.0)), 4)},
+                {"source": "grunge", "name": "texel_grain", "seed": seed,
+                 "roughness": k_grain.get("roughness", 0)},
+                {"source": "grunge", "name": "texel_grain", "seed": seed + 2,
+                 "height": k_grain.get("height", 0)}]
         layers.append(layer)
 
     decal_dir = out.parent / "decals"
@@ -353,20 +557,52 @@ def cmd_build(args) -> None:
         if not d.get("under_wear", True):
             protect.append({"op": "subtract", "source": {"source": "decal", **spec}})
 
-    # Wear stack of the condition.
+    # Wear: what the reference shows, effect by effect. The condition only gives the starting
+    # stack; the brief's "wear" turns each effect off (0), scales it, moves it ("where") or keeps
+    # it off some parts ("off"), and a part's own "wear" can do the same for that part. An
+    # effect the reference does not show must be 0: the TV had chips and rust it never had.
     lib = json.loads((LIBRARY / "conditions.json").read_text(encoding="utf-8"))
     condition = lib["aliases"].get(brief.get("condition", "used"), brief.get("condition", "used"))
     skip, tweak = set(brief.get("skip", [])), brief.get("tweak", {})
+    wear = brief.get("wear", {})
+    unknown = set(wear) - {t["name"] for t in lib["conditions"][condition]}
+    if unknown:
+        raise SystemExit(f"\"wear\" names {', '.join(sorted(unknown))}, not in condition {condition}: "
+                         f"{', '.join(t['name'] for t in lib['conditions'][condition])}")
+    levels = {}
     classes = {part_class(p) for p in parts}
     for template in lib["conditions"][condition]:
         if template["name"] in skip:
             continue
+        spec = wear.get(template["name"], 1.0)
+        spec = {"amount": spec} if isinstance(spec, (int, float)) else dict(spec)
+        amount = float(spec.get("amount", 1.0))
+        if amount <= 0:
+            continue
         layer = json.loads(json.dumps(template))
         layer.update(tweak.get(layer["name"], {}))
         allowed = layer.pop("classes", None)
-        targets = [p for p in parts if allowed is None or part_class(p) in allowed]
-        if allowed is not None and not (classes & set(allowed)):
+        off = set(spec.get("off", []))
+        on = spec.get("on")
+        targets = [p for p in parts if (allowed is None or part_class(p) in allowed)
+                   and p["name"] not in off and (on is None or p["name"] in on)
+                   and float(p.get("wear", {}).get(layer["name"], 1.0)) > 0]
+        if not targets:
             continue
+        restricted = allowed is not None or off or on is not None or len(targets) < len(parts)
+        effect = layer.get("effect", "")
+        if effect in ("chips", "rust"):
+            # Hard-edged effects: fewer, smaller patches (story intensity), never translucent.
+            levels[effect] = round(0.5 * min(amount, 2.0), 3)  # 1 = as drawn, 2 = heavy
+        else:
+            layer["opacity"] = round(float(layer.get("opacity", 1.0)) * amount, 4)
+        if "color" in spec:
+            if "fill" in layer:
+                layer.setdefault("fill", {})["basecolor"] = spec["color"]
+            else:
+                layer.setdefault("params", {})["color"] = spec["color"]
+        if "where" in spec:
+            layer["mask_ops"] = layer.get("mask_ops", []) + where_ops(spec["where"])
         fill = layer.get("fill", {})
         per_part = any(isinstance(v, str) and v.startswith("{") for v in fill.values())
         if protect:
@@ -382,11 +618,27 @@ def cmd_build(args) -> None:
                 copy["fill"] = {k: resolve(v, color) for k, v in fill.items()}
                 layers.append(copy)
         else:
-            if allowed is not None:
+            if restricted:
                 layer["only"] = [p["name"] for p in targets]
             layer["fill"] = {k: resolve(v, None) for k, v in fill.items()} if fill else layer.get("fill")
             if layer["fill"] is None:
                 layer.pop("fill")
+            layers.append(layer)
+
+    # Imperfections: marks that live mostly in roughness (fingerprints, smudges, dust along a
+    # screen's edges, fine hairline scratches, water spots), per part, from
+    # library/imperfections.json. Glass, glossy plastic and polished metal show them first.
+    imperfections = json.loads((LIBRARY / "imperfections.json").read_text(encoding="utf-8"))["kinds"]
+    for p in parts:
+        wanted = p.get("imperfections", {})
+        if isinstance(wanted, list):
+            wanted = {name: 1.0 for name in wanted}
+        for name, amount in wanted.items():
+            if name not in imperfections:
+                raise SystemExit(f"part {p['name']}: unknown imperfection {name!r}: {', '.join(imperfections)}")
+            layer = json.loads(json.dumps(imperfections[name]["layer"]))
+            layer.update(name=f"{name} {p['name']}", only=p["name"],
+                         opacity=round(float(layer.get("opacity", 1.0)) * float(amount), 4))
             layers.append(layer)
     if brief.get("occlusion"):
         # Deep recesses (inner walls, the inside of a box) read darker in most texture sets.
@@ -395,7 +647,8 @@ def cmd_build(args) -> None:
                        "mask": {"source": "map:ambient_occlusion", "invert": True, "levels": [0.35, 0.8]}})
     layers += brief.get("layers", [])
 
-    recipe = {"size": size, "maps": str(maps), "physical_scale": True, "wear": "medium",
+    recipe = {"size": size, "maps": str(maps), "physical_scale": True,
+              "wear": {"default": "medium", **levels}, "crisp": float(brief.get("crisp", 0.6)),
               "story": brief.get("object", ""), "layers": layers}
     if (maps / "ambient_occlusion.png").is_file():
         recipe["ambient_occlusion"] = str(maps / "ambient_occlusion.png")
@@ -411,6 +664,15 @@ def cmd_build(args) -> None:
     mats = {p.get("material") for p in parts if p.get("material")} | {"steel_bare", "iron_rusted"}
     recipe["microsurface"] = {"materials": {m: round(micro["materials"][m]["relief"] * relief, 3)
                                             for m in mats if m in micro.get("materials", {})}}
+    for layer in recipe["layers"]:
+        if "_relief" in layer:  # part "relief" scales the table value the part would get anyway
+            k = layer.pop("_relief")
+            base = recipe["microsurface"]["materials"].get(layer.get("material"), relief)
+            layer["normal_strength"] = round(base * k, 3)
+    if brief.get("effect_relief"):
+        # Relief of a wear effect where the reference shows it (the ammo can's rust is pitted
+        # scale you could feel: "effect_relief": {"rust": 1.2}). Not scaled by "relief".
+        recipe["microsurface"]["effects"] = {k: float(v) for k, v in brief["effect_relief"].items()}
     out.write_text(json.dumps(recipe, indent=1), encoding="utf-8")
     print(f"recipe {out}: {len(layers)} layers, condition {condition}"
           + (f", relief x{relief:.2f} ({mm:.2f} mm texels)" if mm else ""))

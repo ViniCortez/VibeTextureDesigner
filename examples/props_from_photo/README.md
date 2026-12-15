@@ -90,3 +90,59 @@ stats) showed why, and each finding is now a rule:
 Renders of original and VTD now use `render_preview.py --compare` on both sides (courtyard HDRI
 2.5, sun 1.2). The other four props were already lit alike (object brightness within 10 %); the
 dark Poly Haven side was the ammo can's broken maps, not the light.
+
+## Third pass: feedback that must never come back
+
+Vini's third review (15/12): the fire alarm's microsurface got worse, the TV had rust it never
+had, blur was visible, grime was in the wrong places (LPG), the ammo can's color and rust were
+off, the cart's hubcaps were brown instead of grey metal, the masks over-damaged, and screens
+need roughness-only imperfections. The main ask: feedback already given must never return.
+So every rule is now an automatic check, `tools/vtd_check.py` (see the skill's "Feedback rules"):
+
+```
+python3 tools/vtd_check.py <recipe.json> <out> --maps <baked maps> --ref <original maps>
+```
+
+What changed in the tools:
+
+- **Fine relief at 1 texel.** Measured per band (1, 2-3, 4-8, 9-24 texels), Poly Haven's relief
+  sits at 1 texel; VTD's old speckle put it at 2-8 (orange peel, blur). New grunge
+  `texel_grain`; per part numeric `"finish"`, `"relief"` (multiplier, 0 = flat) and `"mottle"`.
+- **Damage only from the reference.** Per effect wear amounts (`"wear": {"rust_edges": 0}`),
+  per part wear overrides. The TV now has dust and no rust.
+- **Roughness-only imperfections** (library/imperfections.json): edge dust, smudges,
+  fingerprints, specks, hairline scratches, water spots, per part with `"imperfections"`.
+- **Grime by the reference's height profile** (`where` bands with `"and"`), fixed upper bound.
+- **Metal parts the original paints flat go in as fills** (`class: metal`), so no brushed grain.
+
+| Prop | Round 2 | Round 3 | Checks failed |
+|---|---|---|---|
+| TV | 24.4 | 16.3 | 1 of 44 (bezel color noise, marginal) |
+| LPG tank | 22.0 | 24.5 | 0 of 29 |
+| Welding cart | 26.6 | 29.0 | 3 of 50 (regulator islands mix brass and dials) |
+| Fire alarm | 45.3 | 59.5 | 2 of 38 (letters noise marginal) |
+| Ammo can | 32.2 | 37.6 | 5 of 22 (its Poly Haven maps are broken) |
+
+The fire alarm's score went up while its relief now matches the original band by band: the
+score is dominated by the original's 60 % "worn" shading. The ammo can follows the Poly Haven
+photo (dark olive, rusty edges); its texture set is orange and its roughness and metallic are
+all white, so its score against that set means little.
+
+## Painted wooden cabinet: paint peeling off wood
+
+Poly Haven's painted_wooden_cabinet, brief `painted_wooden_cabinet.json`. Paint on wood peels
+unlike paint on metal: a crisp edge, flakes stretched along the grain, peeling at board edges,
+around hardware and on the plinth, panel centres clean. New pieces:
+
+- `maps/grain_dir.png` (vtd_prop build): per board, the grain direction, from the long side of
+  each island face in UV (split by face and by part), blended along board edges.
+- `maps/fold_edge.png`: folds of the surface inside an island. An island wraps round the
+  edge of a board, so island borders miss the front edges; the curvature bake saturated on
+  the doors and drawers (separate small objects) and is off for this prop.
+- Grunge `peel` (squashed fbm along the grain) and mask preset `peel_wood`.
+- `wood_varnished`: `streaks` (long fine lines along the grain), `figure`, `fibers`, `tone`.
+  `plaster_painted`: `cracks` and `specks` (cracks 0 for paint on wood).
+
+Score 25.8 at the first try, 18.6 now; peeled share 15 % of the paint, like the original.
+Not reproduced: the original's normal map carries a high-poly bake (panel bevels) that the
+low-poly FBX alone cannot give, and its top's front edge is painted.

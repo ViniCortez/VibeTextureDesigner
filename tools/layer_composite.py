@@ -122,6 +122,14 @@ Recipe keys:
                               "roughness": 0.1, "height": 0.02}: fine structure inside the
                               layer (grain of dirt, dust clumps, grime). Use it on every dirt,
                               dust and grime fill: a flat fill reads as blur up close.
+                              A list of such dicts applies each in turn (color from a soft
+                              mottle, roughness and height from per-texel grain).
+    crisp                     0-1 (per layer, or top-level "crisp" for every layer of a recipe
+                              built by vtd_prop.py; default 0): breaks every soft transition
+                              of the mask with crisp noise (crisp_transition), so a gradient
+                              never reads as blur. Layers inside library materials use
+                              MATERIAL_CRISP. Grunges can follow the wood grain with
+                              "direction": "grain" (maps/grain_dir.png from vtd_prop.py).
 
 Mask spec (every key optional except the source):
   "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "streaks" | another spec
@@ -198,6 +206,7 @@ import vtd_regions  # noqa: E402
 import vtd_decals  # noqa: E402
 
 LIBRARY = Path(__file__).resolve().parent.parent / "library"
+MATERIAL_CRISP = 0.5  # grain on the soft mask edges inside library materials (crisp_transition)
 from vtd_image import fbm3, hex_detile, load_rgb, sample_wrap, uv_grid  # noqa: E402
 
 CACHE_VERSION = 1  # raise when compositing code changes what a cached material looks like
@@ -509,6 +518,8 @@ class MaskContext:
         params = {k: v for k, v in spec.items() if k not in POST_KEYS and k not in ("source", "mask")}
         position = self.maps / "position.png"
         stamp = [position.stat().st_mtime_ns, self.extent] if position.is_file() else None
+        if params.get("direction") == "grain" and (self.maps / "grain_dir.png").is_file():
+            stamp = [stamp, (self.maps / "grain_dir.png").stat().st_mtime_ns]
         key = hashlib.sha1(json.dumps([params, self.size, str(self.maps), stamp], sort_keys=True).encode()).hexdigest()[:12]
         cached = self.work / f"grunge_{key}.npy"
         if cached.is_file():
@@ -516,6 +527,12 @@ class MaskContext:
         position, valid = self.position()
         meters = position * np.asarray(self.extent, np.float32)
         name = params.pop("name")
+        if params.get("direction") == "grain":
+            # Per-texel wood grain (vtd_prop.grain_dir_map): boards peel and wear along it.
+            grain_file = self.maps / "grain_dir.png"
+            if not grain_file.is_file():
+                raise SystemExit(f"direction 'grain' needs {grain_file} (vtd_prop.py build writes it)")
+            params["grain"] = resize(load(grain_file, True), self.size)[..., :3] * 2.0 - 1.0
         data = np.clip(vtd_grunge.generate(name, meters, valid, params), 0.0, 1.0).astype(np.float32)
         data[~valid] = 0.0
         np.save(cached, data)
@@ -1155,6 +1172,31 @@ def adjust_maps(result: dict, adjust: dict) -> dict:
     return maps
 
 
+def crisp_field(ctx: MaskContext) -> np.ndarray:
+    """Fine signed field in -1..1: a quarter per-texel grain, the rest 1.5 mm noise (cached)."""
+    cached = getattr(ctx, "_crisp_field", None)
+    if cached is not None:
+        return cached
+    size = ctx.size
+    white = np.random.default_rng(1234).random((size, size), dtype=np.float32) * 2.0 - 1.0
+    fine = ctx.noise({"size_m": 0.0015, "octaves": 2, "gain": 0.5, "seed": 991})
+    fine = (fine - float(fine.mean())) / max(float(fine.std()), 1e-6) * 0.5
+    field = np.clip(0.25 * white + 0.75 * fine, -1.0, 1.0).astype(np.float32)
+    ctx._crisp_field = field
+    return field
+
+
+def crisp_transition(alpha: np.ndarray, amount: float, ctx: MaskContext) -> np.ndarray:
+    """Turns a soft (blurred) mask edge into a grainy gradient. Only the ramp changes
+    (weight 4a(1-a): 0 where the mask is 0 or 1), so the average coverage stays the same but
+    no smooth airbrushed band is left in the color or roughness. Vini's rule: blur can make
+    the gradient, but something crisp must sit on top of it."""
+    if amount <= 0 or float(alpha.max(initial=0.0)) <= 0:
+        return alpha
+    ramp = 4.0 * alpha * (1.0 - alpha)
+    return np.clip(alpha + amount * ramp * crisp_field(ctx), 0.0, 1.0).astype(np.float32)
+
+
 def apply_detail(maps: dict, detail: dict, ctx: MaskContext) -> None:
     """Breaks a flat fill with fine structure: grain inside dirt, dust, grime and paint.
 
@@ -1226,6 +1268,8 @@ class Story:
         self.levels = {key: vtd_regions.intensity_value(value) for key, value in wear.items()}
         self.regions = regions
         self.micro = load_microsurface(recipe.get("microsurface", True))
+        # "crisp": grain added to every soft wear-mask transition (crisp_transition). 0 = off.
+        self.crisp = float(recipe.get("crisp", 0.0))
 
     def relief(self, layer: dict) -> float | None:
         """Default relief of a layer from library/microsurface.json (None = leave it as drawn)."""
@@ -1310,7 +1354,8 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
             maps["height"] = result["height"].copy() + float(maps.pop("height_add", 0.0))
         maps["height"] = maps["height"] + float(layer.get("height_offset", 0.0))
         if layer.get("detail"):
-            apply_detail(maps, layer["detail"], ctx)
+            for detail in (layer["detail"] if isinstance(layer["detail"], list) else [layer["detail"]]):
+                apply_detail(maps, detail, ctx)
         for warning in lint_spec(layer.get("mask"), layer["name"]):
             log(f"WARNING {warning}")
         alpha = layer_mask(layer, ctx)
@@ -1348,6 +1393,19 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
                     near = vtd_regions.runoff(alpha_full, runoff_to, meters, valid)
                     stain = np.maximum(alpha_full, near * 0.55 * alpha.max(initial=0.0)).astype(np.float32)
                 alpha = alpha_full.astype(np.float32)
+        # Inside a library material (story None) every layer above the first gets the same grain
+        # on its soft edges: gloss and dull patches, tone blotches and orange peel were smooth
+        # clouds, which read as blur on every painted part.
+        if story is not None:
+            crisp = layer.get("crisp", story.crisp)
+            soft_layer = vtd_regions.layer_effect(layer) not in ("base", "decal")
+        else:
+            crisp = layer.get("crisp", MATERIAL_CRISP)
+            soft_layer = layer is not layers[0] and "decal" not in layer
+        if crisp and soft_layer:
+            alpha = crisp_transition(alpha, float(crisp), ctx)
+            if stain is not None:
+                stain = np.maximum(alpha, crisp_transition(stain, float(crisp), ctx))
         if mask_dir is not None:
             mask_dir.mkdir(parents=True, exist_ok=True)
             shown = alpha if stain is None else stain
