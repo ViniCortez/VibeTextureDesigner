@@ -49,6 +49,8 @@ LIMITS = {
     "marks_de": 25.0,        # a texel this far from its part's median color is a printed mark
     "marks_ref": 0.6,        # marks (text, arrows) at least this share of the reference's
     "molded_ref": 0.4,       # molded relief (bevels, embossed print) at least this share of the ref's
+    "metal_median": 0.15,    # part metallic median against the reference's
+    "metal_share": 0.05,     # share of metallic texels (> 0.5) within this, or half the reference's
 }
 
 
@@ -108,6 +110,7 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
     clean = np.ones((SIZE, SIZE), bool)
     if maps is not None and (maps / "position.png").is_file():
         clean &= read_image(maps / "position.png", SIZE)[..., :3].sum(-1) > 0  # covered texels only
+    covered = clean.copy()
     if maps is not None and (maps / "island_edge.png").is_file():
         clean &= gray(read_image(maps / "island_edge.png", SIZE)) < 0.94
     for layer in layers:
@@ -163,8 +166,10 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
                 rep.add("relief is crisp, not blobs", mid <= LIMITS["blob_ratio"] * nb[0] * 2,
                         f"{name}: normal 1-texel {nb[0]:.2f}, 2-8 {mid:.2f}")
 
-    # 4. Metal parts stay metal (cart hubcaps came out brown under dirt, 15/12).
-    if o["metallic"] is not None:
+    # 4. Metal parts stay metal (cart hubcaps came out brown under dirt, 15/12). With a reference
+    #    metallic map, check 14 decides instead: old steel sheet is oxidised, not metal (rack, 15/12).
+    ref_metal_ok = r.get("metallic") is not None and not gray(r["metallic"]).min() > 0.98
+    if o["metallic"] is not None and not ref_metal_ok:
         for p in parts:
             if p.get("class") == "metal" or p.get("material", "").startswith(("steel_bare", "aluminum", "brass", "copper", "chrome")):
                 sel = part_sel.get(p["name"])
@@ -308,6 +313,23 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
     for layer in layers:
         if layer.get("name") == "occlusion":
             rep.add("occlusion is smooth shading (recipe)", layer.get("crisp", 1) == 0, "occlusion crisp 0")
+
+    # 14. Metallic per part like the reference (rack, 15/12): the photo-only version made the
+    #     oxidised steel shelves fully metallic (they read white and blue in the render, the
+    #     original is 0.05-0.15) and left out the bare steel along the frame's edges and bolts
+    #     (16 % of the painted frame is metal in the original). Median, and the share of metal texels.
+    if ref_metal_ok and o["metallic"] is not None:
+        mo, mr = gray(o["metallic"]), gray(r["metallic"])
+        for name, sel in part_sel.items():
+            sel = sel & covered
+            if sel.sum() < 4000:
+                continue
+            a, b = float(np.median(mo[sel])), float(np.median(mr[sel]))
+            rep.add("metallic like the reference", abs(a - b) <= LIMITS["metal_median"],
+                    f"{name}: median {a:.2f} vs ref {b:.2f}")
+            a, b = float((mo[sel] > 0.5).mean()), float((mr[sel] > 0.5).mean())
+            rep.add("bare metal share like the reference", abs(a - b) <= max(LIMITS["metal_share"], 0.5 * b),
+                    f"{name}: {a * 100:.0f} % metal texels vs ref {b * 100:.0f} %")
     return rep
 
 

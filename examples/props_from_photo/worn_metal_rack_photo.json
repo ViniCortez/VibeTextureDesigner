@@ -1,0 +1,106 @@
+{
+ "object": "steel shelving rack: olive green painted angle-iron frame with light grey scratches on the edges, darker dirty feet and vertical grime streaks; four bare steel sheet shelves, grey-brown, matte, mottled with lighter grey patches, faint brown rust tint and small light scratches",
+ "condition": "worn",
+ "finish": "satin",
+ "parts": [
+  {
+   "name": "frame",
+   "material": "steel_painted",
+   "color": "#474d30",
+   "roughness": 0.6,
+   "mottle": 0.5
+  },
+  {
+   "name": "shelves",
+   "material": "steel_bare",
+   "fill": {
+    "basecolor": "#6a5e56",
+    "roughness": 0.7,
+    "metallic": 0.2
+   },
+   "finish": "rough",
+   "mottle": 0.5,
+   "where": {
+    "islands": [
+     179,
+     180,
+     195,
+     196,
+     199,
+     211,
+     212,
+     213,
+     214,
+     215,
+     216,
+     217,
+     226,
+     227,
+     228,
+     229,
+     230,
+     231,
+     232,
+     233,
+     235,
+     264
+    ]
+   },
+   "wear": {
+    "chips": 0,
+    "edge_wear": 0.5
+   }
+  }
+ ],
+ "occlusion": 0.3,
+ "wear": {
+  "fade": 0,
+  "edge_wear": 0.4,
+  "chips": {
+   "amount": 0.3,
+   "on": [
+    "frame"
+   ]
+  },
+  "scratches": 0.6,
+  "rust_edges": 0,
+  "stains": {
+   "amount": 0.6,
+   "color": "#8e8984",
+   "on": [
+    "shelves"
+   ]
+  },
+  "grime": {
+   "amount": 0.8,
+   "color": "#2f2d24"
+  },
+  "ground_dirt": {
+   "amount": 1.0,
+   "color": "#3a3328"
+  },
+  "dust": 0.4
+ },
+ "notes": "Version 1 (15/12): from the reference photo only; the original textures were not read.",
+ "layers": [
+  {
+   "name": "streaks",
+   "effect": "dirt",
+   "only": [
+    "frame"
+   ],
+   "fill": {
+    "basecolor": "#2f2d24",
+    "roughness": 0.75
+   },
+   "opacity": 0.45,
+   "mask": {
+    "source": "preset",
+    "name": "drips",
+    "params": {
+     "seed": 13
+    }
+   }
+  }
+ ]
+}

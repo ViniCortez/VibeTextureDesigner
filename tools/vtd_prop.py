@@ -692,7 +692,11 @@ def cmd_build(args) -> None:
         layers.append({"name": "occlusion", "effect": "dirt", "crisp": 0, "fill": {"basecolor": srgb("#2b2724")},
                        "opacity": float(brief["occlusion"]),
                        "mask": {"source": "map:ambient_occlusion", "invert": True, "levels": [0.35, 0.8]}})
-    layers += brief.get("layers", [])
+    for extra in brief.get("layers", []):  # raw recipe layers; hex colors in a fill read as sRGB
+        extra = json.loads(json.dumps(extra))
+        if "fill" in extra:
+            extra["fill"] = {k: resolve(v, None) for k, v in extra["fill"].items()}
+        layers.append(extra)
 
     recipe = {"size": size, "maps": str(maps), "physical_scale": True,
               "wear": {"default": "medium", **levels}, "crisp": float(brief.get("crisp", 0.6)),

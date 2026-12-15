@@ -284,6 +284,26 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     dark grey and rough in the original are a dark plastic, not the body color (the alarm's
     slot and the sides of the raised letters).
 
+18. Judge color under neutral light (15/12, worn metal rack). The photo's colors were right
+    the first time; "correcting" them by eye from a render under the courtyard HDRI (which
+    turns olive gold and grey steel blue) made the score worse. Compare renders with
+    `render_preview.py --hdri neutral` and keep the photo's sampled colors.
+19. Metallic per part like the reference, level and share (15/12, rack). Old unpainted steel
+    that shows crisp cast shadows in the photo is oxidised and **not** metallic (median
+    0.05-0.15, 0-8 % texels past 0.5, metal only in rubbed grains: `worn_metal_grain`).
+    Check 14: per part median within 0.15 and the share of texels past 0.5 within
+    max(5 %, half the reference's). Check 4 (metal keeps metallic 0.5) runs only when there
+    is no usable reference metallic.
+20. Read each face as its own material (15/12, rack): a part darker on a lit face is another
+    finish, not shadow (the rack's floor bars and shelf undersides are dark brown steel).
+    Painted angle iron wears to bare steel along its folds and edges, bolts are bare; use
+    `edge_wear` with a bare-steel color, not round chips spread over the faces.
+21. Old paint and old sheet steel are nearly flat in the normal map (rack: bump 0.13 on the
+    paint, 0.62 on the shelves). Their life is in color and roughness: `corrosion_pits`
+    (patchy dark pits), `polished_scuffs` (short smooth scratches, directions varied) and
+    `worn_metal_grain`. Thin sheet metal needs `--curvature-distance` near the sheet
+    thickness, and the bake flattens bevel rays that hit the other side of the sheet.
+
 #### Fine relief: per texel, per part
 
 Poly Haven paint, plastic and metal carry their fine relief at **1 texel** (median per-texel

@@ -361,6 +361,9 @@ def scale_normal(n: np.ndarray, strength: float) -> np.ndarray:
 
 def rnm(base: np.ndarray, detail: np.ndarray) -> np.ndarray:
     """Reoriented normal mapping: detail applied on top of base."""
+    # A base normal facing away from the surface (z <= 0, a bad bake texel) would divide by 0.
+    base = np.concatenate([base[..., :2], np.maximum(base[..., 2:3], 0.05)], axis=2)
+    base = base / np.linalg.norm(base, axis=2, keepdims=True)
     t = base + np.array([0.0, 0.0, 1.0], np.float32)
     u = detail * np.array([-1.0, -1.0, 1.0], np.float32)
     r = t * np.sum(t * u, axis=2, keepdims=True) / t[..., 2:3] - u

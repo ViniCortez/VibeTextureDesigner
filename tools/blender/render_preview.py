@@ -3,7 +3,7 @@
 Run:
   blender -b --factory-startup -P tools/blender/render_preview.py -- \
       --mesh <file.blend|.glb|.fbx|.obj> --textures <dir> --out <prefix> \
-      [--ground <dir>] [--hdri <file.exr>] [--engine eevee|cycles] [--samples 256] [--resolution 1600] \
+      [--ground <dir>] [--hdri <file.exr> | --hdri neutral] [--engine eevee|cycles] [--samples 256] [--resolution 1600] \
       [--views hero,top,detail] [--hdri-rotation 110] [--sun 3.0] \
       [--background 0.035 | --background hdri] [--turntable 36 --turntable-size 512] \
       [--orbit 35,145,215,325 --orbit-height 0.3]
@@ -41,7 +41,7 @@ def parse_args():
     parser.add_argument("--textures", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--ground", type=Path)
-    parser.add_argument("--hdri", type=Path)
+    parser.add_argument("--hdri", type=Path, help="an .exr, or 'neutral' for an even grey sky with no colour cast")
     parser.add_argument("--hdri-rotation", type=float, default=110.0)
     parser.add_argument("--sun", type=float, default=3.0)
     parser.add_argument("--hdri-strength", type=float, default=1.0,
@@ -178,7 +178,7 @@ def main():
     args = parse_args()
     for name in ("mesh", "textures", "out", "ground", "hdri"):
         value = getattr(args, name)
-        if value is not None:
+        if value is not None and str(value) != "neutral":
             setattr(args, name, value.resolve())
     load_scene(args.mesh)
     scene = bpy.context.scene
@@ -229,15 +229,20 @@ def main():
     world = bpy.data.worlds.new("W_Preview")
     world.use_nodes = True
     nt = world.node_tree
-    env = nt.nodes.new("ShaderNodeTexEnvironment")
-    env.image = bpy.data.images.load(str(hdri))
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    mapping = nt.nodes.new("ShaderNodeMapping")
-    mapping.inputs["Rotation"].default_value = (0, 0, math.radians(args.hdri_rotation))
-    nt.links.new(tc.outputs["Generated"], mapping.inputs[0])
-    nt.links.new(mapping.outputs[0], env.inputs[0])
     background = nt.nodes["Background"]
-    nt.links.new(env.outputs[0], background.inputs[0])
+    if str(hdri) == "neutral":
+        # Even grey sky: no colour cast. The courtyard HDRI turned the rack's olive frame gold
+        # and its steel shelves blue (15/12); judge colours against a photo under this light.
+        background.inputs[0].default_value = (0.6, 0.6, 0.6, 1.0)
+    else:
+        env = nt.nodes.new("ShaderNodeTexEnvironment")
+        env.image = bpy.data.images.load(str(hdri))
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        mapping = nt.nodes.new("ShaderNodeMapping")
+        mapping.inputs["Rotation"].default_value = (0, 0, math.radians(args.hdri_rotation))
+        nt.links.new(tc.outputs["Generated"], mapping.inputs[0])
+        nt.links.new(mapping.outputs[0], env.inputs[0])
+        nt.links.new(env.outputs[0], background.inputs[0])
     background.inputs["Strength"].default_value = args.hdri_strength
     if args.background != "hdri":  # camera rays see flat grey, everything else the HDRI
         grey = float(args.background)

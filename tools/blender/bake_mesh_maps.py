@@ -503,6 +503,9 @@ def bake(objects, out_dir, size, name, bake_type, material=None, nearest=False):
     if bake_type == "NORMAL":
         # Texels the bake missed (a hole, an inward face) come out black: keep them flat.
         pixels[pixels.max(axis=-1) < 0.05] = (0.5, 0.5, 1.0)
+        # A tangent normal facing away from the surface (z < 0.2) is a bevel ray that hit the
+        # other side of thin sheet metal (the rack's 1 mm shelves) or overlapping UVs: flat.
+        pixels[pixels[..., 2] < 0.6] = (0.5, 0.5, 1.0)
     write_png16(out_dir / f"{name}.png", pixels)
     log(f"{name} written")
 

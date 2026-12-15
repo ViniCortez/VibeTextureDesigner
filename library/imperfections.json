@@ -141,6 +141,120 @@
     },
     "rules": false
    }
+  },
+  "corrosion_pits": {
+   "why": "oxidised bare steel sheet (Poly Haven worn_metal_rack shelves): patches of clustered of small dark pits in the color, slightly rougher, no relief; reads as old steel, not as soft stains; patchy, never an even sprinkle over the whole face",
+   "layer": {
+    "effect": "stains",
+    "crisp": 0,
+    "fill": {
+     "basecolor": [
+      0.064,
+      0.051,
+      0.041
+     ],
+     "roughness": 0.82
+    },
+    "opacity": 0.4,
+    "mask": {
+     "source": "grunge",
+     "name": "pitting",
+     "density": 0.85,
+     "clustering": 0.9,
+     "size": 0.4,
+     "seed": 31,
+     "levels": [
+      0.15,
+      0.6
+     ]
+    },
+    "rules": false,
+    "mask_ops": [
+     {
+      "op": "multiply",
+      "source": "grunge",
+      "name": "blotches",
+      "density": 0.7,
+      "seed": 36,
+      "levels": [
+       0.1,
+       0.6
+      ]
+     }
+    ]
+   }
+  },
+  "polished_scuffs": {
+   "why": "things slid across a bare steel shelf: short parallel scratches in clusters that are smoother and a little metallic, not dark lines in the color (worn_metal_rack shelves); directions vary by about 35 degrees, never a row of identical dashes",
+   "layer": {
+    "effect": "scratches",
+    "fill": {
+     "roughness": 0.5,
+     "metallic": 0.35
+    },
+    "opacity": 0.8,
+    "mask": {
+     "source": "grunge",
+     "name": "scratches",
+     "density": 1.0,
+     "length": 0.08,
+     "direction": 90,
+     "spread": 35,
+     "seed": 32,
+     "levels": [
+      0.2,
+      0.6
+     ]
+    },
+    "mask_ops": [
+     {
+      "op": "multiply",
+      "source": "grunge",
+      "name": "blotches",
+      "density": 0.6,
+      "seed": 33,
+      "levels": [
+       0.2,
+       0.55
+      ]
+     }
+    ],
+    "rules": false
+   }
+  },
+  "worn_metal_grain": {
+   "why": "rubbed zones of oxidised steel show metal in grains (per-texel grain up to 0.6 metallic, a few % of texels past 0.5, zones with none between), never a flat metallic value (worn_metal_rack shelves: median 0.05-0.15, 0-8 % metal texels)",
+   "layer": {
+    "effect": "wear",
+    "fill": {
+     "metallic": 0.6,
+     "roughness": 0.66
+    },
+    "opacity": 0.9,
+    "mask": {
+     "source": "grunge",
+     "name": "texel_grain",
+     "seed": 34,
+     "levels": [
+      0.25,
+      0.85
+     ]
+    },
+    "mask_ops": [
+     {
+      "op": "multiply",
+      "source": "grunge",
+      "name": "blotches",
+      "density": 0.5,
+      "seed": 35,
+      "levels": [
+       0.25,
+       0.55
+      ]
+     }
+    ],
+    "rules": false
+   }
   }
  }
 }

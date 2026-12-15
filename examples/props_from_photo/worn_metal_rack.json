@@ -1,0 +1,321 @@
+{
+ "object": "steel shelving rack, read from its original textures: olive green paint on the angle-iron frame, matte and even (roughness 0.74), bare steel along the angle edges and on the bolts; shelves of unpainted, oxidised steel sheet (not metallic), each face its own tone: a smoother brown top, light grey tops, a dark brown underside, dark brown floor bars",
+ "condition": "worn",
+ "finish": "smooth",
+ "parts": [
+  {
+   "name": "frame",
+   "material": "steel_painted",
+   "relief": 0.02,
+   "mottle": 0.3,
+   "finish": 0.03,
+   "fill": {
+    "basecolor": "#5a5c43",
+    "roughness": 0.75
+   }
+  },
+  {
+   "name": "frame_metal",
+   "material": "steel_bare",
+   "fill": {
+    "basecolor": "#645b53",
+    "roughness": 0.56,
+    "metallic": 0.8
+   },
+   "relief": 0.45,
+   "where": {
+    "islands": [
+     9,
+     19,
+     21,
+     35,
+     39,
+     41,
+     42,
+     49,
+     52,
+     62,
+     63,
+     86,
+     96,
+     97,
+     99,
+     104,
+     105,
+     106,
+     107,
+     108,
+     109,
+     110,
+     114,
+     119,
+     120,
+     121,
+     122,
+     123,
+     125,
+     128,
+     130,
+     131,
+     132,
+     136,
+     142,
+     143,
+     144,
+     145,
+     146,
+     147,
+     148,
+     149,
+     150,
+     151,
+     152,
+     153,
+     156,
+     161,
+     162,
+     163,
+     164,
+     165,
+     168,
+     169,
+     170,
+     171,
+     172,
+     175
+    ]
+   },
+   "finish": 2.0
+  },
+  {
+   "name": "shelf_top_brown",
+   "material": "steel_bare",
+   "fill": {
+    "basecolor": "#7b6e64",
+    "roughness": 0.45,
+    "metallic": 0.06
+   },
+   "finish": 0.55,
+   "relief": 1.4,
+   "mottle": 1.6,
+   "where": {
+    "islands": [
+     235
+    ]
+   },
+   "wear": {
+    "chips": 0
+   },
+   "imperfections": {
+    "corrosion_pits": 1,
+    "polished_scuffs": 1,
+    "worn_metal_grain": 1
+   }
+  },
+  {
+   "name": "shelf_top_light",
+   "material": "steel_bare",
+   "fill": {
+    "basecolor": "#90877f",
+    "roughness": 0.76,
+    "metallic": 0.06
+   },
+   "finish": 0.55,
+   "relief": 1.4,
+   "mottle": 1.6,
+   "where": {
+    "islands": [
+     199
+    ]
+   },
+   "wear": {
+    "chips": 0
+   },
+   "imperfections": {
+    "corrosion_pits": 1,
+    "polished_scuffs": 1,
+    "worn_metal_grain": 1
+   }
+  },
+  {
+   "name": "shelf_top_mid",
+   "material": "steel_bare",
+   "fill": {
+    "basecolor": "#83786f",
+    "roughness": 0.72,
+    "metallic": 0.06
+   },
+   "finish": 0.55,
+   "relief": 1.4,
+   "mottle": 1.6,
+   "where": {
+    "islands": [
+     216,
+     217,
+     215
+    ]
+   },
+   "wear": {
+    "chips": 0
+   },
+   "imperfections": {
+    "corrosion_pits": 1,
+    "polished_scuffs": 1,
+    "worn_metal_grain": 1
+   }
+  },
+  {
+   "name": "shelf_under",
+   "material": "steel_bare",
+   "fill": {
+    "basecolor": "#554c48",
+    "roughness": 0.77,
+    "metallic": 0.15
+   },
+   "finish": 0.55,
+   "relief": 1.4,
+   "mottle": 1.6,
+   "where": {
+    "islands": [
+     226
+    ]
+   },
+   "wear": {
+    "chips": 0
+   },
+   "imperfections": {
+    "corrosion_pits": 1,
+    "polished_scuffs": 1,
+    "worn_metal_grain": 1
+   }
+  },
+  {
+   "name": "floor_bars",
+   "material": "steel_bare",
+   "fill": {
+    "basecolor": "#5b504b",
+    "roughness": 0.74,
+    "metallic": 0.08
+   },
+   "finish": 2.0,
+   "relief": 2.2,
+   "mottle": 1.6,
+   "where": {
+    "islands": [
+     262,
+     252,
+     255,
+     248,
+     254
+    ]
+   },
+   "wear": {
+    "chips": 0
+   },
+   "imperfections": {
+    "corrosion_pits": 1,
+    "polished_scuffs": 1,
+    "worn_metal_grain": 1
+   }
+  },
+  {
+   "name": "lips",
+   "material": "steel_bare",
+   "fill": {
+    "basecolor": "#74675e",
+    "roughness": 0.66,
+    "metallic": 0.06
+   },
+   "finish": 1.6,
+   "relief": 2.5,
+   "mottle": 1.6,
+   "where": {
+    "islands": [
+     179,
+     180,
+     195,
+     196,
+     211,
+     212,
+     213,
+     214,
+     227,
+     228,
+     229,
+     230,
+     231,
+     232,
+     233,
+     261,
+     264
+    ]
+   },
+   "wear": {
+    "chips": 0
+   },
+   "imperfections": {
+    "corrosion_pits": 1,
+    "polished_scuffs": 1,
+    "worn_metal_grain": 0.4
+   }
+  }
+ ],
+ "occlusion": 0.2,
+ "relief": 1.0,
+ "wear": {
+  "fade": 0,
+  "edge_wear": {
+   "amount": 2.5,
+   "on": [
+    "frame"
+   ]
+  },
+  "chips": {
+   "amount": 1.3,
+   "on": [
+    "frame"
+   ]
+  },
+  "scratches": {
+   "amount": 0.4,
+   "on": [
+    "frame"
+   ]
+  },
+  "rust_edges": 0,
+  "stains": {
+   "amount": 1.0,
+   "color": "#a59d95",
+   "off": [
+    "frame",
+    "frame_metal"
+   ]
+  },
+  "grime": {
+   "amount": 0.5,
+   "color": "#3a3029"
+  },
+  "ground_dirt": {
+   "amount": 0.6,
+   "color": "#3a3328"
+  },
+  "dust": 0.3
+ },
+ "tweak": {
+  "chips": {
+   "params": {
+    "color": "#645b53"
+   }
+  },
+  "edge_wear": {
+   "params": {
+    "color": "#645b53"
+   }
+  }
+ },
+ "notes": "Version 2 (15/12): from the original Poly Haven textures, island by island (colors, roughness, metallic). Compare with worn_metal_rack_photo.json, the photo-only version.",
+ "effect_relief": {
+  "chips": 0.2,
+  "edge_wear": 0
+ }
+}
