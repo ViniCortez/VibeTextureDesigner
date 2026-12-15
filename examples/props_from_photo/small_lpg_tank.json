@@ -11,9 +11,9 @@
   },
   {
    "name": "valve",
-   "material": "steel_bare",
-   "color": "#4a4542",
-   "roughness": 0.55,
+   "material": "plastic",
+   "color": "#3a3531",
+   "roughness": 0.76,
    "where": {
     "islands": {
      "max_share": 0.8,
@@ -32,6 +32,9 @@
       ]
      }
     }
+   },
+   "params": {
+    "scuffs": 0.2
    }
   }
  ],
@@ -135,7 +138,7 @@
    }
   }
  },
- "occlusion": 0.4,
+ "occlusion": 0.1,
  "notes_chips": "The original keeps the top collar painted: chips are kept below 70 % of the height.",
  "wear": {
   "fade": 0,

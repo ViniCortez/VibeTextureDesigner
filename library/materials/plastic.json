@@ -21,6 +21,14 @@
   "seed": {
    "default": 0,
    "doc": "random seed; changes every noise pattern of the material"
+  },
+  "dull": {
+   "default": 0.25,
+   "doc": "opacity of the broad dull patches in the roughness; near 0 for a glossy molded part that reads as one even sheen (fire alarm lever: roughness 0.12-0.16 everywhere)"
+  },
+  "smudge": {
+   "default": 0.35,
+   "doc": "opacity of the smudges in the roughness; near 0 when the reference shows none"
   }
  },
  "layers": [
@@ -100,7 +108,7 @@
    "fill": {
     "roughness": 1.0
    },
-   "opacity": 0.25,
+   "opacity": "$dull",
    "mask": {
     "source": "noise",
     "scale": 6,
@@ -153,7 +161,7 @@
    "fill": {
     "roughness": 0.65
    },
-   "opacity": 0.35,
+   "opacity": "$smudge",
    "mask": {
     "source": "grunge",
     "name": "smudges",

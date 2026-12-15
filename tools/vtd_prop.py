@@ -247,6 +247,33 @@ def pick_islands(rule: dict, cache: dict, maps: Path, size: int) -> list:
     return picked + [int(i) for i in rule.get("plus", [])]
 
 
+def shape_decal(spec: dict, out: Path) -> str:
+    """RGBA image of a printed sign: "shape": "arrow" ("points": up/down/left/right). The
+    fire alarm's lever carries a molded arrow under PULL DOWN that a text decal never had."""
+    rgb = tuple(int(round(v * 255)) for v in hex_srgb(spec.get("color", "#f0f0f0")))
+    if spec["shape"] != "arrow":
+        raise SystemExit(f"decal shape {spec['shape']!r}: only \"arrow\" is known")
+    w, h = 200, 560  # pointing up; shaft 34% of the width, head 36% of the length
+    image = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    shaft = 0.17 * w
+    head = 0.36 * h
+    ImageDraw.Draw(image).polygon(
+        [(w / 2, 0), (w, head), (w / 2 + shaft, head), (w / 2 + shaft, h), (w / 2 - shaft, h),
+         (w / 2 - shaft, head), (0, head)], fill=rgb + (255,))
+    turn = {"up": 0, "left": 90, "down": 180, "right": 270}[spec.get("points", "up")]
+    image = image.rotate(turn, expand=True, resample=Image.BICUBIC)
+    name = out / f"decal_arrow_{spec.get('points', 'up')}.png"
+    image.save(name)
+    return str(name)
+
+
+def cap_height_px(spec: dict) -> float:
+    """Height of a capital letter in the text decal's image (before any resize to meters)."""
+    font = ImageFont.truetype(find_font(spec.get("font", "bold")), 160)
+    box = font.getbbox("H")
+    return float(box[3] - box[1])
+
+
 def text_decal(spec: dict, out: Path) -> str:
     """RGBA image of a line of stencilled or printed text (several lines with \\n)."""
     font = ImageFont.truetype(find_font(spec.get("font", "bold")), 160)
@@ -549,10 +576,27 @@ def cmd_build(args) -> None:
     protect = []
     for d in brief.get("decals", []):
         decal_dir.mkdir(exist_ok=True)
-        spec = {k: v for k, v in d.items() if k not in ("text", "color", "font", "stencil", "align", "opacity", "under_wear")}
-        spec["image"] = d.get("image") or text_decal(d, decal_dir)
+        spec = {k: v for k, v in d.items()
+                if k not in ("text", "color", "font", "stencil", "align", "opacity", "under_wear",
+                             "shape", "points", "cap_m", "text_m")}
+        spec["image"] = d.get("image") or (shape_decal(d, decal_dir) if "shape" in d else text_decal(d, decal_dir))
+        if "text_m" in d:
+            # Width and letter height of the printed words measured on the reference: fits the
+            # glyphs exactly, narrower or wider than the font (the alarm's lettering is condensed
+            # well past DejaVu's condensed face).
+            image = Image.open(spec["image"])
+            ys, xs = np.nonzero(np.asarray(image)[..., 3] > 127)
+            glyph_w, glyph_h = xs.max() - xs.min() + 1, ys.max() - ys.min() + 1
+            if "text" in d:
+                glyph_h = cap_height_px(d)
+            spec["size_m"] = [round(image.size[0] * float(d["text_m"][0]) / glyph_w, 5),
+                              round(image.size[1] * float(d["text_m"][1]) / glyph_h, 5)]
+        elif "cap_m" in d and "text" in d:
+            # Letter height measured on the reference (e.g. 10 mm): the width follows from the font,
+            # so the words land at the reference's size instead of a guessed overall width.
+            spec["size_m"] = round(Image.open(spec["image"]).size[0] * float(d["cap_m"]) / cap_height_px(d), 5)
         spec.setdefault("roughness", d.get("roughness", 0.45))
-        layers.append({"name": "decal " + d.get("text", Path(spec["image"]).stem)[:20], "decal": spec,
+        layers.append({"name": "decal " + (d.get("text") or d.get("shape") or Path(spec["image"]).stem)[:20], "decal": spec,
                        "opacity": d.get("opacity", 0.95)})
         if not d.get("under_wear", True):
             protect.append({"op": "subtract", "source": {"source": "decal", **spec}})
@@ -642,7 +686,10 @@ def cmd_build(args) -> None:
             layers.append(layer)
     if brief.get("occlusion"):
         # Deep recesses (inner walls, the inside of a box) read darker in most texture sets.
-        layers.append({"name": "occlusion", "effect": "dirt", "fill": {"basecolor": srgb("#2b2724")},
+        # It is shading, not a stain: no crisp grain on its edge, which turned the fire alarm's
+        # recess around the lever into dark red blotches (round 4). The AO bake's own noise is
+        # the fine variation; bake it with --samples 64 or more so it is not speckle.
+        layers.append({"name": "occlusion", "effect": "dirt", "crisp": 0, "fill": {"basecolor": srgb("#2b2724")},
                        "opacity": float(brief["occlusion"]),
                        "mask": {"source": "map:ambient_occlusion", "invert": True, "levels": [0.35, 0.8]}})
     layers += brief.get("layers", [])
@@ -655,6 +702,11 @@ def cmd_build(args) -> None:
     for key in ("base_normal", "material_rules"):
         if key in brief:
             recipe[key] = brief[key]
+    # Bevels: bake_mesh_maps --bevel-radius rounds every hard edge of the low-poly (raised
+    # letters, panel and lever edges), the part of a Poly Haven normal map that comes from its
+    # high-poly. Without it a molded part reads as cut from cardboard (fire alarm, round 4).
+    if "base_normal" not in recipe and brief.get("bevel", True) and (maps / "bevel_normal.png").is_file():
+        recipe["base_normal"] = str((maps / "bevel_normal.png").resolve())
     # Relief: library values times the brief's "relief". Not scaled by texel size: the toolbox
     # (0.54 mm texels) wanted half, the fire alarm (0.13 mm) wanted more; it follows the
     # asset's author, so tune it against compare's bump column when there is a reference.

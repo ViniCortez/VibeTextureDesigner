@@ -1351,7 +1351,7 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
         else:
             entry_relief = None
         if "height" not in maps:
-            maps["height"] = result["height"].copy() + float(maps.pop("height_add", 0.0))
+            maps["height"] = result["height"].copy() + np.asarray(maps.pop("height_add", 0.0), np.float32)
         maps["height"] = maps["height"] + float(layer.get("height_offset", 0.0))
         if layer.get("detail"):
             for detail in (layer["detail"] if isinstance(layer["detail"], list) else [layer["detail"]]):
@@ -1544,7 +1544,8 @@ def main() -> None:
     if recipe.get("base_normal"):
         # The mesh's own normal map (baked from a high-poly: bolts, vents, embossed letters)
         # under everything the layers add.
-        base_n = load((base / recipe["base_normal"]).resolve(), True)
+        base_path = (base / recipe["base_normal"]).resolve()
+        base_n = load_rgb(base_path, Image.open(base_path).size[0])  # 16-bit bakes keep their precision
         base_n = decode_normal(resize(base_n, size))
         if recipe.get("base_normal_directx"):
             base_n[..., 1] = -base_n[..., 1]

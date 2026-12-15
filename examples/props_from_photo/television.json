@@ -34,7 +34,7 @@
    "name": "frame",
    "material": "steel_painted",
    "color": "#353433",
-   "roughness": 0.55,
+   "roughness": 0.64,
    "where": {
     "islands": [
      6
@@ -102,7 +102,7 @@
    "name": "grille",
    "material": "plastic",
    "color": "#363636",
-   "roughness": 0.5,
+   "roughness": 0.68,
    "where": {
     "islands": [
      6
@@ -140,9 +140,9 @@
     ]
    },
    "imperfections": {
-    "edge_dust": 1.0,
+    "edge_dust": 0.6,
     "smudges": 0.2,
-    "specks": 0.35,
+    "specks": 0.2,
     "hairline_scratches": 0.3
    }
   }

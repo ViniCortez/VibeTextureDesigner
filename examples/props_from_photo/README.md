@@ -128,6 +128,36 @@ score is dominated by the original's 60 % "worn" shading. The ammo can follows t
 photo (dark olive, rusty edges); its texture set is orange and its roughness and metallic are
 all white, so its score against that set means little.
 
+## Fourth pass: the fire alarm's lever, map by map
+
+Vini (15/12): the PULL DOWN lever got worse. Read against the original's maps it had four
+faults, each now a rule and a check (skill rules 13-17):
+
+- **Roughness 0.35 and blotchy; the original is an even 0.14.** The plastic material's dull
+  patches, smudges and scuffs are now params (`dull`, `smudge`, `scuffs`), near 0 for glossy
+  molded parts. Check: roughness level and spread per part.
+- **No arrow, letters the wrong size.** Decals take `"text_m": [width, cap height]` measured on
+  the original and `"shape": "arrow"`. Check: colored printed marks per part.
+- **Flat letters and edges.** `bake_mesh_maps.py --bevel-radius` bakes Cycles' Bevel node into
+  `bevel_normal.png` (rounded hard edges, what a high-poly bake gives), used as the base normal;
+  decals take `"height"` and `"bevel_px"` for embossed print. Check: molded relief per part.
+- **Dark red blotches in the recess.** The occlusion layer had crisp grain on a 12-sample AO.
+  Occlusion is now smooth shading (crisp 0) on a 64-sample AO, and the slot and the sides of the
+  raised letters, dark grey in the original, are their own part. Check: occlusion crisp 0.
+
+Lever: 21.3 -> 5.1. Fire alarm: 59.5 -> 50.1. The new checks, run on the whole set, also moved
+the LPG tank (valve is dark rough plastic in the original, occlusion lighter: 24.5 -> 20.7) and
+the cart (tyres, hubs and gauge glass roughness: 29.0 -> 28.2); the TV and the cabinet got bevels.
+
+| Prop | Round 3 | Round 4 | Checks failed |
+|---|---|---|---|
+| Fire alarm | 59.5 | 50.1 | 2 of 57 (back grime profile; red faces inside mixed dark islands) |
+| LPG tank | 24.5 | 20.7 | 0 of 33 |
+| Welding cart | 29.0 | 28.2 | 3 of 65 (same as round 3) |
+| TV | 16.3 | 16.2 | 2 of 60 (new: speaker grille perforations, frame bevels wider in the original) |
+| Cabinet | 18.6 | 18.5 | 3 of 45 (same as round 3) |
+| Ammo can | 37.6 | 37.6 | 7 of 25 (its Poly Haven maps are broken) |
+
 ## Painted wooden cabinet: paint peeling off wood
 
 Poly Haven's painted_wooden_cabinet, brief `painted_wooden_cabinet.json`. Paint on wood peels

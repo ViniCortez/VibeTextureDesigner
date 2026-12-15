@@ -44,6 +44,11 @@ LIMITS = {
     "damage_ref": 1.5,       # damage share of a part at most this times the reference's (+1 %)
     "grime_corr": 0.3,       # height profile of darkening against the reference
     "part_de": 12.0,         # mean color difference per part (CIELAB dE)
+    "rough_median": 0.08,    # part roughness median against the reference's
+    "rough_spread": 1.6,     # part roughness 10-90 % spread at most this times the reference's (+0.08)
+    "marks_de": 25.0,        # a texel this far from its part's median color is a printed mark
+    "marks_ref": 0.6,        # marks (text, arrows) at least this share of the reference's
+    "molded_ref": 0.4,       # molded relief (bevels, embossed print) at least this share of the ref's
 }
 
 
@@ -217,7 +222,12 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
                 continue
             g = gray(rough_t)
             spread = float(np.percentile(g[sel], 95) - np.percentile(g[sel], 5))
-            rep.add("glass has roughness imperfections", spread > 0.04, f"{p['name']}: roughness 5-95 % spread {spread:.3f}")
+            want_spread = True
+            if r.get("roughness") is not None:  # a spotless original (the cart's gauge glass) wants none
+                rg = gray(r["roughness"])
+                want_spread = float(np.percentile(rg[sel], 95) - np.percentile(rg[sel], 5)) > 0.04
+            if want_spread:
+                rep.add("glass has roughness imperfections", spread > 0.04, f"{p['name']}: roughness 5-95 % spread {spread:.3f}")
             e, c = g[sel & (edge > 0.6)], g[sel & (edge < 0.1)]
             if e.size > 200 and c.size > 200:
                 want = True
@@ -249,7 +259,69 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
                 continue
             de = float(np.linalg.norm(np.median(lo[sel], 0) - np.median(lr[sel], 0)))
             rep.add("part color like the reference", de <= LIMITS["part_de"], f"{name}: median dE {de:.1f}")
+
+    # 10. Roughness per part like the reference, level and spread (fire alarm lever: 0.35 and
+    #     blotchy where the original is an even 0.14, 15/12).
+    if r.get("roughness") is not None and rough_t is not None:
+        go, gr = gray(rough_t), gray(r["roughness"])
+        for name, sel in part_sel.items():
+            sel = sel & clean
+            if sel.sum() < 4000:
+                continue
+            qo, qr = np.percentile(go[sel], [10, 50, 90]), np.percentile(gr[sel], [10, 50, 90])
+            rep.add("roughness level like the reference", abs(qo[1] - qr[1]) <= LIMITS["rough_median"],
+                    f"{name}: median {qo[1]:.2f} vs ref {qr[1]:.2f}")
+            so, sr = qo[2] - qo[0], qr[2] - qr[0]
+            rep.add("roughness spread like the reference", so <= max(LIMITS["rough_spread"] * sr, sr + 0.08),
+                    f"{name}: 10-90 % spread {so:.2f} vs ref {sr:.2f}")
+
+    # 11. Every printed mark of the reference is there (the lever's arrow was missing, 15/12).
+    if r.get("basecolor") is not None:
+        lo = srgb_to_lab(o["basecolor"][..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)
+        lr = srgb_to_lab(r["basecolor"][..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)
+        inner = clean
+        if maps is not None and (maps / "island_edge.png").is_file():
+            inner = clean & (gray(read_image(maps / "island_edge.png", SIZE)) < 0.7)  # not the rim of a neighbour
+        for name, sel in part_sel.items():
+            sel = sel & inner
+            if sel.sum() < 4000:
+                continue
+            mo, mr = marks_share(lo, sel), marks_share(lr, sel)
+            if mr >= 1.0:
+                rep.add("printed marks like the reference", mo >= LIMITS["marks_ref"] * mr,
+                        f"{name}: marks {mo:.1f} % vs ref {mr:.1f} %")
+
+    # 12. Molded relief is there: bevels and embossed print the original bakes from a high-poly
+    #     (the lever's letters and edges were flat, 15/12). bake_mesh_maps --bevel-radius and a
+    #     decal "height" give it.
+    if o["normal"] is not None and r.get("normal") is not None:
+        for name, sel in part_sel.items():
+            sel = sel & clean
+            if sel.sum() < 4000:
+                continue
+            nb, rb = bands(normal_xy(o["normal"]), sel), bands(normal_xy(r["normal"]), sel)
+            if rb[1] + rb[2] >= 2.0:
+                rep.add("molded relief like the reference", nb[1] + nb[2] >= LIMITS["molded_ref"] * (rb[1] + rb[2]),
+                        f"{name}: normal 2-8 texels {nb[1] + nb[2]:.2f} vs ref {rb[1] + rb[2]:.2f}")
+
+    # 13. Recess shading is smooth shading, not a stain with grain (alarm recess blotches, 15/12).
+    for layer in layers:
+        if layer.get("name") == "occlusion":
+            rep.add("occlusion is smooth shading (recipe)", layer.get("crisp", 1) == 0, "occlusion crisp 0")
     return rep
+
+
+def marks_share(lab: np.ndarray, sel: np.ndarray) -> float:
+    """% of the part in printed marks: texels far from the part's color and more saturated (red
+    print on a white lever), in thin strokes (text, arrows, stripes), not broad patches (another
+    material, a shadow, a stain). Black or grey print on a light part is not counted yet."""
+    far = np.zeros(sel.shape, np.float32)
+    med = np.median(lab[sel], 0)
+    chroma = np.hypot(lab[sel][:, 1], lab[sel][:, 2]) - np.hypot(med[1], med[2])
+    # Colored print only (red text on a white lever): grey shadows, dirt and seams are not marks.
+    far[sel] = (np.linalg.norm(lab[sel] - med, axis=1) > LIMITS["marks_de"]) & (chroma > 20)
+    thin = far.astype(bool) & (box(far, 16) < 0.6)
+    return float(thin[sel].mean() * 100)
 
 
 def rust_share(maps: dict, sel: np.ndarray) -> float:

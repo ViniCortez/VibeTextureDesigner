@@ -44,7 +44,7 @@
    "name": "tyres",
    "material": "rubber",
    "color": "#3e3a33",
-   "roughness": 0.85,
+   "roughness": 0.67,
    "where": {
     "islands": [
      27,
@@ -58,9 +58,9 @@
    "name": "hubs",
    "material": "steel_bare",
    "color": "#6e6b64",
-   "roughness": 0.85,
+   "roughness": 1.0,
    "params": {
-    "brushed": 0.2
+    "brushed": 0
    },
    "where": {
     "islands": {
@@ -137,7 +137,11 @@
    "where": {
     "mesh_material": "portable_welding_cart_glass"
    },
-   "finish": 0.18
+   "finish": 0.18,
+   "wear": {
+    "grime": 0,
+    "stains": 0
+   }
   }
  ],
  "occlusion": 0.3,

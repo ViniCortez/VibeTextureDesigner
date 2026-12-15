@@ -50,7 +50,11 @@ render iterations count as texturing.
 blender -b --factory-startup -P tools/blender/bake_mesh_maps.py -- --mesh <asset> --out <job>/maps --size 2048
 ```
 Writes 16-bit `world_space_normals`, `position`, `curvature`, `ambient_occlusion` in the
-Y-up convention the masks expect (GPU automatically; seconds, not minutes). Tune
+Y-up convention the masks expect (GPU automatically; seconds, not minutes). Add
+`--bevel-radius <m>` (about 6 texels: 0.8 mm on a 14 cm alarm, 3 mm on a TV) for
+`bevel_normal.png`, the rounded edges a high-poly bake would give; `vtd_prop.py` uses it as
+the base normal. Use `--samples 64` or more when the occlusion layer is on: a 12-sample AO is
+speckle. Tune
 `--curvature-distance` (default 0.012 m) to the bevel size of the asset and
 `--ao-distance` to its scale. Check the maps visually before going on: curvature bright on
 convex edges, dark in creases; down-facing faces purple in world normals.
@@ -178,7 +182,10 @@ against the original textures: `examples/props_from_photo/README.md`.
    water_spots). Glass, screens and glossy plastic get most of their character there.
 5. Text: transcribe it from the photo into `"decals"` with `at` (0-1 of the box), `normal`
    (the face it is on) and `size_m`; the decal lands on the right island however the UVs are
-   cut. Raised letters are geometry: give them a part, not a decal.
+   cut. Raised letters are geometry: give them a part, not a decal. With the original's
+   textures, measure each word and use `"text_m": [width, cap height]` and `at` from
+   `vtd_decals.py locate`; molded print takes `"height": 0.1, "bevel_px": 2`; arrows are
+   `"shape": "arrow", "points": "down"`.
 6. `"occlusion": 0.3-0.6` darkens deep recesses (inner walls, the inside of a frame), which
    most texture sets show. `"relief"` scales the library's fine relief; it follows the
    asset's author, not texel size (0.5 on the toolbox, 8 on the fire alarm), so leave it at 1
@@ -256,6 +263,26 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
 12. Measure relief on covered texels only (15/12). UV gutters are flat in both maps and halve
     every median, which once let the LPG tank ship with twice the reference's fine relief.
     `vtd_check.py --maps <baked>` restricts to covered texels away from island borders.
+13. Roughness per part like the reference, level and spread (15/12, fire alarm lever: 0.35 and
+    blotchy where the original is an even 0.14). Read it from the original's roughness map
+    per part, never guess it from a photo. Glossy molded plastic is one even sheen: plastic
+    `dull` and `smudge` near 0, `scuffs` 0. Check: median within 0.08, 10-90 % spread at most
+    1.6 times the reference's.
+14. Every printed mark of the reference is there (15/12: the lever's arrow under PULL DOWN was
+    missing). Measure each word's width and letter height on the original and place it with a
+    decal `"text_m": [width, cap height]`; signs that are not text use `"shape": "arrow"`.
+    Check: colored thin strokes per part at least 60 % of the reference's.
+15. Molded relief is there: bevels on every hard edge and embossed print (15/12: the lever's
+    letters and edges were flat, so it read as cardboard). Bake `--bevel-radius` (about 6
+    texels; vtd_prop picks up `bevel_normal.png` as the base normal) and give molded print a
+    decal `"height"` with `"bevel_px": 2`. Check: normal 2-8 texel bands at least 40 % of the
+    reference's. Perforations (the TV's speaker grille) are not covered yet.
+16. Recess shading is smooth shading, not a stain (15/12: dark red blotches around the lever).
+    The occlusion layer gets no crisp grain, and AO is baked with 64 samples or more. Check:
+    occlusion crisp 0 in the recipe.
+17. Use the original's textures to find the parts before tuning anything: islands that are
+    dark grey and rough in the original are a dark plastic, not the body color (the alarm's
+    slot and the sides of the raised letters).
 
 #### Fine relief: per texel, per part
 
