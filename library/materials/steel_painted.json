@@ -21,6 +21,14 @@
   "wear": {
    "default": 0.0,
    "doc": "built-in chips and edge wear, 0 = clean paint (use mask presets for placed wear) .. 1 = worn"
+  },
+  "gloss_patches": {
+   "default": 0.45,
+   "doc": "opacity of glossier patches; matte old paint (roughness 0.7+) is even: vtd_prop sets 0.08"
+  },
+  "dull_patches": {
+   "default": 0.22,
+   "doc": "opacity of duller patches; vtd_prop sets 0.08 on matte paint"
   }
  },
  "layers": [
@@ -82,7 +90,7 @@
    "fill": {
     "roughness": 0.0
    },
-   "opacity": 0.45,
+   "opacity": "$gloss_patches",
    "mask": {
     "source": "noise",
     "scale": 45,
@@ -100,7 +108,7 @@
    "fill": {
     "roughness": 1.0
    },
-   "opacity": 0.22,
+   "opacity": "$dull_patches",
    "mask": {
     "source": "noise",
     "scale": 6,

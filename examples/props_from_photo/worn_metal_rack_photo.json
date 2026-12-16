@@ -1,25 +1,27 @@
 {
  "object": "steel shelving rack: olive green painted angle-iron frame with light grey scratches on the edges, darker dirty feet and vertical grime streaks; four bare steel sheet shelves, grey-brown, matte, mottled with lighter grey patches, faint brown rust tint and small light scratches",
  "condition": "worn",
- "finish": "satin",
+ "finish": "smooth",
  "parts": [
   {
    "name": "frame",
    "material": "steel_painted",
-   "color": "#474d30",
-   "roughness": 0.6,
-   "mottle": 0.5
+   "color": "#565940",
+   "roughness": 0.75,
+   "mottle": 0.3,
+   "finish": 0.03,
+   "relief": 0.3
   },
   {
    "name": "shelves",
    "material": "steel_bare",
    "fill": {
-    "basecolor": "#6a5e56",
-    "roughness": 0.7,
-    "metallic": 0.2
+    "basecolor": "#7d736b",
+    "roughness": 0.75,
+    "metallic": 0.08
    },
-   "finish": "rough",
-   "mottle": 0.5,
+   "finish": 0.55,
+   "mottle": 1.0,
    "where": {
     "islands": [
      179,
@@ -48,59 +50,120 @@
    },
    "wear": {
     "chips": 0,
-    "edge_wear": 0.5
+    "edge_wear": 0.8
+   },
+   "relief": 1.4,
+   "imperfections": {
+    "corrosion_pits": 1,
+    "polished_scuffs": 1,
+    "worn_metal_grain": 1
    }
   }
  ],
  "occlusion": 0.3,
  "wear": {
   "fade": 0,
-  "edge_wear": 0.4,
-  "chips": {
-   "amount": 0.3,
+  "edge_wear": {
+   "amount": 0.8,
    "on": [
     "frame"
    ]
   },
-  "scratches": 0.6,
-  "rust_edges": 0,
-  "stains": {
-   "amount": 0.6,
-   "color": "#8e8984",
+  "chips": 0,
+  "scratches": {
+   "amount": 0.4,
    "on": [
-    "shelves"
+    "frame"
    ]
   },
+  "rust_edges": 0,
+  "stains": 0,
   "grime": {
-   "amount": 0.8,
+   "amount": 0.5,
    "color": "#2f2d24"
   },
   "ground_dirt": {
-   "amount": 1.0,
+   "amount": 0.8,
    "color": "#3a3328"
   },
-  "dust": 0.4
+  "dust": 0.3,
+  "rim_dirt": {
+   "amount": 0.6,
+   "on": [
+    "shelves"
+   ]
+  }
  },
- "notes": "Version 1 (15/12): from the reference photo only; the original textures were not read.",
- "layers": [
-  {
-   "name": "streaks",
-   "effect": "dirt",
-   "only": [
-    "frame"
-   ],
-   "fill": {
-    "basecolor": "#2f2d24",
-    "roughness": 0.75
-   },
-   "opacity": 0.45,
-   "mask": {
-    "source": "preset",
-    "name": "drips",
-    "params": {
-     "seed": 13
-    }
+ "notes": "Photo only: the original textures were not read for colors or values. Version 1 (15/12) scored 41. 16/12 rewrite with the photo-reading rules (skills/vtd-texturing/SKILL.md rules 22-27): colors from vtd_prop palette, roughness from its highlight hint (no highlights on paint or shelves: matte 0.75), old steel with crisp shadows is not metallic, nothing the photo does not show (no drip streaks, no cloudy stains), bare steel as thin broken lines on the frame's edges, dirt at the rims of the shelf tops, rest zones on.",
+ "tweak": {
+  "edge_wear": {
+   "params": {
+    "color": "#6e6860"
    }
   }
- ]
+ },
+ "layers": [
+  {
+   "name": "bare_folds",
+   "effect": "wear",
+   "only": "frame",
+   "crisp": 0.6,
+   "relief": 0,
+   "fill": {
+    "basecolor": "#6e6860",
+    "metallic": 0.8,
+    "roughness": 0.55
+   },
+   "opacity": 0.85,
+   "mask": {
+    "source": {
+     "source": "map:curvature",
+     "levels": [
+      0.55,
+      0.72
+     ],
+     "blur": 1
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.09,
+      "octaves": 4,
+      "gain": 0.55,
+      "seed": 3,
+      "levels": [
+       0.18,
+       0.45
+      ]
+     },
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.03,
+      "octaves": 3,
+      "gain": 0.5,
+      "seed": 4,
+      "levels": [
+       0.1,
+       0.7
+      ]
+     }
+    ],
+    "breakup": {
+     "amount": 0.7,
+     "spread": 4,
+     "scale": 40,
+     "seed": 3
+    },
+    "levels": [
+     0.15,
+     0.55
+    ]
+   }
+  }
+ ],
+ "rest": {
+  "share": 0.45
+ }
 }

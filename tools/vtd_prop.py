@@ -160,10 +160,46 @@ def cmd_palette(args) -> None:
         centers = np.array([plab[near == c].mean(0) if (near == c).any() else centers[c] for c in range(args.k)])
     print(f"background {to_hex(background)} left out; {len(pixels)} pixels")
     shares = np.bincount(near, minlength=args.k) / len(near)
+    # Gloss hint: specular highlights are near-white, low-chroma texels much brighter than a
+    # color and touching it. None means a matte surface (roughness 0.7+, even): the rack's paint
+    # and its oxidised shelves showed none, and reading them as satin was the photo-only
+    # version's biggest roughness error (16/12). Artists judge roughness from reflections, never
+    # from the color's value.
+    small = Image.open(args.photo).convert("RGB")
+    small.thumbnail((700, 700))
+    srgb = np.asarray(small, np.float32) / 255.0
+    slab = srgb_to_lab(srgb.reshape(-1, 3)).reshape(srgb.shape)
+    sback = np.linalg.norm(slab - srgb_to_lab(background[None])[0], axis=2) > 12
+    if args.texture:
+        sback[:] = True
+    label = np.argmin(((slab[..., None, :] - centers[None, None]) ** 2).sum(-1), 2)
+    chroma = np.hypot(slab[..., 1], slab[..., 2])
     for c in np.argsort(-shares):
         # Median in sRGB: the mean of a cluster is pulled by its highlights and shadows.
         col = np.median(pixels[near == c], 0)
-        print(f"  {to_hex(col)}  {100 * shares[c]:5.1f} %  L {centers[c][0]:5.1f}")
+        own = (label == c) & sback
+        grown = box_any(own, 3)
+        spec = grown & ~own & sback & (slab[..., 0] > max(centers[c][0] + 28, 72)) & (chroma < 12)
+        share = min(spec.sum() / max(own.sum(), 1) * 100, 99.9)
+        if centers[c][0] + 28 > 92:
+            # A highlight on a light color is barely brighter than the color itself (the
+            # alarm's white panel is glossy, 0.14, yet showed none): judge it by eye.
+            hint = "too light to judge from highlights: look for reflections"
+        elif own.sum() < 400:
+            hint = "too few pixels to judge"
+        else:
+            hint = ("no highlights: matte, roughness 0.7+ and even" if share < 0.4 else
+                    "soft highlights: satin, roughness 0.4-0.6" if share < 2.5 else "sharp highlights: glossy, roughness 0.1-0.35")
+        print(f"  {to_hex(col)}  {100 * shares[c]:5.1f} %  L {centers[c][0]:5.1f}  highlights {share:4.1f} %  {hint}")
+
+
+def box_any(mask: np.ndarray, radius: int) -> np.ndarray:
+    """True within `radius` px of a True texel (a square dilation)."""
+    out = mask.copy()
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            out |= np.roll(np.roll(mask, dy, 0), dx, 1)
+    return out
 
 
 # ---------------------------------------------------------------- defaults
@@ -542,6 +578,11 @@ def cmd_build(args) -> None:
                 params["color"] = srgb(part["color"])
             if "roughness" in part:
                 params["roughness"] = part["roughness"]
+            if part.get("material") == "steel_painted" and float(part.get("roughness", 0)) >= 0.65:
+                # Matte old paint is even: Poly Haven's rack paint has a 10-90 % roughness spread of
+                # 0.06-0.09; the material's gloss and dull patches made it 0.27 (16/12).
+                params.setdefault("gloss_patches", 0.08)
+                params.setdefault("dull_patches", 0.08)
             layer.update(material=part.get("material", "plastic"), params=params)
         if "relief" in part:  # per part multiplier on the material's relief (0 = flat, like a smooth tyre)
             layer["_relief"] = float(part["relief"])
@@ -684,6 +725,14 @@ def cmd_build(args) -> None:
             layer.update(name=f"{name} {p['name']}", only=p["name"],
                          opacity=round(float(layer.get("opacity", 1.0)) * float(amount), 4))
             layers.append(layer)
+    # Rest zones ("eye rest"): calm areas where the fine detail of everything above fades to
+    # the local average, so detail gathers at edges, cavities and contact zones instead of the
+    # same noise everywhere (Vini, 16/12; on all six Poly Haven props the originals' detail
+    # density varies two to four times more across a part than VTD's did). "rest": false
+    # turns it off; a dict sets share, amount, size_m.
+    rest = brief.get("rest", {})
+    if rest is not False:
+        layers.append({"name": "rest", "rest": {"share": 0.35, **(rest if isinstance(rest, dict) else {})}})
     if brief.get("occlusion"):
         # Deep recesses (inner walls, the inside of a box) read darker in most texture sets.
         # It is shading, not a stain: no crisp grain on its edge, which turned the fire alarm's

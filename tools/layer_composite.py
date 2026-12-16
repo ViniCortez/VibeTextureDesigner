@@ -1304,6 +1304,68 @@ def selection(layer: dict, regions, size: int):
     return keep
 
 
+def rest_mask(spec: dict, ctx: "MaskContext") -> np.ndarray:
+    """Where the eye rests: calm zones that keep the big color and tone but lose most of the
+    fine detail (grain, pits, scratches, small grime). Artists keep detail at focal points
+    (edges, cavities, contact zones) and leave open areas quiet; a texture with the same noise
+    everywhere reads as generated (Vini, 16/12; Ayi Sanchez's hierarchy and "zones of
+    intensity"). A low-frequency world-space noise picks about `share` of the surface,
+    preferring island interiors away from folds and cavities."""
+    position, valid = ctx.position()
+    longest = float(max(ctx.extent))
+    size_m = float(spec.get("size_m", max(0.06, 0.3 * longest)))
+    noise = ctx.noise({"size_m": size_m, "octaves": 3, "gain": 0.45, "seed": int(spec.get("seed", 911))})
+    # A second, smaller scale so small parts (a valve, brass fittings, a thin frame) also get
+    # calm and busy zones instead of falling wholly inside one big zone (16/12).
+    small = ctx.noise({"size_m": max(0.02, size_m / 4), "octaves": 2, "gain": 0.5,
+                       "seed": int(spec.get("seed", 911)) + 1})
+    noise = 0.8 * noise + 0.2 * small
+    calm = np.ones(noise.shape, np.float32)
+    edge_file = ctx.maps / "island_edge.png"
+    if spec.get("interior", True) and edge_file.is_file():
+        border = resize(load(edge_file, False, "r"), ctx.size)
+        calm *= np.clip(1.0 - border * 1.2, 0, 1)
+    curv_file = ctx.maps / "curvature.png"
+    if spec.get("flat", True) and curv_file.is_file():
+        curv = ctx.island_blur(np.abs(resize(load(curv_file, False, "r"), ctx.size) - 0.5), ctx.px(4))
+        calm *= np.clip(1.0 - (curv - 0.03) / 0.09, 0, 1)
+    score = noise * (0.5 + 0.5 * calm)
+    share = float(spec.get("share", 0.35))
+    values = score[valid]
+    if values.size == 0:
+        return np.zeros_like(score)
+    hi = float(np.quantile(values, 1.0 - share * 0.6))
+    lo = float(np.quantile(values, 1.0 - share * 1.4))
+    rest = np.clip((score - lo) / max(hi - lo, 1e-4), 0, 1)
+    rest = rest * rest * (3 - 2 * rest)
+    return np.where(valid, rest, 0).astype(np.float32)
+
+
+def apply_rest(result: dict, spec: dict, ctx: "MaskContext", keep: np.ndarray | None = None) -> np.ndarray:
+    """Calm the fine detail inside the rest zones: each channel moves towards its own local
+    average (island-aware), at two radii: texel noise (grain, pits, thin scratches) and small
+    blotches. Big tones, part colors, metallic and decals placed later stay as they are."""
+    rest = rest_mask(spec, ctx)
+    if keep is not None:  # printed text, logos, chips and rust stay crisp wherever they sit
+        rest = rest * (1.0 - np.clip(soft_blur(keep, ctx.px(4)) * 3.0, 0, 1))
+    amount = float(spec.get("amount", 0.75))
+    mid = float(spec.get("mid", 0.4))
+    r1, r2 = ctx.px(spec.get("fine_px", 3)), ctx.px(spec.get("mid_px", 14))
+    weight1, weight2 = rest * amount, rest * mid
+    for channel in ("basecolor", "roughness", "height"):
+        data = result[channel]
+        planes = [data[..., i] for i in range(data.shape[2])] if data.ndim == 3 else [data]
+        out = []
+        for plane in planes:
+            low1 = ctx.island_blur(plane, r1)
+            low2 = ctx.island_blur(plane, r2)
+            plane = plane + (low1 - plane) * weight1
+            plane = plane + (low2 - plane) * weight2
+            out.append(plane.astype(np.float32))
+        result[channel] = np.stack(out, axis=2) if data.ndim == 3 else out[0]
+    return rest
+
+
 def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, size: int, mask_dir,
                      story: Story | None = None, on_layer=None, until: str | None = None) -> tuple[dict, list]:
     result = {
@@ -1315,8 +1377,17 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
     }
     report = []
     regions = story.regions if story else None
+    decal_union = None
     for layer in layers:
         decal_alpha = None
+        if "rest" in layer:
+            rest = apply_rest(result, layer["rest"], ctx, decal_union)
+            if mask_dir is not None:
+                mask_dir.mkdir(parents=True, exist_ok=True)
+                Image.fromarray((np.clip(rest, 0, 1) * 255).astype(np.uint8)).save(mask_dir / f"{layer['name']}.png")
+            report.append({"layer": layer["name"], "effect": "rest", "coverage": round(float(rest.mean()), 4)})
+            log(f"{layer['name']}: rest zones {rest.mean():.3f}")
+            continue
         if "adjust" in layer:
             maps = adjust_maps(result, layer["adjust"])
         elif "decal" in layer:
@@ -1364,6 +1435,7 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
         alpha = layer_mask(layer, ctx)
         if decal_alpha is not None:
             alpha = alpha * decal_alpha
+            decal_union = alpha if decal_union is None else np.maximum(decal_union, alpha)
         entry = {"layer": layer["name"]}
         if entry_relief is not None:
             entry["relief"] = entry_relief
@@ -1409,6 +1481,9 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
             alpha = crisp_transition(alpha, float(crisp), ctx)
             if stain is not None:
                 stain = np.maximum(alpha, crisp_transition(stain, float(crisp), ctx))
+        if layer.get("height_edge") == "sharp" or (story is not None and vtd_regions.layer_effect(layer) in ("chips", "rust")):
+            # Chips and rust keep their torn, crisp outline inside rest zones: rest calms noise, never damage.
+            decal_union = alpha if decal_union is None else np.maximum(decal_union, alpha)
         if mask_dir is not None:
             mask_dir.mkdir(parents=True, exist_ok=True)
             shown = alpha if stain is None else stain

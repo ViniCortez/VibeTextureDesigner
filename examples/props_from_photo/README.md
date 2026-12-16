@@ -176,3 +176,35 @@ around hardware and on the plinth, panel centres clean. New pieces:
 Score 25.8 at the first try, 18.6 now; peeled share 15 % of the paint, like the original.
 Not reproduced: the original's normal map carries a high-poly bake (panel bevels) that the
 low-poly FBX alone cannot give, and its top's front edge is painted.
+
+## Round 6: photo-only review, eye rest, subtle edges, shelf-top dirt
+
+Feedback: photo-only still off, shelf-top stains wrong, the rack's green frame better in V1
+than V2, edges always too marked, uniform lines with no breakup and no eye rest. New rules
+22 to 27 in `skills/vtd-texturing/SKILL.md`, checks 15 to 18 in `tools/vtd_check.py`, and
+`docs/texturing_concepts.md` (research notes with sources).
+
+- Eye rest: a `rest` layer (two noise scales) calms wear and grime in about 35 % of each
+  part; decals, chips and rust stay crisp. Check 15 compares calm-zone contrast to the original.
+- Edge wear: thin, broken, AO-protected, opacity about 0.3 to 0.35. Checks 16 (gaps and
+  variation along the edge) and 17 (edge contrast like the original, or subtle without one).
+- Shelf tops: `rim_dirt` preset (dirt collects at the rims and corners), ground dirt reach
+  20 to 40 cm, faint stains, weaker pits. Check 18.
+- Green frame: V2 had been tuned toward the compare score with a wrong shape (wide bare
+  patches). Rule 25: never chase the score with the wrong shape. V2 now has thin bare folds.
+- Palette prints a gloss hint per cluster read from the photo's highlights (rule 26).
+
+Rack at 2K: photo-only 41.0 -> 30.8 (1 of 38 checks fail), from textures 16.4 (4 of 109).
+Earlier props, same photo briefs with the new tools, 1024 px (score, checks failed vs original):
+
+| Prop | Before | After |
+|---|---|---|
+| Fire alarm | 43.6, 18 of 77 | 43.5, 12 of 77 |
+| LPG tank | 22.5, 11 of 41 | 12.3, 6 of 41 |
+| Ammo can | 31.0, 11 of 27 | 32.4, 9 of 26 |
+| Welding cart | 26.9, 18 of 80 | 28.8, 10 of 77 |
+| TV | 23.4, 20 of 72 | 23.4, 12 of 69 |
+
+Still different: the briefs themselves were not re-read, so a wrong read (the ammo can's rust
+share) stays wrong; eye rest on small metal parts (LPG valve, cart brass); roughness of very
+light colours cannot be read from a photo; the compare score depends on the resolution.

@@ -51,6 +51,12 @@ LIMITS = {
     "molded_ref": 0.4,       # molded relief (bevels, embossed print) at least this share of the ref's
     "metal_median": 0.15,    # part metallic median against the reference's
     "metal_share": 0.05,     # share of metallic texels (> 0.5) within this, or half the reference's
+    "rest_cv": 0.3,          # detail density varies across a part at least this much (coefficient of variation)
+    "rest_ref": 0.7,         # or this share of the reference's
+    "edge_gaps": 0.25,       # share of convex edge texels with no edge wear at all
+    "edge_cv": 0.5,          # variation of the wear along the edges (coefficient of variation)
+    "edge_contrast": 6.0,    # median L* jump from a part's face to its worn edges
+    "edge_contrast_ref": 1.4,  # or this many times the reference's (+1)
 }
 
 
@@ -132,13 +138,18 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
         rep.add("films have no relief (recipe)", relief == 0, f"{eff} relief {relief}")
     if o["normal"] is not None:
         t = tilt(o["normal"])
+        flat = clean
+        if maps is not None and (maps / "curvature.png").is_file():
+            # Edge wear and bare folds sit on the bevels, which tilt by geometry: compare on flat texels.
+            bent = (np.abs(gray(read_image(maps / "curvature.png", SIZE)) - 0.5) >= 0.06).astype(np.float32)
+            flat = clean & (box(bent, 6) < 0.01)
         for layer in layers:
             if layer.get("effect") not in FILM_EFFECTS or "decal" in layer:
                 continue
             m = mask(out, layer["name"])
             if m is None or (m > 0.5).sum() < 500:
                 continue
-            inside, near = (m > 0.5) & clean, (m < 0.05) & (box(m, 8) > 0.05) & clean
+            inside, near = (m > 0.5) & flat, (m < 0.05) & (box(m, 8) > 0.05) & flat
             if near.sum() < 500 or inside.sum() < 500:
                 continue
             ti, tn = float(np.median(t[inside])) * 100, float(np.median(t[near])) * 100
@@ -330,6 +341,102 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
             a, b = float((mo[sel] > 0.5).mean()), float((mr[sel] > 0.5).mean())
             rep.add("bare metal share like the reference", abs(a - b) <= max(LIMITS["metal_share"], 0.5 * b),
                     f"{name}: {a * 100:.0f} % metal texels vs ref {b * 100:.0f} %")
+
+    # 15. Eye rest (16/12): detail gathers at edges, cavities and contact zones and leaves calm
+    #     areas; the same noise everywhere reads as generated. Local detail energy (fine color and
+    #     roughness change, averaged over ~40 texels) must vary across each part.
+    if o["basecolor"] is not None and o["roughness"] is not None:
+        def density(bc, rough):
+            lum = srgb_to_lab(bc[..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)[..., 0]
+            rg = gray(rough)
+            return box(np.abs(lum - box(lum, 2)) + 100 * np.abs(rg - box(rg, 2)), 20)
+        eo = density(o["basecolor"], o["roughness"])
+        er = density(r["basecolor"], r["roughness"]) if r.get("basecolor") is not None and r.get("roughness") is not None else None
+        for name, sel in part_sel.items():
+            sel = sel & clean
+            if sel.sum() < 20000:
+                continue
+            cv = float(np.std(eo[sel]) / max(np.mean(eo[sel]), 1e-6))
+            if er is not None:
+                cr = float(np.std(er[sel]) / max(np.mean(er[sel]), 1e-6))
+                need = min(LIMITS["rest_ref"] * cr, 0.45)
+                rep.add("eye rest: detail varies like the reference", cv >= need,
+                        f"{name}: detail variation {cv:.2f} vs ref {cr:.2f}")
+            else:
+                rep.add("eye rest: detail varies across the part", cv >= LIMITS["rest_cv"],
+                        f"{name}: detail variation {cv:.2f} (min {LIMITS['rest_cv']})")
+
+    # 16-17. Edge wear is thin, broken and subtle (16/12: "always too marked", "a uniform line with
+    #     no breakup"). On the convex edges the wear must leave gaps and vary along its length,
+    #     and the color jump from face to edge stays small.
+    curv = None
+    if maps is not None and (maps / "curvature.png").is_file():
+        curv = gray(read_image(maps / "curvature.png", SIZE))
+    if curv is not None:
+        for layer in layers:
+            if not str(layer.get("name", "")).startswith("edge_wear") or (m := mask(out, layer["name"])) is None:
+                continue
+            only = layer.get("only")
+            only = [only] if isinstance(only, str) else (only or list(part_sel))
+            where = np.zeros_like(covered)
+            for part in only:
+                if part in part_sel:
+                    where |= part_sel[part]
+            edge = covered & where & (curv > 0.6)  # every convex edge of the parts this layer is for
+            if edge.sum() < 500:
+                continue
+            # Crisp transitions dither the mask (0 or full per texel), so the strength along the
+            # edge is its local density: the mask averaged over a few texels.
+            peak = max(float(m.max()), 1e-6)
+            vals = box(m, 3)[edge] / peak
+            gaps = float((vals < 0.05).mean())
+            on = vals[vals >= 0.05]
+            cv = float(np.std(on) / max(np.mean(on), 1e-6)) if on.size else 0.0
+            rep.add("edge wear has gaps", gaps >= LIMITS["edge_gaps"],
+                    f"{layer['name']}: {gaps * 100:.0f} % of its edges bare of wear (min {LIMITS['edge_gaps'] * 100:.0f} %)")
+            rep.add("edge wear varies along the edge", cv >= LIMITS["edge_cv"],
+                    f"{layer['name']}: variation {cv:.2f} (min {LIMITS['edge_cv']})")
+        if o["basecolor"] is not None:
+            lo = srgb_to_lab(o["basecolor"][..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)[..., 0]
+            lr = (srgb_to_lab(r["basecolor"][..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)[..., 0]
+                  if r.get("basecolor") is not None else None)
+            edge_all = covered & (curv > 0.6)
+            face_all = clean & (np.abs(curv - 0.5) < 0.04)
+            for name, sel in part_sel.items():
+                e, f = sel & edge_all, sel & face_all
+                if e.sum() < 800 or f.sum() < 4000:
+                    continue
+                co = float(np.median(np.abs(lo[e] - np.median(lo[f]))))
+                if lr is not None:
+                    cr = float(np.median(np.abs(lr[e] - np.median(lr[f]))))
+                    rep.add("edge contrast like the reference", co <= max(LIMITS["edge_contrast_ref"] * cr + 1.0, 2.0),
+                            f"{name}: face to edge {co:.1f} L* vs ref {cr:.1f}")
+                else:
+                    rep.add("edge contrast is subtle", co <= LIMITS["edge_contrast"],
+                            f"{name}: face to edge {co:.1f} L* (max {LIMITS['edge_contrast']})")
+
+    # 18. Dirt on upward faces settles at the rims and corners; the middle, where things are put
+    #     down and slid, stays cleaner (16/12: random dark clouds on the rack's shelf tops).
+    if maps is not None and o["basecolor"] is not None and (maps / "island_edge.png").is_file() \
+            and (maps / "world_space_normals.png").is_file():
+        up = read_image(maps / "world_space_normals.png", SIZE)[..., 1] > 0.9
+        border = gray(read_image(maps / "island_edge.png", SIZE))
+        lo = srgb_to_lab(o["basecolor"][..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)[..., 0]
+        lr = (srgb_to_lab(r["basecolor"][..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)[..., 0]
+              if r.get("basecolor") is not None else None)
+        for name, sel in part_sel.items():
+            rim, mid = sel & covered & up & (border > 0.35) & (border < 0.9), sel & covered & up & (border < 0.05)
+            if rim.sum() < 3000 or mid.sum() < 20000:
+                continue
+            do = float(np.median(lo[rim]) - np.median(lo[mid]))
+            if lr is not None:
+                dr = float(np.median(lr[rim]) - np.median(lr[mid]))
+                ok = do <= dr / 3.0 + 1.0 if dr < -3.0 else do <= dr + 4.0
+                rep.add("dirt on top faces placed like the reference", ok,
+                        f"{name}: rim minus middle {do:+.1f} L* vs ref {dr:+.1f}")
+            else:
+                rep.add("dirt on top faces at the rims, not the middle", do <= 1.0,
+                        f"{name}: rim minus middle {do:+.1f} L* (rim darker or equal)")
     return rep
 
 

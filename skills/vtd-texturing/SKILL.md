@@ -304,6 +304,42 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     `worn_metal_grain`. Thin sheet metal needs `--curvature-distance` near the sheet
     thickness, and the bake flattens bevel rays that hit the other side of the sheet.
 
+22. Leave places for the eye to rest (16/12). Real wear and dirt sit in a few busy spots with
+    calm areas between; uniform noise everywhere reads as CG. Every prop gets a `rest` layer
+    (`vtd_prop.py` adds it before occlusion; brief `"rest": {"share": 0.35}` or `false`), which
+    calms fine and mid detail in low-curvature zones picked by a large world noise. Chips, rust,
+    sharp-height layers and decals stay crisp inside it. Check 15: per part, the variation of
+    local detail density (coefficient of variation) at least 0.7 times the reference's
+    (capped at 0.45), or 0.3 without one. Originals measured 0.34-0.97; ours were 0.14-0.34.
+23. Edge wear is thin, broken and subtle (16/12: "edges always too marked, a uniform line with
+    no breakup"). The `edge_wear` preset is curvature broken by two noises and an AO mask
+    (occluded edges stay clean), at about 30-35 % opacity. Check 16: at least 25 % of the
+    convex edge texels of the layer's parts have no wear, and the wear varies along the edge
+    (CV 0.5 or more). Check 17: edge-to-face lightness contrast no more than 1.4 times the
+    reference's plus 1 (6 L* without one).
+24. Shelf and table tops: dirt at the rims and inner corners, the middle rubbed lighter
+    (16/12: random cloudy stains on the rack shelves were "completely wrong"). Use
+    `rim_dirt` (island edges of up-facing faces). `ground_dirt` reaches only the lowest
+    20-40 cm (`reach_m` 0.35), stains are faint, and nothing the photo does not show
+    (no drip streaks, no blotches). Check 18: on up-facing faces, the rim is darker than the
+    middle like the reference (or at least not lighter without one).
+25. Never chase a compare score with the wrong shape (16/12: the rack's green frame was better
+    in the photo-only V1 than in V2). The original's frame is even green with bare steel as
+    thin crisp lines on the convex folds; V2 matched the "worn share" number with round chips
+    and wide edge wear, which is the wrong shape. Look at the original's maps first, then
+    reproduce the shape (here a thin `bare_folds` layer on curvature 0.55-0.72 with breakup),
+    and accept a worse number if the picture is right.
+26. Read gloss from the photo's highlights (16/12). `vtd_prop.py palette` prints a hint per
+    color: no highlights = matte (roughness 0.7+ and even), soft = satin (0.4-0.6), sharp =
+    glossy (0.1-0.35). Matte paint is even: `steel_painted` with roughness 0.65 or more gets
+    `gloss_patches` and `dull_patches` 0.08.
+27. Scratches are lighter than the surface, not dark dashes, and faint (opacity about half of
+    what looks right in isolation). Corrosion pits come in patches, polished scuffs run in
+    varied directions. Every mark needs a cause (use, contact, water, dust settling); a mark
+    without one is removed.
+
+See `docs/texturing_concepts.md` for the research behind 22-27 and the sources.
+
 #### Fine relief: per texel, per part
 
 Poly Haven paint, plastic and metal carry their fine relief at **1 texel** (median per-texel
