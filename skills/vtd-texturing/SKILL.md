@@ -93,6 +93,9 @@ Mask order is source, channel, ops, warp, blur, breakup, invert, levels. `invert
 inverts what the ops multiplied in: to keep "crevices × noise", make the noise the source
 and put the inverted AO in an op (`{"op": "multiply", "source": "<ao>", "invert": true,
 "levels": [0.55, 0.85]}`). Inverting AO × noise gives camouflage blotches everywhere.
+Reversed levels (`[0.37, 0.34]`) are a falling ramp, so a band is a nested source with `levels
+[lo, lo+d]` times an op with `levels [hi, hi-d]` (before 16/12 a reversed pair was a hard step at
+the first value, which put the drum's hoop wear on the top chime).
 
 glTF import shares one mesh between identical parts: make every part's mesh single-user
 before writing per-part or per-island attributes, or several parts share one id.
