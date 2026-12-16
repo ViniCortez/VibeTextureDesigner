@@ -110,3 +110,16 @@ def test_clean_normal_flattens_dents_and_keeps_ribs(tmp_path):
     out = vtd_reference.read_image(tmp_path / "clean.png") * 2 - 1
     assert abs(out[5, 5, 0]) < 0.01
     assert out[5, 50, 0] > 0.44  # unchanged (0.5 tilt, normalized)
+
+
+def test_converter_reads_the_channel_from_the_end_of_the_name():
+    import importlib.util
+    import types
+    sys.modules.setdefault("bpy", types.ModuleType("bpy"))
+    spec = importlib.util.spec_from_file_location("convert_textures", TOOLS / "blender" / "convert_textures.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.channel_of("metal_toolbox_diff_2k") == "basecolor"
+    assert module.channel_of("metal_toolbox_metal_2k") == "metallic"
+    assert module.channel_of("metal_toolbox_nor_gl_2k") == "normal"
+    assert module.channel_of("portable_generator_spec_2k") is None

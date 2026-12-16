@@ -135,6 +135,14 @@ and make only the colors and the wear with VTD. Steps and a full worked example:
 - Fill `basecolor` and material `color` params are sRGB, as a hex swatch reads.
 - Used metal is dull: dark film fill first, the metal material at 40-70 % opacity on top.
 - Every wear layer subtracts the label mask (`mask_ops` subtract with its path).
+- Fine relief depends on texel size: small props at 2K (about 0.5 mm texels) need about half
+  the paint relief of a 1 mm prop. Compare the `bump` column and set
+  `"microsurface": {"materials": {"steel_painted": 0.12}}` when the result is bumpier.
+- Old chips show dark, dull steel (a dark `steel_bare` or `iron_rusted`), not bright metal.
+- Chips or edge wear spread over flat faces mean a bad curvature map, not a bad mask: check
+  that most of `curvature.png` is mid grey. Thin-walled meshes (sheet metal) saturate it;
+  `bake_mesh_maps.py` now rebakes with a shorter probe, or pass `--curvature-distance 0.0008`.
+- Worked examples: `examples/polyhaven_generator`, `examples/polyhaven_toolbox`.
 - `"base_normal": "<clean normal>"` carries the original's shape detail into the output.
 
 ## 6. Layer materials into texture maps

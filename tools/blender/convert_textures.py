@@ -35,13 +35,24 @@ EXTS = {".exr", ".png", ".jpg", ".jpeg", ".tif", ".tiff"}
 
 
 def channel_of(stem: str) -> str | None:
-    parts = stem.lower().replace("-", "_").split("_")
-    joined = "_".join(parts)
-    for channel, names in CHANNELS:
-        for name in names:
-            if name in parts or f"_{name}_" in f"_{joined}_":
+    """The map a file holds, read from the end of its name: asset names often contain a
+    channel word themselves (metal_toolbox_diff_2k is a color map, not a metal map)."""
+    parts = [p for p in stem.lower().replace("-", "_").split("_") if p]
+    for token in reversed(_ordered(parts)):
+        for channel, names in CHANNELS:
+            if token in names:
                 return channel
     return None
+
+
+def _ordered(parts: list) -> list:
+    """Single words and word pairs (nor_gl, base_color) in reading order, pairs after their first word."""
+    out = []
+    for i, part in enumerate(parts):
+        out.append(part)
+        if i + 1 < len(parts):
+            out.append(f"{part}_{parts[i + 1]}")
+    return out
 
 
 def save_png16(path: Path, pixels: np.ndarray, channels: int) -> None:

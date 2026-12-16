@@ -401,6 +401,14 @@ def curvature_builder(distance, gain):
     return build
 
 
+def saturated_share(path) -> float:
+    """Share of a baked curvature map's texels clipped at full convexity."""
+    img = bpy.data.images.load(str(path))
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
+    bpy.data.images.remove(img)
+    return float((px[:, 0] > 0.97).mean())
+
+
 MARGIN_PX = 16
 
 
@@ -514,8 +522,19 @@ def main():
              emission_material("M_pos", position_builder(bbox_min, bbox_size)))
     scene.cycles.samples = args.samples
     if wanted("curvature"):
-        bake(objects, args.out, args.size, "curvature", "EMIT",
-             emission_material("M_curv", curvature_builder(args.curvature_distance, args.curvature_gain)))
+        distance = args.curvature_distance
+        for attempt in range(3):
+            bake(objects, args.out, args.size, "curvature", "EMIT",
+                 emission_material(f"M_curv{attempt}", curvature_builder(distance, args.curvature_gain)))
+            share = saturated_share(args.out / "curvature.png")
+            if share < 0.4 or attempt == 2:
+                break
+            # Thin-walled meshes (sheet metal: a box, a fender, a tank shell) put the other side
+            # of the wall inside the convex probe's reach, so every face reads as a sharp edge.
+            # Probe shorter than the wall is thick.
+            distance /= 15
+            print(f"[bake_mesh_maps] curvature: {share:.0%} of the texels read as edges (thin walls?), "
+                  f"baking again with --curvature-distance {distance:.5f}")
     if wanted("ambient_occlusion"):
         bake(objects, args.out, args.size, "ambient_occlusion", "AO")
     scene.cycles.samples = 1
