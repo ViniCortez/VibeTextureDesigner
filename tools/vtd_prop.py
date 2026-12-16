@@ -745,6 +745,11 @@ def cmd_build(args) -> None:
         extra = json.loads(json.dumps(extra))
         if "fill" in extra:
             extra["fill"] = {k: resolve(v, None) for k, v in extra["fill"].items()}
+        color = (extra.get("params") or {}).get("color")
+        if isinstance(color, str) and color.startswith("#"):
+            # library materials take "color" as sRGB 0-1 (steel_bare's F0 0.77), not linear:
+            # a linear value made the drum's bare hoops read as dark iron (16/12)
+            extra["params"]["color"] = [round(int(color[i:i + 2], 16) / 255.0, 4) for i in (1, 3, 5)]
         layers.append(extra)
 
     recipe = {"size": size, "maps": str(maps), "physical_scale": True,

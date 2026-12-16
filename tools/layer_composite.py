@@ -154,7 +154,7 @@ Mask spec (every key optional except the source):
   "wobble": 0.03             map:position only (default 0.03 = 3 % of the bounding box):
                              bends the position plane with 3D noise so region bands never
                              cut a straight line across tubes, rims and panels. 0 = off.
-  "blur": px, "invert": bool, "levels": [low, high], "gamma": g,
+  "blur": px, "invert": bool, "levels": [low, high] ([high, low] reversed = a falling ramp), "gamma": g,
   "grow": px                 spreads the mask out (rust creeping from chips)
   "breakup": {"amount": 0.35, "spread": 16, "scale": 20, "detail": 0.6, "seed": 0}
                              runs before the levels (spread in px of a 2048 map, scaled with size): spreads the mask into a gradient
@@ -316,6 +316,8 @@ def remap(mask: np.ndarray, invert: bool, levels) -> np.ndarray:
     if invert:
         mask = 1.0 - mask
     low, high = levels or (0.0, 1.0)
+    if high < low:  # reversed levels [0.6, 0.4]: a falling ramp (1 below 0.4, 0 above 0.6)
+        return np.clip((low - mask) / max(low - high, 1e-5), 0.0, 1.0)
     return np.clip((mask - low) / max(high - low, 1e-5), 0.0, 1.0)
 
 
@@ -661,6 +663,9 @@ class MaskContext:
         if invert:
             mask = 1.0 - mask
         low, high = float(levels[0]), float(levels[1])
+        if high < low:  # reversed levels are a falling ramp: flip once more and mirror the range
+            mask, low, high = 1.0 - mask, 1.0 - low, 1.0 - high
+            levels = (low, high)
         half = (high - low) / 2.0
         gx = np.abs(np.roll(mask, -1, 1) - np.roll(mask, 1, 1)) * 0.5
         gy = np.abs(np.roll(mask, -1, 0) - np.roll(mask, 1, 0)) * 0.5

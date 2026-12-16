@@ -54,7 +54,7 @@ for agents in [`skills/`](skills/README.md):
 | **Jerrycan** | Military fuel can: paint worn through on the handles where hands grip, fuel run below the spout, scraped base, sun-faded top | 4096², steel paint, bare steel, rust |
 | **Concrete road barrier** | Roadside barrier: crumbled edges, road grime band at the base, rain runs, rust bleeding from the lifting loops | 4096², scanned concrete |
 | **Wooden crate** | Shipping crate: grime and polish on the hand-holds, dragged bottom edges, damp base, nails bleeding rust | 4096², scanned wood and rusted steel |
-| **Oil drum** | 55-gallon drum: hoops worn by rolling, chime worn by tipping, oil spilled from the bung and run down one side | 4096², procedural paint and steel |
+| **Oil drum** | 55-gallon drum: bare steel in thin broken lines on the hoops it rolled on, rust where that steel stayed wet, oil around the bung, calm satin paint between. Rebuilt from a `vtd_prop.py` brief with every feedback rule (all 26 checks pass) | 4096², procedural paint and steel |
 | **Portable generator** | Poly Haven's generator rebuilt to match its hand-made textures: chipped yellow tank, oily engine, dull steel frame; measured region by region against the original | 2048², regions and labels read from the original |
 | **Metal toolbox** | Poly Haven's olive-green toolbox rebuilt to match its textures: edges chipped to rust, fine scratches, brass latches | 2048², regions and badge read from the original |
 | **Props from one photo** | Five Poly Haven props (fire alarm, welding cart, gas bottle, ammo can, TV) textured from a single reference photo with `tools/vtd_prop.py`, scored against the originals | parts from numbered UV islands, text as 3D decals, wear from `library/conditions.json` |
