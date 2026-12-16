@@ -1,0 +1,1159 @@
+{
+ "story": "Electric stove in a family kitchen, years of daily cooking and rare cleaning: grease burnt onto the white enamel around the plates, splatter thrown from the pans, rust pits on the plates, grease run over the front lip, a sticky film on the knob panel, hand grime on knobs and handles, floor dirt at the base. Built over the stove's original textures.",
+ "size": 2048,
+ "maps": "maps",
+ "wear": "medium",
+ "bbox_size": [
+  0.503,
+  0.859,
+  0.648
+ ],
+ "layers": [
+  {
+   "name": "original",
+   "textures": "tex",
+   "effect": "base"
+  },
+  {
+   "name": "cooktop_film",
+   "effect": "dirt",
+   "opacity": 0.18,
+   "fill": {
+    "basecolor": [
+     0.8863,
+     0.8118,
+     0.651
+    ],
+    "roughness": 0.28
+   },
+   "mask": {
+    "source": {
+     "source": {
+      "source": {
+       "source": "tex/basecolor.png",
+       "invert": true,
+       "levels": [
+        0.45,
+        0.6
+       ]
+      },
+      "ops": [
+       {
+        "source": {
+         "source": "map:world_space_normals",
+         "channel": "g",
+         "levels": [
+          0.9,
+          0.97
+         ]
+        },
+        "ops": [
+         {
+          "source": "map:position",
+          "channel": "g",
+          "levels": [
+           0.978,
+           0.988
+          ],
+          "wobble": 0,
+          "op": "multiply"
+         }
+        ],
+        "op": "multiply"
+       }
+      ]
+     },
+     "grow": 60,
+     "blur": 60
+    },
+    "ops": [
+     {
+      "source": {
+       "source": "map:world_space_normals",
+       "channel": "g",
+       "levels": [
+        0.9,
+        0.97
+       ]
+      },
+      "ops": [
+       {
+        "source": "map:position",
+        "channel": "g",
+        "levels": [
+         0.978,
+         0.988
+        ],
+        "wobble": 0,
+        "op": "multiply"
+       }
+      ],
+      "op": "multiply"
+     },
+     {
+      "source": "noise",
+      "size_m": 0.25,
+      "octaves": 3,
+      "gain": 0.45,
+      "seed": 31,
+      "levels": [
+       0.1,
+       0.9
+      ],
+      "op": "multiply"
+     },
+     {
+      "source": {
+       "source": {
+        "source": "tex/basecolor.png",
+        "invert": true,
+        "levels": [
+         0.45,
+         0.6
+        ]
+       },
+       "ops": [
+        {
+         "source": {
+          "source": "map:world_space_normals",
+          "channel": "g",
+          "levels": [
+           0.9,
+           0.97
+          ]
+         },
+         "ops": [
+          {
+           "source": "map:position",
+           "channel": "g",
+           "levels": [
+            0.978,
+            0.988
+           ],
+           "wobble": 0,
+           "op": "multiply"
+          }
+         ],
+         "op": "multiply"
+        }
+       ]
+      },
+      "grow": 3,
+      "blur": 2,
+      "op": "subtract"
+     }
+    ]
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "smudges",
+    "color": 0.15,
+    "roughness": 0.08
+   }
+  },
+  {
+   "name": "burnt_halo",
+   "effect": "dirt",
+   "opacity": 0.75,
+   "fill": {
+    "basecolor": [
+     0.4784,
+     0.2902,
+     0.1333
+    ],
+    "roughness": 0.45
+   },
+   "mask": {
+    "source": {
+     "source": {
+      "source": {
+       "source": {
+        "source": "tex/basecolor.png",
+        "invert": true,
+        "levels": [
+         0.45,
+         0.6
+        ]
+       },
+       "ops": [
+        {
+         "source": {
+          "source": "map:world_space_normals",
+          "channel": "g",
+          "levels": [
+           0.9,
+           0.97
+          ]
+         },
+         "ops": [
+          {
+           "source": "map:position",
+           "channel": "g",
+           "levels": [
+            0.978,
+            0.988
+           ],
+           "wobble": 0,
+           "op": "multiply"
+          }
+         ],
+         "op": "multiply"
+        }
+       ]
+      },
+      "grow": 20,
+      "blur": 16
+     },
+     "ops": [
+      {
+       "source": {
+        "source": {
+         "source": "tex/basecolor.png",
+         "invert": true,
+         "levels": [
+          0.45,
+          0.6
+         ]
+        },
+        "ops": [
+         {
+          "source": {
+           "source": "map:world_space_normals",
+           "channel": "g",
+           "levels": [
+            0.9,
+            0.97
+           ]
+          },
+          "ops": [
+           {
+            "source": "map:position",
+            "channel": "g",
+            "levels": [
+             0.978,
+             0.988
+            ],
+            "wobble": 0,
+            "op": "multiply"
+           }
+          ],
+          "op": "multiply"
+         }
+        ]
+       },
+       "grow": 0,
+       "blur": 2,
+       "op": "subtract"
+      }
+     ]
+    },
+    "ops": [
+     {
+      "source": {
+       "source": "map:world_space_normals",
+       "channel": "g",
+       "levels": [
+        0.9,
+        0.97
+       ]
+      },
+      "ops": [
+       {
+        "source": "map:position",
+        "channel": "g",
+        "levels": [
+         0.978,
+         0.988
+        ],
+        "wobble": 0,
+        "op": "multiply"
+       }
+      ],
+      "op": "multiply"
+     },
+     {
+      "source": "noise",
+      "size_m": 0.06,
+      "octaves": 3,
+      "gain": 0.45,
+      "seed": 32,
+      "levels": [
+       0.15,
+       0.45
+      ],
+      "op": "multiply"
+     }
+    ],
+    "breakup": {
+     "amount": 0.7,
+     "spread": 10,
+     "scale": 30,
+     "seed": 7
+    },
+    "levels": [
+     0.2,
+     0.85
+    ]
+   },
+   "detail": [
+    {
+     "source": "grunge",
+     "name": "mottle",
+     "color": 0.35,
+     "roughness": 0.12
+    },
+    {
+     "source": "grunge",
+     "name": "speckle",
+     "color": 0.25,
+     "roughness": 0.08
+    }
+   ]
+  },
+  {
+   "name": "burnt_crust",
+   "effect": "dirt",
+   "opacity": 0.9,
+   "fill": {
+    "basecolor": [
+     0.2078,
+     0.1255,
+     0.0745
+    ],
+    "roughness": 0.72,
+    "height": 0.6
+   },
+   "normal_strength": 0.25,
+   "mask": {
+    "source": {
+     "source": {
+      "source": {
+       "source": {
+        "source": "tex/basecolor.png",
+        "invert": true,
+        "levels": [
+         0.45,
+         0.6
+        ]
+       },
+       "ops": [
+        {
+         "source": {
+          "source": "map:world_space_normals",
+          "channel": "g",
+          "levels": [
+           0.9,
+           0.97
+          ]
+         },
+         "ops": [
+          {
+           "source": "map:position",
+           "channel": "g",
+           "levels": [
+            0.978,
+            0.988
+           ],
+           "wobble": 0,
+           "op": "multiply"
+          }
+         ],
+         "op": "multiply"
+        }
+       ]
+      },
+      "grow": 7,
+      "blur": 3
+     },
+     "ops": [
+      {
+       "source": {
+        "source": {
+         "source": "tex/basecolor.png",
+         "invert": true,
+         "levels": [
+          0.45,
+          0.6
+         ]
+        },
+        "ops": [
+         {
+          "source": {
+           "source": "map:world_space_normals",
+           "channel": "g",
+           "levels": [
+            0.9,
+            0.97
+           ]
+          },
+          "ops": [
+           {
+            "source": "map:position",
+            "channel": "g",
+            "levels": [
+             0.978,
+             0.988
+            ],
+            "wobble": 0,
+            "op": "multiply"
+           }
+          ],
+          "op": "multiply"
+         }
+        ]
+       },
+       "grow": 0,
+       "blur": 2,
+       "op": "subtract"
+      }
+     ]
+    },
+    "ops": [
+     {
+      "source": {
+       "source": "map:world_space_normals",
+       "channel": "g",
+       "levels": [
+        0.9,
+        0.97
+       ]
+      },
+      "ops": [
+       {
+        "source": "map:position",
+        "channel": "g",
+        "levels": [
+         0.978,
+         0.988
+        ],
+        "wobble": 0,
+        "op": "multiply"
+       }
+      ],
+      "op": "multiply"
+     },
+     {
+      "source": "noise",
+      "size_m": 0.04,
+      "octaves": 3,
+      "gain": 0.45,
+      "seed": 33,
+      "levels": [
+       0.15,
+       0.4
+      ],
+      "op": "multiply"
+     }
+    ],
+    "breakup": {
+     "amount": 0.9,
+     "spread": 6,
+     "scale": 50,
+     "seed": 9
+    },
+    "levels": [
+     0.2,
+     0.6
+    ]
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "pitting",
+    "color": 0.3,
+    "roughness": 0.1,
+    "height": 0.2
+   }
+  },
+  {
+   "name": "splatter",
+   "effect": "dirt",
+   "opacity": 0.8,
+   "fill": {
+    "basecolor": [
+     0.5569,
+     0.3529,
+     0.149
+    ],
+    "roughness": 0.3
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "splatter",
+    "seed": 5,
+    "density": 0.85,
+    "size": 0.3,
+    "droplets": 0.9,
+    "ops": [
+     {
+      "source": {
+       "source": {
+        "source": "tex/basecolor.png",
+        "invert": true,
+        "levels": [
+         0.45,
+         0.6
+        ]
+       },
+       "ops": [
+        {
+         "source": {
+          "source": "map:world_space_normals",
+          "channel": "g",
+          "levels": [
+           0.9,
+           0.97
+          ]
+         },
+         "ops": [
+          {
+           "source": "map:position",
+           "channel": "g",
+           "levels": [
+            0.978,
+            0.988
+           ],
+           "wobble": 0,
+           "op": "multiply"
+          }
+         ],
+         "op": "multiply"
+        }
+       ]
+      },
+      "grow": 110,
+      "blur": 80,
+      "op": "multiply"
+     },
+     {
+      "source": {
+       "source": "map:world_space_normals",
+       "channel": "g",
+       "levels": [
+        0.9,
+        0.97
+       ]
+      },
+      "ops": [
+       {
+        "source": "map:position",
+        "channel": "g",
+        "levels": [
+         0.978,
+         0.988
+        ],
+        "wobble": 0,
+        "op": "multiply"
+       }
+      ],
+      "op": "multiply"
+     },
+     {
+      "source": {
+       "source": {
+        "source": "tex/basecolor.png",
+        "invert": true,
+        "levels": [
+         0.45,
+         0.6
+        ]
+       },
+       "ops": [
+        {
+         "source": {
+          "source": "map:world_space_normals",
+          "channel": "g",
+          "levels": [
+           0.9,
+           0.97
+          ]
+         },
+         "ops": [
+          {
+           "source": "map:position",
+           "channel": "g",
+           "levels": [
+            0.978,
+            0.988
+           ],
+           "wobble": 0,
+           "op": "multiply"
+          }
+         ],
+         "op": "multiply"
+        }
+       ]
+      },
+      "grow": 3,
+      "blur": 2,
+      "op": "subtract"
+     }
+    ],
+    "levels": [
+     0.15,
+     0.5
+    ]
+   }
+  },
+  {
+   "name": "specks",
+   "effect": "dirt",
+   "opacity": 0.7,
+   "fill": {
+    "basecolor": [
+     0.3686,
+     0.2275,
+     0.1098
+    ],
+    "roughness": 0.5
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "speckle",
+    "seed": 6,
+    "ops": [
+     {
+      "source": {
+       "source": {
+        "source": "tex/basecolor.png",
+        "invert": true,
+        "levels": [
+         0.45,
+         0.6
+        ]
+       },
+       "ops": [
+        {
+         "source": {
+          "source": "map:world_space_normals",
+          "channel": "g",
+          "levels": [
+           0.9,
+           0.97
+          ]
+         },
+         "ops": [
+          {
+           "source": "map:position",
+           "channel": "g",
+           "levels": [
+            0.978,
+            0.988
+           ],
+           "wobble": 0,
+           "op": "multiply"
+          }
+         ],
+         "op": "multiply"
+        }
+       ]
+      },
+      "grow": 140,
+      "blur": 120,
+      "op": "multiply"
+     },
+     {
+      "source": {
+       "source": "map:world_space_normals",
+       "channel": "g",
+       "levels": [
+        0.9,
+        0.97
+       ]
+      },
+      "ops": [
+       {
+        "source": "map:position",
+        "channel": "g",
+        "levels": [
+         0.978,
+         0.988
+        ],
+        "wobble": 0,
+        "op": "multiply"
+       }
+      ],
+      "op": "multiply"
+     },
+     {
+      "source": "noise",
+      "size_m": 0.08,
+      "octaves": 3,
+      "gain": 0.45,
+      "seed": 36,
+      "levels": [
+       0.2,
+       0.5
+      ],
+      "op": "multiply"
+     },
+     {
+      "source": {
+       "source": {
+        "source": "tex/basecolor.png",
+        "invert": true,
+        "levels": [
+         0.45,
+         0.6
+        ]
+       },
+       "ops": [
+        {
+         "source": {
+          "source": "map:world_space_normals",
+          "channel": "g",
+          "levels": [
+           0.9,
+           0.97
+          ]
+         },
+         "ops": [
+          {
+           "source": "map:position",
+           "channel": "g",
+           "levels": [
+            0.978,
+            0.988
+           ],
+           "wobble": 0,
+           "op": "multiply"
+          }
+         ],
+         "op": "multiply"
+        }
+       ]
+      },
+      "grow": 3,
+      "blur": 2,
+      "op": "subtract"
+     }
+    ],
+    "levels": [
+     0.55,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "plate_rust",
+   "effect": "rust",
+   "opacity": 0.7,
+   "rules": false,
+   "fill": {
+    "basecolor": [
+     0.3529,
+     0.2196,
+     0.1255
+    ],
+    "roughness": 0.9
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "pitting",
+    "seed": 3,
+    "ops": [
+     {
+      "source": {
+       "source": "tex/basecolor.png",
+       "invert": true,
+       "levels": [
+        0.45,
+        0.6
+       ]
+      },
+      "ops": [
+       {
+        "source": {
+         "source": "map:world_space_normals",
+         "channel": "g",
+         "levels": [
+          0.9,
+          0.97
+         ]
+        },
+        "ops": [
+         {
+          "source": "map:position",
+          "channel": "g",
+          "levels": [
+           0.978,
+           0.988
+          ],
+          "wobble": 0,
+          "op": "multiply"
+         }
+        ],
+        "op": "multiply"
+       }
+      ],
+      "op": "multiply"
+     }
+    ],
+    "levels": [
+     0.2,
+     0.5
+    ]
+   }
+  },
+  {
+   "name": "lip_grime",
+   "effect": "dirt",
+   "opacity": 0.4,
+   "fill": {
+    "basecolor": [
+     0.4784,
+     0.3373,
+     0.2039
+    ],
+    "roughness": 0.5
+   },
+   "mask": {
+    "source": "preset",
+    "name": "rim_dirt",
+    "params": {
+     "seed": 21,
+     "reach": 0.8
+    }
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "speckle",
+    "color": 0.3,
+    "roughness": 0.1
+   }
+  },
+  {
+   "name": "front_drips",
+   "effect": "dirt",
+   "opacity": 0.55,
+   "fill": {
+    "basecolor": [
+     0.5804,
+     0.4078,
+     0.2275
+    ],
+    "roughness": 0.3
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "leaks",
+    "seed": 17,
+    "density": 0.5,
+    "length": 0.18,
+    "width": 0.006,
+    "haze": 0.08,
+    "ops": [
+     {
+      "source": "map:world_space_normals",
+      "channel": "b",
+      "levels": [
+       0.85,
+       0.95
+      ],
+      "op": "multiply"
+     },
+     {
+      "source": "map:position",
+      "channel": "g",
+      "levels": [
+       0.3,
+       0.8
+      ],
+      "op": "multiply",
+      "wobble": 0
+     }
+    ],
+    "levels": [
+     0.15,
+     0.6
+    ]
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "mottle",
+    "color": 0.2
+   }
+  },
+  {
+   "name": "door_splash",
+   "effect": "dirt",
+   "opacity": 0.6,
+   "except": {
+    "name": [
+     "*glass*"
+    ]
+   },
+   "fill": {
+    "basecolor": [
+     0.6039,
+     0.4235,
+     0.2196
+    ],
+    "roughness": 0.32
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "splatter",
+    "seed": 23,
+    "density": 0.5,
+    "size": 0.25,
+    "droplets": 0.9,
+    "ops": [
+     {
+      "source": "map:world_space_normals",
+      "channel": "b",
+      "levels": [
+       0.85,
+       0.95
+      ],
+      "op": "multiply"
+     },
+     {
+      "source": "map:position",
+      "channel": "g",
+      "levels": [
+       0.62,
+       0.42
+      ],
+      "op": "multiply",
+      "wobble": 0
+     },
+     {
+      "source": "map:position",
+      "channel": "g",
+      "levels": [
+       0.3,
+       0.36
+      ],
+      "op": "multiply",
+      "wobble": 0
+     }
+    ],
+    "levels": [
+     0.2,
+     0.5
+    ]
+   }
+  },
+  {
+   "name": "glass_film",
+   "effect": "dirt",
+   "opacity": 0.6,
+   "rules": false,
+   "only": {
+    "name": [
+     "*glass*"
+    ]
+   },
+   "fill": {
+    "basecolor": [
+     0.3686,
+     0.2745,
+     0.1882
+    ],
+    "roughness": 0.4
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "smudges",
+    "seed": 24,
+    "ops": [
+     {
+      "source": "noise",
+      "size_m": 0.1,
+      "seed": 25,
+      "levels": [
+       0.3,
+       0.7
+      ],
+      "op": "average"
+     }
+    ],
+    "levels": [
+     0.2,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "panel_grease",
+   "effect": "dirt",
+   "opacity": 0.22,
+   "fill": {
+    "basecolor": [
+     0.702,
+     0.5804,
+     0.4078
+    ],
+    "roughness": 0.36
+   },
+   "mask": {
+    "source": {
+     "source": "map:world_space_normals",
+     "channel": "b",
+     "levels": [
+      0.85,
+      0.95
+     ]
+    },
+    "ops": [
+     {
+      "source": "map:position",
+      "channel": "g",
+      "levels": [
+       0.84,
+       0.88
+      ],
+      "op": "multiply",
+      "wobble": 0
+     }
+    ]
+   },
+   "detail": [
+    {
+     "source": "grunge",
+     "name": "smudges",
+     "color": 0.25,
+     "roughness": 0.08
+    },
+    {
+     "source": "grunge",
+     "name": "speckle",
+     "color": 0.45,
+     "roughness": 0.1
+    }
+   ]
+  },
+  {
+   "name": "hand_grime",
+   "effect": "dirt",
+   "opacity": 0.45,
+   "fill": {
+    "basecolor": [
+     0.4157,
+     0.3373,
+     0.2549
+    ],
+    "roughness": 0.4
+   },
+   "only": {
+    "name": [
+     "dial*"
+    ]
+   },
+   "mask": {
+    "source": "preset",
+    "name": "handling_wear",
+    "params": {
+     "seed": 8,
+     "levels_low": 0.3
+    }
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "smudges",
+    "color": 0.3
+   }
+  },
+  {
+   "name": "handle_grime",
+   "effect": "dirt",
+   "opacity": 0.35,
+   "fill": {
+    "basecolor": [
+     0.5412,
+     0.4549,
+     0.3451
+    ],
+    "roughness": 0.38
+   },
+   "mask": {
+    "source": "map:curvature",
+    "levels": [
+     0.6,
+     0.68
+    ],
+    "ops": [
+     {
+      "source": "map:world_space_normals",
+      "channel": "b",
+      "levels": [
+       0.6,
+       0.9
+      ],
+      "op": "multiply"
+     },
+     {
+      "source": "map:position",
+      "channel": "b",
+      "levels": [
+       0.95,
+       0.97
+      ],
+      "op": "multiply",
+      "wobble": 0
+     },
+     {
+      "source": "noise",
+      "size_m": 0.06,
+      "seed": 61,
+      "levels": [
+       0.35,
+       0.65
+      ],
+      "op": "multiply"
+     }
+    ],
+    "blur": 3
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "smudges",
+    "color": 0.3
+   }
+  },
+  {
+   "name": "floor_dirt",
+   "effect": "dirt",
+   "opacity": 0.5,
+   "fill": {
+    "basecolor": [
+     0.4157,
+     0.3765,
+     0.3216
+    ],
+    "roughness": 0.85
+   },
+   "mask": {
+    "source": "height",
+    "range_m": [
+     0.01,
+     0.07
+    ],
+    "ops": [
+     {
+      "source": "noise",
+      "size_m": 0.05,
+      "seed": 51,
+      "levels": [
+       0.3,
+       0.6
+      ],
+      "op": "multiply"
+     }
+    ],
+    "breakup": {
+     "amount": 0.6,
+     "spread": 8,
+     "scale": 30,
+     "seed": 52
+    }
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "dust",
+    "color": 0.3,
+    "roughness": 0.1
+   }
+  }
+ ]
+}

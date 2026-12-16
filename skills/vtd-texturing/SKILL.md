@@ -149,6 +149,27 @@ and make only the colors and the wear with VTD. Steps and a full worked example:
 - Worked examples: `examples/polyhaven_generator`, `examples/polyhaven_toolbox`.
 - `"base_normal": "<clean normal>"` carries the original's shape detail into the output.
 
+### Dirtying an asset that already has textures (a dirt pass)
+
+When the textures are fine and the job is a dirty or aged version (a clean stove made greasy),
+keep the original as the base and add only the dirt. Worked example: `examples/dirty_stove`.
+- Base layer: `{"name": "original", "textures": "<converted folder>", "effect": "base"}`
+  (tile 1, no uv_rotate: it samples the original in the mesh's own UVs).
+- Find where dirt comes from in the original itself: a path mask on the original
+  `basecolor.png` (inverted, levels) times an up-facing, top-height mask finds the hot plates.
+  Nest the levelled image as the source: ops run before invert and levels.
+- Every mark needs a cause (rule 27): rings and crust round the heat source (grow minus the
+  source), splatter thrown from it (grown mask times a `splatter` grunge), grease run over
+  edges (`leaks`, a few thin ones), film where steam and fingers reach, grime where hands
+  close, dust only a few cm above the floor in a kitchen (mopped), not the 20-40 cm of a shed.
+- Subtract the source from every layer around it, or the film and splatter paint over the
+  plates themselves.
+- No clouds: a film changes gloss more than color (opacity 0.15-0.2, near the base color).
+  Big noise patches over a white surface read as camouflage, never as grease.
+- `rim_dirt` on a cooktop: `"reach": 0.8` for a thin band; 0.45 is for shelves.
+- `"only"`/`"except"` by object or material name keep splatter off glass; glass has its own film
+  (`"rules": false`, glass gets no dirt by the material rules).
+
 ### A prop from one photo, or from a description only
 
 Most requests bring a mesh and a photo, or a mesh and a sentence. `tools/vtd_prop.py` turns a
