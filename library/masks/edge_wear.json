@@ -1,6 +1,6 @@
 {
  "name": "edge_wear",
- "description": "Worn convex edges: the wear spreads from the edge into the surface in some stretches and retreats in others, with a broken, jagged border (breakup before the levels).",
+ "description": "Worn convex edges, thin and broken: a narrow line on the edge that comes and goes along its length (gaps, wider and narrower stretches), absent where the edge is protected (ambient occlusion). Artists never ship the raw curvature generator: a uniform line along every edge is the tell of a procedural texture (Vini 16/12; kit_art, 80.lv breakdowns).",
  "params": {
   "levels_low": {
    "default": 0.65,
@@ -23,20 +23,62 @@
   "seed": {
    "default": 0,
    "doc": "Random seed."
+  },
+  "gaps": {
+   "default": 0.5,
+   "min": 0,
+   "max": 1,
+   "doc": "Share of the edge length with no wear at all."
   }
  },
  "spec": {
   "source": {
    "source": "map:curvature",
    "levels": [
-    0.52,
-    0.8
+    0.56,
+    0.82
    ],
-   "blur": 2
+   "blur": 1
   },
+  "ops": [
+   {
+    "op": "multiply",
+    "source": "noise",
+    "size_m": 0.09,
+    "octaves": 4,
+    "gain": 0.55,
+    "seed": "$seed",
+    "levels": [
+     0.42,
+     0.66
+    ]
+   },
+   {
+    "op": "multiply",
+    "source": "noise",
+    "size_m": 0.03,
+    "octaves": 3,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.15,
+     0.95
+    ]
+   },
+   {
+    "op": "multiply",
+    "source": {
+     "source": "map:ambient_occlusion",
+     "levels": [
+      0.55,
+      0.9
+     ]
+    }
+   }
+  ],
   "breakup": {
-   "amount": 1.0,
-   "spread": 16,
+   "amount": 0.8,
+   "spread": 6,
    "scale": "$scale",
    "seed": "$seed"
   },

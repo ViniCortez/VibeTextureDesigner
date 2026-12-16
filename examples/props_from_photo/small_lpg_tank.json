@@ -1,0 +1,273 @@
+{
+ "object": "small LPG gas bottle, deep red paint, dark greenish-grey grime smeared over the shoulder and the upper body, grey grime low down, small chips to dark steel on the collar and rims, fine scratches; no run-off streaks, no rust patches",
+ "condition": "worn",
+ "finish": 0.5,
+ "parts": [
+  {
+   "name": "body",
+   "material": "steel_painted",
+   "color": "#742a25",
+   "roughness": 0.5
+  },
+  {
+   "name": "valve",
+   "material": "plastic",
+   "color": "#3a3531",
+   "roughness": 0.76,
+   "where": {
+    "islands": {
+     "max_share": 0.8,
+     "center": {
+      "up": [
+       0.86,
+       0.97
+      ],
+      "x": [
+       0.3,
+       0.7
+      ],
+      "depth": [
+       0.3,
+       0.7
+      ]
+     }
+    }
+   },
+   "params": {
+    "scuffs": 0.2
+   }
+  }
+ ],
+ "decals": [
+  {
+   "text": "Green\nGas",
+   "color": "#a07670",
+   "font": "bold",
+   "at": [
+    0.5,
+    0.45,
+    0.0
+   ],
+   "normal": [
+    0,
+    0,
+    -1
+   ],
+   "size_m": 0.22,
+   "opacity": 0.45
+  },
+  {
+   "text": "WARNING",
+   "color": "#d8d4cc",
+   "font": "condensed",
+   "at": [
+    0.5,
+    0.74,
+    0.0
+   ],
+   "normal": [
+    0,
+    0,
+    -1
+   ],
+   "size_m": 0.06,
+   "opacity": 0.8
+  }
+ ],
+ "tweak": {
+  "grime": {
+   "opacity": 0.55
+  },
+  "ground_dirt": {
+   "opacity": 0.6
+  },
+  "rust_edges": {
+   "opacity": 0.3
+  },
+  "chips": {
+   "mask": {
+    "source": {
+     "source": "map:curvature",
+     "levels": [
+      0.5,
+      0.7
+     ],
+     "blur": 10
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.05,
+      "octaves": 6,
+      "gain": 0.62,
+      "seed": 5,
+      "levels": [
+       0.45,
+       0.7
+      ]
+     },
+     {
+      "op": "subtract",
+      "source": {
+       "source": "map:position",
+       "channel": "g",
+       "levels": [
+        0.7,
+        0.74
+       ]
+      }
+     }
+    ],
+    "warp": {
+     "amount": 10,
+     "scale": 60,
+     "seed": 5
+    },
+    "breakup": {
+     "amount": 0.7,
+     "spread": 6,
+     "scale": 300,
+     "detail": 0.9,
+     "seed": 17
+    },
+    "levels": [
+     0.3,
+     0.42
+    ]
+   }
+  }
+ },
+ "occlusion": 0.1,
+ "notes_chips": "The original keeps the top collar painted: chips are kept below 70 % of the height.",
+ "wear": {
+  "fade": 0,
+  "stains": 0,
+  "rust_edges": {
+   "amount": 0.4,
+   "off": [
+    "valve"
+   ]
+  },
+  "edge_wear": 0.6,
+  "chips": 1.3,
+  "dust": 0.5,
+  "grime": {
+   "amount": 0.8
+  },
+  "ground_dirt": {
+   "amount": 0.9,
+   "color": "#4b4a40"
+  }
+ },
+ "layers": [
+  {
+   "name": "shoulder grime",
+   "effect": "dirt",
+   "only": [
+    "body"
+   ],
+   "fill": {
+    "basecolor": [
+     0.24,
+     0.25,
+     0.2
+    ],
+    "roughness": 0.72
+   },
+   "opacity": 0.75,
+   "mask": {
+    "source": "grunge",
+    "name": "blotches",
+    "density": 0.55,
+    "softness": 0.3,
+    "breakup": {
+     "amount": 0.5,
+     "spread": 12,
+     "scale": 25,
+     "seed": 71
+    },
+    "seed": 71,
+    "levels": [
+     0.2,
+     0.7
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "map:position",
+       "channel": "g",
+       "levels": [
+        0.3,
+        0.45
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "map:position",
+       "channel": "g",
+       "levels": [
+        0.1,
+        0.18
+       ],
+       "invert": true
+      }
+     }
+    ]
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "dust",
+    "density": 0.6,
+    "fineness": 0.8,
+    "seed": 72,
+    "color": 0.25,
+    "roughness": 0.08
+   }
+  },
+  {
+   "name": "shoulder dulling",
+   "effect": "fade",
+   "only": [
+    "body"
+   ],
+   "adjust": {
+    "saturation": -0.35,
+    "brightness": -0.02,
+    "roughness": 0.08
+   },
+   "opacity": 0.8,
+   "mask": {
+    "source": "grunge",
+    "name": "mottle",
+    "scale": 0.6,
+    "seed": 73,
+    "levels": [
+     0.35,
+     0.75
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "map:position",
+       "channel": "g",
+       "levels": [
+        0.5,
+        0.62
+       ]
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "notes": "Round 3 (Vini, 2026-12-15): grime read from the original, not a generic bottom band: dark greenish-grey smears over the shoulder and upper body (up 0.3-0.85, darkest at 0.4-0.6), duller paint above the seam, grey grime only near the foot. No vertical light streaks (fade and stains off).",
+ "effect_relief": {
+  "rust": 3.0,
+  "chips": 0.5
+ }
+}

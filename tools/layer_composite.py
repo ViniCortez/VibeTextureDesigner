@@ -106,6 +106,11 @@ Recipe keys:
     intensity                 false: ignore the global wear intensity for this layer
     decal                     instead of material/textures/fill: an RGBA image projected in 3D
                               (see tools/vtd_decals.py for the keys). Wear above ages it.
+    halo                      {"fringe_mm", "fringe", "granular", "width_mm", "adjust", "noise",
+                              "lip_mm", "lip"}: soft transition around a hard-edged layer
+                              (paint chips): the chip material crumbles out in grains, the
+                              paint near it turns darker, greyer and rougher, and its edge
+                              gets a small step. See apply_halo. Measured on Poly Haven maps.
     mask                      a mask spec (below), or a path with the legacy keys mask_invert,
                               mask_levels, mask_blur, mask_channel
     mask_ops                  [{"op": "multiply"|..., ...spec}] applied after the mask spec
@@ -117,6 +122,14 @@ Recipe keys:
                               "roughness": 0.1, "height": 0.02}: fine structure inside the
                               layer (grain of dirt, dust clumps, grime). Use it on every dirt,
                               dust and grime fill: a flat fill reads as blur up close.
+                              A list of such dicts applies each in turn (color from a soft
+                              mottle, roughness and height from per-texel grain).
+    crisp                     0-1 (per layer, or top-level "crisp" for every layer of a recipe
+                              built by vtd_prop.py; default 0): breaks every soft transition
+                              of the mask with crisp noise (crisp_transition), so a gradient
+                              never reads as blur. Layers inside library materials use
+                              MATERIAL_CRISP. Grunges can follow the wood grain with
+                              "direction": "grain" (maps/grain_dir.png from vtd_prop.py).
 
 Mask spec (every key optional except the source):
   "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "streaks" | another spec
@@ -193,6 +206,7 @@ import vtd_regions  # noqa: E402
 import vtd_decals  # noqa: E402
 
 LIBRARY = Path(__file__).resolve().parent.parent / "library"
+MATERIAL_CRISP = 0.5  # grain on the soft mask edges inside library materials (crisp_transition)
 from vtd_image import fbm3, hex_detile, load_rgb, sample_wrap, uv_grid  # noqa: E402
 
 CACHE_VERSION = 1  # raise when compositing code changes what a cached material looks like
@@ -347,6 +361,9 @@ def scale_normal(n: np.ndarray, strength: float) -> np.ndarray:
 
 def rnm(base: np.ndarray, detail: np.ndarray) -> np.ndarray:
     """Reoriented normal mapping: detail applied on top of base."""
+    # A base normal facing away from the surface (z <= 0, a bad bake texel) would divide by 0.
+    base = np.concatenate([base[..., :2], np.maximum(base[..., 2:3], 0.05)], axis=2)
+    base = base / np.linalg.norm(base, axis=2, keepdims=True)
     t = base + np.array([0.0, 0.0, 1.0], np.float32)
     u = detail * np.array([-1.0, -1.0, 1.0], np.float32)
     r = t * np.sum(t * u, axis=2, keepdims=True) / t[..., 2:3] - u
@@ -504,6 +521,8 @@ class MaskContext:
         params = {k: v for k, v in spec.items() if k not in POST_KEYS and k not in ("source", "mask")}
         position = self.maps / "position.png"
         stamp = [position.stat().st_mtime_ns, self.extent] if position.is_file() else None
+        if params.get("direction") == "grain" and (self.maps / "grain_dir.png").is_file():
+            stamp = [stamp, (self.maps / "grain_dir.png").stat().st_mtime_ns]
         key = hashlib.sha1(json.dumps([params, self.size, str(self.maps), stamp], sort_keys=True).encode()).hexdigest()[:12]
         cached = self.work / f"grunge_{key}.npy"
         if cached.is_file():
@@ -511,6 +530,12 @@ class MaskContext:
         position, valid = self.position()
         meters = position * np.asarray(self.extent, np.float32)
         name = params.pop("name")
+        if params.get("direction") == "grain":
+            # Per-texel wood grain (vtd_prop.grain_dir_map): boards peel and wear along it.
+            grain_file = self.maps / "grain_dir.png"
+            if not grain_file.is_file():
+                raise SystemExit(f"direction 'grain' needs {grain_file} (vtd_prop.py build writes it)")
+            params["grain"] = resize(load(grain_file, True), self.size)[..., :3] * 2.0 - 1.0
         data = np.clip(vtd_grunge.generate(name, meters, valid, params), 0.0, 1.0).astype(np.float32)
         data[~valid] = 0.0
         np.save(cached, data)
@@ -1042,6 +1067,79 @@ def fill_maps(fill: dict, size: int) -> dict:
     return maps
 
 
+
+def mm_px(ctx: MaskContext, mm: float) -> int:
+    """Pixels on this map for a width in millimeters (from the baked texel size)."""
+    texel = ctx.texel_m() if (ctx.maps / "position.png").is_file() else 0.0
+    if texel <= 0:
+        return ctx.px(mm)  # no position map: treat as px of a 2048 map
+    return max(1, int(round(float(mm) / 1000.0 / texel)))
+
+
+def apply_halo(result: dict, maps: dict, alpha: np.ndarray, keep, halo: dict, ctx: MaskContext,
+               name: str) -> None:
+    """Soft transition around a hard-edged layer (paint chips), measured on Poly Haven maps.
+
+    Around a chip the paint does not stop at a line: it thins out, so the metal shows through
+    a few millimeters past the chip (metallic and color fade out, not cut), and the paint near
+    it is darker, greyer and often rougher (old, broken paint film) for 5 to 15 mm. Its edge
+    is a small step in the normal map. halo = {
+      "fringe_mm": 3, "fringe": 0.35       chip material bleeding out, fading to 0 (thin paint)
+      "granular": true                      ...as crumbling grains of metal, not a blurred ring
+      "width_mm": 10, "adjust": {...}       paint change near chips (adjust_maps keys)
+      "strength": 1, "noise": 0.5, "noise_mm": 8, "seed": n   irregular, not an even ring
+      "gain": 6                             how far the blurred chip mask counts as "near"
+      "lip_mm": 1, "lip": 0.004             height raised just outside the chip (paint edge)
+    }"""
+    outside = 1.0 - np.clip(alpha, 0, 1)
+    if keep is not None:
+        outside = outside * keep
+    amount = float(halo.get("noise", 0.5))
+    if amount > 0:
+        n = ctx.noise({"size_m": float(halo.get("noise_mm", 8)) / 1000.0, "octaves": 4, "gain": 0.55,
+                       "seed": int(halo.get("seed", 31))})
+        n = np.clip((n - 0.5) * 2.2 + 0.5, 0, 1)
+        outside = outside * np.clip(1.0 - amount + amount * 2.0 * n, 0, 1.6)
+
+    def ring(mm: float, gamma: float = 1.0) -> np.ndarray:
+        spread = ctx.island_blur(alpha, mm_px(ctx, mm))
+        return np.clip(spread * float(halo.get("gain", 6.0)), 0, 1) ** gamma * outside
+
+    log_parts = []
+    if halo.get("adjust"):
+        a = np.clip(ring(float(halo.get("width_mm", 10)), 1.0) * float(halo.get("strength", 1.0)), 0, 1)
+        changed = adjust_maps(result, halo["adjust"])
+        for channel, data in changed.items():
+            if channel in ("height", "normal"):
+                continue
+            w = a[..., None] if data.ndim == 3 else a
+            result[channel] = result[channel] + (data - result[channel]) * w
+        log_parts.append(f"halo {a.mean():.3f}")
+    if halo.get("fringe"):
+        spread = ctx.island_blur(alpha, mm_px(ctx, float(halo.get("fringe_mm", 3))))
+        if halo.get("granular", True):
+            # Paint crumbles into grains near a chip instead of fading like a blur: grains of
+            # metal show through, more of them the closer to the chip (Poly Haven welding cart).
+            seed = int(halo.get("seed", 31))
+            n = ctx.noise({"size_m": 0.0025, "octaves": 2, "gain": 0.7, "seed": seed + 6})
+            n = (n - n[n > 0].mean()) / max(float(n[n > 0].std()), 1e-3)  # zero mean, unit spread
+            a = np.clip((spread * 2.5 - 0.55 + n * 0.25) * 4.0, 0, 1) * outside
+        else:
+            a = np.clip(spread * float(halo.get("gain", 6.0)), 0, 1) * outside
+        a = np.clip(a * float(halo["fringe"]), 0, 1)
+        for channel in ("basecolor", "roughness", "metallic"):
+            if channel in maps:
+                data = np.asarray(maps[channel], np.float32)
+                w = a[..., None] if data.ndim == 3 else a
+                result[channel] = result[channel] + (data - result[channel]) * w
+        log_parts.append(f"fringe {a.mean():.3f}")
+    if halo.get("lip"):
+        lip = ring(float(halo.get("lip_mm", 1.0)), 1.0)
+        result["height"] = result["height"] + lip * float(halo["lip"])
+        log_parts.append("lip")
+    log(f"{name}: " + ", ".join(log_parts))
+
+
 def adjust_maps(result: dict, adjust: dict) -> dict:
     """Relative change of what is already painted: ageing that shifts colour instead of covering it.
 
@@ -1075,6 +1173,31 @@ def adjust_maps(result: dict, adjust: dict) -> dict:
     if "metallic" in adjust:
         maps["metallic"] = np.clip(result["metallic"] + float(adjust["metallic"]), 0, 1)
     return maps
+
+
+def crisp_field(ctx: MaskContext) -> np.ndarray:
+    """Fine signed field in -1..1: a quarter per-texel grain, the rest 1.5 mm noise (cached)."""
+    cached = getattr(ctx, "_crisp_field", None)
+    if cached is not None:
+        return cached
+    size = ctx.size
+    white = np.random.default_rng(1234).random((size, size), dtype=np.float32) * 2.0 - 1.0
+    fine = ctx.noise({"size_m": 0.0015, "octaves": 2, "gain": 0.5, "seed": 991})
+    fine = (fine - float(fine.mean())) / max(float(fine.std()), 1e-6) * 0.5
+    field = np.clip(0.25 * white + 0.75 * fine, -1.0, 1.0).astype(np.float32)
+    ctx._crisp_field = field
+    return field
+
+
+def crisp_transition(alpha: np.ndarray, amount: float, ctx: MaskContext) -> np.ndarray:
+    """Turns a soft (blurred) mask edge into a grainy gradient. Only the ramp changes
+    (weight 4a(1-a): 0 where the mask is 0 or 1), so the average coverage stays the same but
+    no smooth airbrushed band is left in the color or roughness. Vini's rule: blur can make
+    the gradient, but something crisp must sit on top of it."""
+    if amount <= 0 or float(alpha.max(initial=0.0)) <= 0:
+        return alpha
+    ramp = 4.0 * alpha * (1.0 - alpha)
+    return np.clip(alpha + amount * ramp * crisp_field(ctx), 0.0, 1.0).astype(np.float32)
 
 
 def apply_detail(maps: dict, detail: dict, ctx: MaskContext) -> None:
@@ -1148,6 +1271,8 @@ class Story:
         self.levels = {key: vtd_regions.intensity_value(value) for key, value in wear.items()}
         self.regions = regions
         self.micro = load_microsurface(recipe.get("microsurface", True))
+        # "crisp": grain added to every soft wear-mask transition (crisp_transition). 0 = off.
+        self.crisp = float(recipe.get("crisp", 0.0))
 
     def relief(self, layer: dict) -> float | None:
         """Default relief of a layer from library/microsurface.json (None = leave it as drawn)."""
@@ -1179,6 +1304,68 @@ def selection(layer: dict, regions, size: int):
     return keep
 
 
+def rest_mask(spec: dict, ctx: "MaskContext") -> np.ndarray:
+    """Where the eye rests: calm zones that keep the big color and tone but lose most of the
+    fine detail (grain, pits, scratches, small grime). Artists keep detail at focal points
+    (edges, cavities, contact zones) and leave open areas quiet; a texture with the same noise
+    everywhere reads as generated (Vini, 16/12; Ayi Sanchez's hierarchy and "zones of
+    intensity"). A low-frequency world-space noise picks about `share` of the surface,
+    preferring island interiors away from folds and cavities."""
+    position, valid = ctx.position()
+    longest = float(max(ctx.extent))
+    size_m = float(spec.get("size_m", max(0.06, 0.3 * longest)))
+    noise = ctx.noise({"size_m": size_m, "octaves": 3, "gain": 0.45, "seed": int(spec.get("seed", 911))})
+    # A second, smaller scale so small parts (a valve, brass fittings, a thin frame) also get
+    # calm and busy zones instead of falling wholly inside one big zone (16/12).
+    small = ctx.noise({"size_m": max(0.02, size_m / 4), "octaves": 2, "gain": 0.5,
+                       "seed": int(spec.get("seed", 911)) + 1})
+    noise = 0.8 * noise + 0.2 * small
+    calm = np.ones(noise.shape, np.float32)
+    edge_file = ctx.maps / "island_edge.png"
+    if spec.get("interior", True) and edge_file.is_file():
+        border = resize(load(edge_file, False, "r"), ctx.size)
+        calm *= np.clip(1.0 - border * 1.2, 0, 1)
+    curv_file = ctx.maps / "curvature.png"
+    if spec.get("flat", True) and curv_file.is_file():
+        curv = ctx.island_blur(np.abs(resize(load(curv_file, False, "r"), ctx.size) - 0.5), ctx.px(4))
+        calm *= np.clip(1.0 - (curv - 0.03) / 0.09, 0, 1)
+    score = noise * (0.5 + 0.5 * calm)
+    share = float(spec.get("share", 0.35))
+    values = score[valid]
+    if values.size == 0:
+        return np.zeros_like(score)
+    hi = float(np.quantile(values, 1.0 - share * 0.6))
+    lo = float(np.quantile(values, 1.0 - share * 1.4))
+    rest = np.clip((score - lo) / max(hi - lo, 1e-4), 0, 1)
+    rest = rest * rest * (3 - 2 * rest)
+    return np.where(valid, rest, 0).astype(np.float32)
+
+
+def apply_rest(result: dict, spec: dict, ctx: "MaskContext", keep: np.ndarray | None = None) -> np.ndarray:
+    """Calm the fine detail inside the rest zones: each channel moves towards its own local
+    average (island-aware), at two radii: texel noise (grain, pits, thin scratches) and small
+    blotches. Big tones, part colors, metallic and decals placed later stay as they are."""
+    rest = rest_mask(spec, ctx)
+    if keep is not None:  # printed text, logos, chips and rust stay crisp wherever they sit
+        rest = rest * (1.0 - np.clip(soft_blur(keep, ctx.px(4)) * 3.0, 0, 1))
+    amount = float(spec.get("amount", 0.75))
+    mid = float(spec.get("mid", 0.4))
+    r1, r2 = ctx.px(spec.get("fine_px", 3)), ctx.px(spec.get("mid_px", 14))
+    weight1, weight2 = rest * amount, rest * mid
+    for channel in ("basecolor", "roughness", "height"):
+        data = result[channel]
+        planes = [data[..., i] for i in range(data.shape[2])] if data.ndim == 3 else [data]
+        out = []
+        for plane in planes:
+            low1 = ctx.island_blur(plane, r1)
+            low2 = ctx.island_blur(plane, r2)
+            plane = plane + (low1 - plane) * weight1
+            plane = plane + (low2 - plane) * weight2
+            out.append(plane.astype(np.float32))
+        result[channel] = np.stack(out, axis=2) if data.ndim == 3 else out[0]
+    return rest
+
+
 def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, size: int, mask_dir,
                      story: Story | None = None, on_layer=None, until: str | None = None) -> tuple[dict, list]:
     result = {
@@ -1190,8 +1377,17 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
     }
     report = []
     regions = story.regions if story else None
+    decal_union = None
     for layer in layers:
         decal_alpha = None
+        if "rest" in layer:
+            rest = apply_rest(result, layer["rest"], ctx, decal_union)
+            if mask_dir is not None:
+                mask_dir.mkdir(parents=True, exist_ok=True)
+                Image.fromarray((np.clip(rest, 0, 1) * 255).astype(np.uint8)).save(mask_dir / f"{layer['name']}.png")
+            report.append({"layer": layer["name"], "effect": "rest", "coverage": round(float(rest.mean()), 4)})
+            log(f"{layer['name']}: rest zones {rest.mean():.3f}")
+            continue
         if "adjust" in layer:
             maps = adjust_maps(result, layer["adjust"])
         elif "decal" in layer:
@@ -1229,15 +1425,17 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
         else:
             entry_relief = None
         if "height" not in maps:
-            maps["height"] = result["height"].copy() + float(maps.pop("height_add", 0.0))
+            maps["height"] = result["height"].copy() + np.asarray(maps.pop("height_add", 0.0), np.float32)
         maps["height"] = maps["height"] + float(layer.get("height_offset", 0.0))
         if layer.get("detail"):
-            apply_detail(maps, layer["detail"], ctx)
+            for detail in (layer["detail"] if isinstance(layer["detail"], list) else [layer["detail"]]):
+                apply_detail(maps, detail, ctx)
         for warning in lint_spec(layer.get("mask"), layer["name"]):
             log(f"WARNING {warning}")
         alpha = layer_mask(layer, ctx)
         if decal_alpha is not None:
             alpha = alpha * decal_alpha
+            decal_union = alpha if decal_union is None else np.maximum(decal_union, alpha)
         entry = {"layer": layer["name"]}
         if entry_relief is not None:
             entry["relief"] = entry_relief
@@ -1270,6 +1468,22 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
                     near = vtd_regions.runoff(alpha_full, runoff_to, meters, valid)
                     stain = np.maximum(alpha_full, near * 0.55 * alpha.max(initial=0.0)).astype(np.float32)
                 alpha = alpha_full.astype(np.float32)
+        # Inside a library material (story None) every layer above the first gets the same grain
+        # on its soft edges: gloss and dull patches, tone blotches and orange peel were smooth
+        # clouds, which read as blur on every painted part.
+        if story is not None:
+            crisp = layer.get("crisp", story.crisp)
+            soft_layer = vtd_regions.layer_effect(layer) not in ("base", "decal")
+        else:
+            crisp = layer.get("crisp", MATERIAL_CRISP)
+            soft_layer = layer is not layers[0] and "decal" not in layer
+        if crisp and soft_layer:
+            alpha = crisp_transition(alpha, float(crisp), ctx)
+            if stain is not None:
+                stain = np.maximum(alpha, crisp_transition(stain, float(crisp), ctx))
+        if layer.get("height_edge") == "sharp" or (story is not None and vtd_regions.layer_effect(layer) in ("chips", "rust")):
+            # Chips and rust keep their torn, crisp outline inside rest zones: rest calms noise, never damage.
+            decal_union = alpha if decal_union is None else np.maximum(decal_union, alpha)
         if mask_dir is not None:
             mask_dir.mkdir(parents=True, exist_ok=True)
             shown = alpha if stain is None else stain
@@ -1295,6 +1509,8 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
                 result[channel] += (data - result[channel]) * a  # in place: no full-size temporaries
             else:
                 result[channel] = result[channel] * (1 - a) + data * a
+        if layer.get("halo") and float(alpha.max(initial=0.0)) > 0:
+            apply_halo(result, maps, alpha, keep if story is not None else None, layer["halo"], ctx, layer["name"])
         entry["coverage"] = round(float(alpha.mean()), 4)
         if stain is not None:
             entry["runoff_coverage"] = round(float((stain - alpha).mean()), 4)
@@ -1406,7 +1622,8 @@ def main() -> None:
     if recipe.get("base_normal"):
         # The mesh's own normal map (baked from a high-poly: bolts, vents, embossed letters)
         # under everything the layers add.
-        base_n = load((base / recipe["base_normal"]).resolve(), True)
+        base_path = (base / recipe["base_normal"]).resolve()
+        base_n = load_rgb(base_path, Image.open(base_path).size[0])  # 16-bit bakes keep their precision
         base_n = decode_normal(resize(base_n, size))
         if recipe.get("base_normal_directx"):
             base_n[..., 1] = -base_n[..., 1]

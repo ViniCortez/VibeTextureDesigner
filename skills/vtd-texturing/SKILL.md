@@ -50,7 +50,11 @@ render iterations count as texturing.
 blender -b --factory-startup -P tools/blender/bake_mesh_maps.py -- --mesh <asset> --out <job>/maps --size 2048
 ```
 Writes 16-bit `world_space_normals`, `position`, `curvature`, `ambient_occlusion` in the
-Y-up convention the masks expect (GPU automatically; seconds, not minutes). Tune
+Y-up convention the masks expect (GPU automatically; seconds, not minutes). Add
+`--bevel-radius <m>` (about 6 texels: 0.8 mm on a 14 cm alarm, 3 mm on a TV) for
+`bevel_normal.png`, the rounded edges a high-poly bake would give; `vtd_prop.py` uses it as
+the base normal. Use `--samples 64` or more when the occlusion layer is on: a 12-sample AO is
+speckle. Tune
 `--curvature-distance` (default 0.012 m) to the bevel size of the asset and
 `--ao-distance` to its scale. Check the maps visually before going on: curvature bright on
 convex edges, dark in creases; down-facing faces purple in world normals.
@@ -144,6 +148,219 @@ and make only the colors and the wear with VTD. Steps and a full worked example:
   `bake_mesh_maps.py` now rebakes with a shorter probe, or pass `--curvature-distance 0.0008`.
 - Worked examples: `examples/polyhaven_generator`, `examples/polyhaven_toolbox`.
 - `"base_normal": "<clean normal>"` carries the original's shape detail into the output.
+
+### A prop from one photo, or from a description only
+
+Most requests bring a mesh and a photo, or a mesh and a sentence. `tools/vtd_prop.py` turns a
+short brief (parts, colors, condition, text) into the recipe. Worked examples, with scores
+against the original textures: `examples/props_from_photo/README.md`.
+
+1. Bake with `--island`. `vtd_prop.py islands <maps> --out <dir>` paints each UV island with its
+   number; render that folder with `render_preview.py --textures <dir>` from the photo's side
+   and the back. The printed list gives each island's share and center (0-1 of the box), which
+   tells front from back and top from bottom without a render.
+2. Name the parts: one per material the photo shows. The biggest part is `"rest"`; the others
+   take `{"islands": [..]}`, or a rule for many small islands at once (raised letters, rivets):
+   `{"islands": {"max_share": 0.45, "center": {"depth": [0.86, 1]}}}`. Read each big island's
+   role from the sheet, not from its size: on the TV the biggest front island was the frame,
+   not the screen; on the fire alarm the island beside the white panel was red frame.
+3. Colors: `vtd_prop.py palette <photo>` gives the photo's dominant colors. Use them almost as
+   they are: on these renders the photo's main cluster was within 1 to 4 delta E of the
+   original albedo (fire alarm red, gas bottle red, TV case). Do not brighten a dark photo:
+   the ammo can's dark olive read right, and "correcting" it lighter cost 4 points.
+4. Condition: `clean`, `light`, `used`, `worn` or `heavy` (library/conditions.json), picked by
+   counting chipped edges, rust and grime in the photo. Then control each effect with
+   `"wear"`: `{"chips": 0.6, "rust_spots": 0, "grime": {"amount": 0.8, "where": {"up": [0.3,
+   0.85]}, "color": "#3a3a2e"}, "fine_scratches": {"amount": 0.6, "off": ["screen"]}}`. 0 drops
+   the effect, 1 is as the condition draws it, 2 heavy; `on`/`off` name parts, `where` keeps it
+   in a band of the object (`up`, `x`, `depth`, 0-1 of the box, `"cavity": true` for recesses).
+   A part opts out with its own `"wear": {"grime": 0}`. Copy each effect from what the photo
+   shows, not from the condition: the TV was dusty, never rusty.
+   `"effect_relief": {"rust": 1.4}` gives an effect more microsurface (pitted rust).
+   Roughness-only marks go per part: `"imperfections": {"edge_dust": 1, "smudges": 0.5}`
+   (library/imperfections.json: edge_dust, smudges, fingerprints, specks, hairline_scratches,
+   water_spots). Glass, screens and glossy plastic get most of their character there.
+5. Text: transcribe it from the photo into `"decals"` with `at` (0-1 of the box), `normal`
+   (the face it is on) and `size_m`; the decal lands on the right island however the UVs are
+   cut. Raised letters are geometry: give them a part, not a decal. With the original's
+   textures, measure each word and use `"text_m": [width, cap height]` and `at` from
+   `vtd_decals.py locate`; molded print takes `"height": 0.1, "bevel_px": 2`; arrows are
+   `"shape": "arrow", "points": "down"`.
+6. `"occlusion": 0.3-0.6` darkens deep recesses (inner walls, the inside of a frame), which
+   most texture sets show. `"relief"` scales the library's fine relief; it follows the
+   asset's author, not texel size (0.5 on the toolbox, 8 on the fire alarm), so leave it at 1
+   unless a reference says otherwise.
+7. No reference at all: `vtd_prop.py defaults "<description>"` prints the parts, materials,
+   colors and condition library/object_types.json suggests for that kind of object; the
+   request's own words win over them.
+
+Glossy plastic: give `plastic` a roughness of about 0.1; its own variation and the wear
+layers bring it to the 0.15-0.3 a glossy original reads.
+
+Finish: `"finish": "smooth" | "satin" | "textured" | "rough"` (brief or part) scales the fine
+relief of the base material's grain. It is a separate call from the color: on Poly Haven the
+ammo can and the TV are smooth (fine relief 0.1-0.3), the welding cart's tubes satin (1.0), the
+fire alarm and the LPG tank textured (1.8-3.3). In a photo: crisp, unbroken highlights =
+smooth; highlights broken into a fine sparkle = textured.
+
+#### How worn paint really looks (measured on Poly Haven maps)
+
+Compared map against map, at a chip edge and on a flat area (`tools/vtd_reference.py compare`
+plus ring profiles around the exposed metal):
+
+- **Exposed metal is torn paint, not round spots.** The worn zone has a fractal, ragged outline
+  with islands of paint left inside it. Build it from curvature times a multi-octave noise
+  (gain about 0.6), warped, then broken with a fine breakup; round grunge spots read as
+  stickers. On the welding cart this alone took the frame from 72 to 33.
+- **The edge is a transition, not a cut.** Metallic fades over 2 to 10 mm past the chip as
+  grains of metal in crumbling paint (`"halo": {"fringe": ..., "granular": true}`), and the
+  paint within 5 to 15 mm of it is darker and greyer, sometimes rougher (`"halo": {"adjust"}`).
+  A smooth blur instead of grains reads as a smudge.
+- **The step is small.** The chip edge is a mild step in the normal map (ring slope about twice
+  the flat paint), not a carved trench: height_offset about -0.006.
+- **Flat paint is never flat, and its detail is crisp.** Poly Haven paint, plastic and metal
+  carry their fine relief and roughness at 1 texel (normal 1-texel band about 3-4 x100 on
+  painted bodies, roughness 0.7-1.3), while the basecolor has almost no per-texel noise
+  (0.1-0.3) and varies at 9-24 px and up. vtd_prop's grain follows that: color from a mottle,
+  roughness and height from an unblurred speckle. A blurred speckle puts the relief at 2-8
+  texels, which reads as orange peel, blur and low-res (Vini, 15/12).
+- **Exposed steel is mid grey with a varied metallic** (0.4-0.9), lighter than the "dark dull
+  steel" of old rusty chips: read it from the photo.
+- **Compare at 2048.** Scores and renders at 1024 hide all of the above.
+
+#### Feedback rules (never regress)
+
+Every rule Vini has given is a check in `tools/vtd_check.py`. Run it on every prop after
+compositing (`python3 tools/vtd_check.py <recipe> <out> --ref <original>` when there is one)
+and fix each FAIL before rendering. The rule, then the check that holds it:
+
+1. Scratches, wear, dirt, dust, stains and fade carry no normal-map relief; they live in
+   roughness and color (14/12). Check: recipe relief 0 for those effects, and the normal tilt
+   inside each film layer is no higher than around it.
+2. Microsurface per material and condition, never one texture for all (14/12). Check: per part,
+   the normal 2-8 texel bands are no stronger than the reference's (or than the 1-texel band
+   without one), so smooth parts stay smooth and nothing reads as orange peel.
+3. No visible blur (15/12). A soft transition is a gradient broken by crisp noise
+   (`crisp_transition` in layer_composite.py, `"crisp"` in the recipe). Check: per-texel
+   basecolor noise under its limit, and the relief crisp as in rule 2.
+4. Paint wear is torn, with a darker, crumbling halo (14/12). Check: covered by the chip layer
+   itself (halo + breakup); the damage share is checked in rule 5.
+5. Damage comes from the reference, not from the condition (15/12: the TV got rust it never had).
+   Check: rust-colored share per part at most 1.5 times the reference's plus 1 %; an effect the
+   brief sets to 0 has an empty mask.
+6. Rust has microsurface (15/12, ammo box). Check: normal tilt inside rust higher than around it.
+7. Metal stays metal under dirt (15/12, cart hubcaps). Check: parts of class metal keep a mean
+   metallic of 0.5 or more.
+8. Screens and glossy parts carry roughness-only imperfections, dust heavier at the edges
+   (15/12, TV screen). Check: roughness spread on glass, and the edge rougher than the centre
+   when the reference is.
+9. Grime is placed like the reference, not a generic low band (15/12, LPG tank). Check: the
+   height profile of darkening per part correlates with the reference's.
+10. Color from the reference (15/12, ammo box). Check: median dE per part.
+11. A broken reference map (all white) is ignored and reported, never trusted (14/12). Check:
+    no flat-white roughness or metallic, in the output or the reference.
+
+12. Measure relief on covered texels only (15/12). UV gutters are flat in both maps and halve
+    every median, which once let the LPG tank ship with twice the reference's fine relief.
+    `vtd_check.py --maps <baked>` restricts to covered texels away from island borders.
+13. Roughness per part like the reference, level and spread (15/12, fire alarm lever: 0.35 and
+    blotchy where the original is an even 0.14). Read it from the original's roughness map
+    per part, never guess it from a photo. Glossy molded plastic is one even sheen: plastic
+    `dull` and `smudge` near 0, `scuffs` 0. Check: median within 0.08, 10-90 % spread at most
+    1.6 times the reference's.
+14. Every printed mark of the reference is there (15/12: the lever's arrow under PULL DOWN was
+    missing). Measure each word's width and letter height on the original and place it with a
+    decal `"text_m": [width, cap height]`; signs that are not text use `"shape": "arrow"`.
+    Check: colored thin strokes per part at least 60 % of the reference's.
+15. Molded relief is there: bevels on every hard edge and embossed print (15/12: the lever's
+    letters and edges were flat, so it read as cardboard). Bake `--bevel-radius` (about 6
+    texels; vtd_prop picks up `bevel_normal.png` as the base normal) and give molded print a
+    decal `"height"` with `"bevel_px": 2`. Check: normal 2-8 texel bands at least 40 % of the
+    reference's. Perforations (the TV's speaker grille) are not covered yet.
+16. Recess shading is smooth shading, not a stain (15/12: dark red blotches around the lever).
+    The occlusion layer gets no crisp grain, and AO is baked with 64 samples or more. Check:
+    occlusion crisp 0 in the recipe.
+17. Use the original's textures to find the parts before tuning anything: islands that are
+    dark grey and rough in the original are a dark plastic, not the body color (the alarm's
+    slot and the sides of the raised letters).
+
+18. Judge color under neutral light (15/12, worn metal rack). The photo's colors were right
+    the first time; "correcting" them by eye from a render under the courtyard HDRI (which
+    turns olive gold and grey steel blue) made the score worse. Compare renders with
+    `render_preview.py --hdri neutral` and keep the photo's sampled colors.
+19. Metallic per part like the reference, level and share (15/12, rack). Old unpainted steel
+    that shows crisp cast shadows in the photo is oxidised and **not** metallic (median
+    0.05-0.15, 0-8 % texels past 0.5, metal only in rubbed grains: `worn_metal_grain`).
+    Check 14: per part median within 0.15 and the share of texels past 0.5 within
+    max(5 %, half the reference's). Check 4 (metal keeps metallic 0.5) runs only when there
+    is no usable reference metallic.
+20. Read each face as its own material (15/12, rack): a part darker on a lit face is another
+    finish, not shadow (the rack's floor bars and shelf undersides are dark brown steel).
+    Painted angle iron wears to bare steel along its folds and edges, bolts are bare; use
+    `edge_wear` with a bare-steel color, not round chips spread over the faces.
+21. Old paint and old sheet steel are nearly flat in the normal map (rack: bump 0.13 on the
+    paint, 0.62 on the shelves). Their life is in color and roughness: `corrosion_pits`
+    (patchy dark pits), `polished_scuffs` (short smooth scratches, directions varied) and
+    `worn_metal_grain`. Thin sheet metal needs `--curvature-distance` near the sheet
+    thickness, and the bake flattens bevel rays that hit the other side of the sheet.
+
+22. Leave places for the eye to rest (16/12). Real wear and dirt sit in a few busy spots with
+    calm areas between; uniform noise everywhere reads as CG. Every prop gets a `rest` layer
+    (`vtd_prop.py` adds it before occlusion; brief `"rest": {"share": 0.35}` or `false`), which
+    calms fine and mid detail in low-curvature zones picked by a large world noise. Chips, rust,
+    sharp-height layers and decals stay crisp inside it. Check 15: per part, the variation of
+    local detail density (coefficient of variation) at least 0.7 times the reference's
+    (capped at 0.45), or 0.3 without one. Originals measured 0.34-0.97; ours were 0.14-0.34.
+23. Edge wear is thin, broken and subtle (16/12: "edges always too marked, a uniform line with
+    no breakup"). The `edge_wear` preset is curvature broken by two noises and an AO mask
+    (occluded edges stay clean), at about 30-35 % opacity. Check 16: at least 25 % of the
+    convex edge texels of the layer's parts have no wear, and the wear varies along the edge
+    (CV 0.5 or more). Check 17: edge-to-face lightness contrast no more than 1.4 times the
+    reference's plus 1 (6 L* without one).
+24. Shelf and table tops: dirt at the rims and inner corners, the middle rubbed lighter
+    (16/12: random cloudy stains on the rack shelves were "completely wrong"). Use
+    `rim_dirt` (island edges of up-facing faces). `ground_dirt` reaches only the lowest
+    20-40 cm (`reach_m` 0.35), stains are faint, and nothing the photo does not show
+    (no drip streaks, no blotches). Check 18: on up-facing faces, the rim is darker than the
+    middle like the reference (or at least not lighter without one).
+25. Never chase a compare score with the wrong shape (16/12: the rack's green frame was better
+    in the photo-only V1 than in V2). The original's frame is even green with bare steel as
+    thin crisp lines on the convex folds; V2 matched the "worn share" number with round chips
+    and wide edge wear, which is the wrong shape. Look at the original's maps first, then
+    reproduce the shape (here a thin `bare_folds` layer on curvature 0.55-0.72 with breakup),
+    and accept a worse number if the picture is right.
+26. Read gloss from the photo's highlights (16/12). `vtd_prop.py palette` prints a hint per
+    color: no highlights = matte (roughness 0.7+ and even), soft = satin (0.4-0.6), sharp =
+    glossy (0.1-0.35). Matte paint is even: `steel_painted` with roughness 0.65 or more gets
+    `gloss_patches` and `dull_patches` 0.08.
+27. Scratches are lighter than the surface, not dark dashes, and faint (opacity about half of
+    what looks right in isolation). Corrosion pits come in patches, polished scuffs run in
+    varied directions. Every mark needs a cause (use, contact, water, dust settling); a mark
+    without one is removed.
+
+See `docs/texturing_concepts.md` for the research behind 22-27 and the sources.
+
+#### Fine relief: per texel, per part
+
+Poly Haven paint, plastic and metal carry their fine relief at **1 texel** (median per-texel
+normal change 3-4 x100 on painted metal) and color hardly at all. `vtd_prop.py` adds
+`texel_grain` (white noise hashed on a 1-texel 3D lattice) for height and roughness and a soft
+`mottle` for color. Tune per part with a numeric `"finish"` (height scale), `"relief"`
+(multiplier on the material's relief, 0 = flat like a smooth tyre) and `"mottle"` (color
+variation; 0.2 for a smooth chrome lock). Small polished metal parts that the original paints
+flat go in as a `fill` with `class: metal`, not as `steel_bare`, whose brushed grain shows.
+
+#### Paint on wood is not paint on metal
+
+Painted metal wears into a darker, crumbling halo. Painted **wood** peels: the paint edge is
+crisp, flakes run 3-10 times longer along the grain, islands of paint stay inside the bare
+patches, and the softness comes from the torn outline and a few flecks, never from a
+gradient. Use the `peel_wood` mask preset (grunge `peel` with `"direction": "grain"`, which
+reads `maps/grain_dir.png`, written by `vtd_prop.py build` from each island's long axis and
+the board edges). Peel concentrates on board edges, around hardware and on the plinth;
+panel centres stay painted. Set `plaster_painted` `cracks` 0 for paint on wood (hairline
+plaster cracks read as contour lines), and give old raw wood a stronger `figure` and
+`fibers` on `wood_varnished`.
 
 ## 6. Layer materials into texture maps
 
@@ -257,6 +474,14 @@ takes about two minutes on a GPU; keep it light, it is for judging textures, not
 shots. Look at the stills and the GIF before changing anything, list what looks wrong
 (roughness and highlights show best in the GIF), change the recipe, and re-run steps 6-7
 (masks are cached).
+
+**Side by side with an original.** Render both with `--compare` (brighter HDRI 2.5, softer sun
+1.2, same for both sides) and the same `--orbit`, so lighting never decides the comparison. If
+one side comes out near-black, check its maps before the lights: a roughness or metallic map
+that is white everywhere is a broken download (Poly Haven's ammo can arrived that way and
+rendered as black matte metal). `render_preview.py`, `vtd_reference.py compare` and
+`convert_textures.py` now warn about such maps; render and score leave them out, and the user
+should re-download that file.
 
 ## 8. Single-image utilities
 

@@ -1,0 +1,166 @@
+{
+ "object": "oxy-acetylene welding cart: green tubular steel trolley, tall green oxygen cylinder, shorter red acetylene cylinder, brass regulators, rubber hoses and tyres, used workshop condition",
+ "condition": "worn",
+ "parts": [
+  {
+   "name": "frame",
+   "material": "steel_painted",
+   "color": "#4a5040",
+   "roughness": 0.6,
+   "finish": 0.34,
+   "relief": 0.5
+  },
+  {
+   "name": "oxygen",
+   "material": "steel_painted",
+   "color": "#335832",
+   "roughness": 0.55,
+   "where": {
+    "islands": [
+     102,
+     111
+    ]
+   },
+   "finish": 0.29,
+   "relief": 0.6
+  },
+  {
+   "name": "acetylene",
+   "material": "steel_painted",
+   "color": "#7a2a26",
+   "roughness": 0.55,
+   "where": {
+    "islands": [
+     108
+    ]
+   },
+   "finish": 0.29,
+   "wear": {
+    "rust_edges": 0
+   },
+   "relief": 0.6
+  },
+  {
+   "name": "tyres",
+   "material": "rubber",
+   "color": "#3e3a33",
+   "roughness": 0.67,
+   "where": {
+    "islands": [
+     27,
+     28
+    ]
+   },
+   "grain": 0,
+   "relief": 0
+  },
+  {
+   "name": "hubs",
+   "material": "steel_bare",
+   "color": "#6e6b64",
+   "roughness": 1.0,
+   "params": {
+    "brushed": 0
+   },
+   "where": {
+    "islands": {
+     "max_share": 1.0,
+     "center": {
+      "x": [
+       [
+        0,
+        0.14
+       ],
+       [
+        0.86,
+        1
+       ]
+      ],
+      "up": [
+       0.09,
+       0.18
+      ],
+      "depth": [
+       0.24,
+       0.37
+      ]
+     },
+     "except": [
+      27,
+      28
+     ]
+    }
+   },
+   "wear": {
+    "ground_dirt": 0.0,
+    "grime": 0.0
+   },
+   "finish": 0.1
+  },
+  {
+   "name": "brass",
+   "where": {
+    "islands": {
+     "max_share": 0.4,
+     "center": {
+      "up": [
+       0.6,
+       0.8
+      ],
+      "x": [
+       0.25,
+       0.75
+      ]
+     }
+    }
+   },
+   "fill": {
+    "basecolor": "#c9a864",
+    "roughness": 0.42,
+    "metallic": 1.0
+   },
+   "class": "metal",
+   "relief": 0,
+   "wear": {
+    "scratches": 0,
+    "edge_wear": 0
+   }
+  },
+  {
+   "name": "glass",
+   "fill": {
+    "basecolor": "#525250",
+    "roughness": 0.05,
+    "metallic": 0
+   },
+   "class": "glass",
+   "where": {
+    "mesh_material": "portable_welding_cart_glass"
+   },
+   "finish": 0.18,
+   "wear": {
+    "grime": 0,
+    "stains": 0
+   }
+  }
+ ],
+ "occlusion": 0.3,
+ "skip": [
+  "rust_edges",
+  "fade"
+ ],
+ "tweak": {
+  "chips": {
+   "material": "steel_bare",
+   "params": {
+    "color": "#8a8780"
+   }
+  }
+ },
+ "wear": {
+  "chips": 0.6,
+  "edge_wear": 0.6,
+  "rust_edges": 0.2
+ },
+ "notes": "Round 3 (Vini, 2026-12-15): the wheel hubs are grey steel that reflects (metallic 0.6-1 in the original), not brown: their own part, kept out of the ground dirt and grime. The frame's paint loss is a scatter of small flecks in the original, not large bare patches: chips 0.6."
+}

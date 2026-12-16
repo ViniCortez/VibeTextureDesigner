@@ -1,0 +1,129 @@
+{
+ "name": "peel_wood",
+ "description": "Paint peeling off wood (measured on Poly Haven's painted_wooden_cabinet): flakes 3-10 times longer along the grain than across, torn outlines with islands of paint left inside, opening on board edges, corners and the plinth; panel centres stay painted. The paint edge is crisp: the softness of the look comes from the jagged outline and the scattered flecks, never from a gradient (the opposite of paint on metal, which crumbles into a darker halo). Edges come from map:fold_edge (folds inside an island), map:island_edge and the curvature. Needs maps/grain_dir.png, fold_edge.png and island_edge.png (vtd_prop.py build writes both).",
+ "params": {
+  "size": {
+   "default": 0.08,
+   "min": 0.01,
+   "max": 0.5,
+   "doc": "Flake length along the grain, meters."
+  },
+  "stretch": {
+   "default": 4.0,
+   "min": 1,
+   "max": 10,
+   "doc": "How much longer than wide the flakes are."
+  },
+  "edge_px": {
+   "default": 0.85,
+   "min": 0.5,
+   "max": 0.99,
+   "doc": "Island-edge band (levels low of map:island_edge): higher = a thinner band along board edges."
+  },
+  "low": {
+   "default": 0.7,
+   "min": 0.5,
+   "max": 0.95,
+   "doc": "Threshold: lower = more bare wood (0.62 heavy, 0.7 like the cabinet, 0.8 a few flakes)."
+  },
+  "seed": {
+   "default": 0,
+   "doc": "Random seed."
+  },
+  "high": {
+   "default": 0.72,
+   "min": 0.5,
+   "max": 1.0,
+   "doc": "Keep 0.01-0.03 above low: the paint edge is crisp."
+  },
+  "curv_low": {
+   "default": 0.52,
+   "min": 0.5,
+   "max": 2.0,
+   "doc": "curvature (0.5 = flat) where edges start to count; above 1 turns the curvature term off, for meshes whose curvature bake is unreliable (it saturates on whole small objects)"
+  },
+  "curv_high": {
+   "default": 0.66,
+   "min": 0.5,
+   "max": 3.0,
+   "doc": "curvature where edges count fully"
+  },
+  "fold_low": {
+   "default": 0.3,
+   "min": 0,
+   "max": 0.95,
+   "doc": "band along folds of the surface (map:fold_edge): higher = a thinner band at the board edge"
+  },
+  "gain": {
+   "default": 0.64,
+   "min": 0.3,
+   "max": 0.8,
+   "doc": "roughness of the flake outline: lower = chunkier flakes, higher = more torn slivers"
+  }
+ },
+ "spec": {
+  "source": "grunge",
+  "name": "peel",
+  "direction": "grain",
+  "size": "$size",
+  "stretch": "$stretch",
+  "gain": "$gain",
+  "bend": 0.35,
+  "seed": "$seed",
+  "ops": [
+   {
+    "op": "average",
+    "source": {
+     "source": {
+      "source": "map:curvature",
+      "levels": [
+       "$curv_low",
+       "$curv_high"
+      ],
+      "blur": 4
+     },
+     "ops": [
+      {
+       "op": "max",
+       "source": {
+        "source": "map:fold_edge",
+        "levels": [
+         "$fold_low",
+         1.0
+        ]
+       }
+      },
+      {
+       "op": "max",
+       "source": {
+        "source": "map:island_edge",
+        "levels": [
+         "$edge_px",
+         1.0
+        ]
+       }
+      },
+      {
+       "op": "max",
+       "source": {
+        "source": "height",
+        "range_m": [
+         0.03,
+         0.16
+        ],
+        "levels": [
+         0.0,
+         1.4
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "levels": [
+   "$low",
+   "$high"
+  ]
+ }
+}

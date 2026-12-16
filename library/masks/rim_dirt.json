@@ -1,0 +1,60 @@
+{
+ "name": "rim_dirt",
+ "description": "Dirt that settles along the rims and corners of upward faces (shelf tops, table tops, lids) where nothing rubs it off, while the middle, where things are put down and slid, stays cleaner and lighter. Measured on Poly Haven's worn metal rack: shelf rims 8-9 L* darker than the middle. Replaces random cloudy stains on such faces.",
+ "params": {
+  "seed": {
+   "default": 0,
+   "doc": "Random seed."
+  },
+  "reach": {
+   "default": 0.45,
+   "min": 0,
+   "max": 1,
+   "doc": "How far from the rim the dirt reaches (lower = further)."
+  }
+ },
+ "spec": {
+  "source": {
+   "source": "map:island_edge",
+   "levels": [
+    "$reach",
+    1.0
+   ],
+   "blur": 6
+  },
+  "ops": [
+   {
+    "op": "multiply",
+    "source": "map:world_space_normals",
+    "channel": "g",
+    "levels": [
+     0.6,
+     0.9
+    ],
+    "blur": 8
+   },
+   {
+    "op": "multiply",
+    "source": "noise",
+    "size_m": 0.12,
+    "octaves": 4,
+    "gain": 0.55,
+    "seed": "$seed",
+    "levels": [
+     0.2,
+     0.7
+    ]
+   }
+  ],
+  "breakup": {
+   "amount": 0.6,
+   "spread": 8,
+   "scale": 40,
+   "seed": "$seed"
+  },
+  "levels": [
+   0.1,
+   0.8
+  ]
+ }
+}

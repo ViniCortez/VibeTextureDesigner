@@ -263,8 +263,10 @@ def _features(p, cell, seed, count, prob, reach=None, keep=None, shift=(0.5, 0.5
 class _Ctx:
     """Flat view of the covered texels plus lazily computed texel size and surface normals."""
 
-    def __init__(self, meters, valid):
+    def __init__(self, meters, valid, grain=None):
         self.shape = valid.shape
+        self.grain = None if grain is None else np.ascontiguousarray(
+            np.asarray(grain, np.float32).reshape(-1, 3)[np.flatnonzero(valid.reshape(-1))])
         self.meters = meters
         self.valid = valid
         self.idx = np.flatnonzero(valid.reshape(-1))
@@ -309,6 +311,11 @@ class _Ctx:
     def frame(self, direction):
         """(normal, e1, e2): e1 is the reference stroke direction on the surface, e2 = n x e1."""
         n = self.normals
+        if direction == "grain" and self.grain is not None:
+            g = self.grain - n * (self.grain * n).sum(-1, keepdims=True)
+            ln = np.sqrt((g * g).sum(-1, keepdims=True))
+            e1 = np.where(ln > 0.2, g / np.maximum(ln, 1e-8), _reference_tangent(n, "random")).astype(np.float32)
+            return n, e1, np.cross(n, e1).astype(np.float32)
         e1 = _reference_tangent(n, direction)
         return n, e1, np.cross(n, e1).astype(np.float32)
 
@@ -396,7 +403,7 @@ def _normalize(v):
 def _reference_tangent(n, direction):
     """Per-point stroke direction on the surface. Numeric direction: degrees around the up axis."""
     up = np.array([0.0, 1.0, 0.0], np.float32)
-    if isinstance(direction, str):
+    if isinstance(direction, str):  # "random", or "grain" without a grain map
         a = np.cross(up, n)
         b = np.cross(np.array([1.0, 0.0, 0.0], np.float32), n)
         la = np.sqrt((a * a).sum(-1, keepdims=True))
@@ -412,7 +419,7 @@ def _reference_tangent(n, direction):
 
 
 def _is_random(direction) -> bool:
-    return isinstance(direction, str)
+    return isinstance(direction, str) and direction != "grain"
 
 
 def _seed(rng) -> int:
@@ -652,7 +659,7 @@ def scratches(meters, valid, rng, scale=1.0, density=0.4, length=0.05, direction
     width      scratch width in meters; never thinner than ~1.5 texels.
     Output: 0 background, 0.35-1 along scratches (anti-aliased, faint toward the ends).
     """
-    ctx = _Ctx(meters, valid)
+    ctx = _Ctx(meters, valid, _.get("grain"))
     seed = _seed(rng)
     big = length * scale
     reach = 0.78 * big
@@ -691,7 +698,7 @@ def fibers(meters, valid, rng, scale=1.0, density=0.5, length=0.012, direction="
     curl       0-1 waviness of each strand.
     Output: 0 background, 0.25-1 on fibers; patchy brightness from clumping.
     """
-    ctx = _Ctx(meters, valid)
+    ctx = _Ctx(meters, valid, _.get("grain"))
     seed = _seed(rng)
     big = length * scale
     reach = 0.78 * big
@@ -718,6 +725,62 @@ def fibers(meters, valid, rng, scale=1.0, density=0.5, length=0.012, direction="
     return ctx.image(_stroke_field(ctx, seed, cell, reach, 5, float(np.clip(density * 1.44, 0, 1)),
                                    direction, spread, shape))
 
+
+
+# ---------------------------------------------------------------- peel
+@grunge("peel", "paint peeling off wood: torn flakes stretched along the grain")
+def peel(meters, valid, rng, scale=1.0, size=0.04, stretch=5.0, gain=0.62, octaves=6, bend=0.35,
+         direction="grain", grain=None, **_):
+    """Field for paint that flakes off wood (painted_wooden_cabinet, Poly Haven): threshold it
+    with narrow levels, after averaging it with an edge field, so chips open on edges and
+    contact points. Measured on that cabinet: chips are 3-10 times longer along the grain
+    than across it, with torn outlines and islands of paint left inside.
+
+    size       typical flake length along the grain, meters (before stretch is divided out).
+    stretch    how much longer than wide the flakes are (1 = round, 5 = board grain).
+    gain       roughness of the outline (fbm gain): 0.5 smooth .. 0.7 torn.
+    bend       domain warp: bends the flakes so they do not read as ruled lines (not "warp",
+               which is the mask-level edge warp of layer_composite).
+    direction  "grain" (per-texel grain map, the default) or degrees around the up axis.
+    Output 0-1 around 0.5, crisp: no blur at any scale.
+    """
+    ctx = _Ctx(meters, valid, grain)
+    seed = _seed(rng)
+    n, e1, _e2 = ctx.frame(direction)
+    p = ctx.pts
+    # Squash space along the grain: coordinates across the grain stay in world space, so the
+    # flakes run continuously round a board's edge (front face to side face).
+    along = (p * e1).sum(-1, keepdims=True)
+    q = p + (1.0 / max(float(stretch), 1.0) - 1.0) * along * e1
+    freq = 1.0 / max(size * scale / max(float(stretch), 1.0), 1e-5)
+    if bend:
+        w = np.stack([fbm(q, freq * 0.5, 3, seed + 7 + k * 13) for k in range(3)], -1) - 0.5
+        q = q + w * (float(bend) / freq)
+    f = fbm(q, freq, int(octaves), seed, gain=float(gain))
+    lo, hi = _quantile(f, 0.02), _quantile(f, 0.98)
+    return ctx.image((f - lo) / max(hi - lo, 1e-6))
+
+
+# ---------------------------------------------------------------- texel grain
+@grunge("texel_grain", "per-texel grain: the 1-texel relief of real paint and plastic")
+def texel_grain(meters, valid, rng, scale=1.0, mix=0.3, **_):
+    """White noise on a 3D lattice of one texel (times scale), plus a little of a 2-texel
+    lattice (mix). Measured on Poly Haven paint and plastic: the fine relief and roughness sit
+    at 1 texel (normal 1-texel band 3-4 x100), above the 2-8 texel bands. A speckle or any
+    blurred noise puts the relief at 2-8 texels instead, which reads as orange peel.
+    Output: uniform 0-1, no structure larger than two texels."""
+    ctx = _Ctx(meters, valid)
+    seed = _seedmix(_seed(rng))
+    out = 0.0
+    for k, (cell, w) in enumerate(((1.0, 1.0 - mix), (2.0, mix))):
+        if w <= 0:
+            continue
+        fl = np.floor(ctx.pts / np.float32(ctx.texel * scale * cell))
+        iu = _idx_u32(fl)
+        h = _fmix((iu[:, 0] * np.uint32(0x8DA6B343)) ^ (iu[:, 1] * np.uint32(0xD8163841))
+                  ^ (iu[:, 2] * np.uint32(0xCB1AB31F)) ^ seed ^ np.uint32(k * 0x9E3779B1 & 0xFFFFFFFF))
+        out = out + w * (h >> 8).astype(np.float32) * _INV24
+    return ctx.image(out)
 
 # ---------------------------------------------------------------- smudges
 @grunge("smudges", "soft rubbed smears")

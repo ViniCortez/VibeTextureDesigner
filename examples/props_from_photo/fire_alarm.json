@@ -1,0 +1,244 @@
+{
+ "object": "wall-mounted fire alarm call point, glossy red molded plastic, white pull panel, raised white letters, keyed lock",
+ "condition": "light",
+ "finish": 1.9,
+ "parts": [
+  {
+   "name": "body",
+   "material": "plastic",
+   "color": "#ad3331",
+   "roughness": 0.1,
+   "params": {
+    "scuffs": 0.2
+   },
+   "imperfections": {
+    "hairline_scratches": 0.8,
+    "fingerprints": 0.4
+   }
+  },
+  {
+   "name": "back",
+   "where": {
+    "islands": [
+     40
+    ]
+   },
+   "finish": 0.1,
+   "fill": {
+    "basecolor": "#bcbcbc",
+    "roughness": 0.15,
+    "metallic": 1.0
+   },
+   "class": "metal",
+   "mottle": 0.15
+  },
+  {
+   "name": "panel",
+   "material": "plastic",
+   "color": "#d6cfc5",
+   "roughness": 0.14,
+   "where": {
+    "islands": [
+     235
+    ]
+   },
+   "finish": 0.2,
+   "params": {
+    "scuffs": 0,
+    "dull": 0.03,
+    "smudge": 0.05
+   },
+   "mottle": 0.4
+  },
+  {
+   "name": "inner",
+   "material": "plastic",
+   "color": "#4d4540",
+   "roughness": 0.67,
+   "where": {
+    "islands": [
+     2,
+     7,
+     9,
+     12,
+     17,
+     20,
+     22,
+     28,
+     31,
+     34,
+     41,
+     45,
+     46,
+     47,
+     62,
+     70,
+     73,
+     74,
+     75,
+     76,
+     79,
+     84,
+     87,
+     88,
+     90,
+     91,
+     92,
+     95,
+     99,
+     100,
+     103,
+     104,
+     108,
+     109,
+     111,
+     112,
+     123,
+     126,
+     131,
+     133,
+     135,
+     137,
+     139,
+     140,
+     144,
+     145,
+     149,
+     168,
+     174,
+     195,
+     200,
+     224,
+     233,
+     236,
+     240,
+     242,
+     243,
+     248
+    ]
+   },
+   "finish": "rough"
+  },
+  {
+   "name": "letters",
+   "material": "plastic",
+   "color": "#e8e6e2",
+   "roughness": 0.14,
+   "where": {
+    "islands": {
+     "max_share": 0.45,
+     "center": {
+      "depth": [
+       0.86,
+       1.0
+      ]
+     },
+     "except": [
+      50
+     ]
+    }
+   },
+   "finish": 0.9,
+   "wear": {
+    "scratches": 0
+   },
+   "mottle": 0.5,
+   "params": {
+    "scuffs": 0,
+    "dull": 0.03,
+    "smudge": 0.05
+   }
+  },
+  {
+   "name": "lock",
+   "where": {
+    "islands": [
+     50
+    ]
+   },
+   "finish": 0.3,
+   "fill": {
+    "basecolor": "#b8b8b4",
+    "roughness": 0.16,
+    "metallic": 1.0
+   },
+   "class": "metal"
+  }
+ ],
+ "decals": [
+  {
+   "text": "PULL",
+   "color": "#b82e2e",
+   "font": "condensed",
+   "at": [
+    0.3404,
+    0.5733,
+    0.8585
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "roughness": 0.14,
+   "height": 0.1,
+   "bevel_px": 2,
+   "text_m": [
+    0.0183,
+    0.0101
+   ]
+  },
+  {
+   "text": "DOWN",
+   "color": "#b82e2e",
+   "font": "condensed",
+   "at": [
+    0.6554,
+    0.5733,
+    0.8585
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "roughness": 0.14,
+   "height": 0.1,
+   "bevel_px": 2,
+   "text_m": [
+    0.022,
+    0.0101
+   ]
+  },
+  {
+   "shape": "arrow",
+   "points": "down",
+   "color": "#b82e2e",
+   "at": [
+    0.4974,
+    0.4203,
+    0.8585
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size_m": 0.0071,
+   "roughness": 0.14,
+   "height": 0.1,
+   "bevel_px": 2
+  }
+ ],
+ "occlusion": 0.3,
+ "relief": 1.0,
+ "tweak": {
+  "handling": {
+   "opacity": 0.15
+  },
+  "grime": {
+   "opacity": 0.05
+  }
+ },
+ "notes": "Round 3 (Vini, 2026-12-15): measured per band on the original: the body's fine relief is per-texel grain (normal 1-texel band 3.9 x100, weaker at 2-8 texels), the inner recess rougher (8.9), the white panel, the metal back and the lock nearly smooth. Finish numbers per part follow those bands; tools/vtd_check.py holds them."
+}

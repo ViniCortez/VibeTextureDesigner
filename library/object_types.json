@@ -1,0 +1,68 @@
+{
+ "doc": "Starting points for a prop with no reference image (tools/vtd_prop.py defaults \"<description>\"). Each type lists the parts it usually has, their library material, a typical sRGB color and roughness, and the condition it is usually shown in. They are defaults, not rules: a color or condition the request names wins, and the island sheet (vtd_prop.py islands) decides which UV islands each part gets. Colors were read from Poly Haven props and catalog photos, then corrected for warm lighting.",
+ "types": {
+  "fire_alarm": {"keywords": ["fire", "alarm", "call", "point", "pull", "station", "manual"],
+   "condition": "light", "parts": [
+    {"name": "body", "material": "plastic", "color": "#b01e1c", "roughness": 0.22},
+    {"name": "panel", "material": "plastic", "color": "#e4e1d8", "roughness": 0.3},
+    {"name": "metal", "material": "steel_bare", "color": "#b8b8b4", "roughness": 0.35}],
+   "decals": "white raised letters on the body: FIRE ALARM, PULL DOWN; red arrow on the panel"},
+  "gas_cylinder": {"keywords": ["gas", "cylinder", "bottle", "lpg", "propane", "oxygen", "acetylene", "tank"],
+   "condition": "worn", "parts": [
+    {"name": "body", "material": "steel_painted", "color": "#8c2a22", "roughness": 0.45},
+    {"name": "valve", "material": "brass", "color": "#c2a066", "roughness": 0.45},
+    {"name": "collar", "material": "steel_painted", "color": "#8c2a22", "roughness": 0.5}],
+   "decals": "stencilled text in a lighter or darker shade of the paint; oxygen green, acetylene maroon, LPG red"},
+  "ammo_box": {"keywords": ["ammo", "ammunition", "military", "army", "crate", "can"],
+   "condition": "worn", "parts": [
+    {"name": "body", "material": "steel_painted", "color": "#4a4d36", "roughness": 0.55},
+    {"name": "hardware", "material": "steel_bare", "color": "#5c5a52", "roughness": 0.55}],
+   "decals": "yellow stencil (#c7b25a): contents, caliber, lot"},
+  "toolbox": {"keywords": ["toolbox", "tool", "box", "chest", "case"],
+   "condition": "used", "parts": [
+    {"name": "body", "material": "steel_painted", "color": "#6c7265", "roughness": 0.4},
+    {"name": "hardware", "material": "steel_bare", "color": "#9a9a94", "roughness": 0.5},
+    {"name": "handle", "material": "brass", "color": "#c8b88c", "roughness": 0.5}]},
+  "generator": {"keywords": ["generator", "engine", "compressor", "pump", "motor"],
+   "condition": "used", "parts": [
+    {"name": "tank", "material": "steel_painted", "color": "#b2261e", "roughness": 0.35},
+    {"name": "frame", "material": "steel_painted", "color": "#1d1d1d", "roughness": 0.5},
+    {"name": "engine", "material": "aluminum", "color": "#9b9b96", "roughness": 0.5},
+    {"name": "rubber", "material": "rubber", "color": "#1b1b1b", "roughness": 0.85}]},
+  "welding_cart": {"keywords": ["welding", "cart", "trolley", "hand", "truck", "dolly"],
+   "condition": "used", "parts": [
+    {"name": "frame", "material": "steel_painted", "color": "#2e5a37", "roughness": 0.45},
+    {"name": "oxygen", "material": "steel_painted", "color": "#2f8a48", "roughness": 0.3},
+    {"name": "acetylene", "material": "steel_painted", "color": "#9a2a25", "roughness": 0.3},
+    {"name": "brass", "material": "brass", "color": "#c9a865", "roughness": 0.35},
+    {"name": "hoses", "material": "rubber", "color": "#2d3a2d", "roughness": 0.7},
+    {"name": "tyres", "material": "rubber", "color": "#1c1c1c", "roughness": 0.85}]},
+  "television": {"keywords": ["television", "tv", "crt", "monitor", "radio", "retro", "vintage"],
+   "condition": "used", "parts": [
+    {"name": "case", "material": "steel_painted", "color": "#55524c", "roughness": 0.45},
+    {"name": "bezel", "material": "aluminum", "color": "#a3a39e", "roughness": 0.4},
+    {"name": "screen", "fill": {"basecolor": "#1b1f1c", "roughness": 0.08, "metallic": 0}, "class": "glass"},
+    {"name": "knobs", "material": "plastic", "color": "#2a2a2a", "roughness": 0.35}]},
+  "barrel": {"keywords": ["barrel", "drum", "oil"],
+   "condition": "worn", "parts": [
+    {"name": "body", "material": "steel_painted", "color": "#2a4f7a", "roughness": 0.45}]},
+  "fire_extinguisher": {"keywords": ["extinguisher"],
+   "condition": "light", "parts": [
+    {"name": "body", "material": "steel_painted", "color": "#b3211b", "roughness": 0.25},
+    {"name": "head", "material": "steel_bare", "color": "#b5b5b0", "roughness": 0.3},
+    {"name": "hose", "material": "rubber", "color": "#161616", "roughness": 0.6}]},
+  "electrical_box": {"keywords": ["electrical", "junction", "fuse", "panel", "breaker", "meter", "switch"],
+   "condition": "used", "parts": [
+    {"name": "body", "material": "steel_painted", "color": "#8e9289", "roughness": 0.45},
+    {"name": "hardware", "material": "steel_galvanized", "color": "#a8aaa6", "roughness": 0.5}]},
+  "crate": {"keywords": ["crate", "pallet", "wooden", "wood"],
+   "condition": "used", "parts": [
+    {"name": "wood", "material": "wood_varnished", "color": "#8a6a45", "roughness": 0.7, "params": {"varnish": 0.0}}]},
+  "generic_metal": {"keywords": ["metal", "steel", "machine", "industrial"],
+   "condition": "used", "parts": [
+    {"name": "body", "material": "steel_painted", "color": "#5f6660", "roughness": 0.45}]},
+  "generic_plastic": {"keywords": ["plastic", "appliance", "device", "household"],
+   "condition": "light", "parts": [
+    {"name": "body", "material": "plastic", "color": "#d8d6d0", "roughness": 0.35}]}
+ }
+}

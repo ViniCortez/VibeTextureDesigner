@@ -1,0 +1,182 @@
+{
+ "object": "1970s portable CRT television: wood-grain top and side, dark grey case, brushed aluminium front bezel and control panel with a dark outer rim and dark speaker grille, dark greenish glass screen, two black knobs. Dusty and handled, not damaged: no chips, no rust",
+ "condition": "light",
+ "finish": "smooth",
+ "parts": [
+  {
+   "name": "case",
+   "material": "steel_painted",
+   "color": "#383736",
+   "roughness": 0.42,
+   "imperfections": {
+    "hairline_scratches": 0.8,
+    "specks": 0.6
+   },
+   "finish": 0.05
+  },
+  {
+   "name": "veneer",
+   "material": "wood_varnished",
+   "color": "#5a4a40",
+   "roughness": 0.5,
+   "params": {
+    "varnish": 0.3
+   },
+   "where": {
+    "islands": [
+     3,
+     7
+    ]
+   },
+   "finish": 0.045
+  },
+  {
+   "name": "frame",
+   "material": "steel_painted",
+   "color": "#353433",
+   "roughness": 0.64,
+   "where": {
+    "islands": [
+     6
+    ]
+   },
+   "finish": 0.055
+  },
+  {
+   "name": "bezel",
+   "where": {
+    "islands": [
+     6
+    ],
+    "and": [
+     {
+      "position": {
+       "axis": "x",
+       "min": 0.035,
+       "max": 0.965
+      }
+     },
+     {
+      "position": {
+       "axis": "up",
+       "min": 0.15,
+       "max": 0.96
+      }
+     },
+     {
+      "position": {
+       "axis": "depth",
+       "min": 0.945
+      }
+     }
+    ]
+   },
+   "imperfections": {
+    "hairline_scratches": 0.35,
+    "smudges": 0.6,
+    "fingerprints": 0.5
+   },
+   "fill": {
+    "basecolor": "#c8c8c8",
+    "roughness": 0.32,
+    "metallic": 1.0
+   },
+   "class": "metal",
+   "mottle": 0.6
+  },
+  {
+   "name": "panel",
+   "where": {
+    "islands": [
+     39
+    ]
+   },
+   "fill": {
+    "basecolor": "#a4a3a1",
+    "roughness": 0.45,
+    "metallic": 0.5
+   },
+   "class": "metal"
+  },
+  {
+   "name": "grille",
+   "material": "plastic",
+   "color": "#363636",
+   "roughness": 0.68,
+   "where": {
+    "islands": [
+     6
+    ],
+    "and": [
+     {
+      "position": {
+       "axis": "x",
+       "min": 0.768,
+       "max": 0.948
+      }
+     },
+     {
+      "position": {
+       "axis": "up",
+       "min": 0.248,
+       "max": 0.406
+      }
+     }
+    ]
+   },
+   "finish": 1.8
+  },
+  {
+   "name": "screen",
+   "fill": {
+    "basecolor": "#383d37",
+    "roughness": 0.1,
+    "metallic": 0
+   },
+   "class": "glass",
+   "where": {
+    "islands": [
+     76
+    ]
+   },
+   "imperfections": {
+    "edge_dust": 0.6,
+    "smudges": 0.2,
+    "specks": 0.2,
+    "hairline_scratches": 0.3
+   }
+  }
+ ],
+ "decals": [
+  {
+   "text": "VTECH",
+   "color": "#d0d0cc",
+   "font": "bold",
+   "at": [
+    0.86,
+    0.86,
+    1.0
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "size_m": 0.05
+  }
+ ],
+ "occlusion": 0.2,
+ "relief": 0.3,
+ "wear": {
+  "fine_scratches": {
+   "amount": 0.6,
+   "off": [
+    "screen"
+   ]
+  },
+  "handling": 0,
+  "grime": 1.0,
+  "dust": 1.0
+ },
+ "notes": "Round 3 (Vini, 2026-12-15): the original is dusty, not damaged. The bezel and panel are brushed aluminium (metallic 1, roughness 0.32), not chipped grey paint; no chips and no rust anywhere. The screen's detail is in roughness: glossy middle, dust along its frame, smudges and specks."
+}

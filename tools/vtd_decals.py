@@ -17,7 +17,9 @@ your own. Wear layers above it (chips, dirt, dust) then age the decal with the p
       "angle": 60,                         faces turned further than this from "normal" get
                                            none (soft falloff), so it never smears onto sides
       "roughness": 0.35, "metallic": 0,    optional: the decal's own roughness / metallic
-      "height": 0.002                      optional: added height (a thick sticker edge)
+      "height": 0.002                      optional: added height (a thick sticker edge,
+                                           molded letters), negative for engraved print
+      "bevel_px": 4                        optional: the height ramps up over this many texels
   }, "opacity": 0.95}
 
 Find "at" and "normal" by pointing at a texel of any texture of the set (e.g. the
@@ -76,6 +78,15 @@ def _sample(image: np.ndarray, u: np.ndarray, v: np.ndarray) -> np.ndarray:
     return top * (1 - ty) + bottom * ty
 
 
+def _box(a: np.ndarray, r: int) -> np.ndarray:
+    """Mean over a (2r+1)^2 window (summed-area table), edges clamped."""
+    p = np.pad(a.astype(np.float64), r + 1, mode="edge")
+    c = p.cumsum(0).cumsum(1)
+    k = 2 * r + 1
+    out = c[k:, k:] - c[:-k, k:] - c[k:, :-k] + c[:-k, :-k]
+    return (out / (k * k))[: a.shape[0], : a.shape[1]].astype(np.float32)
+
+
 def project(spec: dict, ctx) -> tuple[dict, np.ndarray]:
     """(maps, alpha) of a decal spec on the context's mesh maps."""
     position, valid = ctx.position()
@@ -117,7 +128,14 @@ def project(spec: dict, ctx) -> tuple[dict, np.ndarray]:
     if "metallic" in spec:
         maps["metallic"] = np.full(shape, float(spec["metallic"]), np.float32)
     if "height" in spec:
-        maps["height_add"] = float(spec["height"])
+        # Embossed (or with a negative height, engraved) print: the rise ramps up over
+        # "bevel_px" texels inside the mark, like the molded letters of a Poly Haven bake,
+        # instead of a one-texel cliff that the normal map turns into a hairline.
+        bevel = float(spec.get("bevel_px", 0))
+        ramp = alpha
+        if bevel > 0:
+            ramp = np.minimum(np.clip((_box(alpha, max(1, int(round(bevel)))) - 0.5) * 2.0, 0.0, 1.0), alpha)
+        maps["height_add"] = (float(spec["height"]) * ramp / np.maximum(alpha, 1e-3)).astype(np.float32)
     return maps, alpha
 
 

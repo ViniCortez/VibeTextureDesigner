@@ -27,6 +27,8 @@ Writes 16-bit PNG maps (8-bit position maps quantize tri-planar projections into
   material_ids.json        the ids with object and material names and the material's own
                            base color, metallic, roughness and alpha (for automatic
                            paint / rubber / glass / chrome separation, see tools/vtd_regions.py)
+  bevel_normal.png         with --bevel-radius R: tangent normal map (OpenGL) of every hard
+                           edge rounded by R meters, the bevels of a high-poly bake
   island.png               with --island: one id per UV island (red + 256 * green, / 255),
                            used by tools/vtd_reference.py ids to vote regions per island
   mesh_info.json           bounding box in meters ([x, up, depth]), texel density, objects
@@ -73,6 +75,9 @@ def parse_args():
     parser.add_argument("--samples", type=int, default=96,
                         help="samples for curvature and occlusion (16-32 is plenty when a normal "
                              "map adds the fine detail, see vtd_reference.py detail-curvature)")
+    parser.add_argument("--bevel-radius", type=float, default=None,
+                        help="also bake bevel_normal.png: hard edges rounded by this many meters "
+                             "(0.0005-0.001 for small props); vtd_prop uses it as the base normal")
     parser.add_argument("--island", action="store_true", help="also bake island.png (one id per UV island)")
     parser.add_argument("--only", action="append", default=[],
                         help="bake only these maps (world_space_normals, position, curvature, "
@@ -164,6 +169,24 @@ def to_y_up(nt, socket, scale, offset, flip_last=True):
 def build_normal(nt, target):
     geo = nt.nodes.new("ShaderNodeNewGeometry")
     nt.links.new(to_y_up(nt, geo.outputs["Normal"], 0.5, 0.5), target)
+
+
+def bevel_material(name, radius, samples=16):
+    """A surface whose shading normal is Cycles' Bevel node: baked as a tangent normal map it
+    rounds every hard edge of the low-poly by `radius` meters, the bevels a high-poly bake
+    gives Poly Haven's assets (the rim of a raised letter, the edge of a panel or a lever)."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfDiffuse")
+    bevel = nt.nodes.new("ShaderNodeBevel")
+    bevel.samples = samples
+    bevel.inputs["Radius"].default_value = radius
+    nt.links.new(bevel.outputs["Normal"], bsdf.inputs["Normal"])
+    nt.links.new(bsdf.outputs[0], out.inputs[0])
+    return mat
 
 
 def position_builder(bbox_min, bbox_size):
@@ -476,7 +499,14 @@ def bake(objects, out_dir, size, name, bake_type, material=None, nearest=False):
         obj.data.materials.clear()
         obj.data.materials.append(mat)
     bpy.ops.object.bake(type=bake_type, margin=0)
-    write_png16(out_dir / f"{name}.png", baked_pixels(img, size, nearest=nearest))
+    pixels = baked_pixels(img, size, nearest=nearest)
+    if bake_type == "NORMAL":
+        # Texels the bake missed (a hole, an inward face) come out black: keep them flat.
+        pixels[pixels.max(axis=-1) < 0.05] = (0.5, 0.5, 1.0)
+        # A tangent normal facing away from the surface (z < 0.2) is a bevel ray that hit the
+        # other side of thin sheet metal (the rack's 1 mm shelves) or overlapping UVs: flat.
+        pixels[pixels[..., 2] < 0.6] = (0.5, 0.5, 1.0)
+    write_png16(out_dir / f"{name}.png", pixels)
     log(f"{name} written")
 
 
@@ -537,6 +567,11 @@ def main():
                   f"baking again with --curvature-distance {distance:.5f}")
     if wanted("ambient_occlusion"):
         bake(objects, args.out, args.size, "ambient_occlusion", "AO")
+    if args.bevel_radius and wanted("bevel_normal"):
+        scene.render.bake.normal_space = "TANGENT"
+        scene.render.bake.normal_g = "POS_Y"  # OpenGL
+        bake(objects, args.out, args.size, "bevel_normal", "NORMAL",
+             bevel_material("M_bevel", args.bevel_radius))
     scene.cycles.samples = 1
     for name in args.attribute:
         if wanted(name):
