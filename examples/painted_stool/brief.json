@@ -1,0 +1,205 @@
+{
+ "object": "small wooden stool painted off-white, the matte paint peeling along the board edges and along the grain so the orange-brown wood shows through, soft dark grey grime in the corners and on the plank ends",
+ "condition": "worn",
+ "size": 2048,
+ "parts": [
+  {
+   "name": "paint",
+   "material": "plaster_painted",
+   "color": "#a9a49a",
+   "roughness": 0.55,
+   "params": {
+    "texture": 0.15,
+    "cracks": 0,
+    "specks": 0
+   },
+   "class": "paint",
+   "substrate": {
+    "material": "wood_varnished",
+    "color": "#7a5b46",
+    "roughness": 0.82,
+    "varnish": 0.0,
+    "direction": "grain",
+    "figure": 0.3,
+    "fibers": 0.15,
+    "streaks": 0.45
+   }
+  }
+ ],
+ "wear": {
+  "fade": 0,
+  "edge_wear": 0,
+  "chips": 0,
+  "scratches": 0.3,
+  "stains": 0,
+  "rim_dirt": 0.5,
+  "grime": 1,
+  "ground_dirt": 0.4,
+  "dust": 0.3
+ },
+ "occlusion": 0.3,
+ "layers": [
+  {
+   "name": "peel",
+   "effect": "chips",
+   "rules": false,
+   "only": [
+    "paint"
+   ],
+   "material": "wood_varnished",
+   "params": {
+    "color": "#7a5b46",
+    "roughness": 0.85,
+    "varnish": 0.0,
+    "direction": "grain",
+    "seed": 5,
+    "figure": 0.4,
+    "fibers": 0.03,
+    "streaks": 0.3,
+    "tone": 0.1
+   },
+   "height_offset": -0.004,
+   "mask": {
+    "source": "grunge",
+    "name": "peel",
+    "direction": "grain",
+    "size": 0.12,
+    "stretch": 3.0,
+    "gain": 0.42,
+    "bend": 0.35,
+    "seed": 11,
+    "ops": [
+     {
+      "op": "add",
+      "source": {
+       "source": {
+        "source": "map:curvature",
+        "levels": [
+         0.55,
+         0.75
+        ],
+        "blur": 4,
+        "ops": [
+         {
+          "op": "max",
+          "source": {
+           "source": "map:island_edge",
+           "levels": [
+            0.8,
+            1.0
+           ]
+          }
+         }
+        ]
+       },
+       "blur": 6,
+       "levels": [
+        0,
+        4.0
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.2,
+       "octaves": 3,
+       "seed": 31,
+       "levels": [
+        0.2,
+        0.6
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": {
+        "source": "height",
+        "full": 0.02,
+        "zero": 0.16
+       },
+       "ops": [
+        {
+         "op": "max",
+         "source": {
+          "source": "height",
+          "full": 0.8,
+          "zero": 0.96,
+          "invert": true
+         }
+        },
+        {
+         "op": "max",
+         "source": {
+          "source": {
+           "source": "height",
+           "full": 0.3,
+           "zero": 0.44
+          },
+          "ops": [
+           {
+            "op": "min",
+            "source": {
+             "source": "height",
+             "full": 0.16,
+             "zero": 0.3,
+             "invert": true
+            }
+           }
+          ]
+         }
+        }
+       ],
+       "levels": [
+        -0.8,
+        1
+       ]
+      }
+     }
+    ],
+    "blur": 1.5,
+    "levels": [
+     0.34,
+     0.36
+    ]
+   }
+  },
+  {
+   "name": "groove grime",
+   "effect": "dirt",
+   "rules": false,
+   "only": [
+    "paint"
+   ],
+   "fill": {
+    "basecolor": [
+     0.4784,
+     0.4627,
+     0.4235
+    ],
+    "roughness": 0.66
+   },
+   "opacity": 0.55,
+   "mask": {
+    "source": "map:ambient_occlusion",
+    "invert": true,
+    "levels": [
+     0.3,
+     0.65
+    ]
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "dust",
+    "density": 0.6,
+    "fineness": 0.8,
+    "seed": 13,
+    "color": 0.2,
+    "roughness": 0.05
+   }
+  }
+ ],
+ "relief": 0.5
+}

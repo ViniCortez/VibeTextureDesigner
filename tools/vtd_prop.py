@@ -42,7 +42,10 @@ The brief (sRGB hex colors; "where" is checked in order, later parts win):
 (steel_painted, plastic, rubber, steel_bare, brass, aluminum, wood_varnished, ...) whose
 params get "color", "roughness" and any "params"; "fill" is a plain fill; "textures" a scanned
 set ("scan:rough_wood", with "tile", "uv_rotate", "part_offset", "roughness_remap"... as in
-layer_composite; give it a "class"). The class of a
+layer_composite; give it a "class"). A "textures" folder (the object's own maps in its UVs) gets
+no procedural grain unless the part sets "grain". "substrate" names what lies under a part's
+paint ({"material": "wood_varnished", "color": "#7a5b46", ...}): chips show that material
+instead of bare steel, and rust skips the part. The class of a
 part (paint, metal, plastic, rubber, glass, wood, ...) decides which wear it takes
 (library/material_rules.json); it follows the material unless "class" says otherwise.
 
@@ -368,6 +371,14 @@ def texel_mm(maps: Path, size: int) -> float | None:
     return float(data["meters_per_px"]) * 1000.0 * data.get("bake_size", size) / size
 
 
+def substrate_class(part: dict) -> str | None:
+    """Class of what lies under a part's paint ("substrate": {"material": "wood_varnished", ...})."""
+    sub = part.get("substrate")
+    if not sub:
+        return None
+    return sub.get("class") or MATERIAL_CLASS.get(sub["material"], "other")
+
+
 def where_ops(where: dict) -> list:
     """Mask ops that keep a wear effect inside a band of the object: {"up": [0.55, 0.8]} (0-1 of
     the bounding box, also "x" and "depth"), soft over "fade" (default 0.04) and wobbly, so the
@@ -606,6 +617,11 @@ def cmd_build(args) -> None:
         # variation of a clean procedural fill, and a fine relief (normal slope ~0.04 on flat
         # paint at 1 mm texels). Without it the surface reads as low-res and plastic-smooth.
         grain = grains.get(part.get("material", "plastic"))
+        if "textures" in part and not str(part["textures"]).startswith("scan:") and "grain" not in part:
+            # The object's own texture set (a folder painted in its UV space, like a Poly Haven
+            # prop's clean maps under a dirt pass) already carries its fine detail; a procedural
+            # grain on top read as a green stipple over the smooth rubber boots (training, rule 34).
+            grain = None
         if grain and part.get("grain", 1.0):
             k = float(part.get("grain", 1.0)) * float(brief.get("grain", 1.0))
             finish = part.get("finish", brief.get("finish", "satin"))
@@ -688,48 +704,71 @@ def cmd_build(args) -> None:
         targets = [p for p in parts if (allowed is None or part_class(p) in allowed)
                    and p["name"] not in off and (on is None or p["name"] in on)
                    and float(p.get("wear", {}).get(layer["name"], 1.0)) > 0]
-        if not targets:
-            continue
-        restricted = allowed is not None or off or on is not None or len(targets) < len(parts)
-        effect = layer.get("effect", "")
-        if effect in ("chips", "rust"):
-            # Hard-edged effects: fewer, smaller patches (story intensity), never translucent.
-            levels[effect] = round(0.5 * min(amount, 2.0), 3)  # 1 = as drawn, 2 = heavy
-        else:
-            layer["opacity"] = round(float(layer.get("opacity", 1.0)) * amount, 4)
-        if "color" in spec:
-            if "fill" in layer:
-                layer.setdefault("fill", {})["basecolor"] = spec["color"]
-            else:
-                layer.setdefault("params", {})["color"] = spec["color"]
-        if "where" in spec:
-            layer["mask_ops"] = layer.get("mask_ops", []) + where_ops(spec["where"])
-        fill = layer.get("fill", {})
-        per_part = any(isinstance(v, str) and v.startswith("{") for v in fill.values())
-        if protect:
-            layer["mask_ops"] = layer.get("mask_ops", []) + protect
-        if "params" in layer and "color" in layer["params"]:
-            layer["params"]["color"] = resolve(layer["params"]["color"], None)
-        if per_part:
+        # Paint over wood (or plastic, plaster...): a part's "substrate" names what is under its
+        # paint. Chips then open onto that material and no rust forms. The condition stack
+        # assumed steel under every paint: the painted stool peeled to bare steel with rust
+        # edges (17/12).
+        if layer.get("effect") == "rust" or layer.get("material") == "iron_rusted":
+            targets = [p for p in targets if substrate_class(p) in (None, "metal")]
+        groups = [(layer, targets)]
+        if layer.get("effect") == "chips" and "material" in layer:
+            under = {}
             for p in targets:
-                copy = json.loads(json.dumps(layer))
-                copy["name"] = f"{layer['name']} {p['name']}"
-                copy["only"] = p["name"]
-                color = p.get("color") or p.get("fill", {}).get("basecolor")
-                copy["fill"] = {k: resolve(v, color) for k, v in fill.items()}
-                if "textures" in p and effect == "fade":
-                    # A scanned base has its own colors: sun bleaching greys and lightens them.
-                    # A fill of the part's nominal color washed the crate's grey boards tan.
-                    copy.pop("fill")
-                    copy["adjust"] = {"saturation": -0.5, "brightness": 0.06}
-                layers.append(copy)
-        else:
-            if restricted:
-                layer["only"] = [p["name"] for p in targets]
-            layer["fill"] = {k: resolve(v, None) for k, v in fill.items()} if fill else layer.get("fill")
-            if layer["fill"] is None:
-                layer.pop("fill")
-            layers.append(layer)
+                if substrate_class(p) not in (None, "metal"):
+                    under.setdefault(json.dumps(p["substrate"], sort_keys=True), []).append(p)
+            if under:
+                groups = [(layer, [p for p in targets if substrate_class(p) in (None, "metal")])]
+                for key, group in under.items():
+                    sub = json.loads(key)
+                    copy = json.loads(json.dumps(layer))
+                    copy["name"] = f"{layer['name']} {'+'.join(q['name'] for q in group)}"
+                    copy["material"] = sub["material"]
+                    copy["params"] = {k: v for k, v in sub.items() if k not in ("material", "class")}
+                    copy.pop("halo", None)  # a rust and primer halo belongs to steel
+                    groups.append((copy, group))
+        for layer, targets in groups:
+            if not targets:
+                continue
+            restricted = allowed is not None or off or on is not None or len(targets) < len(parts)
+            effect = layer.get("effect", "")
+            if effect in ("chips", "rust"):
+                # Hard-edged effects: fewer, smaller patches (story intensity), never translucent.
+                levels[effect] = round(0.5 * min(amount, 2.0), 3)  # 1 = as drawn, 2 = heavy
+            else:
+                layer["opacity"] = round(float(layer.get("opacity", 1.0)) * amount, 4)
+            if "color" in spec:
+                if "fill" in layer:
+                    layer.setdefault("fill", {})["basecolor"] = spec["color"]
+                else:
+                    layer.setdefault("params", {})["color"] = spec["color"]
+            if "where" in spec:
+                layer["mask_ops"] = layer.get("mask_ops", []) + where_ops(spec["where"])
+            fill = layer.get("fill", {})
+            per_part = any(isinstance(v, str) and v.startswith("{") for v in fill.values())
+            if protect:
+                layer["mask_ops"] = layer.get("mask_ops", []) + protect
+            if "params" in layer and "color" in layer["params"]:
+                layer["params"]["color"] = resolve(layer["params"]["color"], None)
+            if per_part:
+                for p in targets:
+                    copy = json.loads(json.dumps(layer))
+                    copy["name"] = f"{layer['name']} {p['name']}"
+                    copy["only"] = p["name"]
+                    color = p.get("color") or p.get("fill", {}).get("basecolor")
+                    copy["fill"] = {k: resolve(v, color) for k, v in fill.items()}
+                    if "textures" in p and effect == "fade":
+                        # A scanned base has its own colors: sun bleaching greys and lightens them.
+                        # A fill of the part's nominal color washed the crate's grey boards tan.
+                        copy.pop("fill")
+                        copy["adjust"] = {"saturation": -0.5, "brightness": 0.06}
+                    layers.append(copy)
+            else:
+                if restricted:
+                    layer["only"] = [p["name"] for p in targets]
+                layer["fill"] = {k: resolve(v, None) for k, v in fill.items()} if fill else layer.get("fill")
+                if layer["fill"] is None:
+                    layer.pop("fill")
+                layers.append(layer)
 
     # Imperfections: marks that live mostly in roughness (fingerprints, smudges, dust along a
     # screen's edges, fine hairline scratches, water spots), per part, from

@@ -1,0 +1,150 @@
+{
+ "object": "green rubber wellington boots after a walk through a muddy field: dried grey-brown mud caked on the soles and the toe, splashes fading up the lower boot, dirt rubbed into the creases, the beige lining clean but a little grubby at the opening",
+ "condition": "worn",
+ "size": 2048,
+ "parts": [
+  {
+   "name": "boot",
+   "textures": "ref",
+   "class": "rubber"
+  }
+ ],
+ "wear": {
+  "fade": 0,
+  "edge_wear": 0,
+  "chips": 0,
+  "scratches": 0,
+  "rust_edges": 0,
+  "stains": 0,
+  "rim_dirt": 0,
+  "grime": 0.6,
+  "ground_dirt": 0,
+  "dust": 0.15
+ },
+ "occlusion": 0,
+ "layers": [
+  {
+   "name": "sole_mud",
+   "effect": "dirt",
+   "fill": {
+    "basecolor": "#50483d",
+    "roughness": 0.66,
+    "height": 0.52
+   },
+   "opacity": 0.9,
+   "mask": {
+    "source": {
+     "source": "height",
+     "full": 0.06,
+     "zero": 0.13
+    },
+    "ops": [
+     {
+      "op": "average",
+      "source": "noise",
+      "size_m": 0.02,
+      "octaves": 5,
+      "gain": 0.6,
+      "seed": 51
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "height",
+       "full": 0.12,
+       "zero": 0.18
+      }
+     }
+    ],
+    "levels": [
+     0.45,
+     0.55
+    ]
+   },
+   "detail": [
+    {
+     "source": "grunge",
+     "name": "pitting",
+     "density": 0.5,
+     "seed": 52,
+     "color": 0.15,
+     "roughness": 0.05,
+     "height": 0.05
+    },
+    {
+     "source": "grunge",
+     "name": "mottle",
+     "scale": 0.12,
+     "grain": 0.6,
+     "seed": 54,
+     "color": 0.35,
+     "roughness": 0.12
+    }
+   ]
+  },
+  {
+   "name": "mud_film",
+   "effect": "dirt",
+   "fill": {
+    "basecolor": "#4c463b",
+    "roughness": 0.6
+   },
+   "opacity": 0.4,
+   "mask": {
+    "source": {
+     "source": "height",
+     "full": 0.02,
+     "zero": 0.3
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.05,
+      "octaves": 4,
+      "gain": 0.55,
+      "seed": 55,
+      "levels": [
+       0.25,
+       0.85
+      ]
+     }
+    ],
+    "levels": [
+     0.05,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "splash",
+   "effect": "dirt",
+   "fill": {
+    "basecolor": "#50483d",
+    "roughness": 0.64
+   },
+   "opacity": 0.7,
+   "mask": {
+    "source": {
+     "source": "height",
+     "full": 0.05,
+     "zero": 0.22
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "grunge",
+      "name": "speckle",
+      "density": 0.3,
+      "clustering": 0.5,
+      "seed": 53
+     }
+    ],
+    "levels": [
+     0.25,
+     0.6
+    ]
+   }
+  }
+ ]
+}

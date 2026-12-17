@@ -143,13 +143,29 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
             # Edge wear and bare folds sit on the bevels, which tilt by geometry: compare on flat texels.
             bent = (np.abs(gray(read_image(maps / "curvature.png", SIZE)) - 0.5) >= 0.06).astype(np.float32)
             flat = clean & (box(bent, 6) < 0.01)
+        def raised(layer):
+            # A layer that carries its own relief on purpose (caked mud: a fill height off 0.5 or
+            # a detail with height) is not a film; its texels say nothing about a film over them.
+            fill = layer.get("fill") or {}
+            details = layer.get("detail") or []
+            details = details if isinstance(details, list) else [details]
+            return (isinstance(fill, dict) and abs(float(fill.get("height", 0.5)) - 0.5) > 1e-3) or \
+                any(float(d.get("height", 0)) > 0 for d in details if isinstance(d, dict))
+        relief_cover = None
+        for layer in layers:
+            if layer.get("effect") == "base" or not raised(layer):
+                continue
+            m = mask(out, layer["name"])
+            if m is not None:
+                relief_cover = m if relief_cover is None else np.maximum(relief_cover, m)
         for layer in layers:
             if layer.get("effect") not in FILM_EFFECTS or "decal" in layer:
                 continue
             m = mask(out, layer["name"])
             if m is None or (m > 0.5).sum() < 500:
                 continue
-            inside, near = (m > 0.5) & flat, (m < 0.05) & (box(m, 8) > 0.05) & flat
+            free = flat if raised(layer) or relief_cover is None else flat & (box(relief_cover, 8) < 0.01)
+            inside, near = (m > 0.5) & free, (m < 0.05) & (box(m, 8) > 0.05) & free
             if near.sum() < 500 or inside.sum() < 500:
                 continue
             ti, tn = float(np.median(t[inside])) * 100, float(np.median(t[near])) * 100

@@ -1,0 +1,26 @@
+{
+ "name": "peel_wood_patches",
+ "description": "Old paint flaking off wooden furniture in large torn patches (measured on Poly Haven's painted_wooden_stool): patches 5-15 cm long along the grain, as often across a face as on an edge, whole regions left untouched (eye rest), crisp outline. Edges only raise the odds of a patch (a soft weighted term), they never draw a continuous line: peel_wood's averaged edge term put a thin bare line on every edge of the stool (17/12). Needs maps/grain_dir.png and island_edge.png (vtd_prop.py build writes both).",
+ "params": {
+  "size": {"default": 0.12, "min": 0.02, "max": 0.5, "doc": "Patch length along the grain, meters."},
+  "stretch": {"default": 3.0, "min": 1, "max": 10, "doc": "How much longer than wide the patches are."},
+  "gain": {"default": 0.42, "min": 0.3, "max": 0.7, "doc": "Outline roughness: 0.42 chunky torn patches, 0.6 slivers with specks around them."},
+  "edge": {"default": 4.0, "min": 1.5, "max": 20, "doc": "1/weight of the edge term: 4 = edges add up to 0.25 to the field, 10 = barely, 2 = strong."},
+  "region": {"default": 0.2, "min": 0.05, "max": 1.0, "doc": "Size in meters of the zones that peel or stay intact (eye rest)."},
+  "low": {"default": 0.5, "min": 0.3, "max": 0.8, "doc": "Threshold: lower = more bare wood (0.5 gave the stool's 25 % of 28 %)."},
+  "high": {"default": 0.52, "min": 0.3, "max": 0.85, "doc": "Keep 0.02 above low: the paint edge is crisp."},
+  "seed": {"default": 0, "doc": "Random seed."}
+ },
+ "spec": {
+  "source": "grunge", "name": "peel", "direction": "grain",
+  "size": "$size", "stretch": "$stretch", "gain": "$gain", "bend": 0.35, "seed": "$seed",
+  "ops": [
+   {"op": "add", "source": {"source": {"source": "map:curvature", "levels": [0.55, 0.75], "blur": 4,
+      "ops": [{"op": "max", "source": {"source": "map:island_edge", "levels": [0.8, 1.0]}}]},
+     "blur": 6, "levels": [0, "$edge"]}},
+   {"op": "multiply", "source": {"source": "noise", "size_m": "$region", "octaves": 3, "seed": 31, "levels": [0.2, 0.6]}}
+  ],
+  "blur": 1.5,
+  "levels": ["$low", "$high"]
+ }
+}

@@ -387,6 +387,44 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     part's nominal color. Big noise masks on wood (sun greying, damp) read as clouds: keep their
     noise fine (scale 30) and their opacity low, and lift the scan's own contrast instead.
 
+32. Say what lies under the paint (Poly Haven painted wooden stool, 17/12). A painted part
+    takes `"substrate": {"material": "wood_varnished", "color": "#7a5b46"}`; chips then show
+    that wood instead of bare steel, and rust skips the part. Without it the "worn" condition
+    put steel chips and orange rust on a wooden stool (score 51.8 -> 8.6 once fixed). For
+    peeling paint on wood set `chips` and `edge_wear` to 0 and draw the peel as its own layer.
+
+33. Peeling paint comes off in large patches with whole zones untouched, not as a thin bare line
+    along every edge. Use the `peel_wood_patches` preset (peel grunge along the grain, a soft
+    edge pull and a region noise that leaves areas painted); `peel_wood` stays for cabinets
+    whose peel hugs the board edges.
+
+36. Wear follows use. On the stool the bare wood sits on the feet, the foot rails and the seat
+    with its rim; the middle of the legs stays painted (dark share per height band, ref:
+    6 2 9 8 2 2 2 1 10 9). Multiply the peel field by a "use" mask (height bands: `max` of a
+    low ramp, a top ramp with `"invert": true` and a `min` band for the rails; `levels`
+    [-0.8, 1] keeps a floor elsewhere) inside the mask, before its final `levels`, so the
+    threshold still cuts a crisp edge. Multiplying the finished mask by a soft ramp left
+    half-transparent smeared paint. Written out in `examples/painted_stool/brief.json`. A
+    `height` source always falls from 1 at the ground: an upward ramp needs `invert`.
+
+34. An object's own texture set needs no grain. A part whose `"textures"` is a folder of maps in
+    the mesh's UVs (a clean original under a dirt pass) gets no procedural grain; it drew a
+    green stipple over the smooth rubber boots. Scans (`scan:...`) still get it; set `"grain"`
+    on the part to force it either way.
+
+35. Mud on footwear (Poly Haven rubber boots, clean -> dirty, 17/12) sits in the lowest 10-25 %
+    of the height: caked on the sole and toe (`height` source full 0.06, zero 0.13, averaged
+    with noise, then multiplied by a hard height cap at 0.12-0.18: an average alone lets the
+    noise's peaks pass the levels and dropped pale mud flecks on the upper shaft), a soft low
+    film fading up to about 0.3 (opacity 0.4, near the mud color) and sparse dots, not
+    a crowd of crisp pale spots, which read as chipped paint. Caked mud varies in tone (dry
+    crust lighter, wet core darker): give it a mottle detail; a flat fill read as plastic.
+    `ground_dirt` uses fractions of the object's height and climbed half the boot; on small
+    props draw ground mud with a `height` layer like this. Dust on glossy rubber stays low (0.15)
+    and water stains 0: on gloss their matte spots read as pale blotches. A mud fill height is
+    absolute (0.5 is the surface): 0.52 raises caked mud slightly, 0.3 dug a pit with hard rims.
+    A soft film next to raised mud is judged only away from it (`vtd_check` films-relief).
+
 See `docs/texturing_concepts.md` for the research behind 22-27 and the sources.
 
 #### Fine relief: per texel, per part
