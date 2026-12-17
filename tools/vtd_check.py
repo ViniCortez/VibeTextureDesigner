@@ -157,8 +157,15 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
             rep.add("films have no relief (maps)", ok, f"{layer['name']}: tilt inside {ti:.2f}, around {tn:.2f} (x100)")
 
     # 3. Crisp detail, not blur: no per-texel color noise, relief at 1 texel, not 2-8 (15/12).
+    scanned = {p["name"] for p in parts if "textures" in p}
     for name, sel in part_sel.items():
         if sel.sum() < 4000:
+            continue
+        if name in scanned and r.get("basecolor") is None:
+            # A scanned base (the crate's boards, its rusty brackets) carries the photo's own grain
+            # and relief: 1-texel color and 2-8 texel bumps there are measured wood and rust, not
+            # the procedural salt-and-pepper or orange peel these two checks are for.
+            rep.add("no per-texel color noise", None, f"{name}: scanned base, its grain is the scan's")
             continue
         cb = bands(o["basecolor"][..., :3], sel)
         lim = max(LIMITS["color_texel"], LIMITS["color_texel_ref"] * bands(r["basecolor"][..., :3], sel)[0]) \
@@ -225,7 +232,15 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
             if near.sum() < 500:
                 continue
             ratio = float(np.median(t[inside]) / max(np.median(t[near]), 1e-6))
-            rep.add("rust has relief", ratio >= LIMITS["rust_relief"], f"{layer['name']}: tilt inside/around {ratio:.2f}")
+            need, note = LIMITS["rust_relief"], ""
+            if r.get("normal") is not None:
+                # Rust bloom under intact paint is a flat stain: on the jerrycan's Poly Haven maps
+                # the rust flecks have the relief of the paint around them (1.01), while its
+                # crusted groove rust has 1.32. Ask for the reference's relief, not more.
+                tr = tilt(r["normal"])
+                ref_ratio = float(np.median(tr[inside]) / max(np.median(tr[near]), 1e-6))
+                need, note = min(need, 0.95 * ref_ratio), f", ref {ref_ratio:.2f}"
+            rep.add("rust has relief", ratio >= need, f"{layer['name']}: tilt inside/around {ratio:.2f}{note}")
 
     # 7. Glass and glossy parts carry roughness-only imperfections, rougher at the edge (TV screen).
     if rough_t is not None and maps is not None and (maps / "island_edge.png").is_file():
@@ -411,6 +426,12 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
                     cr = float(np.median(np.abs(lr[e] - np.median(lr[f]))))
                     rep.add("edge contrast like the reference", co <= max(LIMITS["edge_contrast_ref"] * cr + 1.0, 2.0),
                             f"{name}: face to edge {co:.1f} L* vs ref {cr:.1f}")
+                elif name in scanned:
+                    # A scanned base varies by itself (grain, knots): its faces already sit a few L*
+                    # from their own median, so the edges may sit that far on top of the limit.
+                    spread = float(np.median(np.abs(lo[f] - np.median(lo[f]))))
+                    rep.add("edge contrast is subtle", co <= LIMITS["edge_contrast"] + spread,
+                            f"{name}: face to edge {co:.1f} L* (max {LIMITS['edge_contrast']:.1f} + scan spread {spread:.1f})")
                 else:
                     rep.add("edge contrast is subtle", co <= LIMITS["edge_contrast"],
                             f"{name}: face to edge {co:.1f} L* (max {LIMITS['edge_contrast']})")

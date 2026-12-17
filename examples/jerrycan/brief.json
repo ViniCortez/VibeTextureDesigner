@@ -1,0 +1,340 @@
+{
+ "object": "20 l steel jerrycan, red enamel aged matte and chalky after years outdoors. No bare steel: the paint is stained with clusters of fine dark rust flecks, dark rust lines fill the pressed ribs and the welded seams, pale chalky patches where the paint has powdered, dust on top.",
+ "condition": "worn",
+ "size": 2048,
+ "base_normal": "clean_normal.png",
+ "parts": [
+  {
+   "name": "body",
+   "material": "steel_painted",
+   "color": "#9c3621",
+   "roughness": 0.6,
+   "finish": "satin",
+   "mottle": 0.6,
+   "params": {
+    "gloss_patches": 0.08,
+    "dull_patches": 0.08
+   },
+   "imperfections": {
+    "hairline_scratches": 0.3
+   }
+  }
+ ],
+ "wear": {
+  "chips": 0,
+  "edge_wear": 0.25,
+  "rust_edges": 0,
+  "grime": 0,
+  "fade": 0,
+  "stains": 0,
+  "dust": 0.3,
+  "ground_dirt": {
+   "amount": 0.2,
+   "color": "#4a3a2e"
+  },
+  "scratches": 0.4
+ },
+ "effect_relief": {
+  "rust": 4.0
+ },
+ "rest": {
+  "share": 0.3
+ },
+ "occlusion": 0.35,
+ "layers": [
+  {
+   "name": "rust_stain",
+   "effect": "stains",
+   "fill": {
+    "basecolor": "#55392a",
+    "roughness": 0.78
+   },
+   "opacity": 0.55,
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "blotches",
+     "density": 0.3,
+     "softness": 0.25,
+     "breakup": 0.7,
+     "seed": 41
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.03,
+      "octaves": 6,
+      "gain": 0.62,
+      "seed": 42,
+      "levels": [
+       0.35,
+       0.7
+      ]
+     }
+    ],
+    "warp": {
+     "amount": 6,
+     "scale": 30,
+     "seed": 43
+    },
+    "levels": [
+     0.25,
+     0.65
+    ]
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "speckle",
+    "density": 0.6,
+    "seed": 44,
+    "color": 0.3,
+    "roughness": 0.05
+   }
+  },
+  {
+   "name": "rust_flecks",
+   "effect": "rust",
+   "fill": {
+    "basecolor": "#4e2a1b",
+    "roughness": 0.88,
+    "metallic": 0.0
+   },
+   "opacity": 0.7,
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "speckle",
+     "scale": 0.6,
+     "density": 0.85,
+     "clustering": 0.8,
+     "contrast": 0.9,
+     "seed": 11
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.07,
+      "octaves": 6,
+      "gain": 0.62,
+      "seed": 12,
+      "levels": [
+       0.42,
+       0.72
+      ]
+     }
+    ],
+    "warp": {
+     "amount": 4,
+     "scale": 40,
+     "seed": 13
+    },
+    "levels": [
+     0.35,
+     0.6
+    ]
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "pitting",
+    "density": 0.7,
+    "seed": 14,
+    "color": 0.25,
+    "roughness": 0.05,
+    "height": 0.15
+   }
+  },
+  {
+   "name": "groove_rust",
+   "effect": "rust",
+   "fill": {
+    "basecolor": "#3f2a22",
+    "roughness": 0.82
+   },
+   "opacity": 0.7,
+   "mask": {
+    "source": {
+     "source": {
+      "source": "map:curvature",
+      "blur": 3,
+      "levels": [
+       0.488,
+       0.45
+      ]
+     },
+     "blur": 10,
+     "levels": [
+      0.7,
+      0.95
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.04,
+      "octaves": 5,
+      "seed": 61,
+      "levels": [
+       0.0,
+       0.4
+      ]
+     }
+    ],
+    "breakup": {
+     "amount": 0.3,
+     "spread": 6,
+     "scale": 30,
+     "seed": 62
+    },
+    "levels": [
+     0.3,
+     0.6
+    ]
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "pitting",
+    "seed": 63,
+    "height": 0.1
+   }
+  },
+  {
+   "name": "groove_line",
+   "effect": "rust",
+   "fill": {
+    "basecolor": "#3a2620",
+    "roughness": 0.8
+   },
+   "opacity": 0.35,
+   "mask": {
+    "source": {
+     "source": "map:curvature",
+     "blur": 1,
+     "levels": [
+      0.42,
+      0.32
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "map:ambient_occlusion",
+      "blur": 2,
+      "levels": [
+       0.97,
+       0.9
+      ]
+     },
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.03,
+      "octaves": 5,
+      "seed": 64,
+      "levels": [
+       0.1,
+       0.5
+      ]
+     }
+    ],
+    "grow": 2,
+    "levels": [
+     0.2,
+     0.7
+    ]
+   }
+  },
+  {
+   "name": "chalk",
+   "effect": "stains",
+   "fill": {
+    "basecolor": "#c6a497",
+    "roughness": 0.95
+   },
+   "opacity": 0.35,
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "speckle",
+     "scale": 0.4,
+     "density": 0.6,
+     "clustering": 0.75,
+     "contrast": 0.8,
+     "seed": 81
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.04,
+      "octaves": 5,
+      "seed": 82,
+      "levels": [
+       0.45,
+       0.75
+      ]
+     }
+    ],
+    "levels": [
+     0.2,
+     0.6
+    ]
+   }
+  },
+  {
+   "name": "weather_gloss",
+   "effect": "wear",
+   "adjust": {
+    "roughness": -0.28
+   },
+   "opacity": 1.0,
+   "mask": {
+    "source": "grunge",
+    "name": "mottle",
+    "scale": 0.15,
+    "contrast": 1.0,
+    "grain": 0.7,
+    "seed": 71,
+    "levels": [
+     0.45,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "weather_dull",
+   "effect": "wear",
+   "adjust": {
+    "roughness": 0.25
+   },
+   "opacity": 1.0,
+   "mask": {
+    "source": "grunge",
+    "name": "mottle",
+    "scale": 0.12,
+    "contrast": 1.0,
+    "grain": 0.7,
+    "seed": 74,
+    "levels": [
+     0.5,
+     0.8
+    ],
+    "ops": [
+     {
+      "op": "max",
+      "source": "grunge",
+      "name": "scratches",
+      "seed": 73,
+      "levels": [
+       0.3,
+       0.7
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "crisp": 0.6
+}

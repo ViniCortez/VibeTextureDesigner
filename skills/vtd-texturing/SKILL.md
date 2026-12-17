@@ -361,6 +361,31 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     what looks right in isolation). Corrosion pits come in patches, polished scuffs run in
     varied directions. Every mark needs a cause (use, contact, water, dust settling); a mark
     without one is removed.
+28. Aged enamel that never reaches the steel (the jerrycan, 17/12) has no bare-metal chips at
+    all (`chips` 0): it ages with clusters of fine rust flecks and flat rust stains in the
+    paint, dark rust lines in the pressed ribs and welded seams, and pale chalky specks.
+    Rust that blooms under intact paint is a flat stain: give it the relief the reference
+    shows (`vtd_check` compares with the reference's normal map), crusted rust stays rough.
+29. Rust in pressed ribs follows the rib, not the embossed text beside it. Take the rib band
+    from curvature (a reversed level just under the flat value, e.g. [0.488, 0.45] after a
+    3 px blur), then erase thin shapes with a second blur and a high level (blur 10, levels
+    [0.7, 0.95]): letters and numbers vanish, the wide rib survives. A thin crease line on top
+    (curvature [0.42, 0.32] times AO [0.97, 0.9]) at low opacity keeps the letters only a
+    little darker, as on the reference.
+30. Weathered outdoor paint has a wide roughness spread at the centimeter scale (jerrycan:
+    5-95 % from 0.34 to 0.88 on one face), not one even value. Add it with two `adjust`
+    layers (roughness -0.28 and +0.25) on fine `mottle` masks (scale 0.12-0.15). Large mottle
+    (0.5) makes cloudy patches that read as blur.
+
+31. Old wood with iron hardware (the crate, 17/12): give each material its own scan as a part
+    base ("textures": "scan:rough_wood" / "scan:rusty_metal_04" with a dark tint), not a
+    procedural rust material over the iron, whose fixed orange reads as fresh paint. Keep rust
+    on the iron (`"material_rules": {"wood": {"rust": 0}}`): run-off drew orange clouds 25 cm
+    down every board. The wood gets rust only as thin streaks under nails and brackets. Age the
+    rust with an adjust layer (saturation -0.5) and give it relief over the scan (effect_relief
+    rust about 4). Fade on a scanned base is an adjust (greyer, lighter), never a fill of the
+    part's nominal color. Big noise masks on wood (sun greying, damp) read as clouds: keep their
+    noise fine (scale 30) and their opacity low, and lift the scan's own contrast instead.
 
 See `docs/texturing_concepts.md` for the research behind 22-27 and the sources.
 

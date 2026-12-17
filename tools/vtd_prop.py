@@ -40,12 +40,15 @@ The brief (sRGB hex colors; "where" is checked in order, later parts win):
 
 "where" defaults to every texel no earlier part took. "material" is a library material
 (steel_painted, plastic, rubber, steel_bare, brass, aluminum, wood_varnished, ...) whose
-params get "color", "roughness" and any "params"; "fill" is a plain fill. The class of a
+params get "color", "roughness" and any "params"; "fill" is a plain fill; "textures" a scanned
+set ("scan:rough_wood", with "tile", "uv_rotate", "part_offset", "roughness_remap"... as in
+layer_composite; give it a "class"). The class of a
 part (paint, metal, plastic, rubber, glass, wood, ...) decides which wear it takes
 (library/material_rules.json); it follows the material unless "class" says otherwise.
 
 Where: {"islands": [..]} or {"islands": {"max_share", "center": {"x": [lo, hi] or a list of
-ranges, "up", "depth"}, "except": [..]}}, {"position": ...}, {"mask": file}, and "and":
+ranges, "up", "depth"}, "except": [..]}}, {"position": ...}, {"mask": file}, {"map":
+{"name": "part_kind", "channel": "g"}} (a baked attribute above 0.5), and "and":
 [where, ...] to intersect (the TV's speaker grille is island 6 inside a box).
 
 Wear (copy it from the reference, effect by effect; the condition is only the start):
@@ -81,6 +84,9 @@ MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic
                   "rubber": "rubber", "steel_bare": "metal", "steel_galvanized": "metal",
                   "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal",
                   "chrome": "chrome", "wood_varnished": "wood", "cardboard": "fabric", "concrete": "unknown"}
+# Keys of a scanned-texture part ("textures": "scan:<id>") that pass through to its layer.
+SCAN_KEYS = ("textures", "tile", "uv_rotate", "part_offset", "part_variation", "tint", "saturation",
+             "brightness", "roughness_remap", "detile", "scan_res", "strips", "height_from_color")
 FONTS = {"bold": "DejaVuSans-Bold.ttf", "condensed": "DejaVuSans-Bold.ttf", "stencil": "DejaVuSans-Bold.ttf",
          "regular": "DejaVuSans.ttf", "serif": "DejaVuSerif-Bold.ttf", "mono": "DejaVuSansMono-Bold.ttf"}
 FONT_DIRS = [Path("/usr/share/fonts/truetype/dejavu"), Path("/usr/share/fonts/TTF"),
@@ -251,8 +257,12 @@ def part_mask(where, maps: Path, size: int, ids_cache: dict) -> np.ndarray:
             mask |= np.isin(baked, [e["id"] for e in entries if e.get("material") in names])
         elif key == "mask":
             mask |= read_image(Path(value), size)[..., 0] > 0.5
+        elif key == "map":  # a baked attribute: {"map": "part_kind", "channel": "g"} (crate brackets)
+            spec = {"name": value} if isinstance(value, str) else value
+            data = read_image(maps / f"{spec['name']}.png", size)
+            mask |= data[..., "rgb".index(spec.get("channel", "r"))] > float(spec.get("above", 0.5))
         else:
-            raise SystemExit(f"unknown \"where\" key {key!r}: islands, position, mesh_material, mask or and")
+            raise SystemExit(f"unknown \"where\" key {key!r}: islands, position, mesh_material, map, mask or and")
     if "and" in where:
         for sub in (where["and"] if isinstance(where["and"], list) else [where["and"]]):
             mask &= part_mask(sub, maps, size, ids_cache)
@@ -572,6 +582,12 @@ def cmd_build(args) -> None:
         layer = {"name": part["name"], "only": part["name"], "effect": "base"}
         if "fill" in part:
             layer["fill"] = {k: resolve(v, None) for k, v in part["fill"].items()}
+        elif "textures" in part:
+            # A scanned texture set (library/scans.json, e.g. "scan:rough_wood") as the part's
+            # base: raw wood and cast iron read real from a scan, and the brief's wear stack still
+            # goes on top. The scan keys (tile, uv_rotate, part_offset, part_variation, tint,
+            # saturation, roughness_remap, detile, scan_res) pass through to layer_composite.
+            layer.update({k: v for k, v in part.items() if k in SCAN_KEYS})
         else:
             params = dict(part.get("params", {}))
             if "color" in part:
@@ -701,6 +717,11 @@ def cmd_build(args) -> None:
                 copy["only"] = p["name"]
                 color = p.get("color") or p.get("fill", {}).get("basecolor")
                 copy["fill"] = {k: resolve(v, color) for k, v in fill.items()}
+                if "textures" in p and effect == "fade":
+                    # A scanned base has its own colors: sun bleaching greys and lightens them.
+                    # A fill of the part's nominal color washed the crate's grey boards tan.
+                    copy.pop("fill")
+                    copy["adjust"] = {"saturation": -0.5, "brightness": 0.06}
                 layers.append(copy)
         else:
             if restricted:
