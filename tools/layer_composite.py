@@ -124,6 +124,32 @@ Recipe keys:
                               dust and grime fill: a flat fill reads as blur up close.
                               A list of such dicts applies each in turn (color from a soft
                               mottle, roughness and height from per-texel grain).
+    soften                    dirt, dust and stain layers ("effect" dirt, dust, stains, or their
+                              presets) get a soft edge with detail by default (MaskContext.soften,
+                              width 48 px of a 2048 map): real dirt fades out over a few
+                              centimeters and keeps its grain in the fade (rule 37). A dict
+                              {"width", "detail", "scale", "keep", "seed"} tunes it, false turns
+                              it off; "edge": "crisp" keeps a hard outline (splash dots, chalk
+                              marks, drips with a dried rim). Top-level "dirt_soften" sets the
+                              default for a whole recipe (false = off).
+    blend                     how the layer lands on each channel (Painter's per-channel blend
+                              modes). A mode for every channel ("multiply"), or a dict per
+                              channel {"basecolor": "multiply", "roughness": "add", "height":
+                              "add", "metallic": "none"}. Modes: normal (default, mix by the
+                              mask), multiply, screen, overlay, soft_light, add, subtract
+                              (add/subtract work around 0.5 for roughness, height and color:
+                              a value of 0.5 changes nothing), darken, lighten, replace (the
+                              layer's value wherever the mask is above 0) and none (the
+                              channel is left alone; "channels": [...] keeps only the listed
+                              channels, the others get none).
+    height_blend              {"contrast": 0.7, "offset": 0.0} or {"level": 0.45, ...}: the
+                              mask only keeps the texels where the layer stands above what is
+                              below it (Designer's Height Blend). With "level" the layer is a
+                              flat surface at that height (mud or water filling the low parts,
+                              between treads and in dents); otherwise its own height is
+                              compared with the stack's. contrast 0 = a soft 0.1 ramp, 1 = a
+                              hard cut; offset raises the layer. Set "invert" to keep the
+                              opposite side (dust sitting on the high parts).
     crisp                     0-1 (per layer, or top-level "crisp" for every layer of a recipe
                               built by vtd_prop.py; default 0): breaks every soft transition
                               of the mask with crisp noise (crisp_transition), so a gradient
@@ -132,7 +158,8 @@ Recipe keys:
                               "direction": "grain" (maps/grain_dir.png from vtd_prop.py).
 
 Mask spec (every key optional except the source):
-  "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "streaks" | another spec
+  "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "streaks" | "layer:<name>"
+             | "stack:<channel>" | another spec
              ("mask" is accepted as an alias of "source"). "map:curvature" reads
              <maps>/curvature.png from the recipe's maps folder.
   grunge only: "name" (see `python tools/vtd_grunge.py`), "scale", "seed" and the grunge's
@@ -147,6 +174,14 @@ Mask spec (every key optional except the source):
               "max_m" capping them in meters (ground dirt reaches ~1 m on a tall machine).
   "material" source: 1 on the selected materials ("select": same as a layer's "only").
   "decal" source: the coverage of a decal spec (e.g. to keep dirt off a fresh sticker).
+  "layer:<name>" source (an anchor): the final mask of an earlier layer of the same stack,
+              after its intensity, material rules and crisp edge, so dirt can gather in the
+              chips that were actually painted, rust can grow out of them and a stain can
+              stop where a sticker is. "layer:<name>" must name a layer above this one.
+  "stack:<channel>" source: the stack as it stands before this layer: "stack:height" (the
+              height so far, 0-1), "stack:roughness", "stack:metallic", "stack:luminance"
+              (basecolor brightness). E.g. dust on the high points of the chipped paint
+              ({"source": "stack:height", "levels": [0.5, 0.6]}).
   "channel": "r"|"g"|"b"     e.g. "g" of world_space_normals = up-facing amount
   "warp": {"amount": a, "scale": s, "seed": n}   breaks the mask edge with 3D noise added
                              before the levels (a / 40 = value swing; 8-16 typical). It is
@@ -168,6 +203,11 @@ Mask spec (every key optional except the source):
                              fitting (drum lid against its rim, floor against walls)
   "border": px               keeps only a soft band along the mask's edge: tide lines of
                              dried puddles, rings of stains
+  "soften": {"width": 24, "detail": 0.6, "scale": 30, "keep": 1.0, "seed": 0}
+                             runs last (width in px of a 2048 map): a soft fade around the mask
+                             with grain inside the fade, never a plain blur. The fade is
+                             centred on the old edge, thin lines keep their strength ("keep"),
+                             and the inside keeps its own texture. Dirt layers get it by default.
   "ops": [{"op": ..., ...spec}]  combine fields BEFORE this spec's levels, e.g. noise
                              averaged with an edge_falloff so puddles form near the rim
   "source": "streaks": run-off below emitters (rust from nails and brackets, dirt from
@@ -178,7 +218,7 @@ Mask spec (every key optional except the source):
               "erode" (px removed from the emitter mask border, default 2).
               Needs the recipe's "bbox_size": [x, up, depth] meters of the baked mesh.
 Ops: multiply, max, min, subtract, add, screen, average.
-Order: source, channel, ops, warp, blur, invert, levels, gamma, grow, edge_falloff, border.
+Order: source, channel, ops, warp, blur, invert, levels, gamma, grow, edge_falloff, border, soften.
 Paths are relative to the recipe file.
 
 Usage: python tools/layer_composite.py recipe.json --out <dir> [--vtd <vtd executable>]
@@ -305,6 +345,21 @@ def soft_blur(mask: np.ndarray, pixels: int) -> np.ndarray:
     for _ in range(3):
         mask = box_blur(mask, max(1, int(pixels) // 3))
     return mask
+
+
+def local_max(mask: np.ndarray, pixels: int) -> np.ndarray:
+    """Smooth local maximum over about `pixels`: block max, one block of dilation, blur."""
+    block = max(1, int(pixels))
+    h, w = mask.shape
+    hp, wp = -(-h // block) * block, -(-w // block) * block
+    padded = np.pad(mask, ((0, hp - h), (0, wp - w)), mode="edge")
+    pooled = padded.reshape(hp // block, block, wp // block, block).max(axis=(1, 3))
+    grown = pooled.copy()
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            grown = np.maximum(grown, np.roll(np.roll(pooled, dy, 0), dx, 1))
+    up = np.repeat(np.repeat(grown, block, 0), block, 1)[:h, :w]
+    return np.maximum(soft_blur(up, block), mask).astype(np.float32)
 
 
 def grow(mask: np.ndarray, pixels: int) -> np.ndarray:
@@ -628,6 +683,52 @@ class MaskContext:
         shift = np.clip(shift / (shift.std() * 1.5 + 1e-6), -1.0, 1.0)
         return np.clip(mask + shift * amount * reach, 0.0, 1.0)
 
+    def soften(self, mask: np.ndarray, options) -> np.ndarray:
+        """Vini (round 1 of the Poly Haven training): dirt masks were too hard, but softer must
+        not mean blurred, and a blur needs its detail brought back. Measured on the Poly Haven
+        rubber boots, mud fades out over ~35 texels of a 2K map with clumps and grain inside
+        the fade, where the VTD mask stopped within 4 texels.
+
+        The mask is blurred around its edge (the fade is centred on the old outline, so the
+        coverage stays about the same), thin features are lifted back to their old strength
+        ("keep": a thin crevice line widens instead of fading away), the fade is broken up by
+        large and fine 3D noise (clumps and grain, so it never reads as an airbrush), and
+        deep inside the mask its own texture returns."""
+        options = options if isinstance(options, dict) else {"width": options}
+        width = max(1, int(round(float(options.get("width", 24)) * self.size / 2048 * self.px_factor() / self.px_scale)))
+        detail = float(options.get("detail", 0.6))
+        scale = float(options.get("scale", 30))
+        keep = float(options.get("keep", 1.0))
+        seed = int(options.get("seed", 0))
+        mask = np.clip(mask, 0.0, 1.0).astype(np.float32)
+        if float(mask.max(initial=0.0)) <= 0:
+            return mask
+        soft = self.island_blur(mask, width)
+        if keep > 0:
+            peak_mask, peak_soft = local_max(mask, width), local_max(soft, width)
+            gain = peak_mask / np.maximum(peak_soft, 1e-3)
+            soft = np.minimum(soft * (1.0 + keep * (gain - 1.0)), peak_mask)
+        big = self.noise({"scale": scale, "octaves": 3, "gain": 0.5, "seed": seed + 301})
+        fine = self.noise({"scale": scale * 6, "octaves": 3, "gain": 0.6, "seed": seed + 302})
+        grain = (big - 0.5) * 0.7 + (fine - 0.5)
+        grain = np.clip(grain / (grain.std() * 1.5 + 1e-6), -1.0, 1.0)
+        # Swing of min(soft, 1 - soft): relative in the faint tail (clumps that fade out), small
+        # near the core (no holes inside the dirt), never clipped, so the coverage stays the same.
+        out = np.clip(soft + grain * detail * 1.6 * np.minimum(soft, 1.0 - soft), 0.0, 1.0)
+        inner = np.clip((soft - 0.75) * 4.0, 0.0, 1.0)
+        return (out * (1.0 - inner) + mask * inner).astype(np.float32)
+
+    def stack_channel(self, name: str) -> np.ndarray:
+        stack = getattr(self, "stack", None)
+        if stack is None:
+            raise SystemExit(f"mask source 'stack:{name}' only works inside a layer stack")
+        if name == "luminance":
+            color = stack["basecolor"]
+            return np.clip(color @ np.asarray([0.2126, 0.7152, 0.0722], np.float32), 0.0, 1.0).astype(np.float32)
+        if name not in ("height", "roughness", "metallic"):
+            raise SystemExit(f"mask source 'stack:{name}': use height, roughness, metallic or luminance")
+        return np.clip(stack[name], 0.0, 1.0).astype(np.float32).copy()
+
     def height(self, spec: dict) -> np.ndarray:
         """1 at the ground, fading to 0 higher up, in meters above the ground.
 
@@ -702,6 +803,14 @@ class MaskContext:
             mask = self.regions.select(spec.get("select", {k: spec[k] for k in ("class", "name") if k in spec}))
         elif source == "decal":
             mask = vtd_decals.project(spec, self)[1]
+        elif isinstance(source, str) and source.startswith("layer:"):
+            anchors = getattr(self, "anchors", {})
+            if source[6:] not in anchors:
+                raise SystemExit(f"mask source {source!r}: no layer of that name above this one "
+                                 f"(layers so far: {', '.join(anchors) or 'none'})")
+            mask = anchors[source[6:]].copy()
+        elif isinstance(source, str) and source.startswith("stack:"):
+            mask = self.stack_channel(source[6:])
         elif isinstance(source, str) and source.startswith("map:"):
             mask = resize(load(self.maps / f"{source[4:]}.png", False, spec.get("channel")), self.size)
             if source == "map:position" and spec.get("wobble", 0.03):
@@ -743,10 +852,12 @@ class MaskContext:
         if spec.get("border"):
             band = self.island_blur(mask, self.px(spec["border"]))
             mask = np.clip(4.0 * band * (1.0 - band), 0.0, 1.0)
+        if spec.get("soften"):
+            mask = self.soften(mask, spec["soften"])
         return mask.astype(np.float32)
 
 
-POST_KEYS = ("channel", "ops", "warp", "blur", "breakup", "invert", "levels", "gamma", "grow", "edge_falloff", "border")
+POST_KEYS = ("channel", "ops", "warp", "blur", "breakup", "invert", "levels", "gamma", "grow", "edge_falloff", "border", "soften")
 
 
 def lint_spec(spec, layer_name: str, warp_above: bool = False) -> list:
@@ -847,13 +958,44 @@ def legacy_spec(layer: dict) -> dict:
             "blur": layer.get("mask_blur"), "channel": layer.get("mask_channel")}
 
 
-def layer_mask(layer: dict, ctx: MaskContext) -> np.ndarray:
+SOFT_EFFECTS = ("dirt", "dust", "stains")
+DIRT_SOFTEN = {"width": 48, "detail": 0.6}
+SOFT_CRISP = 0.3  # share of the recipe's crisp left on softened dirt layers
+
+
+def has_soften(spec) -> bool:
+    if isinstance(spec, dict):
+        return "soften" in spec or any(has_soften(v) for v in (spec.get("source"), *(spec.get("ops") or [])))
+    return False
+
+
+def dirt_soften(layer: dict, default) -> dict | None:
+    """The soften options for a layer: dirt, dust and stains get a soft, grainy edge unless
+    the layer keeps a crisp outline ("edge": "crisp"), sets "soften": false, or its mask
+    already softens itself."""
+    if layer.get("edge") == "crisp" or "mask" not in layer or vtd_regions.layer_effect(layer) not in SOFT_EFFECTS:
+        return None
+    if has_soften(layer.get("mask")):
+        return None
+    own = layer.get("soften", default)
+    if own is False or own is None:
+        return None
+    options = dict(DIRT_SOFTEN)
+    if isinstance(own, dict):
+        options.update(own)
+    return options
+
+
+def layer_mask(layer: dict, ctx: MaskContext, soften_default=True) -> np.ndarray:
     alpha = np.full((ctx.size, ctx.size), float(layer.get("opacity", 1.0)), np.float32)
     if "mask" not in layer:
         return alpha
     mask = ctx.evaluate(legacy_spec(layer))
     for op in layer.get("mask_ops") or []:
         mask = combine(mask, ctx.evaluate(op_spec(op)), op.get("op", "multiply"))
+    options = dirt_soften(layer, soften_default)
+    if options:
+        mask = ctx.soften(mask, options)
     return alpha * mask
 
 
@@ -1383,6 +1525,22 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
     report = []
     regions = story.regions if story else None
     decal_union = None
+    saved_stack, saved_anchors = getattr(ctx, "stack", None), getattr(ctx, "anchors", None)
+    ctx.stack, ctx.anchors = result, {}  # "stack:<channel>" and "layer:<name>" mask sources
+    try:
+        report = _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, result, report,
+                            regions, decal_union)
+    finally:
+        ctx.stack, ctx.anchors = saved_stack, saved_anchors
+    if regions is not None:
+        nonmetal = regions.nonmetal()
+        if nonmetal is not None:  # rubber, glass, plastic... are never metal, whatever a layer painted
+            result["metallic"] *= 1.0 - nonmetal
+    return result, report
+
+
+def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, result, report, regions,
+               decal_union) -> list:
     for layer in layers:
         decal_alpha = None
         if "rest" in layer:
@@ -1392,6 +1550,7 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
                 Image.fromarray((np.clip(rest, 0, 1) * 255).astype(np.uint8)).save(mask_dir / f"{layer['name']}.png")
             report.append({"layer": layer["name"], "effect": "rest", "coverage": round(float(rest.mean()), 4)})
             log(f"{layer['name']}: rest zones {rest.mean():.3f}")
+            ctx.anchors[layer["name"]] = np.asarray(rest, np.float32)
             continue
         if "adjust" in layer:
             maps = adjust_maps(result, layer["adjust"])
@@ -1429,6 +1588,7 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
                     maps["height"] = mean + (maps["height"] - mean) * relief
         else:
             entry_relief = None
+        own_height = "height" in maps and not (relief is not None and relief <= 0.0)
         if "height" not in maps:
             maps["height"] = result["height"].copy() + np.asarray(maps.pop("height_add", 0.0), np.float32)
         maps["height"] = maps["height"] + float(layer.get("height_offset", 0.0))
@@ -1437,7 +1597,7 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
                 apply_detail(maps, detail, ctx)
         for warning in lint_spec(layer.get("mask"), layer["name"]):
             log(f"WARNING {warning}")
-        alpha = layer_mask(layer, ctx)
+        alpha = layer_mask(layer, ctx, getattr(ctx, "dirt_soften", True) if story is not None else False)
         if decal_alpha is not None:
             alpha = alpha * decal_alpha
             decal_union = alpha if decal_union is None else np.maximum(decal_union, alpha)
@@ -1473,11 +1633,17 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
                     near = vtd_regions.runoff(alpha_full, runoff_to, meters, valid)
                     stain = np.maximum(alpha_full, near * 0.55 * alpha.max(initial=0.0)).astype(np.float32)
                 alpha = alpha_full.astype(np.float32)
+        if layer.get("height_blend"):
+            alpha = alpha * height_blend(maps["height"], result["height"], layer["height_blend"])
         # Inside a library material (story None) every layer above the first gets the same grain
         # on its soft edges: gloss and dull patches, tone blotches and orange peel were smooth
         # clouds, which read as blur on every painted part.
         if story is not None:
             crisp = layer.get("crisp", story.crisp)
+            if "crisp" not in layer and (dirt_soften(layer, getattr(ctx, "dirt_soften", True)) or has_soften(layer.get("mask"))):
+                # soften already puts clumps and grain in the fade: the full crisp dither on top
+                # turned it into salt and pepper (boots, training round 1).
+                crisp *= SOFT_CRISP
             soft_layer = vtd_regions.layer_effect(layer) not in ("base", "decal")
         else:
             crisp = layer.get("crisp", MATERIAL_CRISP)
@@ -1489,6 +1655,7 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
         if layer.get("height_edge") == "sharp" or (story is not None and vtd_regions.layer_effect(layer) in ("chips", "rust")):
             # Chips and rust keep their torn, crisp outline inside rest zones: rest calms noise, never damage.
             decal_union = alpha if decal_union is None else np.maximum(decal_union, alpha)
+        ctx.anchors[layer["name"]] = alpha
         if mask_dir is not None:
             mask_dir.mkdir(parents=True, exist_ok=True)
             shown = alpha if stain is None else stain
@@ -1499,10 +1666,20 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
         height_alpha = alpha
         if layer.get("height_edge", "soft") != "sharp":
             height_alpha = ctx.island_blur(alpha, max(2, size // 512))
+        modes = blend_modes(layer)
         for channel, data in maps.items():
             a = height_alpha if channel == "height" else alpha
             if stain is not None and channel in ("basecolor", "roughness"):
                 a = stain
+            mode = modes.get(channel, "normal")
+            if channel == "height" and not own_height:
+                mode = "normal" if mode != "none" else mode  # no height of its own: keep the stack's
+            if mode == "none":
+                continue
+            if mode != "normal":
+                data = blend_value(result[channel], np.asarray(data, np.float32), mode, channel)
+                if mode == "replace":
+                    a = (a > 1e-3).astype(np.float32)
             if vtd_fast.AVAILABLE and result[channel].shape == np.shape(data) \
                     and result[channel].dtype == np.float32 and result[channel].flags.writeable:
                 blend = vtd_fast.blend3d if data.ndim == 3 else vtd_fast.blend2d
@@ -1525,11 +1702,72 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
             on_layer(layer, alpha if stain is None else stain, result, entry)
         if until is not None and layer["name"] == until:
             break
-    if regions is not None:
-        nonmetal = regions.nonmetal()
-        if nonmetal is not None:  # rubber, glass, plastic... are never metal, whatever a layer painted
-            result["metallic"] *= 1.0 - nonmetal
-    return result, report
+    return report
+
+
+BLEND_MODES = ("normal", "multiply", "screen", "overlay", "soft_light", "add", "subtract", "darken",
+               "lighten", "replace", "none")
+CHANNELS = ("basecolor", "roughness", "metallic", "height", "normal")
+
+
+def blend_modes(layer: dict) -> dict:
+    """{channel: mode} for a layer's "blend" and "channels" keys (unset channels: normal)."""
+    blend = layer.get("blend", {})
+    modes = {c: blend for c in CHANNELS} if isinstance(blend, str) else dict(blend)
+    if "channels" in layer:
+        for channel in CHANNELS:
+            if channel not in layer["channels"]:
+                modes[channel] = "none"
+    for channel, mode in modes.items():
+        if channel not in CHANNELS:
+            raise SystemExit(f"layer {layer.get('name')}: blend names an unknown channel {channel!r}")
+        if mode not in BLEND_MODES:
+            raise SystemExit(f"layer {layer.get('name')}: unknown blend mode {mode!r} ({', '.join(BLEND_MODES)})")
+        if channel == "normal" and mode not in ("normal", "none", "replace"):
+            # normals are directions, not values: detail on top goes through height or RNM
+            raise SystemExit(f"layer {layer.get('name')}: the normal channel takes normal, replace or none")
+    return modes
+
+
+def blend_value(below: np.ndarray, top: np.ndarray, mode: str, channel: str) -> np.ndarray:
+    """What the layer would put on the channel at full mask, for a blend mode. The mask then
+    mixes it in as usual, so every mode fades with the mask and the layer opacity."""
+    if mode == "replace":
+        return top
+    if mode == "multiply":
+        out = below * top
+    elif mode == "screen":
+        out = 1.0 - (1.0 - below) * (1.0 - top)
+    elif mode == "overlay":
+        out = np.where(below < 0.5, 2.0 * below * top, 1.0 - 2.0 * (1.0 - below) * (1.0 - top))
+    elif mode == "soft_light":
+        out = (1.0 - 2.0 * top) * below * below + 2.0 * top * below
+    elif mode == "add":
+        out = below + (top - 0.5)
+    elif mode == "subtract":
+        out = below - (top - 0.5)
+    elif mode == "darken":
+        out = np.minimum(below, top)
+    elif mode == "lighten":
+        out = np.maximum(below, top)
+    else:
+        raise ValueError(mode)
+    low = 0.0 if channel != "height" else -np.inf  # height may leave 0-1 until it is normalized
+    return np.clip(out, low, 1.0 if channel != "height" else np.inf).astype(np.float32)
+
+
+def height_blend(top: np.ndarray, below: np.ndarray, options) -> np.ndarray:
+    """0-1: where the layer's surface stands above the stack's (Designer's Height Blend).
+    With "level", the layer is a flat surface at that height: mud or water filling the low
+    parts. contrast 0 gives a soft ramp 0.1 high, 1 a hard cut."""
+    options = options if isinstance(options, dict) else {}
+    contrast = float(np.clip(options.get("contrast", 0.7), 0.0, 1.0))
+    width = 0.1 * (1.0 - contrast) + 1e-3
+    surface = float(options["level"]) if "level" in options else top
+    diff = surface + float(options.get("offset", 0.0)) - below
+    if options.get("invert"):
+        diff = -diff
+    return np.clip(diff / width + 0.5, 0.0, 1.0).astype(np.float32)
 
 
 def mesh_info(maps: Path) -> dict:
@@ -1547,6 +1785,7 @@ def build_context(recipe: dict, base: Path, work: Path, size: int, px_scale: flo
     ctx = MaskContext(base, maps, size, work, extent, physical=physical, px_scale=px_scale,
                       ground_m=float(recipe.get("ground_m", 0.0)), regions=regions if regions.available else None,
                       antialias=recipe.get("antialias", True))
+    ctx.dirt_soften = recipe.get("dirt_soften", True)
     if regions.available:
         for row in regions.report():
             log(f"material {row['id']}: {row['material'] or row['object']}"

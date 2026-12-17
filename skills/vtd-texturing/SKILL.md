@@ -424,6 +424,19 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     and water stains 0: on gloss their matte spots read as pale blotches. A mud fill height is
     absolute (0.5 is the surface): 0.52 raises caked mud slightly, 0.3 dug a pit with hard rims.
     A soft film next to raised mud is judged only away from it (`vtd_check` films-relief).
+37. Dirt fades out, and keeps its detail in the fade (Vini, 17/12: "dirt masks are too hard;
+    they should often be softer, but that does not mean blurring them, or if you blur, the
+    detail has to come back"). On the Poly Haven rubber boots the mud fades over ~35 texels of
+    a 2K map with clumps and grain inside the fade; the VTD masks stopped within 2-6 texels.
+    Every dirt, dust and stain layer now gets `"soften"` by default (layer_composite: width 48
+    px of a 2048 map, detail 0.6): the mask is spread around its edge, thin lines keep their
+    strength, the fade is broken up by large and fine 3D noise and the inside keeps its own
+    texture. Never soften with `blur` alone. Keep a crisp outline only where the real thing
+    has one: splash dots, chalk writing, drips with a dried rim (`"edge": "crisp"`). Shading
+    that is already smooth (the AO `occlusion` layer) sets `"soften": false`. Softened layers
+    take 0.3 of the recipe's `crisp` dither; the full dither on top turned the fade into salt
+    and pepper. `vtd_check` measures the fade (min 10 px, or 0.4 of the reference's with
+    `--ref-clean`) and the detail left in it (min 0.12; a plain blur scores 0.01-0.08).
 
 See `docs/texturing_concepts.md` for the research behind 22-27 and the sources.
 
@@ -494,6 +507,25 @@ DirectX are detected and flipped automatically; the log says so. For DirectX tar
 (Unreal), flip the green channel of `normal.png` at export.
 
 The log prints each layer's `coverage` (mean mask). Use it to calibrate amounts.
+
+**Layers that read other layers (Painter's anchors, blend modes, height blend).**
+- `"source": "layer:<name>"` is the final mask of an earlier layer (after its intensity,
+  material rules and crisp edge). Build masks from what the stack really painted: dirt only
+  inside the chips (`"source": "layer:chips"`), a dark rim around them (the same with
+  `"border": 6`), rust grown out of them (`"grow"`), a stain that stops at a sticker (`ops`
+  `subtract` with `layer:sticker`). Never rebuild the chip mask a second time with the same
+  noise: a different seed or level drifts away from the chips that were drawn.
+- `"source": "stack:height"` (or `roughness`, `metallic`, `luminance`) is the stack so far:
+  dust on the high points of a relief, grime in the low ones.
+- `"blend"` per channel: `{"basecolor": "multiply", "roughness": "add", "metallic": "none"}`.
+  Use `multiply` for grime that darkens what is there instead of painting one flat brown,
+  `add` (around 0.5) to make a patch rougher or glossier without flattening its variation,
+  `none` (or `"channels": [...]`) to keep a layer out of a channel. The normal channel takes
+  only normal, replace or none.
+- `"height_blend": {"level": 0.45, "contrast": 0.8}` keeps the layer only below that height
+  of the stack (mud and water in the low parts, in treads and dents); without `level` the
+  layer's own height is compared with the stack's (paint that sits on the high grain of
+  wood); `"invert": true` keeps the high side.
 
 **Big and multi-material assets.** Do not tune presets layer by layer for size; the
 compositor handles it:

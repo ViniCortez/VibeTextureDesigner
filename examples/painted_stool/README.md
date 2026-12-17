@@ -5,10 +5,13 @@ against its own Poly Haven textures. Off-white matte paint on wood, peeling in l
 patches along the grain where the stool is used: the seat and its rim, the foot rails and the
 feet, with the middle of the legs left mostly painted.
 
-Against the original textures (`vtd_reference.py compare`): weighted score 5.2 (the first
-"worn" brief scored 51.8: steel chips and orange rust under the paint), color dE 0.4, bare
-wood share 28 % vs 28 %, fine relief gap 0.03, and all 24 `vtd_check` checks pass, including
-"grime placed like the reference" (height profile r 0.77; -0.32 before the use mask).
+Against the original textures (`vtd_reference.py compare`): weighted score 8.5 (the first
+"worn" brief scored 51.8: steel chips and orange rust under the paint), color dE 0.8, worn
+share 24 % vs 28 %, fine relief gap 0.03, and all 34 `vtd_check` checks pass, including
+"grime placed like the reference" (height profile r 0.86; -0.32 before the use mask) and the
+rule 37 dirt edges (grime and rim dirt fade over 19-27 px with grain in the fade). Before
+rule 37 the score was 5.2, with grime cut in 3 px: the soft fade lowers the hard-threshold
+worn share, so grime and rim dirt were raised (1.3 and 0.65) to bring the coverage back.
 
 What it shows (rules 32-36 in `skills/vtd-texturing/SKILL.md`):
 - `"substrate"` on the paint: chips show the wood under it, rust skips the part.

@@ -248,3 +248,63 @@ def test_smooth_materials_get_less_relief(small_maps, tmp_path):
     _, smooth = run_recipe(small_maps, layers, tmp_path / "default")
     _, raw = run_recipe(small_maps, layers, tmp_path / "raw", microsurface=False)
     assert relief(smooth) < 0.25 * relief(raw)
+
+
+# ------------------------------------------------------------------ anchors, blend modes, height blend
+def test_layer_anchor_reads_an_earlier_layer(small_maps, tmp_path):
+    """"layer:<name>" gives the final mask of a layer above: dirt sits only in the chips."""
+    layers = [
+        {"name": "paint", "fill": {"basecolor": [0.2, 0.4, 0.8], "roughness": 0.4}},
+        {"name": "chips", "fill": {"basecolor": [0.6, 0.6, 0.6], "roughness": 0.3},
+         "mask": {"source": "noise", "scale": 4, "levels": [0.55, 0.6]}},
+        {"name": "dirt_in_chips", "fill": {"basecolor": [0.1, 0.05, 0.0], "roughness": 0.9},
+         "mask": {"source": "layer:chips"}},
+    ]
+    _, out = run_recipe(small_maps, layers, tmp_path)
+    color = load(out / "basecolor.png")
+    blue = color[..., 2] > 0.6
+    dark = color[..., 0] < 0.15
+    assert blue.sum() > 100 and dark.sum() > 100
+    assert not (blue & dark).any(), "the dirt only lands where the chips were painted"
+
+
+def test_anchor_must_name_an_earlier_layer(small_maps, tmp_path):
+    layers = [{"name": "paint", "fill": {"basecolor": [0.5, 0.5, 0.5]}},
+              {"name": "dirt", "fill": {"basecolor": [0.1, 0.1, 0.1]}, "mask": {"source": "layer:later"}},
+              {"name": "later", "fill": {"basecolor": [0.9, 0.9, 0.9]}}]
+    with pytest.raises(subprocess.CalledProcessError) as error:
+        run_recipe(small_maps, layers, tmp_path)
+    assert "no layer of that name above" in error.value.stderr + error.value.stdout
+
+
+def test_blend_modes_per_channel(small_maps, tmp_path):
+    layers = [{"name": "paint", "fill": {"basecolor": [0.8, 0.8, 0.8], "roughness": 0.4, "metallic": 0.0}},
+              {"name": "tint", "fill": {"basecolor": [0.5, 0.5, 0.5], "roughness": 0.7, "metallic": 1.0},
+               "blend": {"basecolor": "multiply", "roughness": "add", "metallic": "none"}}]
+    _, out = run_recipe(small_maps, layers, tmp_path)
+    color = load(out / "basecolor.png")[..., 0]
+    rough = load(out / "roughness.png")
+    metal = load(out / "metallic.png")
+    inside = load(small_maps / "island.png") > 0 if (small_maps / "island.png").is_file() else np.ones_like(rough, bool)
+    if inside.ndim == 3:
+        inside = inside[..., 0]
+    assert abs(float(np.median(color[inside])) - 0.4) < 0.03, "multiply: 0.8 x 0.5"
+    assert abs(float(np.median(rough[inside])) - 0.6) < 0.03, "add around 0.5: 0.4 + 0.2"
+    assert float(metal[inside].max()) < 0.02, "none leaves the channel alone"
+
+
+def test_unknown_blend_mode_is_refused(small_maps, tmp_path):
+    layers = [{"name": "paint", "fill": {"basecolor": [0.5, 0.5, 0.5]}, "blend": "dodge"}]
+    with pytest.raises(subprocess.CalledProcessError):
+        run_recipe(small_maps, layers, tmp_path)
+
+
+def test_height_blend_fills_the_low_parts():
+    below = np.linspace(0.0, 1.0, 101, dtype=np.float32)[None, :].repeat(4, 0)
+    fill = layer_composite.height_blend(None, below, {"level": 0.5, "contrast": 1.0})
+    assert fill[0, :45].min() > 0.99 and fill[0, 55:].max() < 0.01
+    soft = layer_composite.height_blend(None, below, {"level": 0.5, "contrast": 0.0})
+    ramp = soft[0, 46:55]
+    assert 0.05 < ramp.min() < 0.5 < ramp.max() < 0.95, "contrast 0 keeps a soft ramp 0.1 high"
+    top = layer_composite.height_blend(None, below, {"level": 0.5, "contrast": 1.0, "invert": True})
+    assert top[0, 60:].min() > 0.99, "invert keeps the high parts"

@@ -6,9 +6,10 @@ ever wearing through to the steel: clusters of fine rust flecks and flat rust st
 paint, dark rust lines in the pressed ribs and the welded seam, pale chalky specks, dust on
 top, and the centimeter-scale gloss variation of weathered paint.
 
-Against the original textures (`vtd_reference.py compare`): weighted score 10.9 (the old
-olive-green recipe scored 73.7), clean color dE 2.7, roughness median -0.04, no bare metal,
-and all 31 `vtd_check` checks pass with the reference.
+Against the original textures (`vtd_reference.py compare`): weighted score 8.7 (the old
+olive-green recipe scored 73.7), clean color dE 2.8, roughness median -0.02, no bare metal,
+and all 40 `vtd_check` checks pass with the reference, including the rule 37 dirt edges:
+rust stains, rim dirt and chalk fade out with grain instead of a 2-6 px cut.
 
 1. Model and textures:
    `python ../../tools/fetch_material.py model polyhaven:metal_jerrycan --out model`

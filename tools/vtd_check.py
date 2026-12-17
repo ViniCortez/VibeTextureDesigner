@@ -5,7 +5,7 @@ Every rule in skills/vtd-texturing/SKILL.md ("Feedback rules, never regress") ha
 Run it on every prop after compositing; a FAIL is a regression to fix before anyone looks at
 the renders.
 
-    python3 tools/vtd_check.py RECIPE OUT [--maps BAKED] [--ref REF_TEXTURES] [--json]
+    python3 tools/vtd_check.py RECIPE OUT [--maps BAKED] [--ref REF_TEXTURES] [--ref-clean CLEAN] [--json]
 
 RECIPE is the recipe vtd_prop.py built (its parts, layers and microsurface), OUT the folder
 layer_composite.py wrote with --save-masks (maps + masks/<layer>.png), BAKED the baked maps
@@ -27,6 +27,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vtd_reference import box, find_map, read_image, srgb_to_lab  # noqa: E402
+import vtd_regions  # noqa: E402
 
 SIZE = 2048
 FILM_EFFECTS = ("scratches", "wear", "dirt", "dust", "stains", "fade")
@@ -57,7 +58,12 @@ LIMITS = {
     "edge_cv": 0.5,          # variation of the wear along the edges (coefficient of variation)
     "edge_contrast": 6.0,    # median L* jump from a part's face to its worn edges
     "edge_contrast_ref": 1.4,  # or this many times the reference's (+1)
+    "dirt_fade": 10.0,       # px of a 2K map from a dirt mask's core to where its fade drops under 0.1
+    "dirt_fade_ref": 0.4,    # or this share of the reference's fade (Poly Haven boots: ~35 px)
+    "dirt_detail": 0.12,     # fine detail (2 px high-pass rms over the mean) left inside the fade
+    "dirt_detail_ref": 0.4,  # or this share of the reference's (boots: 0.33; a plain blur: 0.01-0.08)
 }
+SOFT_EFFECTS = ("dirt", "dust", "stains")
 
 
 def gray(a: np.ndarray) -> np.ndarray:
@@ -103,7 +109,7 @@ class Report:
         return sum(r["status"] == "FAIL" for r in self.rows)
 
 
-def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
+def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean: Path | None = None) -> Report:
     rep = Report()
     o = {c: load(out, c) for c in ("basecolor", "roughness", "metallic", "normal")}
     r = {c: load(ref, c) for c in ("basecolor", "roughness", "metallic", "normal")} if ref else {}
@@ -159,7 +165,9 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
             if m is not None:
                 relief_cover = m if relief_cover is None else np.maximum(relief_cover, m)
         for layer in layers:
-            if layer.get("effect") not in FILM_EFFECTS or "decal" in layer:
+            if layer.get("effect") not in FILM_EFFECTS or "decal" in layer or layer.get("height_blend"):
+                # A height-blended film sits in the low parts of the relief on purpose (grime in
+                # the wood pores): its texels are the relief's, the layer adds none.
                 continue
             m = mask(out, layer["name"])
             if m is None or (m > 0.5).sum() < 500:
@@ -474,7 +482,100 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
             else:
                 rep.add("dirt on top faces at the rims, not the middle", do <= 1.0,
                         f"{name}: rim minus middle {do:+.1f} L* (rim darker or equal)")
+
+    # 19-20. Dirt fades out with detail (17/12, training round 1: "dirt masks are too hard, they
+    #     should often be softer, but that does not mean blurring them; if you blur, the detail
+    #     has to come back"). For every dirt, dust and stain mask: how many texels from its core
+    #     (mask > half its peak) until the mean drops under 0.1, and how much fine detail is left
+    #     in that fade. With --ref-clean (the clean version of a dirty reference) both are
+    #     compared to the reference's dirt; otherwise to limits measured on Poly Haven props.
+    island = None
+    if maps is not None and (maps / "island.png").is_file():
+        island = read_image(maps / "island.png", SIZE)[..., :3]
+    if island is not None:
+        step = SIZE // 1024
+        ids = np.round(island[::step, ::step] * 255).astype(np.int64)
+        ids = ids[..., 0] * 65536 + ids[..., 1] * 256 + ids[..., 2]
+        fade_ref = detail_ref = None
+        if ref is not None and ref_clean is not None and r.get("basecolor") is not None \
+                and (clean_bc := load(ref_clean, "basecolor")) is not None:
+            amount = np.abs(r["basecolor"][..., :3] - clean_bc[..., :3]).mean(-1)
+            amount = amount[:SIZE // step * step, :SIZE // step * step].reshape(
+                SIZE // step, step, SIZE // step, step).mean((1, 3))
+            dirty = (ids > 0) & (amount > 8 / 255)
+            if dirty.sum() > 500:
+                amount = np.clip(amount / np.percentile(amount[dirty], 90), 0.0, 1.0)
+                prof, dist = fade_profile(amount, ids)
+                fade_ref = fade_length(prof) * step
+                detail_ref = band_detail(amount, dist, fade_ref / step)
+        need_fade = max(LIMITS["dirt_fade"], LIMITS["dirt_fade_ref"] * fade_ref) if fade_ref else LIMITS["dirt_fade"]
+        need_detail = max(LIMITS["dirt_detail"], LIMITS["dirt_detail_ref"] * detail_ref) if detail_ref else LIMITS["dirt_detail"]
+        for layer in layers:
+            if layer.get("edge") == "crisp" or vtd_regions.layer_effect(layer) not in SOFT_EFFECTS \
+                    or layer.get("height_blend"):
+                continue  # a height blend draws its outline from the relief (pores, treads), not a mask edge
+            if (m := mask(out, layer["name"])) is None:
+                continue
+            m = m[:SIZE // step * step, :SIZE // step * step].reshape(SIZE // step, step, SIZE // step, step).mean((1, 3))
+            if not (ids > 0).any():
+                break
+            top = float(np.percentile(m[ids > 0], 99.5))
+            if top < 0.1:
+                continue
+            m = np.clip(m / top, 0.0, 1.0)
+            if ((m > 0.5) & (ids > 0)).sum() < 100:
+                continue
+            prof, dist = fade_profile(m, ids)
+            fade = fade_length(prof) * step
+            detail = band_detail(m, dist, fade / step)
+            ref_note = f" vs ref {fade_ref:.0f}" if fade_ref else ""
+            rep.add("dirt fades out, not cut", fade >= need_fade,
+                    f"{layer['name']}: fade {fade:.0f} px{ref_note} (min {need_fade:.0f}; \"edge\": \"crisp\" for dots and marks)")
+            if fade >= need_fade:
+                ref_note = f" vs ref {detail_ref:.2f}" if detail_ref else ""
+                rep.add("soft dirt keeps its detail", detail >= need_detail,
+                        f"{layer['name']}: detail in the fade {detail:.2f}{ref_note} (min {need_detail:.2f}; a plain blur is < 0.08)")
     return rep
+
+
+def fade_profile(m: np.ndarray, ids: np.ndarray, steps: int = 32):
+    """Mean mask value in rings 1..steps texels outside the core (m > 0.5). A ring grows only
+    within the UV island of the core texel it came from, so island borders don't cut the fade."""
+    lab = np.where((m > 0.5) & (ids > 0), ids, 0)
+    dist = np.where(lab > 0, 0, -1).astype(np.int32)
+    prof = []
+    for k in range(1, steps + 1):
+        new = np.zeros_like(lab)
+        for axis, shift in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            moved = np.roll(lab, shift, axis)
+            take = (new == 0) & (lab == 0) & (moved != 0) & (moved == ids)
+            new[take] = moved[take]
+        hit = new != 0
+        if not hit.any():
+            break
+        lab[hit] = new[hit]
+        dist[hit] = k
+        prof.append(float(m[hit].mean()))
+    return prof, dist
+
+
+def fade_length(prof: list, level: float = 0.1) -> float:
+    """Texels from the core's edge until the ring mean drops under `level`."""
+    prev = 0.5
+    for k, v in enumerate(prof):
+        if v < level:
+            return k + (prev - level) / max(prev - v, 1e-6)
+        prev = v
+    return float(len(prof))
+
+
+def band_detail(m: np.ndarray, dist: np.ndarray, fade: float) -> float:
+    """Fine detail inside the fade: rms of the mask minus its 5x5 mean, over the mean."""
+    band = (dist >= 1) & (dist <= max(2, int(round(fade))))
+    if band.sum() < 200:
+        return 0.0
+    hp = m - box(m, 2)
+    return float(np.sqrt((hp[band] ** 2).mean()) / max(float(m[band].mean()), 1e-3))
 
 
 def marks_share(lab: np.ndarray, sel: np.ndarray) -> float:
@@ -520,11 +621,12 @@ def main() -> None:
     ap.add_argument("out", type=Path)
     ap.add_argument("--maps", type=Path)
     ap.add_argument("--ref", type=Path)
+    ap.add_argument("--ref-clean", type=Path, help="clean version of a dirty reference (dirt fade and detail)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     recipe = json.loads(a.recipe.read_text())
     maps = a.maps or (Path(recipe["maps"]) if "maps" in recipe else None)
-    rep = run(recipe, a.out, maps, a.ref)
+    rep = run(recipe, a.out, maps, a.ref, a.ref_clean)
     if a.json:
         print(json.dumps(rep.rows, indent=1))
     else:

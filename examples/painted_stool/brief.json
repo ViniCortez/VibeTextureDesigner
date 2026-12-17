@@ -32,8 +32,8 @@
   "chips": 0,
   "scratches": 0.3,
   "stains": 0,
-  "rim_dirt": 0.5,
-  "grime": 1,
+  "rim_dirt": 0.65,
+  "grime": 1.3,
   "ground_dirt": 0.4,
   "dust": 0.3
  },

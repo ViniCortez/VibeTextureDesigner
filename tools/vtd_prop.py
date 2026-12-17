@@ -797,8 +797,9 @@ def cmd_build(args) -> None:
         # Deep recesses (inner walls, the inside of a box) read darker in most texture sets.
         # It is shading, not a stain: no crisp grain on its edge, which turned the fire alarm's
         # recess around the lever into dark red blotches (round 4). The AO bake's own noise is
-        # the fine variation; bake it with --samples 64 or more so it is not speckle.
-        layers.append({"name": "occlusion", "effect": "dirt", "crisp": 0, "fill": {"basecolor": srgb("#2b2724")},
+        # the fine variation; bake it with --samples 64 or more so it is not speckle. The AO is
+        # already a smooth field, so the dirt softening (rule 37) stays off.
+        layers.append({"name": "occlusion", "effect": "dirt", "crisp": 0, "soften": False, "fill": {"basecolor": srgb("#2b2724")},
                        "opacity": float(brief["occlusion"]),
                        "mask": {"source": "map:ambient_occlusion", "invert": True, "levels": [0.35, 0.8]}})
     for extra in brief.get("layers", []):  # raw recipe layers; hex colors in a fill read as sRGB

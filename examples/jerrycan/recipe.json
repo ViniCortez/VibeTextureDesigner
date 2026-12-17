@@ -182,6 +182,7 @@
    "name": "occlusion",
    "effect": "dirt",
    "crisp": 0,
+   "soften": false,
    "fill": {
     "basecolor": [
      0.1686,
@@ -380,14 +381,14 @@
     ],
     "roughness": 0.8
    },
-   "opacity": 0.35,
+   "opacity": 0.45,
    "mask": {
     "source": {
      "source": "map:curvature",
      "blur": 1,
      "levels": [
-      0.42,
-      0.32
+      0.455,
+      0.36
      ]
     },
     "ops": [
@@ -407,8 +408,8 @@
       "octaves": 5,
       "seed": 64,
       "levels": [
-       0.1,
-       0.5
+       0.0,
+       0.35
       ]
      }
     ],
@@ -517,9 +518,9 @@
  "base_normal": "clean_normal.png",
  "microsurface": {
   "materials": {
-   "iron_rusted": 0.8,
    "steel_bare": 0.15,
-   "steel_painted": 0.25
+   "steel_painted": 0.25,
+   "iron_rusted": 0.8
   },
   "effects": {
    "rust": 4.0
