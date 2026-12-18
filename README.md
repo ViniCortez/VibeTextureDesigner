@@ -51,9 +51,9 @@ for agents in [`skills/`](skills/README.md):
 
 | | Story | Maps |
 |---|---|---|
-| **Jerrycan** | Military fuel can: paint worn through on the handles where hands grip, fuel run below the spout, scraped base, sun-faded top | 4096², steel paint, bare steel, rust |
+| **Jerrycan** | Poly Haven's red jerrycan rebuilt from a `vtd_prop.py` brief and measured against its own textures (score 73.7 → 10.9, all 31 checks pass): aged enamel that never wears through to steel, rust flecks and flat rust stains, rust crusted in the pressed ribs, chalky specks, a satin-to-dull weathered finish | 2048², procedural paint and rust |
 | **Concrete road barrier** | Roadside barrier: crumbled edges, road grime band at the base, rain runs, rust bleeding from the lifting loops | 4096², scanned concrete |
-| **Wooden crate** | Shipping crate: grime and polish on the hand-holds, dragged bottom edges, damp base, nails bleeding rust | 4096², scanned wood and rusted steel |
+| **Wooden crate** | Shipping crate rebuilt from a brief (13 checks pass): grime and polish on the hand-holds, damp base, sun-greyed lid, blackened iron brackets with crusted rust on their edges, nails bleeding rust into the wood | 2048², scanned wood and scanned rusty iron |
 | **Oil drum** | 55-gallon drum: bare steel in thin broken lines on the hoops it rolled on, rust where that steel stayed wet, oil around the bung, calm satin paint between. Rebuilt from a `vtd_prop.py` brief with every feedback rule (all 26 checks pass) | 4096², procedural paint and steel |
 | **Portable generator** | Poly Haven's generator rebuilt to match its hand-made textures: chipped yellow tank, oily engine, dull steel frame; measured region by region against the original | 2048², regions and labels read from the original |
 | **Metal toolbox** | Poly Haven's olive-green toolbox rebuilt to match its textures: edges chipped to rust, fine scratches, brass latches | 2048², regions and badge read from the original |
@@ -61,7 +61,8 @@ for agents in [`skills/`](skills/README.md):
 | **Worn metal rack, two ways** | Poly Haven's steel shelving textured twice: from its photo only (`worn_metal_rack_photo.json`, score 41.0) and from its original textures (`worn_metal_rack.json`, score 13.9, all 91 checks pass). The photo version read the colors right but missed what only the maps show: matte even paint (roughness 0.74), bare steel along the frame edges, shelves of oxidised steel that is not metallic, a tone per face, pits and polished scuffs | parts from UV islands, new `corrosion_pits`, `polished_scuffs`, `worn_metal_grain` imperfections |
 
 The jerrycan and the barrier use CC0 models from [Poly Haven](https://polyhaven.com) for
-geometry only; every texture is made by the tool. The crate and the drum are modelled in the
+geometry only (the jerrycan's own textures serve only as the reference to measure against);
+every texture is made by the tool. The crate and the drum are modelled in the
 repository. Each folder in [`examples/`](examples) has its recipe and the steps to rebuild it.
 
 ## How it works

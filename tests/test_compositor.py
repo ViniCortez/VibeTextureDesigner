@@ -248,3 +248,101 @@ def test_smooth_materials_get_less_relief(small_maps, tmp_path):
     _, smooth = run_recipe(small_maps, layers, tmp_path / "default")
     _, raw = run_recipe(small_maps, layers, tmp_path / "raw", microsurface=False)
     assert relief(smooth) < 0.25 * relief(raw)
+
+
+# ------------------------------------------------------------------ anchors, blend modes, height blend
+def test_layer_anchor_reads_an_earlier_layer(small_maps, tmp_path):
+    """"layer:<name>" gives the final mask of a layer above: dirt sits only in the chips."""
+    layers = [
+        {"name": "paint", "fill": {"basecolor": [0.2, 0.4, 0.8], "roughness": 0.4}},
+        {"name": "chips", "fill": {"basecolor": [0.6, 0.6, 0.6], "roughness": 0.3},
+         "mask": {"source": "noise", "scale": 4, "levels": [0.55, 0.6]}},
+        {"name": "dirt_in_chips", "fill": {"basecolor": [0.1, 0.05, 0.0], "roughness": 0.9},
+         "mask": {"source": "layer:chips"}},
+    ]
+    _, out = run_recipe(small_maps, layers, tmp_path)
+    color = load(out / "basecolor.png")
+    blue = color[..., 2] > 0.6
+    dark = color[..., 0] < 0.15
+    assert blue.sum() > 100 and dark.sum() > 100
+    assert not (blue & dark).any(), "the dirt only lands where the chips were painted"
+
+
+def test_anchor_must_name_an_earlier_layer(small_maps, tmp_path):
+    layers = [{"name": "paint", "fill": {"basecolor": [0.5, 0.5, 0.5]}},
+              {"name": "dirt", "fill": {"basecolor": [0.1, 0.1, 0.1]}, "mask": {"source": "layer:later"}},
+              {"name": "later", "fill": {"basecolor": [0.9, 0.9, 0.9]}}]
+    with pytest.raises(subprocess.CalledProcessError) as error:
+        run_recipe(small_maps, layers, tmp_path)
+    assert "no layer of that name above" in error.value.stderr + error.value.stdout
+
+
+def test_blend_modes_per_channel(small_maps, tmp_path):
+    layers = [{"name": "paint", "fill": {"basecolor": [0.8, 0.8, 0.8], "roughness": 0.4, "metallic": 0.0}},
+              {"name": "tint", "fill": {"basecolor": [0.5, 0.5, 0.5], "roughness": 0.7, "metallic": 1.0},
+               "blend": {"basecolor": "multiply", "roughness": "add", "metallic": "none"}}]
+    _, out = run_recipe(small_maps, layers, tmp_path)
+    color = load(out / "basecolor.png")[..., 0]
+    rough = load(out / "roughness.png")
+    metal = load(out / "metallic.png")
+    inside = load(small_maps / "island.png") > 0 if (small_maps / "island.png").is_file() else np.ones_like(rough, bool)
+    if inside.ndim == 3:
+        inside = inside[..., 0]
+    assert abs(float(np.median(color[inside])) - 0.4) < 0.03, "multiply: 0.8 x 0.5"
+    assert abs(float(np.median(rough[inside])) - 0.6) < 0.03, "add around 0.5: 0.4 + 0.2"
+    assert float(metal[inside].max()) < 0.02, "none leaves the channel alone"
+
+
+def test_unknown_blend_mode_is_refused(small_maps, tmp_path):
+    layers = [{"name": "paint", "fill": {"basecolor": [0.5, 0.5, 0.5]}, "blend": "dodge"}]
+    with pytest.raises(subprocess.CalledProcessError):
+        run_recipe(small_maps, layers, tmp_path)
+
+
+def test_height_blend_fills_the_low_parts():
+    below = np.linspace(0.0, 1.0, 101, dtype=np.float32)[None, :].repeat(4, 0)
+    fill = layer_composite.height_blend(None, below, {"level": 0.5, "contrast": 1.0})
+    assert fill[0, :45].min() > 0.99 and fill[0, 55:].max() < 0.01
+    soft = layer_composite.height_blend(None, below, {"level": 0.5, "contrast": 0.0})
+    ramp = soft[0, 46:55]
+    assert 0.05 < ramp.min() < 0.5 < ramp.max() < 0.95, "contrast 0 keeps a soft ramp 0.1 high"
+    top = layer_composite.height_blend(None, below, {"level": 0.5, "contrast": 1.0, "invert": True})
+    assert top[0, 60:].min() > 0.99, "invert keeps the high parts"
+
+
+# ------------------------------------------------------------------ crease lines (rule 38)
+
+def test_crease_traces_the_step_not_the_dents(tmp_path):
+    """Vini, 18/12 (jerrycan): cavity dirt must trace the crease of a stamped groove as a thin
+    line, not fill blotches. The "crease" source finds a step (concave foot beside a convex
+    ridge, as a 2K bake draws a stamped groove wall) and leaves round dents and grain alone."""
+    size = 2048
+    maps = tmp_path / "maps"
+    synthetic_maps.build(maps, size, (1.0, 1.0, 1.0), 0.003)
+    pad = max(2, size // 64)
+    w = size // 3 - 2 * pad
+    x0 = y0 = pad
+    curv = np.asarray(layer_composite.load(maps / "curvature.png", False), np.float64)
+    curv = curv[..., 0] if curv.ndim == 3 else curv
+    rng = np.random.default_rng(5)
+    line_x = x0 + w // 2
+    yy, xx = np.mgrid[0:size, 0:size]
+    rows = (yy > y0 + w // 8) & (yy < y0 + w - w // 8)
+    step = -0.15 * np.exp(-(xx - (line_x - 4)) ** 2 / 4.5) + 0.15 * np.exp(-(xx - (line_x + 4)) ** 2 / 4.5)
+    curv += step * rows
+    for _ in range(40):  # round dents away from the line
+        cx = int(rng.integers(x0 + 30, x0 + w - 30))
+        cy = int(rng.integers(y0 + 30, y0 + w - 30))
+        if abs(cx - line_x) < 60:
+            continue
+        curv -= 0.12 * np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * 3.0 ** 2))
+    curv[y0:y0 + w, x0:x0 + w] += rng.normal(0.0, 0.01, (w, w))
+    synthetic_maps.write_png16(maps / "curvature.png", np.repeat(np.clip(curv, 0, 1)[..., None], 3, axis=2))
+    ctx, _ = layer_composite.build_context({"maps": str(maps)}, tmp_path, tmp_path / "work", size)
+    crease = ctx.crease({"width": 1})
+    inner = np.zeros((size, size), bool)
+    inner[y0 + w // 8 + 40:y0 + w - w // 8 - 40, x0 + 30:x0 + w - 30] = True
+    band = crease[inner & (np.abs(xx - line_x) <= 8)].reshape(-1, 17)
+    assert (band.max(1) > 0.5).mean() > 0.9, "the step is traced end to end"
+    away = inner & (np.abs(xx - line_x) > 24)
+    assert (crease[away] > 0.5).mean() < 0.005, "dents and grain stay clean"

@@ -5,7 +5,7 @@ Every rule in skills/vtd-texturing/SKILL.md ("Feedback rules, never regress") ha
 Run it on every prop after compositing; a FAIL is a regression to fix before anyone looks at
 the renders.
 
-    python3 tools/vtd_check.py RECIPE OUT [--maps BAKED] [--ref REF_TEXTURES] [--json]
+    python3 tools/vtd_check.py RECIPE OUT [--maps BAKED] [--ref REF_TEXTURES] [--ref-clean CLEAN] [--json]
 
 RECIPE is the recipe vtd_prop.py built (its parts, layers and microsurface), OUT the folder
 layer_composite.py wrote with --save-masks (maps + masks/<layer>.png), BAKED the baked maps
@@ -27,6 +27,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vtd_reference import box, find_map, read_image, srgb_to_lab  # noqa: E402
+import vtd_regions  # noqa: E402
 
 SIZE = 2048
 FILM_EFFECTS = ("scratches", "wear", "dirt", "dust", "stains", "fade")
@@ -57,7 +58,18 @@ LIMITS = {
     "edge_cv": 0.5,          # variation of the wear along the edges (coefficient of variation)
     "edge_contrast": 6.0,    # median L* jump from a part's face to its worn edges
     "edge_contrast_ref": 1.4,  # or this many times the reference's (+1)
+    "dirt_fade": 10.0,       # px of a 2K map from a dirt mask's core to where its fade drops under 0.1
+    "dirt_fade_ref": 0.4,    # or this share of the reference's fade (Poly Haven boots: ~35 px)
+    "dirt_detail": 0.12,     # fine detail (2 px high-pass rms over the mean) left inside the fade
+    "dirt_detail_ref": 0.4,  # or this share of the reference's (boots: 0.33; a plain blur: 0.01-0.08)
+    "crease_texels": 2000,   # crease-line texels a 2K bake needs before checks 21-22 apply
+    "crease_min": 0.03,      # mean mask on the crease lines before a layer counts as cavity dirt
+    "crease_fill": 0.6,      # groove floor (6-24 px off the line) over the line: jerrycan groove fill 0.99-1.04,
+                             # occlusion 0.20, rim dirt 0.49, crease source 0.07
+    "crease_dark_min": 0.01,  # the reference darkens on its creases at least this much before 22 applies
+    "crease_dark": (0.4, 2.5),  # VTD's darkening on the crease lines over the reference's
 }
+SOFT_EFFECTS = ("dirt", "dust", "stains")
 
 
 def gray(a: np.ndarray) -> np.ndarray:
@@ -103,7 +115,7 @@ class Report:
         return sum(r["status"] == "FAIL" for r in self.rows)
 
 
-def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
+def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean: Path | None = None) -> Report:
     rep = Report()
     o = {c: load(out, c) for c in ("basecolor", "roughness", "metallic", "normal")}
     r = {c: load(ref, c) for c in ("basecolor", "roughness", "metallic", "normal")} if ref else {}
@@ -143,13 +155,31 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
             # Edge wear and bare folds sit on the bevels, which tilt by geometry: compare on flat texels.
             bent = (np.abs(gray(read_image(maps / "curvature.png", SIZE)) - 0.5) >= 0.06).astype(np.float32)
             flat = clean & (box(bent, 6) < 0.01)
+        def raised(layer):
+            # A layer that carries its own relief on purpose (caked mud: a fill height off 0.5 or
+            # a detail with height) is not a film; its texels say nothing about a film over them.
+            fill = layer.get("fill") or {}
+            details = layer.get("detail") or []
+            details = details if isinstance(details, list) else [details]
+            return (isinstance(fill, dict) and abs(float(fill.get("height", 0.5)) - 0.5) > 1e-3) or \
+                any(float(d.get("height", 0)) > 0 for d in details if isinstance(d, dict))
+        relief_cover = None
         for layer in layers:
-            if layer.get("effect") not in FILM_EFFECTS or "decal" in layer:
+            if layer.get("effect") == "base" or not raised(layer):
+                continue
+            m = mask(out, layer["name"])
+            if m is not None:
+                relief_cover = m if relief_cover is None else np.maximum(relief_cover, m)
+        for layer in layers:
+            if layer.get("effect") not in FILM_EFFECTS or "decal" in layer or layer.get("height_blend"):
+                # A height-blended film sits in the low parts of the relief on purpose (grime in
+                # the wood pores): its texels are the relief's, the layer adds none.
                 continue
             m = mask(out, layer["name"])
             if m is None or (m > 0.5).sum() < 500:
                 continue
-            inside, near = (m > 0.5) & flat, (m < 0.05) & (box(m, 8) > 0.05) & flat
+            free = flat if raised(layer) or relief_cover is None else flat & (box(relief_cover, 8) < 0.01)
+            inside, near = (m > 0.5) & free, (m < 0.05) & (box(m, 8) > 0.05) & free
             if near.sum() < 500 or inside.sum() < 500:
                 continue
             ti, tn = float(np.median(t[inside])) * 100, float(np.median(t[near])) * 100
@@ -157,8 +187,15 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
             rep.add("films have no relief (maps)", ok, f"{layer['name']}: tilt inside {ti:.2f}, around {tn:.2f} (x100)")
 
     # 3. Crisp detail, not blur: no per-texel color noise, relief at 1 texel, not 2-8 (15/12).
+    scanned = {p["name"] for p in parts if "textures" in p}
     for name, sel in part_sel.items():
         if sel.sum() < 4000:
+            continue
+        if name in scanned and r.get("basecolor") is None:
+            # A scanned base (the crate's boards, its rusty brackets) carries the photo's own grain
+            # and relief: 1-texel color and 2-8 texel bumps there are measured wood and rust, not
+            # the procedural salt-and-pepper or orange peel these two checks are for.
+            rep.add("no per-texel color noise", None, f"{name}: scanned base, its grain is the scan's")
             continue
         cb = bands(o["basecolor"][..., :3], sel)
         lim = max(LIMITS["color_texel"], LIMITS["color_texel_ref"] * bands(r["basecolor"][..., :3], sel)[0]) \
@@ -225,7 +262,15 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
             if near.sum() < 500:
                 continue
             ratio = float(np.median(t[inside]) / max(np.median(t[near]), 1e-6))
-            rep.add("rust has relief", ratio >= LIMITS["rust_relief"], f"{layer['name']}: tilt inside/around {ratio:.2f}")
+            need, note = LIMITS["rust_relief"], ""
+            if r.get("normal") is not None:
+                # Rust bloom under intact paint is a flat stain: on the jerrycan's Poly Haven maps
+                # the rust flecks have the relief of the paint around them (1.01), while its
+                # crusted groove rust has 1.32. Ask for the reference's relief, not more.
+                tr = tilt(r["normal"])
+                ref_ratio = float(np.median(tr[inside]) / max(np.median(tr[near]), 1e-6))
+                need, note = min(need, 0.95 * ref_ratio), f", ref {ref_ratio:.2f}"
+            rep.add("rust has relief", ratio >= need, f"{layer['name']}: tilt inside/around {ratio:.2f}{note}")
 
     # 7. Glass and glossy parts carry roughness-only imperfections, rougher at the edge (TV screen).
     if rough_t is not None and maps is not None and (maps / "island_edge.png").is_file():
@@ -411,6 +456,12 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
                     cr = float(np.median(np.abs(lr[e] - np.median(lr[f]))))
                     rep.add("edge contrast like the reference", co <= max(LIMITS["edge_contrast_ref"] * cr + 1.0, 2.0),
                             f"{name}: face to edge {co:.1f} L* vs ref {cr:.1f}")
+                elif name in scanned:
+                    # A scanned base varies by itself (grain, knots): its faces already sit a few L*
+                    # from their own median, so the edges may sit that far on top of the limit.
+                    spread = float(np.median(np.abs(lo[f] - np.median(lo[f]))))
+                    rep.add("edge contrast is subtle", co <= LIMITS["edge_contrast"] + spread,
+                            f"{name}: face to edge {co:.1f} L* (max {LIMITS['edge_contrast']:.1f} + scan spread {spread:.1f})")
                 else:
                     rep.add("edge contrast is subtle", co <= LIMITS["edge_contrast"],
                             f"{name}: face to edge {co:.1f} L* (max {LIMITS['edge_contrast']})")
@@ -437,7 +488,166 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None) -> Report:
             else:
                 rep.add("dirt on top faces at the rims, not the middle", do <= 1.0,
                         f"{name}: rim minus middle {do:+.1f} L* (rim darker or equal)")
+
+    # 19-20. Dirt fades out with detail (17/12, training round 1: "dirt masks are too hard, they
+    #     should often be softer, but that does not mean blurring them; if you blur, the detail
+    #     has to come back"). For every dirt, dust and stain mask: how many texels from its core
+    #     (mask > half its peak) until the mean drops under 0.1, and how much fine detail is left
+    #     in that fade. With --ref-clean (the clean version of a dirty reference) both are
+    #     compared to the reference's dirt; otherwise to limits measured on Poly Haven props.
+    island = None
+    if maps is not None and (maps / "island.png").is_file():
+        island = read_image(maps / "island.png", SIZE)[..., :3]
+    if island is not None:
+        step = SIZE // 1024
+        ids = np.round(island[::step, ::step] * 255).astype(np.int64)
+        ids = ids[..., 0] * 65536 + ids[..., 1] * 256 + ids[..., 2]
+        fade_ref = detail_ref = None
+        if ref is not None and ref_clean is not None and r.get("basecolor") is not None \
+                and (clean_bc := load(ref_clean, "basecolor")) is not None:
+            amount = np.abs(r["basecolor"][..., :3] - clean_bc[..., :3]).mean(-1)
+            amount = amount[:SIZE // step * step, :SIZE // step * step].reshape(
+                SIZE // step, step, SIZE // step, step).mean((1, 3))
+            dirty = (ids > 0) & (amount > 8 / 255)
+            if dirty.sum() > 500:
+                amount = np.clip(amount / np.percentile(amount[dirty], 90), 0.0, 1.0)
+                prof, dist = fade_profile(amount, ids)
+                fade_ref = fade_length(prof) * step
+                detail_ref = band_detail(amount, dist, fade_ref / step)
+        need_fade = max(LIMITS["dirt_fade"], LIMITS["dirt_fade_ref"] * fade_ref) if fade_ref else LIMITS["dirt_fade"]
+        need_detail = max(LIMITS["dirt_detail"], LIMITS["dirt_detail_ref"] * detail_ref) if detail_ref else LIMITS["dirt_detail"]
+        for layer in layers:
+            if layer.get("edge") == "crisp" or vtd_regions.layer_effect(layer) not in SOFT_EFFECTS \
+                    or layer.get("height_blend") or uses_source(layer.get("mask"), ("crease",)):
+                # A height blend draws its outline from the relief (pores, treads), not a mask edge;
+                # a crease line is thin on purpose and checks 21-22 judge it instead.
+                continue
+            if (m := mask(out, layer["name"])) is None:
+                continue
+            m = m[:SIZE // step * step, :SIZE // step * step].reshape(SIZE // step, step, SIZE // step, step).mean((1, 3))
+            if not (ids > 0).any():
+                break
+            top = float(np.percentile(m[ids > 0], 99.5))
+            if top < 0.1:
+                continue
+            m = np.clip(m / top, 0.0, 1.0)
+            if ((m > 0.5) & (ids > 0)).sum() < 100:
+                continue
+            prof, dist = fade_profile(m, ids)
+            fade = fade_length(prof) * step
+            detail = band_detail(m, dist, fade / step)
+            ref_note = f" vs ref {fade_ref:.0f}" if fade_ref else ""
+            rep.add("dirt fades out, not cut", fade >= need_fade,
+                    f"{layer['name']}: fade {fade:.0f} px{ref_note} (min {need_fade:.0f}; \"edge\": \"crisp\" for dots and marks)")
+            if fade >= need_fade:
+                ref_note = f" vs ref {detail_ref:.2f}" if detail_ref else ""
+                rep.add("soft dirt keeps its detail", detail >= need_detail,
+                        f"{layer['name']}: detail in the fade {detail:.2f}{ref_note} (min {need_detail:.2f}; a plain blur is < 0.08)")
+
+    # 21-22. Cavity dirt traces the creases (18/12, jerrycan: "the cavity dirt is placed wrong and
+    #     far too marked; on the original it is much softer and correctly placed", with the lines
+    #     drawn in red along the foot of each stamped groove and the square's outline). The crease
+    #     lines come from the "crease" mask source. 21: a cavity layer that collects in the
+    #     grooves must sit on those lines, not fill the groove floor around them. 22 (--ref): the
+    #     basecolor darkens on the lines about as much as the reference's does.
+    lines = crease_lines(recipe, out, maps) if maps is not None else None
+    if lines is not None:
+        near = dilate(lines, 6)
+        ring = dilate(lines, 24) & ~near & covered
+        for layer in layers:
+            if vtd_regions.layer_effect(layer) not in SOFT_EFFECTS + ("rust",) or layer.get("height_blend"):
+                continue
+            if not uses_source(layer.get("mask"), ("map:curvature", "map:ambient_occlusion", "crease")):
+                continue
+            if (m := mask(out, layer["name"])) is None:
+                continue
+            a, b = float(m[near].mean()), float(m[ring].mean())
+            if a < LIMITS["crease_min"]:
+                continue  # next to nothing on the creases: this layer is not about the cavities
+            rep.add("cavity dirt traces the creases", b / a <= LIMITS["crease_fill"],
+                    f"{layer['name']}: groove floor {b / a:.2f} of the crease line (max {LIMITS['crease_fill']}; "
+                    "use the \"crease\" source, not blurred curvature or AO)")
+        if ref is not None and o["basecolor"] is not None and r.get("basecolor") is not None:
+            def darkening(bc):
+                lum = gray(bc)
+                return 1.0 - float(lum[near & covered].mean()) / max(float(lum[ring].mean()), 1e-4)
+            dr, do = darkening(r["basecolor"]), darkening(o["basecolor"])
+            if dr >= LIMITS["crease_dark_min"]:
+                low, high = LIMITS["crease_dark"]
+                rep.add("crease dirt as faint as the reference", low * dr <= do <= high * dr,
+                        f"darker on the crease lines by {do * 100:.1f} % vs ref {dr * 100:.1f} % "
+                        f"({low}-{high}x; less = dirt off the creases, more = too marked)")
     return rep
+
+
+def uses_source(spec, names: tuple) -> bool:
+    """True if a mask spec (or any nested source or op) reads one of these sources."""
+    if isinstance(spec, str):
+        return any(spec == n or spec.startswith(n + "_") for n in names)
+    if isinstance(spec, list):
+        return any(uses_source(s, names) for s in spec)
+    if isinstance(spec, dict):
+        return any(uses_source(v, names) for k, v in spec.items() if k in ("source", "ops", "mask", "a", "b"))
+    return False
+
+
+def dilate(m: np.ndarray, r: int) -> np.ndarray:
+    import layer_composite as lc
+    return lc.local_max(m.astype(np.float32), r) > 0.5
+
+
+def crease_lines(recipe: dict, out: Path, maps: Path) -> np.ndarray | None:
+    """1-px crease lines of the bake (the "crease" mask source), or None without a curvature map."""
+    if not (maps / "curvature.png").is_file() or not (maps / "island.png").is_file():
+        return None
+    import layer_composite as lc
+    rec = dict(recipe, maps=str(Path(maps).resolve()))
+    work = out / "work"
+    work.mkdir(parents=True, exist_ok=True)
+    lc.log = lambda *a, **k: None  # quiet: the check prints its own table
+    ctx, _ = lc.build_context(rec, out, work, SIZE)
+    lines = ctx.crease({"width": 1}) > 0.5
+    return lines if lines.sum() >= LIMITS["crease_texels"] else None
+
+
+def fade_profile(m: np.ndarray, ids: np.ndarray, steps: int = 32):
+    """Mean mask value in rings 1..steps texels outside the core (m > 0.5). A ring grows only
+    within the UV island of the core texel it came from, so island borders don't cut the fade."""
+    lab = np.where((m > 0.5) & (ids > 0), ids, 0)
+    dist = np.where(lab > 0, 0, -1).astype(np.int32)
+    prof = []
+    for k in range(1, steps + 1):
+        new = np.zeros_like(lab)
+        for axis, shift in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            moved = np.roll(lab, shift, axis)
+            take = (new == 0) & (lab == 0) & (moved != 0) & (moved == ids)
+            new[take] = moved[take]
+        hit = new != 0
+        if not hit.any():
+            break
+        lab[hit] = new[hit]
+        dist[hit] = k
+        prof.append(float(m[hit].mean()))
+    return prof, dist
+
+
+def fade_length(prof: list, level: float = 0.1) -> float:
+    """Texels from the core's edge until the ring mean drops under `level`."""
+    prev = 0.5
+    for k, v in enumerate(prof):
+        if v < level:
+            return k + (prev - level) / max(prev - v, 1e-6)
+        prev = v
+    return float(len(prof))
+
+
+def band_detail(m: np.ndarray, dist: np.ndarray, fade: float) -> float:
+    """Fine detail inside the fade: rms of the mask minus its 5x5 mean, over the mean."""
+    band = (dist >= 1) & (dist <= max(2, int(round(fade))))
+    if band.sum() < 200:
+        return 0.0
+    hp = m - box(m, 2)
+    return float(np.sqrt((hp[band] ** 2).mean()) / max(float(m[band].mean()), 1e-3))
 
 
 def marks_share(lab: np.ndarray, sel: np.ndarray) -> float:
@@ -483,11 +693,12 @@ def main() -> None:
     ap.add_argument("out", type=Path)
     ap.add_argument("--maps", type=Path)
     ap.add_argument("--ref", type=Path)
+    ap.add_argument("--ref-clean", type=Path, help="clean version of a dirty reference (dirt fade and detail)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     recipe = json.loads(a.recipe.read_text())
     maps = a.maps or (Path(recipe["maps"]) if "maps" in recipe else None)
-    rep = run(recipe, a.out, maps, a.ref)
+    rep = run(recipe, a.out, maps, a.ref, a.ref_clean)
     if a.json:
         print(json.dumps(rep.rows, indent=1))
     else:

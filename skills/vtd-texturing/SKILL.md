@@ -361,6 +361,101 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     what looks right in isolation). Corrosion pits come in patches, polished scuffs run in
     varied directions. Every mark needs a cause (use, contact, water, dust settling); a mark
     without one is removed.
+28. Aged enamel that never reaches the steel (the jerrycan, 17/12) has no bare-metal chips at
+    all (`chips` 0): it ages with clusters of fine rust flecks and flat rust stains in the
+    paint, dark rust lines in the pressed ribs and welded seams, and pale chalky specks.
+    Rust that blooms under intact paint is a flat stain: give it the relief the reference
+    shows (`vtd_check` compares with the reference's normal map), crusted rust stays rough.
+29. Rust in pressed ribs follows the rib, not the embossed text beside it. Take the rib band
+    from curvature (a reversed level just under the flat value, e.g. [0.488, 0.45] after a
+    3 px blur), then erase thin shapes with a second blur and a high level (blur 10, levels
+    [0.7, 0.95]): letters and numbers vanish, the wide rib survives. A thin crease line on top
+    (curvature [0.42, 0.32] times AO [0.97, 0.9]) at low opacity keeps the letters only a
+    little darker, as on the reference. Superseded for dirt and rust in grooves by rule 38:
+    that band filled the whole groove channel; trace the crease with the `"crease"` source.
+30. Weathered outdoor paint has a wide roughness spread at the centimeter scale (jerrycan:
+    5-95 % from 0.34 to 0.88 on one face), not one even value. Add it with two `adjust`
+    layers (roughness -0.28 and +0.25) on fine `mottle` masks (scale 0.12-0.15). Large mottle
+    (0.5) makes cloudy patches that read as blur.
+
+31. Old wood with iron hardware (the crate, 17/12): give each material its own scan as a part
+    base ("textures": "scan:rough_wood" / "scan:rusty_metal_04" with a dark tint), not a
+    procedural rust material over the iron, whose fixed orange reads as fresh paint. Keep rust
+    on the iron (`"material_rules": {"wood": {"rust": 0}}`): run-off drew orange clouds 25 cm
+    down every board. The wood gets rust only as thin streaks under nails and brackets. Age the
+    rust with an adjust layer (saturation -0.5) and give it relief over the scan (effect_relief
+    rust about 4). Fade on a scanned base is an adjust (greyer, lighter), never a fill of the
+    part's nominal color. Big noise masks on wood (sun greying, damp) read as clouds: keep their
+    noise fine (scale 30) and their opacity low, and lift the scan's own contrast instead.
+
+32. Say what lies under the paint (Poly Haven painted wooden stool, 17/12). A painted part
+    takes `"substrate": {"material": "wood_varnished", "color": "#7a5b46"}`; chips then show
+    that wood instead of bare steel, and rust skips the part. Without it the "worn" condition
+    put steel chips and orange rust on a wooden stool (score 51.8 -> 8.6 once fixed). For
+    peeling paint on wood set `chips` and `edge_wear` to 0 and draw the peel as its own layer.
+
+33. Peeling paint comes off in large patches with whole zones untouched, not as a thin bare line
+    along every edge. Use the `peel_wood_patches` preset (peel grunge along the grain, a soft
+    edge pull and a region noise that leaves areas painted); `peel_wood` stays for cabinets
+    whose peel hugs the board edges.
+
+36. Wear follows use. On the stool the bare wood sits on the feet, the foot rails and the seat
+    with its rim; the middle of the legs stays painted (dark share per height band, ref:
+    6 2 9 8 2 2 2 1 10 9). Multiply the peel field by a "use" mask (height bands: `max` of a
+    low ramp, a top ramp with `"invert": true` and a `min` band for the rails; `levels`
+    [-0.8, 1] keeps a floor elsewhere) inside the mask, before its final `levels`, so the
+    threshold still cuts a crisp edge. Multiplying the finished mask by a soft ramp left
+    half-transparent smeared paint. Written out in `examples/painted_stool/brief.json`. A
+    `height` source always falls from 1 at the ground: an upward ramp needs `invert`.
+
+34. An object's own texture set needs no grain. A part whose `"textures"` is a folder of maps in
+    the mesh's UVs (a clean original under a dirt pass) gets no procedural grain; it drew a
+    green stipple over the smooth rubber boots. Scans (`scan:...`) still get it; set `"grain"`
+    on the part to force it either way.
+
+35. Mud on footwear (Poly Haven rubber boots, clean -> dirty, 17/12) sits in the lowest 10-25 %
+    of the height: caked on the sole and toe (`height` source full 0.06, zero 0.13, averaged
+    with noise, then multiplied by a hard height cap at 0.12-0.18: an average alone lets the
+    noise's peaks pass the levels and dropped pale mud flecks on the upper shaft), a soft low
+    film fading up to about 0.3 (opacity 0.4, near the mud color) and sparse dots, not
+    a crowd of crisp pale spots, which read as chipped paint. Caked mud varies in tone (dry
+    crust lighter, wet core darker): give it a mottle detail; a flat fill read as plastic.
+    `ground_dirt` uses fractions of the object's height and climbed half the boot; on small
+    props draw ground mud with a `height` layer like this. Dust on glossy rubber stays low (0.15)
+    and water stains 0: on gloss their matte spots read as pale blotches. A mud fill height is
+    absolute (0.5 is the surface): 0.52 raises caked mud slightly, 0.3 dug a pit with hard rims.
+    A soft film next to raised mud is judged only away from it (`vtd_check` films-relief).
+37. Dirt fades out, and keeps its detail in the fade (Vini, 17/12: "dirt masks are too hard;
+    they should often be softer, but that does not mean blurring them, or if you blur, the
+    detail has to come back"). On the Poly Haven rubber boots the mud fades over ~35 texels of
+    a 2K map with clumps and grain inside the fade; the VTD masks stopped within 2-6 texels.
+    Every dirt, dust and stain layer now gets `"soften"` by default (layer_composite: width 48
+    px of a 2048 map, detail 0.6): the mask is spread around its edge, thin lines keep their
+    strength, the fade is broken up by large and fine 3D noise and the inside keeps its own
+    texture. Never soften with `blur` alone. Keep a crisp outline only where the real thing
+    has one: splash dots, chalk writing, drips with a dried rim (`"edge": "crisp"`). Shading
+    that is already smooth (the AO `occlusion` layer) sets `"soften": false`. Softened layers
+    take 0.3 of the recipe's `crisp` dither; the full dither on top turned the fade into salt
+    and pepper. `vtd_check` measures the fade (min 10 px, or 0.4 of the reference's with
+    `--ref-clean`) and the detail left in it (min 0.12; a plain blur scores 0.01-0.08).
+38. Cavity dirt traces the creases, faintly; it never fills the groove (Vini, 18/12, jerrycan:
+    "the cavity dirt is placed wrong and far too marked; the original is much softer and
+    correctly placed", with red lines along the foot of each stamped groove, the outline of the
+    stamped square and the lower fold). On the Poly Haven jerrycan the dirt is a thin soft line
+    (about 10-12 texels wide at 2K) on the step where a groove wall meets the panel, on both
+    sides of each X arm and all round the square, and it darkens the paint there by only 3-5 %.
+    Blurred curvature or AO cannot draw that: once blurred, the groove floor is as concave as
+    the crease, so the old `groove_rust` filled whole channels in dark blotches. Use the
+    `"crease"` source (`{"source": "crease", "width": 3}`): it finds the crease lines in the
+    curvature map (per UV island, so neighbours never mix), ignores dents and grain, closes
+    corners, and by default (`"side": "step"`) keeps lines with a concave foot, which also
+    catches creases the bake shows only as a ridge. Break it with noise (`ops` multiply, levels
+    [0, 0.45]) and a short `"soften"` (width 12, detail 0.35); keep opacity around 0.5-0.6 and
+    the AO `occlusion` layer at 0.2-0.35. `vtd_check` flags any curvature/AO dirt or rust layer
+    whose groove floor (6-24 texels off the line) carries more than 0.6 of what the line carries
+    (old groove fills: 0.99-1.04; crease source: 0.06) and, with `--ref`, compares how much the
+    basecolor darkens on the crease lines with the reference (0.4-2.5x). Crease layers skip the
+    rule-37 fade check: they are thin on purpose.
 
 See `docs/texturing_concepts.md` for the research behind 22-27 and the sources.
 
@@ -399,7 +494,8 @@ with `tile`, `detile` (always on when `tile` > 1: removes visible repetition), `
 
 `mask` is a mask spec, and `mask_ops` combine more specs (`multiply`/`max`/`min`/
 `subtract`/`add`/`screen`). A spec has a `source` (image path, `"noise"`, a nested
-spec, `"map:<name>"` for a baked map, `"grunge"`, `"preset"`) and optional `channel` ("g" of world_space_normals = up-facing), `warp`, `blur`,
+spec, `"map:<name>"` for a baked map, `"grunge"`, `"preset"`, `"crease"` for thin lines along
+the creases of the relief, rule 38) and optional `channel` ("g" of world_space_normals = up-facing), `warp`, `blur`,
 `invert`, `levels`, `gamma`, `grow` (spread out from the mask), `edge_falloff` (collect
 along the inside edge of a panel, where it meets a wall or fitting) and `border` (a ring
 along the mask edge: tide lines, stain rings). A spec's own `ops` combine fields BEFORE its
@@ -431,6 +527,25 @@ DirectX are detected and flipped automatically; the log says so. For DirectX tar
 (Unreal), flip the green channel of `normal.png` at export.
 
 The log prints each layer's `coverage` (mean mask). Use it to calibrate amounts.
+
+**Layers that read other layers (Painter's anchors, blend modes, height blend).**
+- `"source": "layer:<name>"` is the final mask of an earlier layer (after its intensity,
+  material rules and crisp edge). Build masks from what the stack really painted: dirt only
+  inside the chips (`"source": "layer:chips"`), a dark rim around them (the same with
+  `"border": 6`), rust grown out of them (`"grow"`), a stain that stops at a sticker (`ops`
+  `subtract` with `layer:sticker`). Never rebuild the chip mask a second time with the same
+  noise: a different seed or level drifts away from the chips that were drawn.
+- `"source": "stack:height"` (or `roughness`, `metallic`, `luminance`) is the stack so far:
+  dust on the high points of a relief, grime in the low ones.
+- `"blend"` per channel: `{"basecolor": "multiply", "roughness": "add", "metallic": "none"}`.
+  Use `multiply` for grime that darkens what is there instead of painting one flat brown,
+  `add` (around 0.5) to make a patch rougher or glossier without flattening its variation,
+  `none` (or `"channels": [...]`) to keep a layer out of a channel. The normal channel takes
+  only normal, replace or none.
+- `"height_blend": {"level": 0.45, "contrast": 0.8}` keeps the layer only below that height
+  of the stack (mud and water in the low parts, in treads and dents); without `level` the
+  layer's own height is compared with the stack's (paint that sits on the high grain of
+  wood); `"invert": true` keeps the high side.
 
 **Big and multi-material assets.** Do not tune presets layer by layer for size; the
 compositor handles it:

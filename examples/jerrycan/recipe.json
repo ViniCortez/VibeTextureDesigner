@@ -1,819 +1,458 @@
 {
- "story": "Military 20 l steel fuel can, ten-plus years in service. Carried by its three handles, filled and poured from the spout, dropped and dragged on concrete and gravel, strapped upright to a vehicle outdoors. The enamel has aged to a matte, chalky film; on the handles it is worn through to dark oxidized steel with only a little polished metal; the base edges are chipped and rusting; fuel runs down below the spout; dirt packs the pressed recesses and dust sits on top.",
- "size": 4096,
+ "size": 2048,
  "maps": "maps",
- "wear": "medium",
- "bbox_size": [
-  0.35,
-  0.455,
-  0.172
- ],
- "ambient_occlusion": "maps/ambient_occlusion.png",
- "height_normal_strength": 1.2,
+ "physical_scale": true,
+ "wear": {
+  "default": "medium"
+ },
+ "crisp": 0.6,
+ "story": "20 l steel jerrycan, red enamel aged matte and chalky after years outdoors. No bare steel: the paint is stained with clusters of fine dark rust flecks, dark rust lines fill the pressed ribs and the welded seams, pale chalky patches where the paint has powdered, dust on top.",
  "layers": [
   {
-   "name": "paint",
+   "name": "body",
+   "only": "body",
+   "effect": "base",
    "material": "steel_painted",
    "params": {
+    "gloss_patches": 0.08,
+    "dull_patches": 0.08,
     "color": [
-     0.2,
-     0.235,
-     0.135
+     0.6118,
+     0.2118,
+     0.1294
     ],
-    "roughness": 0.62,
-    "seed": 2
+    "roughness": 0.6
    },
-   "detail": {
-    "source": "grunge",
-    "name": "speckle",
-    "scale": 1.0,
-    "seed": 40,
-    "color": 0.03,
-    "roughness": 0.05,
-    "height": 0.0
-   }
-  },
-  {
-   "name": "uv_fade",
-   "adjust": {
-    "saturation": -0.4,
-    "brightness": 0.035,
-    "roughness": 0.1
-   },
-   "opacity": 0.8,
-   "mask": {
-    "source": "map:world_space_normals",
-    "channel": "g",
-    "levels": [
-     0.45,
-     0.95
-    ],
-    "ops": [
-     {
-      "op": "max",
-      "source": "map:position",
-      "channel": "g",
-      "levels": [
-       0.3,
-       1.0
-      ]
-     },
-     {
-      "op": "multiply",
-      "source": "noise",
-      "scale": 8,
-      "octaves": 5,
-      "gain": 0.55,
-      "seed": 4,
-      "levels": [
-       0.2,
-       0.9
-      ]
-     }
-    ],
-    "warp": {
-     "amount": 6,
-     "scale": 18,
-     "seed": 3
+   "detail": [
+    {
+     "source": "grunge",
+     "name": "mottle",
+     "scale": 0.25,
+     "grain": 0.8,
+     "seed": 41,
+     "color": 0.132
     },
-    "blur": 14
+    {
+     "source": "grunge",
+     "name": "texel_grain",
+     "seed": 40,
+     "roughness": 0.08
+    },
+    {
+     "source": "grunge",
+     "name": "texel_grain",
+     "seed": 42,
+     "height": 0.014
+    }
+   ]
+  },
+  {
+   "name": "edge_wear body",
+   "effect": "wear",
+   "fill": {
+    "basecolor": [
+     0.7647,
+     0.3647,
+     0.2824
+    ],
+    "roughness": 0.45
    },
-   "detail": {
+   "opacity": 0.0875,
+   "mask": {
+    "source": "preset",
+    "name": "edge_wear",
+    "params": {
+     "seed": 3,
+     "levels_low": 0.3,
+     "levels_high": 0.95
+    }
+   },
+   "only": "body"
+  },
+  {
+   "name": "scratches body",
+   "effect": "scratches",
+   "fill": {
+    "basecolor": [
+     0.7647,
+     0.3647,
+     0.2824
+    ],
+    "roughness": 0.6
+   },
+   "opacity": 0.156,
+   "mask": {
     "source": "grunge",
-    "name": "speckle",
-    "scale": 1.0,
-    "seed": 47,
-    "color": 0.08,
-    "roughness": 0.05
+    "name": "scratches",
+    "seed": 11,
+    "levels": [
+     0.2,
+     0.45
+    ]
+   },
+   "only": "body"
+  },
+  {
+   "name": "rim_dirt",
+   "effect": "dirt",
+   "fill": {
+    "basecolor": [
+     0.2275,
+     0.1961,
+     0.1608
+    ],
+    "roughness": 0.82
+   },
+   "opacity": 0.35,
+   "mask": {
+    "source": "preset",
+    "name": "rim_dirt",
+    "params": {
+     "seed": 12
+    }
    }
   },
   {
-   "name": "grime_roughness",
+   "name": "ground_dirt",
+   "effect": "dirt",
    "fill": {
+    "basecolor": [
+     0.2902,
+     0.2275,
+     0.1804
+    ],
+    "roughness": 0.88
+   },
+   "opacity": 0.09,
+   "mask": {
+    "source": "preset",
+    "name": "ground_dirt",
+    "params": {
+     "seed": 8
+    }
+   }
+  },
+  {
+   "name": "dust",
+   "effect": "dust",
+   "fill": {
+    "basecolor": [
+     0.5412,
+     0.5176,
+     0.4588
+    ],
     "roughness": 0.9
    },
-   "opacity": 0.8,
+   "opacity": 0.042,
    "mask": {
-    "source": "noise",
-    "scale": 20,
-    "octaves": 5,
-    "gain": 0.55,
-    "seed": 5,
+    "source": "preset",
+    "name": "top_dust",
+    "params": {
+     "seed": 4
+    }
+   }
+  },
+  {
+   "effect": "scratches",
+   "adjust": {
+    "roughness": 0.2
+   },
+   "opacity": 0.21,
+   "mask": {
+    "source": "grunge",
+    "name": "scratches",
+    "density": 0.6,
+    "seed": 66,
     "levels": [
-     0.3,
+     0.12,
+     0.45
+    ]
+   },
+   "rules": false,
+   "name": "hairline_scratches body",
+   "only": "body"
+  },
+  {
+   "name": "rest",
+   "rest": {
+    "share": 0.3
+   }
+  },
+  {
+   "name": "occlusion",
+   "effect": "dirt",
+   "crisp": 0,
+   "soften": false,
+   "fill": {
+    "basecolor": [
+     0.1686,
+     0.1529,
+     0.1412
+    ]
+   },
+   "opacity": 0.2,
+   "mask": {
+    "source": "map:ambient_occlusion",
+    "invert": true,
+    "levels": [
+     0.35,
      0.8
     ]
    }
   },
   {
-   "name": "handles_paint_thinning",
+   "name": "rust_stain",
+   "effect": "stains",
    "fill": {
     "basecolor": [
-     0.15,
-     0.17,
-     0.11
+     0.3333,
+     0.2235,
+     0.1647
     ],
-    "roughness": 0.5
+    "roughness": 0.78
    },
-   "opacity": 0.4,
-   "mask": {
-    "source": "map:curvature",
-    "levels": [
-     0.56,
-     0.68
-    ],
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "g",
-      "levels": [
-       0.85,
-       0.93
-      ]
-     },
-     {
-      "op": "multiply",
-      "source": "grunge",
-      "name": "mottle",
-      "scale": 1.0,
-      "seed": 7,
-      "levels": [
-       0.3,
-       0.7
-      ]
-     },
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "r",
-      "levels": [
-       0.22,
-       0.27
-      ]
-     }
-    ],
-    "blur": 8,
-    "warp": {
-     "amount": 6,
-     "scale": 25,
-     "seed": 3
-    }
-   },
-   "detail": {
-    "source": "grunge",
-    "name": "speckle",
-    "scale": 1.0,
-    "seed": 49,
-    "color": 0.15,
-    "roughness": 0.08,
-    "height": 0.004
-   }
-  },
-  {
-   "name": "handles_worn_through",
-   "fill": {
-    "basecolor": [
-     0.14,
-     0.13,
-     0.12
-    ],
-    "roughness": 0.5,
-    "metallic": 0.45
-   },
-   "height_offset": -0.006,
-   "mask": {
-    "source": "map:curvature",
-    "levels": [
-     0.58,
-     0.68
-    ],
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "g",
-      "levels": [
-       0.86,
-       0.92
-      ]
-     },
-     {
-      "op": "multiply",
-      "source": "grunge",
-      "name": "mottle",
-      "scale": 1.0,
-      "seed": 7,
-      "levels": [
-       0.4,
-       0.7
-      ]
-     },
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "r",
-      "levels": [
-       0.22,
-       0.27
-      ]
-     }
-    ],
-    "warp": {
-     "amount": 6,
-     "scale": 30,
-     "seed": 3
-    },
-    "blur": 2
-   },
-   "height_edge": "sharp"
-  },
-  {
-   "name": "handles_polished",
-   "material": "steel_bare",
-   "params": {
-    "roughness": 0.3,
-    "seed": 6
-   },
-   "opacity": 0.6,
-   "mask": {
-    "source": "map:curvature",
-    "levels": [
-     0.62,
-     0.72
-    ],
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "g",
-      "levels": [
-       0.9,
-       0.96
-      ]
-     },
-     {
-      "op": "multiply",
-      "source": "grunge",
-      "name": "mottle",
-      "scale": 1.0,
-      "seed": 7,
-      "levels": [
-       0.6,
-       0.8
-      ]
-     },
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "r",
-      "levels": [
-       0.22,
-       0.27
-      ]
-     }
-    ],
-    "warp": {
-     "amount": 6,
-     "scale": 30,
-     "seed": 3
-    },
-    "blur": 2
-   }
-  },
-  {
-   "name": "hand_grime",
-   "fill": {
-    "basecolor": [
-     0.13,
-     0.14,
-     0.1
-    ],
-    "roughness": 0.45
-   },
-   "opacity": 0.25,
-   "mask": {
-    "source": "map:position",
-    "channel": "g",
-    "levels": [
-     0.86,
-     0.93
-    ],
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "map:curvature",
-      "levels": [
-       0.5,
-       0.6
-      ]
-     },
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "r",
-      "levels": [
-       0.22,
-       0.27
-      ]
-     }
-    ],
-    "warp": {
-     "amount": 6,
-     "scale": 18,
-     "seed": 3
-    }
-   },
-   "detail": {
-    "source": "grunge",
-    "name": "dust",
-    "scale": 1.0,
-    "seed": 46,
-    "color": 0.35,
-    "roughness": 0.08,
-    "height": 0.012
-   }
-  },
-  {
-   "name": "base_and_rim_chips",
-   "fill": {
-    "basecolor": [
-     0.2,
-     0.17,
-     0.14
-    ],
-    "roughness": 0.6,
-    "metallic": 0.4
-   },
-   "height_offset": -0.015,
-   "mask": {
-    "source": "preset",
-    "name": "edge_chips",
-    "params": {
-     "density": 1.4,
-     "seed": 10
-    },
-    "ops": [
-     {
-      "op": "multiply",
-      "source": {
-       "source": "map:position",
-       "channel": "g",
-       "invert": true,
-       "levels": [
-        0.8,
-        0.93
-       ],
-       "ops": [
-        {
-         "op": "max",
-         "source": "map:position",
-         "channel": "g",
-         "levels": [
-          0.86,
-          0.93
-         ]
-        }
-       ]
-      }
-     }
-    ],
-    "warp": {
-     "amount": 6,
-     "scale": 18,
-     "seed": 3
-    }
-   },
-   "height_edge": "sharp"
-  },
-  {
-   "name": "rust_in_base_chips",
-   "material": "iron_rusted",
-   "params": {
-    "seed": 18
-   },
-   "height_offset": 0.008,
-   "mask": {
-    "source": "preset",
-    "name": "rust_edges",
-    "params": {
-     "levels_low": 0.78,
-     "seed": 20
-    },
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "g",
-      "invert": true,
-      "levels": [
-       0.8,
-       0.95
-      ]
-     }
-    ]
-   },
-   "height_edge": "sharp",
-   "saturation": 0.6,
-   "tint": [
-    0.62,
-    0.52,
-    0.45
-   ]
-  },
-  {
-   "name": "edge_dirt_rust",
-   "fill": {
-    "basecolor": [
-     0.22,
-     0.16,
-     0.11
-    ],
-    "roughness": 0.85
-   },
-   "opacity": 0.4,
+   "opacity": 0.55,
    "mask": {
     "source": {
-     "source": "map:curvature",
-     "levels": [
-      0.52,
-      0.72
-     ]
+     "source": "grunge",
+     "name": "blotches",
+     "density": 0.3,
+     "softness": 0.25,
+     "breakup": 0.7,
+     "seed": 41
     },
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "g",
-      "invert": true,
-      "levels": [
-       0.45,
-       0.9
-      ]
-     }
-    ],
-    "breakup": {
-     "amount": 0.9,
-     "spread": 16,
-     "scale": 8,
-     "seed": 21
-    },
-    "levels": [
-     0.6,
-     0.72
-    ]
-   },
-   "detail": {
-    "source": "grunge",
-    "name": "dust",
-    "scale": 1.0,
-    "seed": 44,
-    "color": 0.35,
-    "roughness": 0.08,
-    "height": 0.012
-   }
-  },
-  {
-   "name": "base_drag_scrapes",
-   "fill": {
-    "basecolor": [
-     0.4,
-     0.38,
-     0.35
-    ],
-    "roughness": 0.45,
-    "metallic": 0.7
-   },
-   "opacity": 0.6,
-   "height_offset": -0.004,
-   "mask": {
-    "source": "grunge",
-    "name": "scratches",
-    "scale": 1.0,
-    "seed": 12,
-    "density": 1.6,
-    "direction": 0,
-    "spread": 12,
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "g",
-      "invert": true,
-      "levels": [
-       0.92,
-       0.98
-      ]
-     }
-    ],
-    "warp": {
-     "amount": 6,
-     "scale": 18,
-     "seed": 3
-    }
-   },
-   "height_edge": "sharp"
-  },
-  {
-   "name": "spout_scratches",
-   "fill": {
-    "basecolor": [
-     0.3,
-     0.29,
-     0.27
-    ],
-    "roughness": 0.4,
-    "metallic": 0.6
-   },
-   "opacity": 0.7,
-   "height_offset": -0.004,
-   "mask": {
-    "source": "grunge",
-    "name": "scratches",
-    "scale": 1.0,
-    "seed": 15,
-    "density": 1.8,
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "r",
-      "invert": true,
-      "levels": [
-       0.68,
-       0.8
-      ]
-     },
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "g",
-      "levels": [
-       0.72,
-       0.82
-      ]
-     }
-    ],
-    "warp": {
-     "amount": 6,
-     "scale": 18,
-     "seed": 3
-    }
-   },
-   "height_edge": "sharp"
-  },
-  {
-   "name": "fuel_run_below_spout",
-   "fill": {
-    "basecolor": [
-     0.1,
-     0.09,
-     0.06
-    ],
-    "roughness": 0.25
-   },
-   "opacity": 0.4,
-   "mask": {
-    "source": "grunge",
-    "name": "leaks",
-    "scale": 1.0,
-    "seed": 22,
-    "density": 0.85,
-    "length": 0.18,
-    "width": 0.009,
-    "haze": 0.45,
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "r",
-      "invert": true,
-      "levels": [
-       0.7,
-       0.85
-      ]
-     },
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "g",
-      "levels": [
-       0.5,
-       0.85
-      ]
-     }
-    ],
-    "warp": {
-     "amount": 10,
-     "scale": 40,
-     "seed": 23
-    },
-    "blur": 2
-   },
-   "detail": {
-    "source": "grunge",
-    "name": "dust",
-    "scale": 1.0,
-    "seed": 24,
-    "color": 0.2,
-    "roughness": 0.05
-   }
-  },
-  {
-   "name": "pressed_line_grime",
-   "fill": {
-    "basecolor": [
-     0.13,
-     0.11,
-     0.08
-    ],
-    "roughness": 0.8
-   },
-   "opacity": 0.8,
-   "mask": {
-    "source": {
-     "source": "map:curvature",
-     "invert": true,
-     "levels": [
-      0.5,
-      0.62
-     ]
-    },
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "map:curvature",
-      "levels": [
-       0.005,
-       0.01
-      ]
-     }
-    ],
-    "grow": 10,
-    "blur": 10,
-    "gamma": 1.6,
-    "warp": {
-     "amount": 10,
-     "scale": 30,
-     "seed": 50
-    }
-   },
-   "detail": {
-    "source": "grunge",
-    "name": "dust",
-    "scale": 1.0,
-    "seed": 45,
-    "color": 0.35,
-    "roughness": 0.08,
-    "height": 0.012
-   },
-   "mask_ops": [
-    {
-     "op": "multiply",
-     "source": "noise",
-     "scale": 30,
-     "octaves": 4,
-     "gain": 0.5,
-     "seed": 50,
-     "levels": [
-      0.1,
-      0.8
-     ]
-    }
-   ]
-  },
-  {
-   "name": "fine_grime_speckle",
-   "fill": {
-    "basecolor": [
-     0.15,
-     0.13,
-     0.1
-    ],
-    "roughness": 0.88
-   },
-   "opacity": 0.35,
-   "mask": {
-    "source": "noise",
-    "scale": 140,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": 31,
-    "levels": [
-     0.62,
-     0.85
-    ],
     "ops": [
      {
       "op": "multiply",
       "source": "noise",
-      "scale": 10,
-      "octaves": 3,
-      "gain": 0.5,
-      "seed": 32,
+      "size_m": 0.03,
+      "octaves": 6,
+      "gain": 0.62,
+      "seed": 42,
       "levels": [
        0.35,
-       0.75
-      ]
-     }
-    ]
-   }
-  },
-  {
-   "name": "recess_dirt",
-   "fill": {
-    "basecolor": [
-     0.17,
-     0.13,
-     0.09
-    ],
-    "roughness": 0.92
-   },
-   "opacity": 1.0,
-   "mask": {
-    "source": "preset",
-    "name": "cavity_dirt"
-   },
-   "detail": {
-    "source": "grunge",
-    "name": "dust",
-    "scale": 1.0,
-    "seed": 41,
-    "color": 0.35,
-    "roughness": 0.08,
-    "height": 0.012
-   }
-  },
-  {
-   "name": "ground_grime",
-   "fill": {
-    "basecolor": [
-     0.25,
-     0.21,
-     0.16
-    ],
-    "roughness": 0.95,
-    "height": 0.52
-   },
-   "opacity": 0.45,
-   "mask": {
-    "source": "preset",
-    "name": "ground_dirt",
-    "params": {
-     "seed": 24
-    },
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "g",
-      "invert": true,
-      "levels": [
-       0.65,
-       0.9
+       0.7
       ]
      }
     ],
     "warp": {
      "amount": 6,
-     "scale": 18,
-     "seed": 3
-    }
+     "scale": 30,
+     "seed": 43
+    },
+    "levels": [
+     0.25,
+     0.65
+    ]
    },
    "detail": {
     "source": "grunge",
-    "name": "dust",
-    "scale": 1.0,
-    "seed": 42,
-    "color": 0.35,
-    "roughness": 0.08,
-    "height": 0.012
+    "name": "speckle",
+    "density": 0.6,
+    "seed": 44,
+    "color": 0.3,
+    "roughness": 0.05
    }
   },
   {
-   "name": "top_dust",
+   "name": "rust_flecks",
+   "effect": "rust",
    "fill": {
     "basecolor": [
-     0.45,
-     0.42,
-     0.37
+     0.3059,
+     0.1647,
+     0.1059
     ],
-    "roughness": 0.95
+    "roughness": 0.88,
+    "metallic": 0.0
    },
-   "opacity": 0.5,
+   "opacity": 0.45,
    "mask": {
-    "source": "preset",
-    "name": "top_dust"
+    "source": {
+     "source": "grunge",
+     "name": "speckle",
+     "scale": 0.6,
+     "density": 0.85,
+     "clustering": 0.8,
+     "contrast": 0.9,
+     "seed": 11
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.07,
+      "octaves": 6,
+      "gain": 0.62,
+      "seed": 12,
+      "levels": [
+       0.42,
+       0.72
+      ]
+     }
+    ],
+    "warp": {
+     "amount": 4,
+     "scale": 40,
+     "seed": 13
+    },
+    "levels": [
+     0.35,
+     0.6
+    ]
    },
    "detail": {
     "source": "grunge",
-    "name": "dust",
-    "scale": 1.0,
-    "seed": 43,
-    "color": 0.35,
-    "roughness": 0.08,
-    "height": 0.012
+    "name": "pitting",
+    "density": 0.7,
+    "seed": 14,
+    "color": 0.25,
+    "roughness": 0.05,
+    "height": 0.15
+   }
+  },
+  {
+   "name": "crease_dirt",
+   "effect": "dirt",
+   "fill": {
+    "basecolor": [
+     0.1725,
+     0.149,
+     0.1412
+    ],
+    "roughness": 0.84
+   },
+   "opacity": 0.58,
+   "mask": {
+    "source": {
+     "source": "crease",
+     "width": 3
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.08,
+      "octaves": 5,
+      "gain": 0.55,
+      "seed": 66,
+      "levels": [
+       0.0,
+       0.45
+      ]
+     }
+    ],
+    "soften": {
+     "width": 12,
+     "detail": 0.35,
+     "seed": 5
+    }
+   }
+  },
+  {
+   "name": "chalk",
+   "effect": "stains",
+   "fill": {
+    "basecolor": [
+     0.7765,
+     0.6431,
+     0.5922
+    ],
+    "roughness": 0.95
+   },
+   "opacity": 0.22,
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "speckle",
+     "scale": 0.4,
+     "density": 0.6,
+     "clustering": 0.75,
+     "contrast": 0.8,
+     "seed": 81
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.04,
+      "octaves": 5,
+      "seed": 82,
+      "levels": [
+       0.45,
+       0.75
+      ]
+     }
+    ],
+    "levels": [
+     0.2,
+     0.6
+    ]
+   }
+  },
+  {
+   "name": "weather_gloss",
+   "effect": "wear",
+   "adjust": {
+    "roughness": -0.28
+   },
+   "opacity": 1.0,
+   "mask": {
+    "source": "grunge",
+    "name": "mottle",
+    "scale": 0.15,
+    "contrast": 1.0,
+    "grain": 0.7,
+    "seed": 71,
+    "levels": [
+     0.45,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "weather_dull",
+   "effect": "wear",
+   "adjust": {
+    "roughness": 0.25
+   },
+   "opacity": 1.0,
+   "mask": {
+    "source": "grunge",
+    "name": "mottle",
+    "scale": 0.12,
+    "contrast": 1.0,
+    "grain": 0.7,
+    "seed": 74,
+    "levels": [
+     0.5,
+     0.8
+    ],
+    "ops": [
+     {
+      "op": "max",
+      "source": "grunge",
+      "name": "scratches",
+      "seed": 73,
+      "levels": [
+       0.3,
+       0.7
+      ]
+     }
+    ]
    }
   }
- ]
+ ],
+ "ambient_occlusion": "maps/ambient_occlusion.png",
+ "base_normal": "clean_normal.png",
+ "microsurface": {
+  "materials": {
+   "steel_bare": 0.15,
+   "iron_rusted": 0.8,
+   "steel_painted": 0.25
+  },
+  "effects": {
+   "rust": 4.0
+  }
+ }
 }

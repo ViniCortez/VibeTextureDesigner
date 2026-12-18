@@ -1,0 +1,696 @@
+{
+ "object": "Wooden shipping crate of rough sawn boards with dark iron corner brackets and nails, years in a yard: the lid greyed by sun and rain, grime and polish where hands lift it by the top edges, the bottom scraped from dragging and damp from the ground, rust bleeding from the nails and brackets into the wood, dust on top.",
+ "condition": "worn",
+ "size": 2048,
+ "parts": [
+  {
+   "name": "wood",
+   "textures": "scan:rough_wood",
+   "class": "wood",
+   "color": "#8a6c50",
+   "roughness": 0.75,
+   "tile": 5.2,
+   "uv_rotate": 90,
+   "part_offset": "part_id",
+   "part_variation": {
+    "map": "part_id",
+    "brightness": 0.14,
+    "saturation": 0.3,
+    "roughness": 0.05
+   },
+   "saturation": 0.7,
+   "roughness_remap": [
+    0.48,
+    0.92
+   ],
+   "scan_res": "4k"
+  },
+  {
+   "name": "brackets",
+   "textures": "scan:rusty_metal_04",
+   "class": "metal",
+   "color": "#3a2c24",
+   "roughness": 0.8,
+   "tile": 2.6,
+   "detile": {
+    "seed": 4
+   },
+   "tint": [
+    0.42,
+    0.33,
+    0.27
+   ],
+   "saturation": 0.55,
+   "roughness_remap": [
+    0.55,
+    0.95
+   ],
+   "scan_res": "4k",
+   "where": {
+    "map": {
+     "name": "part_kind",
+     "channel": "g"
+    }
+   }
+  },
+  {
+   "name": "nails",
+   "material": "iron_rusted",
+   "color": "#3e3129",
+   "roughness": 0.78,
+   "params": {
+    "bare_metal": 0.8
+   },
+   "where": {
+    "map": {
+     "name": "part_kind",
+     "channel": "b"
+    }
+   }
+  }
+ ],
+ "wear": {
+  "chips": 0,
+  "edge_wear": {
+   "amount": 0.6,
+   "off": [
+    "nails",
+    "wood"
+   ]
+  },
+  "fade": 0,
+  "stains": 0,
+  "rust_edges": 1.0,
+  "grime": 0.5,
+  "rim_dirt": 0,
+  "ground_dirt": 0,
+  "dust": 0,
+  "scratches": 0.4
+ },
+ "material_rules": {
+  "wood": {
+   "rust": 0
+  }
+ },
+ "layers": [
+  {
+   "name": "wood_contrast",
+   "only": [
+    "wood"
+   ],
+   "adjust": {
+    "contrast": 0.25,
+    "brightness": -0.02
+   },
+   "opacity": 1.0
+  },
+  {
+   "name": "sun_greying",
+   "adjust": {
+    "saturation": -0.45,
+    "brightness": 0.05,
+    "roughness": 0.05
+   },
+   "opacity": 0.6,
+   "mask": {
+    "source": {
+     "source": "map:world_space_normals",
+     "channel": "g",
+     "levels": [
+      0.3,
+      0.95
+     ],
+     "blur": 14
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "scale": 30,
+      "octaves": 4,
+      "gain": 0.55,
+      "seed": 3,
+      "levels": [
+       0.3,
+       0.7
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "wood_edge_wear",
+   "fill": {
+    "basecolor": [
+     0.5,
+     0.45,
+     0.38
+    ],
+    "roughness": 0.6
+   },
+   "opacity": 0.3,
+   "mask": {
+    "source": {
+     "source": "map:curvature",
+     "levels": [
+      0.58,
+      0.8
+     ],
+     "blur": 2
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "map:part_kind",
+      "channel": "r",
+      "levels": [
+       0.5,
+       0.52
+      ]
+     }
+    ],
+    "breakup": {
+     "amount": 1.0,
+     "spread": 16,
+     "scale": 6,
+     "seed": 5
+    },
+    "levels": [
+     0.65,
+     0.75
+    ]
+   }
+  },
+  {
+   "name": "crevice_grime",
+   "fill": {
+    "basecolor": [
+     0.11,
+     0.09,
+     0.07
+    ],
+    "roughness": 0.92,
+    "height": 0.47
+   },
+   "opacity": 0.7,
+   "mask": {
+    "source": {
+     "source": "map:ambient_occlusion",
+     "invert": true,
+     "levels": [
+      0.7,
+      0.97
+     ],
+     "blur": 2
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "scale": 12,
+      "seed": 8,
+      "levels": [
+       0.1,
+       0.75
+      ]
+     }
+    ]
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "dust",
+    "scale": 1.0,
+    "seed": 70,
+    "color": 0.35,
+    "roughness": 0.06,
+    "height": 0.012
+   }
+  },
+  {
+   "name": "hand_hold_grime",
+   "fill": {
+    "basecolor": [
+     0.12,
+     0.1,
+     0.08
+    ],
+    "roughness": 0.55
+   },
+   "opacity": 0.5,
+   "mask": {
+    "breakup": {
+     "amount": 0.9,
+     "spread": 20,
+     "scale": 8,
+     "seed": 40
+    },
+    "levels": [
+     0.5,
+     0.65
+    ],
+    "source": {
+     "source": {
+      "source": "map:position",
+      "channel": "g",
+      "levels": [
+       0.62,
+       0.86
+      ]
+     },
+     "ops": [
+      {
+       "op": "multiply",
+       "source": "map:curvature",
+       "levels": [
+        0.52,
+        0.7
+       ]
+      },
+      {
+       "op": "multiply",
+       "source": "map:part_kind",
+       "channel": "r",
+       "levels": [
+        0.5,
+        0.52
+       ]
+      }
+     ],
+     "blur": 8,
+     "grow": 6
+    }
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "dust",
+    "scale": 1.0,
+    "seed": 42,
+    "color": 0.35,
+    "roughness": 0.06,
+    "height": 0.012
+   }
+  },
+  {
+   "name": "hand_hold_polish",
+   "adjust": {
+    "roughness": -0.18,
+    "brightness": -0.03
+   },
+   "opacity": 0.8,
+   "mask": {
+    "breakup": {
+     "amount": 0.9,
+     "spread": 20,
+     "scale": 8,
+     "seed": 43
+    },
+    "levels": [
+     0.55,
+     0.68
+    ],
+    "source": {
+     "source": {
+      "source": "map:position",
+      "channel": "g",
+      "levels": [
+       0.72,
+       0.9
+      ]
+     },
+     "ops": [
+      {
+       "op": "multiply",
+       "source": "map:curvature",
+       "levels": [
+        0.56,
+        0.72
+       ]
+      },
+      {
+       "op": "multiply",
+       "source": "map:part_kind",
+       "channel": "r",
+       "levels": [
+        0.5,
+        0.52
+       ]
+      }
+     ],
+     "blur": 6,
+     "grow": 4
+    }
+   }
+  },
+  {
+   "name": "bottom_drag_scrapes",
+   "fill": {
+    "basecolor": [
+     0.55,
+     0.48,
+     0.38
+    ],
+    "roughness": 0.7
+   },
+   "opacity": 0.7,
+   "height_edge": "sharp",
+   "height_offset": -0.01,
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "scratches",
+     "scale": 1.0,
+     "seed": 44,
+     "density": 0.7
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "map:position",
+      "channel": "g",
+      "invert": true,
+      "levels": [
+       0.86,
+       0.97
+      ],
+      "gamma": 1.5
+     },
+     {
+      "op": "multiply",
+      "source": "map:part_kind",
+      "channel": "r",
+      "levels": [
+       0.5,
+       0.52
+      ]
+     }
+    ],
+    "warp": {
+     "amount": 6,
+     "scale": 20,
+     "seed": 45
+    }
+   }
+  },
+  {
+   "name": "ground_damp",
+   "fill": {
+    "basecolor": [
+     0.13,
+     0.1,
+     0.08
+    ],
+    "roughness": 0.5
+   },
+   "opacity": 0.4,
+   "mask": {
+    "source": {
+     "source": "map:position",
+     "channel": "g",
+     "invert": true,
+     "levels": [
+      0.7,
+      0.97
+     ],
+     "gamma": 1.8
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "scale": 8,
+      "octaves": 5,
+      "gain": 0.6,
+      "seed": 21,
+      "levels": [
+       0.15,
+       0.85
+      ]
+     }
+    ],
+    "warp": {
+     "amount": 12,
+     "scale": 12,
+     "seed": 22
+    }
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "dust",
+    "scale": 1.0,
+    "seed": 23,
+    "color": 0.35,
+    "roughness": 0.06,
+    "height": 0.012
+   }
+  },
+  {
+   "name": "rain_runs",
+   "fill": {
+    "basecolor": [
+     0.18,
+     0.15,
+     0.12
+    ],
+    "roughness": 0.75
+   },
+   "opacity": 0.3,
+   "mask": {
+    "source": "grunge",
+    "name": "leaks",
+    "scale": 1.0,
+    "seed": 12,
+    "density": 0.8,
+    "length": 0.25,
+    "width": 0.006,
+    "haze": 0.5,
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "map:position",
+      "channel": "g",
+      "levels": [
+       0.15,
+       0.7
+      ]
+     },
+     {
+      "op": "multiply",
+      "source": "map:part_kind",
+      "channel": "r",
+      "levels": [
+       0.5,
+       0.52
+      ]
+     }
+    ],
+    "warp": {
+     "amount": 8,
+     "scale": 30,
+     "seed": 13
+    },
+    "blur": 1
+   }
+  },
+  {
+   "name": "rust_streaks",
+   "fill": {
+    "basecolor": [
+     0.25,
+     0.13,
+     0.07
+    ],
+    "roughness": 0.82
+   },
+   "opacity": 0.55,
+   "mask": {
+    "source": "streaks",
+    "length": 0.07,
+    "width": 0.004,
+    "depth": 0.01,
+    "falloff": 1.6,
+    "from": {
+     "source": "map:part_kind",
+     "channel": "b",
+     "ops": [
+      {
+       "op": "max",
+       "source": "map:part_kind",
+       "channel": "g"
+      }
+     ]
+    },
+    "grid": 0.002,
+    "warp": {
+     "amount": 6,
+     "scale": 60,
+     "seed": 32
+    }
+   },
+   "mask_ops": [
+    {
+     "op": "multiply",
+     "source": "noise",
+     "scale": 40,
+     "octaves": 4,
+     "gain": 0.55,
+     "seed": 31,
+     "levels": [
+      0.15,
+      0.85
+     ]
+    },
+    {
+     "op": "multiply",
+     "source": "map:part_kind",
+     "channel": "r",
+     "levels": [
+      0.5,
+      0.52
+     ]
+    },
+    {
+     "op": "multiply",
+     "source": "map:world_space_normals",
+     "channel": "g",
+     "levels": [
+      0.15,
+      0.4
+     ],
+     "ops": [
+      {
+       "op": "min",
+       "source": "map:world_space_normals",
+       "channel": "g",
+       "invert": true,
+       "levels": [
+        0.2,
+        0.4
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "nail_halo",
+   "fill": {
+    "basecolor": [
+     0.2,
+     0.11,
+     0.06
+    ],
+    "roughness": 0.85
+   },
+   "opacity": 0.85,
+   "mask": {
+    "source": "map:part_kind",
+    "channel": "b",
+    "levels": [
+     0.5,
+     0.52
+    ],
+    "grow": 5,
+    "blur": 3
+   },
+   "mask_ops": [
+    {
+     "op": "multiply",
+     "source": "map:part_kind",
+     "channel": "r",
+     "levels": [
+      0.5,
+      0.52
+     ]
+    }
+   ]
+  },
+  {
+   "name": "top_dust",
+   "fill": {
+    "basecolor": [
+     0.5,
+     0.46,
+     0.4
+    ],
+    "roughness": 0.95
+   },
+   "opacity": 0.4,
+   "mask": {
+    "source": "preset",
+    "name": "top_dust"
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "dust",
+    "scale": 1.0,
+    "seed": 51,
+    "color": 0.35,
+    "roughness": 0.06,
+    "height": 0.012
+   }
+  },
+  {
+   "name": "rust_age",
+   "only": [
+    "brackets",
+    "nails"
+   ],
+   "adjust": {
+    "saturation": -0.55,
+    "brightness": -0.04
+   },
+   "opacity": 1.0,
+   "mask": {
+    "source": "noise",
+    "size_m": 0.08,
+    "octaves": 3,
+    "seed": 77,
+    "levels": [
+     0.2,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "iron_worn",
+   "only": [
+    "brackets",
+    "nails"
+   ],
+   "fill": {
+    "basecolor": "#6b6966",
+    "roughness": 0.4,
+    "metallic": 1.0
+   },
+   "opacity": 0.55,
+   "mask": {
+    "source": "map:curvature",
+    "levels": [
+     0.6,
+     0.8
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.02,
+      "seed": 61,
+      "levels": [
+       0.35,
+       0.7
+      ]
+     }
+    ],
+    "breakup": {
+     "amount": 0.8,
+     "spread": 6,
+     "scale": 120,
+     "seed": 62
+    }
+   }
+  }
+ ],
+ "effect_relief": {
+  "rust": 4.5
+ }
+}
