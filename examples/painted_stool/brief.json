@@ -183,12 +183,15 @@
    },
    "opacity": 0.55,
    "mask": {
-    "source": "map:ambient_occlusion",
-    "invert": true,
-    "levels": [
-     0.3,
-     0.65
-    ]
+    "source": {
+     "source": "crease",
+     "width": 4
+    },
+    "soften": {
+     "width": 14,
+     "detail": 0.35,
+     "seed": 5
+    }
    },
    "detail": {
     "source": "grunge",

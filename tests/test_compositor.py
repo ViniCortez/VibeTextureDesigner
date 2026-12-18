@@ -308,3 +308,41 @@ def test_height_blend_fills_the_low_parts():
     assert 0.05 < ramp.min() < 0.5 < ramp.max() < 0.95, "contrast 0 keeps a soft ramp 0.1 high"
     top = layer_composite.height_blend(None, below, {"level": 0.5, "contrast": 1.0, "invert": True})
     assert top[0, 60:].min() > 0.99, "invert keeps the high parts"
+
+
+# ------------------------------------------------------------------ crease lines (rule 38)
+
+def test_crease_traces_the_step_not_the_dents(tmp_path):
+    """Vini, 18/12 (jerrycan): cavity dirt must trace the crease of a stamped groove as a thin
+    line, not fill blotches. The "crease" source finds a step (concave foot beside a convex
+    ridge, as a 2K bake draws a stamped groove wall) and leaves round dents and grain alone."""
+    size = 2048
+    maps = tmp_path / "maps"
+    synthetic_maps.build(maps, size, (1.0, 1.0, 1.0), 0.003)
+    pad = max(2, size // 64)
+    w = size // 3 - 2 * pad
+    x0 = y0 = pad
+    curv = np.asarray(layer_composite.load(maps / "curvature.png", False), np.float64)
+    curv = curv[..., 0] if curv.ndim == 3 else curv
+    rng = np.random.default_rng(5)
+    line_x = x0 + w // 2
+    yy, xx = np.mgrid[0:size, 0:size]
+    rows = (yy > y0 + w // 8) & (yy < y0 + w - w // 8)
+    step = -0.15 * np.exp(-(xx - (line_x - 4)) ** 2 / 4.5) + 0.15 * np.exp(-(xx - (line_x + 4)) ** 2 / 4.5)
+    curv += step * rows
+    for _ in range(40):  # round dents away from the line
+        cx = int(rng.integers(x0 + 30, x0 + w - 30))
+        cy = int(rng.integers(y0 + 30, y0 + w - 30))
+        if abs(cx - line_x) < 60:
+            continue
+        curv -= 0.12 * np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * 3.0 ** 2))
+    curv[y0:y0 + w, x0:x0 + w] += rng.normal(0.0, 0.01, (w, w))
+    synthetic_maps.write_png16(maps / "curvature.png", np.repeat(np.clip(curv, 0, 1)[..., None], 3, axis=2))
+    ctx, _ = layer_composite.build_context({"maps": str(maps)}, tmp_path, tmp_path / "work", size)
+    crease = ctx.crease({"width": 1})
+    inner = np.zeros((size, size), bool)
+    inner[y0 + w // 8 + 40:y0 + w - w // 8 - 40, x0 + 30:x0 + w - 30] = True
+    band = crease[inner & (np.abs(xx - line_x) <= 8)].reshape(-1, 17)
+    assert (band.max(1) > 0.5).mean() > 0.9, "the step is traced end to end"
+    away = inner & (np.abs(xx - line_x) > 24)
+    assert (crease[away] > 0.5).mean() < 0.005, "dents and grain stay clean"

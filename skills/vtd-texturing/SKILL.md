@@ -371,7 +371,8 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     3 px blur), then erase thin shapes with a second blur and a high level (blur 10, levels
     [0.7, 0.95]): letters and numbers vanish, the wide rib survives. A thin crease line on top
     (curvature [0.42, 0.32] times AO [0.97, 0.9]) at low opacity keeps the letters only a
-    little darker, as on the reference.
+    little darker, as on the reference. Superseded for dirt and rust in grooves by rule 38:
+    that band filled the whole groove channel; trace the crease with the `"crease"` source.
 30. Weathered outdoor paint has a wide roughness spread at the centimeter scale (jerrycan:
     5-95 % from 0.34 to 0.88 on one face), not one even value. Add it with two `adjust`
     layers (roughness -0.28 and +0.25) on fine `mottle` masks (scale 0.12-0.15). Large mottle
@@ -437,6 +438,24 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     take 0.3 of the recipe's `crisp` dither; the full dither on top turned the fade into salt
     and pepper. `vtd_check` measures the fade (min 10 px, or 0.4 of the reference's with
     `--ref-clean`) and the detail left in it (min 0.12; a plain blur scores 0.01-0.08).
+38. Cavity dirt traces the creases, faintly; it never fills the groove (Vini, 18/12, jerrycan:
+    "the cavity dirt is placed wrong and far too marked; the original is much softer and
+    correctly placed", with red lines along the foot of each stamped groove, the outline of the
+    stamped square and the lower fold). On the Poly Haven jerrycan the dirt is a thin soft line
+    (about 10-12 texels wide at 2K) on the step where a groove wall meets the panel, on both
+    sides of each X arm and all round the square, and it darkens the paint there by only 3-5 %.
+    Blurred curvature or AO cannot draw that: once blurred, the groove floor is as concave as
+    the crease, so the old `groove_rust` filled whole channels in dark blotches. Use the
+    `"crease"` source (`{"source": "crease", "width": 3}`): it finds the crease lines in the
+    curvature map (per UV island, so neighbours never mix), ignores dents and grain, closes
+    corners, and by default (`"side": "step"`) keeps lines with a concave foot, which also
+    catches creases the bake shows only as a ridge. Break it with noise (`ops` multiply, levels
+    [0, 0.45]) and a short `"soften"` (width 12, detail 0.35); keep opacity around 0.5-0.6 and
+    the AO `occlusion` layer at 0.2-0.35. `vtd_check` flags any curvature/AO dirt or rust layer
+    whose groove floor (6-24 texels off the line) carries more than 0.6 of what the line carries
+    (old groove fills: 0.99-1.04; crease source: 0.06) and, with `--ref`, compares how much the
+    basecolor darkens on the crease lines with the reference (0.4-2.5x). Crease layers skip the
+    rule-37 fade check: they are thin on purpose.
 
 See `docs/texturing_concepts.md` for the research behind 22-27 and the sources.
 
@@ -475,7 +494,8 @@ with `tile`, `detile` (always on when `tile` > 1: removes visible repetition), `
 
 `mask` is a mask spec, and `mask_ops` combine more specs (`multiply`/`max`/`min`/
 `subtract`/`add`/`screen`). A spec has a `source` (image path, `"noise"`, a nested
-spec, `"map:<name>"` for a baked map, `"grunge"`, `"preset"`) and optional `channel` ("g" of world_space_normals = up-facing), `warp`, `blur`,
+spec, `"map:<name>"` for a baked map, `"grunge"`, `"preset"`, `"crease"` for thin lines along
+the creases of the relief, rule 38) and optional `channel` ("g" of world_space_normals = up-facing), `warp`, `blur`,
 `invert`, `levels`, `gamma`, `grow` (spread out from the mask), `edge_falloff` (collect
 along the inside edge of a panel, where it meets a wall or fitting) and `border` (a ring
 along the mask edge: tide lines, stain rings). A spec's own `ops` combine fields BEFORE its

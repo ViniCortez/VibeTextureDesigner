@@ -40,7 +40,7 @@
  "rest": {
   "share": 0.3
  },
- "occlusion": 0.35,
+ "occlusion": 0.2,
  "layers": [
   {
    "name": "rust_stain",
@@ -100,7 +100,7 @@
     "roughness": 0.88,
     "metallic": 0.0
    },
-   "opacity": 0.7,
+   "opacity": 0.45,
    "mask": {
     "source": {
      "source": "grunge",
@@ -146,104 +146,37 @@
    }
   },
   {
-   "name": "groove_rust",
-   "effect": "rust",
+   "name": "crease_dirt",
+   "effect": "dirt",
    "fill": {
-    "basecolor": "#3f2a22",
-    "roughness": 0.82
+    "basecolor": "#2c2624",
+    "roughness": 0.84
    },
-   "opacity": 0.7,
+   "opacity": 0.58,
    "mask": {
     "source": {
-     "source": {
-      "source": "map:curvature",
-      "blur": 3,
+     "source": "crease",
+     "width": 3
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.08,
+      "octaves": 5,
+      "gain": 0.55,
+      "seed": 66,
       "levels": [
-       0.488,
+       0.0,
        0.45
       ]
-     },
-     "blur": 10,
-     "levels": [
-      0.7,
-      0.95
-     ]
-    },
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "noise",
-      "size_m": 0.04,
-      "octaves": 5,
-      "seed": 61,
-      "levels": [
-       0.0,
-       0.4
-      ]
      }
     ],
-    "breakup": {
-     "amount": 0.3,
-     "spread": 6,
-     "scale": 30,
-     "seed": 62
-    },
-    "levels": [
-     0.3,
-     0.6
-    ]
-   },
-   "detail": {
-    "source": "grunge",
-    "name": "pitting",
-    "seed": 63,
-    "height": 0.1
-   }
-  },
-  {
-   "name": "groove_line",
-   "effect": "rust",
-   "fill": {
-    "basecolor": "#3a2620",
-    "roughness": 0.8
-   },
-   "opacity": 0.45,
-   "mask": {
-    "source": {
-     "source": "map:curvature",
-     "blur": 1,
-     "levels": [
-      0.455,
-      0.36
-     ]
-    },
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "map:ambient_occlusion",
-      "blur": 2,
-      "levels": [
-       0.97,
-       0.9
-      ]
-     },
-     {
-      "op": "multiply",
-      "source": "noise",
-      "size_m": 0.03,
-      "octaves": 5,
-      "seed": 64,
-      "levels": [
-       0.0,
-       0.35
-      ]
-     }
-    ],
-    "grow": 2,
-    "levels": [
-     0.2,
-     0.7
-    ]
+    "soften": {
+     "width": 12,
+     "detail": 0.35,
+     "seed": 5
+    }
    }
   },
   {
@@ -253,7 +186,7 @@
     "basecolor": "#c6a497",
     "roughness": 0.95
    },
-   "opacity": 0.35,
+   "opacity": 0.22,
    "mask": {
     "source": {
      "source": "grunge",

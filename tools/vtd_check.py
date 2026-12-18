@@ -62,6 +62,12 @@ LIMITS = {
     "dirt_fade_ref": 0.4,    # or this share of the reference's fade (Poly Haven boots: ~35 px)
     "dirt_detail": 0.12,     # fine detail (2 px high-pass rms over the mean) left inside the fade
     "dirt_detail_ref": 0.4,  # or this share of the reference's (boots: 0.33; a plain blur: 0.01-0.08)
+    "crease_texels": 2000,   # crease-line texels a 2K bake needs before checks 21-22 apply
+    "crease_min": 0.03,      # mean mask on the crease lines before a layer counts as cavity dirt
+    "crease_fill": 0.6,      # groove floor (6-24 px off the line) over the line: jerrycan groove fill 0.99-1.04,
+                             # occlusion 0.20, rim dirt 0.49, crease source 0.07
+    "crease_dark_min": 0.01,  # the reference darkens on its creases at least this much before 22 applies
+    "crease_dark": (0.4, 2.5),  # VTD's darkening on the crease lines over the reference's
 }
 SOFT_EFFECTS = ("dirt", "dust", "stains")
 
@@ -512,8 +518,10 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
         need_detail = max(LIMITS["dirt_detail"], LIMITS["dirt_detail_ref"] * detail_ref) if detail_ref else LIMITS["dirt_detail"]
         for layer in layers:
             if layer.get("edge") == "crisp" or vtd_regions.layer_effect(layer) not in SOFT_EFFECTS \
-                    or layer.get("height_blend"):
-                continue  # a height blend draws its outline from the relief (pores, treads), not a mask edge
+                    or layer.get("height_blend") or uses_source(layer.get("mask"), ("crease",)):
+                # A height blend draws its outline from the relief (pores, treads), not a mask edge;
+                # a crease line is thin on purpose and checks 21-22 judge it instead.
+                continue
             if (m := mask(out, layer["name"])) is None:
                 continue
             m = m[:SIZE // step * step, :SIZE // step * step].reshape(SIZE // step, step, SIZE // step, step).mean((1, 3))
@@ -535,7 +543,71 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
                 ref_note = f" vs ref {detail_ref:.2f}" if detail_ref else ""
                 rep.add("soft dirt keeps its detail", detail >= need_detail,
                         f"{layer['name']}: detail in the fade {detail:.2f}{ref_note} (min {need_detail:.2f}; a plain blur is < 0.08)")
+
+    # 21-22. Cavity dirt traces the creases (18/12, jerrycan: "the cavity dirt is placed wrong and
+    #     far too marked; on the original it is much softer and correctly placed", with the lines
+    #     drawn in red along the foot of each stamped groove and the square's outline). The crease
+    #     lines come from the "crease" mask source. 21: a cavity layer that collects in the
+    #     grooves must sit on those lines, not fill the groove floor around them. 22 (--ref): the
+    #     basecolor darkens on the lines about as much as the reference's does.
+    lines = crease_lines(recipe, out, maps) if maps is not None else None
+    if lines is not None:
+        near = dilate(lines, 6)
+        ring = dilate(lines, 24) & ~near & covered
+        for layer in layers:
+            if vtd_regions.layer_effect(layer) not in SOFT_EFFECTS + ("rust",) or layer.get("height_blend"):
+                continue
+            if not uses_source(layer.get("mask"), ("map:curvature", "map:ambient_occlusion", "crease")):
+                continue
+            if (m := mask(out, layer["name"])) is None:
+                continue
+            a, b = float(m[near].mean()), float(m[ring].mean())
+            if a < LIMITS["crease_min"]:
+                continue  # next to nothing on the creases: this layer is not about the cavities
+            rep.add("cavity dirt traces the creases", b / a <= LIMITS["crease_fill"],
+                    f"{layer['name']}: groove floor {b / a:.2f} of the crease line (max {LIMITS['crease_fill']}; "
+                    "use the \"crease\" source, not blurred curvature or AO)")
+        if ref is not None and o["basecolor"] is not None and r.get("basecolor") is not None:
+            def darkening(bc):
+                lum = gray(bc)
+                return 1.0 - float(lum[near & covered].mean()) / max(float(lum[ring].mean()), 1e-4)
+            dr, do = darkening(r["basecolor"]), darkening(o["basecolor"])
+            if dr >= LIMITS["crease_dark_min"]:
+                low, high = LIMITS["crease_dark"]
+                rep.add("crease dirt as faint as the reference", low * dr <= do <= high * dr,
+                        f"darker on the crease lines by {do * 100:.1f} % vs ref {dr * 100:.1f} % "
+                        f"({low}-{high}x; less = dirt off the creases, more = too marked)")
     return rep
+
+
+def uses_source(spec, names: tuple) -> bool:
+    """True if a mask spec (or any nested source or op) reads one of these sources."""
+    if isinstance(spec, str):
+        return any(spec == n or spec.startswith(n + "_") for n in names)
+    if isinstance(spec, list):
+        return any(uses_source(s, names) for s in spec)
+    if isinstance(spec, dict):
+        return any(uses_source(v, names) for k, v in spec.items() if k in ("source", "ops", "mask", "a", "b"))
+    return False
+
+
+def dilate(m: np.ndarray, r: int) -> np.ndarray:
+    import layer_composite as lc
+    return lc.local_max(m.astype(np.float32), r) > 0.5
+
+
+def crease_lines(recipe: dict, out: Path, maps: Path) -> np.ndarray | None:
+    """1-px crease lines of the bake (the "crease" mask source), or None without a curvature map."""
+    if not (maps / "curvature.png").is_file() or not (maps / "island.png").is_file():
+        return None
+    import layer_composite as lc
+    rec = dict(recipe, maps=str(Path(maps).resolve()))
+    work = out / "work"
+    work.mkdir(parents=True, exist_ok=True)
+    lc.log = lambda *a, **k: None  # quiet: the check prints its own table
+    ctx, _ = lc.build_context(rec, out, work, SIZE)
+    lines = ctx.crease({"width": 1}) > 0.5
+    return lines if lines.sum() >= LIMITS["crease_texels"] else None
 
 
 def fade_profile(m: np.ndarray, ids: np.ndarray, steps: int = 32):

@@ -158,7 +158,7 @@ Recipe keys:
                               "direction": "grain" (maps/grain_dir.png from vtd_prop.py).
 
 Mask spec (every key optional except the source):
-  "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "streaks" | "layer:<name>"
+  "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "streaks" | "crease" | "layer:<name>"
              | "stack:<channel>" | another spec
              ("mask" is accepted as an alias of "source"). "map:curvature" reads
              <maps>/curvature.png from the recipe's maps folder.
@@ -172,6 +172,14 @@ Mask spec (every key optional except the source):
   "height" source: 1 near the ground, fading upward. "range_m": [full, zero] meters above
               the ground, or "full"/"zero" as fractions of the object's height with
               "max_m" capping them in meters (ground dirt reaches ~1 m on a tall machine).
+  "crease" source: thin lines along the creases of the relief (the foot of a stamped panel,
+              both feet of a groove, a fold), found in the curvature map by a line test
+              that drops dents and paint texture. "side": step (default: both sides of a
+              stamped step, where dirt gathers) | concave (only the foot) | convex (the
+              ridge, where paint wears) | both; "width" px of the soft
+              line (6); "scale" (16), "length" (64), "texture" (2.0), "threshold". Use it
+              for cavity dirt and crease wear instead of a blurred curvature or AO band
+              (rule 38).
   "material" source: 1 on the selected materials ("select": same as a layer's "only").
   "decal" source: the coverage of a decal spec (e.g. to keep dirt off a fresh sticker).
   "layer:<name>" source (an anchor): the final mask of an earlier layer of the same stack,
@@ -718,6 +726,147 @@ class MaskContext:
         inner = np.clip((soft - 0.75) * 4.0, 0.0, 1.0)
         return (out * (1.0 - inner) + mask * inner).astype(np.float32)
 
+    def island_ids(self):
+        """Per-texel UV island id from maps/island.png (None when the bake has no such map)."""
+        if not hasattr(self, "_island_ids"):
+            path = self.maps / "island.png"
+            if path.is_file():
+                image = Image.open(path).convert("RGB")
+                if image.size != (self.size, self.size):
+                    image = image.resize((self.size, self.size), Image.NEAREST)  # ids must not blend
+                rgb = np.asarray(image).astype(np.int32)
+                self._island_ids = (rgb[..., 0] << 16) | (rgb[..., 1] << 8) | rgb[..., 2]
+            else:
+                self._island_ids = None
+        return self._island_ids
+
+    def island_mean(self, data: np.ndarray, pixels: int) -> np.ndarray:
+        """Local mean that never mixes two UV islands, even ones that touch in UV space
+        (island_blur only keeps the empty space out). Falls back to island_blur."""
+        ids = self.island_ids()
+        if ids is None:
+            return self.island_blur(data, pixels)
+        _, valid = self.position()
+        out = np.zeros_like(data, dtype=np.float32)
+        pad = 2 * int(pixels) + 2
+        for island in np.unique(ids[valid]):
+            sel = (ids == island) & valid
+            ys, xs = np.nonzero(sel)
+            y0, y1 = max(int(ys.min()) - pad, 0), int(ys.max()) + pad + 1
+            x0, x1 = max(int(xs.min()) - pad, 0), int(xs.max()) + pad + 1
+            weight = sel[y0:y1, x0:x1].astype(np.float32)
+            mean = soft_blur(data[y0:y1, x0:x1] * weight, pixels) / np.maximum(soft_blur(weight, pixels), 1e-3)
+            out[y0:y1, x0:x1] = np.where(weight > 0, mean, out[y0:y1, x0:x1])
+        return out
+
+    def crease(self, spec: dict) -> np.ndarray:
+        """Thin lines along the creases of the relief: the foot of a stamped panel, the
+        corner where a groove floor meets its wall, the fold of a bent sheet.
+
+        Vini (jerrycan, 18/12): cavity dirt filled the whole groove channel in broad
+        blotches, while on the Poly Haven original the dirt is a thin soft line that traces
+        each crease (both feet of a groove, the outline of the stamped square), much
+        fainter. A cavity mask from blurred curvature or AO cannot draw that: the groove
+        floor is as "concave" as the crease once blurred. This source finds the crease
+        lines themselves:
+          1. high-pass of the curvature map inside each UV island ("scale" px): the crease
+             is much darker (concave) or brighter (convex) than its surroundings;
+          2. line test: along the best of 16 directions both halves of a "length" px segment
+             must carry the response (min of the two halves), minus the mean over all
+             directions, so a crease line survives while dents, rust pits and paint
+             texture (short, every direction) do not;
+          3. textured areas are damped by how much they answer in every direction ("texture", 2.0);
+          4. the line is widened to "width" px with a soft falloff that keeps its peak.
+        Keys: "from" (map name, default curvature), "side" step (default: a ridge or foot
+        line with a concave foot beside it, where dirt gathers) | concave | convex | both,
+        "scale" (16), "length" (64), "texture" (2.0), "pre_blur" (2), "width" (6),
+        "threshold" [low, high] in curvature units (default [0.016, 0.034]).
+        Radii are px of a 2048 map (scaled like every other radius)."""
+        params = {key: spec.get(key) for key in ("from", "side", "scale", "length", "texture",
+                                                 "pre_blur", "width", "threshold")}
+        source = self.maps / f"{params['from'] or 'curvature'}.png"
+        if not source.is_file():
+            raise SystemExit(f"crease masks need {source} (bake_mesh_maps.py output)")
+        stamp = [source.stat().st_mtime_ns, source.stat().st_size, self.size, self.px_factor(), 2]  # 2: detector version
+        key = hashlib.sha1(json.dumps([params, stamp, str(self.maps)]).encode()).hexdigest()[:12]
+        cached = self.work / f"crease_{key}.npy"
+        if cached.is_file():
+            return np.load(cached)
+        scale = lambda value: max(1, int(round(float(value) * self.size / 2048 * self.px_factor() / self.px_scale)))
+        curvature = resize(load(source, False), self.size).astype(np.float32)
+        _, valid = self.position()
+        radius = scale(params["scale"] or 16)
+        smooth = soft_blur(curvature, scale(params["pre_blur"] or 2)) if (params["pre_blur"] or 2) > 0 else curvature
+        local = self.island_mean(curvature, radius)
+        side = params["side"] or "step"
+        if side == "concave":
+            response = local - smooth
+        elif side == "convex":
+            response = smooth - local
+        elif side in ("both", "step"):
+            response = np.abs(local - smooth)
+        else:
+            raise SystemExit(f"crease side {side!r}: use step, concave, convex or both")
+        response = np.clip(response, 0.0, None) * valid
+        half = max(2, scale(params["length"] or 64) // 2)
+        # 16 directions (every ~11 degrees) and a response widened by one texel, so a line at
+        # any angle (the diagonal arms of a stamped X) stays inside one of the test segments.
+        directions = ((1, 0), (0, 1), (1, 1), (1, -1), (2, 1), (1, 2), (2, -1), (1, -2),
+                      (3, 1), (1, 3), (3, -1), (1, -3), (3, 2), (2, 3), (3, -2), (2, -3))
+        tolerant = response
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            tolerant = np.maximum(tolerant, np.roll(response, (dy, dx), (0, 1)))
+        per_direction = []
+        for dy, dx in directions:
+            reach = max(abs(dy), abs(dx))
+            steps = max(1, half // reach)
+            forward = np.zeros_like(response)
+            backward = np.zeros_like(response)
+            for k in range(1, steps + 1):
+                forward += np.roll(tolerant, (k * dy, k * dx), (0, 1))
+                backward += np.roll(tolerant, (-k * dy, -k * dx), (0, 1))
+            per_direction.append(np.minimum(forward, backward) / steps)
+        per_direction = np.stack(per_direction)
+        spread = per_direction.mean(0)
+        line = np.clip(per_direction.max(0) - spread, 0.0, None)
+        texture = float(params["texture"] if params["texture"] is not None else 2.0)
+        if texture:
+            # Grain and dents answer in every direction, so their mean over the directions is
+            # as high as their response; a lone crease answers in a few directions only. The
+            # local density of that mean damps textured areas without dimming the crease.
+            line = np.clip(line - texture * self.island_mean(spread, max(2, radius * 3 // 2)), 0.0, None)
+        low, high = params["threshold"] or (0.016, 0.034)
+        line = np.clip((line - float(low)) / max(float(high) - float(low), 1e-5), 0.0, 1.0) * valid
+        # Hysteresis: the line test drops the corners of a stamped square (no straight segment
+        # runs through them); the plain response closes them, but only next to a found line.
+        # Geodesic growth: the found line spreads one texel at a time, only through texels
+        # where the plain response is strong, so it follows the crease round the corner and
+        # never jumps to the separate dents nearby.
+        raw = np.clip((response - 0.03) / 0.05, 0.0, 1.0) * 0.85
+        grown = line
+        for _ in range(half):
+            wider = grown
+            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                wider = np.maximum(wider, np.roll(grown, (dy, dx), (0, 1)))
+            grown = np.maximum(line, np.minimum(wider, raw))
+        line = grown
+        if side == "step":
+            # A step (stamped panel, groove wall) bakes as a convex ridge beside a concave foot,
+            # and the bake often resolves only one of the two on a given side; the dirt sits on
+            # the step between them. A lone convex line (a rounded outer edge, a bevel) has no
+            # foot next to it and is where paint wears, not where dirt gathers: drop it.
+            foot = np.clip((local - smooth - 0.012) / 0.02, 0.0, 1.0) * valid
+            line = line * np.clip(local_max(foot, max(2, radius // 2)) * 1.5, 0.0, 1.0)
+        width = scale(params["width"] if params["width"] is not None else 6)
+        if width > 1:
+            peak = local_max(line, width * 2)
+            wide = self.island_blur(line, width)
+            line = np.minimum(wide * peak / np.maximum(local_max(wide, width * 2), 1e-3), peak) * valid
+        line = line.astype(np.float32)
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        np.save(cached, line)
+        return line
+
     def stack_channel(self, name: str) -> np.ndarray:
         stack = getattr(self, "stack", None)
         if stack is None:
@@ -797,6 +946,8 @@ class MaskContext:
             mask = self.evaluate(load_preset(spec))
         elif source == "height":
             mask = self.height(spec)
+        elif source == "crease":
+            mask = self.crease(spec)
         elif source == "material":
             if self.regions is None:
                 raise SystemExit("material masks need material_id.png (bake_mesh_maps.py)")
