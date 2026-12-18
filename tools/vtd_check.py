@@ -67,7 +67,12 @@ LIMITS = {
     "crease_fill": 0.6,      # groove floor (6-24 px off the line) over the line: jerrycan groove fill 0.99-1.04,
                              # occlusion 0.20, rim dirt 0.49, crease source 0.07
     "crease_dark_min": 0.01,  # the reference darkens on its creases at least this much before 22 applies
-    "crease_dark": (0.4, 2.5),  # VTD's darkening on the crease lines over the reference's
+    "crease_dark": (0.4, 2.5),
+    "pale_min": 0.004,       # rule 39: below 0.4 % of the object nobody sees the pale marks
+    "pale_misplaced": 0.5,   # share of the result's pale spots where the reference has none
+    "pale_gap": 0.01,        # per region: shares this close always pass
+    "pale_ratio": (0.5, 2.0),
+    "pale_region": 0.03,     # regions under 3 % of the object are skipped  # VTD's darkening on the crease lines over the reference's
 }
 SOFT_EFFECTS = ("dirt", "dust", "stains")
 
@@ -577,6 +582,34 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
                 rep.add("crease dirt as faint as the reference", low * dr <= do <= high * dr,
                         f"darker on the crease lines by {do * 100:.1f} % vs ref {dr * 100:.1f} % "
                         f"({low}-{high}x; less = dirt off the creases, more = too marked)")
+
+    # 23-24. Pale spots as many and where the reference has them (18/12, jerrycan: "you added many
+    #     more white, pale spots than the original, and placed completely wrong"). Measured with
+    #     tools/vtd_compare.py on the basecolor in UV: small crisp flecks and large soft clouds,
+    #     per region of the bake (creases, edges and rims, cavities, open panels).
+    if ref is not None and maps is not None and (maps / "position.png").is_file() \
+            and o["basecolor"] is not None and r.get("basecolor") is not None:
+        import vtd_compare as vc
+        m = vc.measure_maps(out, ref, maps, out / "work", recipe)
+        for kind in ("pale_cloud", "pale_fleck"):
+            p = m["places"].get(kind)
+            if p is None or p["share_res"] < LIMITS["pale_min"]:
+                continue
+            rep.add("pale spots where the reference has them", p["misplaced"] <= LIMITS["pale_misplaced"],
+                    f"{vc.KIND_TEXT[kind]}: {p['misplaced']:.0%} of them where the reference has none "
+                    f"(max {LIMITS['pale_misplaced']:.0%}); result {p['share_res']:.1%}, ref {p['share_ref']:.1%}")
+        for region, f in m["fs"].items():
+            g = m["rs"].get(region)
+            if g is None or f["area"] < LIMITS["pale_region"] * sum(v["area"] for v in m["fs"].values()):
+                continue
+            for kind in ("pale_cloud", "pale_fleck"):
+                a, b = g[kind], f[kind]
+                if abs(a - b) <= LIMITS["pale_gap"]:
+                    continue
+                ratio = (a + vc.EPS) / (b + vc.EPS)
+                low, high = LIMITS["pale_ratio"]
+                rep.add("as many pale spots as the reference", low <= ratio <= high,
+                        f"{region}: {vc.KIND_TEXT[kind]} {a:.1%} vs ref {b:.1%} ({ratio:.1f}x, {low}-{high}x)")
     return rep
 
 

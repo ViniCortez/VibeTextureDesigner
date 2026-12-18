@@ -456,6 +456,29 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     (old groove fills: 0.99-1.04; crease source: 0.06) and, with `--ref`, compares how much the
     basecolor darkens on the crease lines with the reference (0.4-2.5x). Crease layers skip the
     rule-37 fade check: they are thin on purpose.
+39. Pale spots: as many as the reference and where it has them; and look at every render with
+    `vtd_compare.py` before reporting (Vini, 18/12, jerrycan: "you added many more white, pale
+    spots than the original, and placed them completely wrong; you don't seem to analyse the
+    final renders well"). On the Poly Haven jerrycan the pale marks are rare and crisp: about
+    0.8 % of the paint in small chalky flecks and 2-3 % in soft pale areas, mostly on the rims,
+    the panel borders and the side strips; the open panels vary only in a fine grain. VTD's
+    version had 6.7 % of large pale clouds, three quarters of them in the panel centres. They
+    came from three things that each read as a pale cloud next to darker paint: the part's
+    color `mottle` at its default 25 cm scale, a chalk speckle clustered in 12 cm patches at low
+    opacity (dense dots at 20 % opacity average into a soft pale blot), and rust-stain
+    `blotches` 10-30 cm wide, whose clean gaps read as pale patches. So:
+    - Give the part a fine color variation (`"mottle_scale": 0.05`, 5 cm) unless the reference
+      shows large tonal clouds.
+    - Chalky or powdered paint is sparse crisp flecks at full strength (speckle `clustering` 0.1,
+      opacity 0.5-0.6), not a dense speckle at low opacity; a soft pale band on the rims and
+      panel borders comes from the mesh curvature (`map:curvature_mesh`), not from a noise.
+    - Size stains and blotches to the reference's marks (`"scale"` on `blotches`; 0.2 on a 47 cm
+      jerrycan) and check the gaps between them in `03_median`.
+    `vtd_check` (with `--ref` and `--maps`) fails when more than half of the result's pale
+    flecks or pale clouds sit where the reference has none, or when a region of the bake
+    (creases, edges and rims, cavities, open panels) has under 0.5x or over 2x the reference's
+    share. The checks cannot see everything: run `tools/vtd_compare.py review` (skill
+    `vtd-render-compare`) and read its boards before calling a result done or showing it.
 
 See `docs/texturing_concepts.md` for the research behind 22-27 and the sources.
 
@@ -614,7 +637,10 @@ shots. Look at the stills and the GIF before changing anything, list what looks 
 (roughness and highlights show best in the GIF), change the recipe, and re-run steps 6-7
 (masks are cached).
 
-**Side by side with an original.** Render both with `--compare` (brighter HDRI 2.5, softer sun
+**Side by side with an original.** Use `tools/vtd_compare.py review` (skill
+`vtd-render-compare`, rule 39): it renders both sides with the same settings, makes the enhanced
+boards (saturation, median, pale and dark spots, high-pass, hue difference, regions) and ranks
+the differences; read every board before reporting. By hand: render both with `--compare` (brighter HDRI 2.5, softer sun
 1.2, same for both sides) and the same `--orbit`, so lighting never decides the comparison. If
 one side comes out near-black, check its maps before the lights: a roughness or metallic map
 that is white everywhere is a broken download (Poly Haven's ammo can arrived that way and

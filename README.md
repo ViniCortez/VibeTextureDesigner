@@ -84,6 +84,10 @@ repository. Each folder in [`examples/`](examples) has its recipe and the steps 
    With only a photo, or only a description, `tools/vtd_prop.py` builds the recipe from a
    short brief: parts on numbered UV islands, colors read from the photo, a wear condition and
    text decals ([`examples/props_from_photo`](examples/props_from_photo)).
+   **Look, don't trust the score**: `tools/vtd_compare.py review` renders the result and the
+   original with the same camera and light and compares them in several steps (saturation
+   boost, median filter, pale and dark spot maps, high-pass, hue difference, regions of the
+   bake), down to where each kind of mark sits, and ends with a ranked list of differences.
 5. **Preview** with `tools/blender/render_preview.py`: hero, top and detail views plus a
    turntable GIF, rendered in real time with EEVEE. While tuning layers,
    `layer_composite.py --preview 512` writes a contact sheet of every layer's mask and its
@@ -156,7 +160,8 @@ just fetch-scans           # optional: download the whole scan library for offli
 [`skills/`](skills/README.md) holds agent skills (`SKILL.md` files). `vtd-texturing` teaches
 the pipeline; `vtd-realistic` teaches how to make it look real: physical value ranges, the
 storytelling rules for wear and dirt, colour change over time, and the visual checks to run
-before calling a texture done. Point your agent at them and describe the object.
+before calling a texture done; `vtd-render-compare` is the visual review every result goes
+through before anyone calls it done. Point your agent at them and describe the object.
 
 ## Credits
 
