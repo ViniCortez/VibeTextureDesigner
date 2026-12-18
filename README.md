@@ -51,7 +51,7 @@ for agents in [`skills/`](skills/README.md):
 
 | | Story | Maps |
 |---|---|---|
-| **Jerrycan** | Poly Haven's red jerrycan rebuilt from a `vtd_prop.py` brief and measured against its own textures (score 73.7 → 10.9, all 31 checks pass): aged enamel that never wears through to steel, rust flecks and flat rust stains, rust crusted in the pressed ribs, chalky specks, a satin-to-dull weathered finish | 2048², procedural paint and rust |
+| **Jerrycan** | Poly Haven's red jerrycan rebuilt from a `vtd_prop.py` brief and measured against its own textures (all 50 checks pass, render compared view by view): aged enamel that never wears through to steel, rust flecks and flat rust stains, soft dirt traced along the pressed ribs, pale scuffs only where the original has them (rims and handled edges), a satin-to-dull weathered finish. | 2048², procedural paint and rust |
 | **Concrete road barrier** | Roadside barrier: crumbled edges, road grime band at the base, rain runs, rust bleeding from the lifting loops | 4096², scanned concrete |
 | **Wooden crate** | Shipping crate rebuilt from a brief (13 checks pass): grime and polish on the hand-holds, damp base, sun-greyed lid, blackened iron brackets with crusted rust on their edges, nails bleeding rust into the wood | 2048², scanned wood and scanned rusty iron |
 | **Oil drum** | 55-gallon drum: bare steel in thin broken lines on the hoops it rolled on, rust where that steel stayed wet, oil around the bung, calm satin paint between. Rebuilt from a `vtd_prop.py` brief with every feedback rule (all 26 checks pass) | 4096², procedural paint and steel |

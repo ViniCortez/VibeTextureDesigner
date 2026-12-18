@@ -67,12 +67,14 @@ LIMITS = {
     "crease_fill": 0.6,      # groove floor (6-24 px off the line) over the line: jerrycan groove fill 0.99-1.04,
                              # occlusion 0.20, rim dirt 0.49, crease source 0.07
     "crease_dark_min": 0.01,  # the reference darkens on its creases at least this much before 22 applies
-    "crease_dark": (0.4, 2.5),
+    "crease_dark": (0.4, 2.5),  # VTD's darkening on the crease lines over the reference's
     "pale_min": 0.004,       # rule 39: below 0.4 % of the object nobody sees the pale marks
     "pale_misplaced": 0.5,   # share of the result's pale spots where the reference has none
     "pale_gap": 0.01,        # per region: shares this close always pass
     "pale_ratio": (0.5, 2.0),
-    "pale_region": 0.03,     # regions under 3 % of the object are skipped  # VTD's darkening on the crease lines over the reference's
+    "pale_region": 0.03,     # regions under 3 % of the object are skipped
+    "pale_marks_max": 0.08,  # over 8 % of pale clouds on the reference, pale is the main pattern
+                             # (peeled paint over wood, a two-tone design), not marks: skip 23-24
 }
 SOFT_EFFECTS = ("dirt", "dust", "stains")
 
@@ -591,6 +593,9 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
             and o["basecolor"] is not None and r.get("basecolor") is not None:
         import vtd_compare as vc
         m = vc.measure_maps(out, ref, maps, out / "work", recipe)
+        main = m["places"].get("pale_cloud")
+        if main is not None and main["share_ref"] > LIMITS["pale_marks_max"]:
+            m = {"places": {}, "fs": {}}  # pale areas are the reference's main pattern, not marks
         for kind in ("pale_cloud", "pale_fleck"):
             p = m["places"].get(kind)
             if p is None or p["share_res"] < LIMITS["pale_min"]:

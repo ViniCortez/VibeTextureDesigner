@@ -72,3 +72,39 @@ def test_pale_clouds_in_the_wrong_place_are_critical(tmp_path):
     p = rep["placement"]["pale_cloud"]
     assert p is not None and p["misplaced"] > 0.5
     assert json.loads((tmp_path / "wrong" / "report.json").read_text())["verdict"].startswith("critical")
+
+
+def round_dots(yy, xx):
+    """White-ish round dots of 3 px on the panel: salt."""
+    rng = np.random.default_rng(5)
+    cy, cx = rng.integers(70, 330, 60), rng.integers(70, 330, 60)
+    m = np.zeros((S, S), bool)
+    for y, x in zip(cy, cx):
+        m |= (yy - y) ** 2 + (xx - x) ** 2 <= 4
+    return m
+
+
+def thin_scratches(yy, xx):
+    """Thin straight scratches of the same total area: what worn paint shows."""
+    rng = np.random.default_rng(6)
+    m = np.zeros((S, S), bool)
+    for _ in range(20):
+        y, x, ang = rng.integers(80, 320), rng.integers(80, 320), rng.uniform(0, np.pi)
+        t = np.arange(-14, 15)
+        ys = np.clip((y + t * np.sin(ang)).astype(int), 0, S - 1)
+        xs = np.clip((x + t * np.cos(ang)).astype(int), 0, S - 1)
+        m[ys, xs] = True
+    return m
+
+
+def test_round_dots_against_scratches_are_flagged(tmp_path):
+    """Equal amounts of pale marks still differ when the result has round dots where the
+    reference has scratches (the jerrycan's salt-like chalk dots)."""
+    ref = save(tmp_path / "ref.png", painted_object(1, thin_scratches))
+    res = save(tmp_path / "res.png", painted_object(2, round_dots))
+    rep = vc.compare_render(res, ref, tmp_path / "dots")
+    sh = rep["fleck_shape"]["pale_fleck"]
+    assert sh["result"]["streak"] < sh["reference"]["streak"] - 0.08, sh
+    assert any("round dots" in d["what"] for d in rep["differences"]), rep["differences"][:5]
+    same = vc.compare_render(ref, ref, tmp_path / "same_scr")
+    assert not any("round dots" in d["what"] or "too white" in d["what"] for d in same["differences"])

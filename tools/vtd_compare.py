@@ -79,6 +79,9 @@ LIMITS = {
     "hue": 8.0, "hue_mid": 4.0,      # degrees of the a*b* angle, when chroma > 10
     "detail": (0.5, 2.0), "detail_mid": (0.7, 1.45),  # fine detail (high-pass std) ratio
     "rough": 0.08, "rough_mid": 0.04,
+    "shape": 0.08, "shape_mid": 0.04,  # fleck streakiness the result lacks (round dots vs scratches)
+    "bright": 1.6, "bright_mid": 1.3,  # result flecks this many times brighter than the reference's
+    "white": 1.3, "white_mid": 1.15,   # result flecks this many times greyer than the reference's
 }
 SEVERITY = {"critical": 3, "medium": 2, "small": 1}
 
@@ -198,7 +201,7 @@ def analyse(rgb: np.ndarray, mask: np.ndarray, scale: float, rough: np.ndarray |
         "dark_fleck": mask & (local - L > SPOT),
         "pale_cloud": mask & (low - big > CLOUD),
         "dark_cloud": mask & (big - low > CLOUD),
-        "low": low, "big": big,
+        "low": low, "big": big, "local": local,
     }
     if rough is not None:
         r_local = masked_blur(rough, mask, 0.025 * scale)
@@ -282,6 +285,62 @@ def rate(value: float, crit, mid) -> str | None:
     if value > mid:
         return "medium"
     return None
+
+
+def fleck_shape(a: dict, kind: str, scale: float) -> dict | None:
+    """How streaky and how bright the flecks of one kind are. Streakiness is the coherence
+    of the structure tensor of the fleck mask, 0 for round dots, near 1 for thin scratches
+    and streaks; brightness is the mean L* step of the flecks over their surroundings; greyness
+    the chroma they lose (white chalk dots on red paint lose much more than faded paint)."""
+    sel = a[kind]
+    if sel.sum() < 50:
+        return None
+    s = blur(sel.astype(np.float32), max(1.0, 0.0015 * scale))
+    gy, gx = np.gradient(s)
+    w = max(2.0, 0.004 * scale)
+    jxx, jyy, jxy = blur(gx * gx, w), blur(gy * gy, w), blur(gx * gy, w)
+    tr = jxx + jyy
+    coh = np.sqrt((jxx - jyy) ** 2 + 4 * jxy ** 2) / (tr + 1e-9)
+    wt = tr[sel]
+    step = np.abs(a["L"] - a["local"])[sel]
+    chroma = np.hypot(a["lab"][..., 1], a["lab"][..., 2])
+    grey = (masked_blur(chroma, a["mask"], 0.025 * scale) - chroma)[sel]
+    return {"streak": float((coh[sel] * wt).sum() / (wt.sum() + 1e-9)), "step": float(step.mean()),
+            "grey": float(grey.mean())}
+
+
+def shape_differences(ra: dict, fa: dict, scale: float, where: str) -> tuple:
+    """Shape and brightness of the flecks against the reference: equal counts can still be
+    salt-like white dots where the reference has faint scratches."""
+    diffs, shapes = [], {}
+    for kind in ("pale_fleck", "dark_fleck"):
+        r, f = fleck_shape(ra, kind, scale), fleck_shape(fa, kind, scale)
+        shapes[kind] = {"result": r, "reference": f}
+        if r is None or f is None:
+            continue
+        gap = f["streak"] - r["streak"]
+        sev = rate(gap, LIMITS["shape"], LIMITS["shape_mid"])
+        if sev:
+            diffs.append({"severity": sev, "where": where, "region": "whole object",
+                          "what": f"{KIND_TEXT[kind]} are round dots",
+                          "detail": f"streakiness {r['streak']:.2f} vs {f['streak']:.2f} in the reference "
+                                    "(0 round dots, 1 scratches and streaks)", "score": round(gap * 10, 3)})
+        ratio = r["step"] / max(f["step"], 1e-3)
+        sev = rate(ratio, LIMITS["bright"], LIMITS["bright_mid"])
+        if sev:
+            diffs.append({"severity": sev, "where": where, "region": "whole object",
+                          "what": f"{KIND_TEXT[kind]} too strong",
+                          "detail": f"L* step {r['step']:.1f} vs {f['step']:.1f} in the reference ({ratio:.1f}x)",
+                          "score": round(math.log(ratio) * 3, 3)})
+        if kind == "pale_fleck" and f["grey"] > 1.0:
+            ratio = r["grey"] / f["grey"]
+            sev = rate(ratio, LIMITS["white"], LIMITS["white_mid"])
+            if sev:
+                diffs.append({"severity": sev, "where": where, "region": "whole object",
+                              "what": "small pale flecks too white",
+                              "detail": f"they lose {r['grey']:.1f} chroma vs {f['grey']:.1f} in the reference ({ratio:.1f}x): "
+                                        "white specks where the reference has faded paint", "score": round(math.log(ratio) * 3, 3)})
+    return diffs, shapes
 
 
 def differences(rs: dict, fs: dict, places: dict, where: str) -> list:
@@ -462,10 +521,12 @@ def write_boards(out: Path, prefix: str, res_rgb, ref_rgb, ra: dict, fa: dict, r
 
 
 # ---------------------------------------------------------------- report
-def write_report(out: Path, title: str, diffs: list, stats: dict, places: dict, notes: list) -> dict:
+def write_report(out: Path, title: str, diffs: list, stats: dict, places: dict, notes: list,
+                 shapes: dict | None = None) -> dict:
     crit = [d for d in diffs if d["severity"] == "critical"]
     verdict = "critical differences: not done" if crit else ("medium differences only" if diffs else "no visible difference found")
-    report = {"title": title, "verdict": verdict, "differences": diffs, "placement": places, "regions": stats}
+    report = {"title": title, "verdict": verdict, "differences": diffs, "placement": places, "regions": stats,
+              "fleck_shape": shapes or {}}
     (out / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     lines = [f"# {title}", "", f"**Verdict: {verdict}** ({len(crit)} critical, "
              f"{sum(d['severity'] == 'medium' for d in diffs)} medium)", ""]
@@ -479,6 +540,11 @@ def write_report(out: Path, title: str, diffs: list, stats: dict, places: dict, 
         if p:
             lines.append(f"- {KIND_TEXT[kind]}: result {p['share_res']:.1%}, reference {p['share_ref']:.1%}, "
                          f"correlation {p['corr']:.2f}, misplaced {p['misplaced']:.0%}, missing {p['missing']:.0%}")
+    for kind, sh in (shapes or {}).items():
+        if sh["result"] and sh["reference"]:
+            lines.append(f"- shape of the {KIND_TEXT[kind]}: streakiness {sh['result']['streak']:.2f} vs "
+                         f"{sh['reference']['streak']:.2f}, L* step {sh['result']['step']:.1f} vs {sh['reference']['step']:.1f}, "
+                         f"chroma lost {sh['result']['grey']:.1f} vs {sh['reference']['grey']:.1f}")
     lines += [""] + notes + ["", "Look at every board before writing a word about the result: the numbers point at a region,",
                              "the boards show what is wrong there. Each critical difference becomes a rule, mask or check."]
     (out / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -530,9 +596,12 @@ def compare_render(res_path: Path, ref_path: Path, out: Path, label: str = "") -
     rs, fs = region_stats(ra, regions), region_stats(fa, regions)
     places = {k: placement(ra, fa, k, scale) for k in SPOT_KINDS}
     diffs = differences(rs, fs, places, label or res_path.stem)
+    sd, shapes = shape_differences(ra, fa, scale, label or res_path.stem)
+    diffs = sorted(diffs + sd, key=lambda d: (-SEVERITY[d["severity"]], -d["score"]))
     write_boards(out, "", res, ref, ra, fa, regions, rs, fs, (f"result ({res_path.name})", f"reference ({ref_path.name})"))
     notes = [f"Renders: {res_path} vs {ref_path}. Both must come from the same camera, HDRI and exposure."]
-    return write_report(out, f"Render comparison {label or res_path.stem}", diffs, {"result": rs, "reference": fs}, places, notes)
+    return write_report(out, f"Render comparison {label or res_path.stem}", diffs, {"result": rs, "reference": fs}, places, notes,
+                        shapes)
 
 
 def cmd_render(args) -> None:
@@ -631,6 +700,8 @@ def compare_maps(res_dir: Path, ref_dir: Path, maps: Path, out: Path, recipe: Pa
     creases, edges, mask, rs, fs, places = m["creases"], m["edges"], m["mask"], m["rs"], m["fs"], m["places"]
     have_rough = m["have_rough"]
     diffs = differences(rs, fs, places, "texture (UV)")
+    sd, shapes = shape_differences(ra, fa, size, "texture (UV)")
+    diffs = sorted(diffs + sd, key=lambda d: (-SEVERITY[d["severity"]], -d["score"]))
 
     def extra(o, prefix):
         lo, hi = np.percentile(fa["L"][mask], [2, 98])
@@ -658,7 +729,7 @@ def compare_maps(res_dir: Path, ref_dir: Path, maps: Path, out: Path, recipe: Pa
                   "Roughness high-pass: fine streaks and grain")
     write_boards(out, "", res, ref, ra, fa, regions, rs, fs, ("result basecolor (UV)", "reference basecolor (UV)"), extra)
     notes = [f"Texture sets: {res_dir} vs {ref_dir}, {size} px, regions from {maps}."]
-    return write_report(out, "Texture comparison (UV)", diffs, {"result": rs, "reference": fs}, places, notes)
+    return write_report(out, "Texture comparison (UV)", diffs, {"result": rs, "reference": fs}, places, notes, shapes)
 
 
 def cmd_maps(args) -> None:

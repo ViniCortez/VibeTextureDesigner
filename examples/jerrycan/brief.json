@@ -10,7 +10,7 @@
    "color": "#9c3621",
    "roughness": 0.6,
    "finish": "satin",
-   "mottle": 0.6,
+   "mottle": 0,
    "params": {
     "gloss_patches": 0.08,
     "dull_patches": 0.08
@@ -146,6 +146,29 @@
    }
   },
   {
+   "name": "cavity_grime",
+   "effect": "dirt",
+   "fill": {
+    "basecolor": "#5a4430",
+    "roughness": 0.95
+   },
+   "opacity": 0.6,
+   "mask": {
+    "source": "map:ambient_occlusion_mesh",
+    "levels": [
+     0.8,
+     0.5
+    ]
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "speckle",
+    "density": 0.6,
+    "seed": 72,
+    "color": 0.3
+   }
+  },
+  {
    "name": "crease_dirt",
    "effect": "dirt",
    "fill": {
@@ -186,7 +209,7 @@
     "basecolor": "#c6a497",
     "roughness": 0.95
    },
-   "opacity": 0.22,
+   "opacity": 0.0,
    "mask": {
     "source": {
      "source": "grunge",
@@ -213,6 +236,150 @@
     "levels": [
      0.2,
      0.6
+    ]
+   }
+  },
+  {
+   "name": "chalk_patches",
+   "effect": "stains",
+   "fill": {
+    "basecolor": "#c6a497",
+    "roughness": 0.95
+   },
+   "opacity": 0.2,
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "blotches",
+     "scale": 0.2,
+     "density": 0.18,
+     "softness": 0.3,
+     "breakup": 0.9,
+     "seed": 95
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "map:curvature_mesh",
+      "levels": [
+       0.53,
+       0.6
+      ],
+      "grow": 12
+     },
+     {
+      "op": "multiply",
+      "source": "map:world_space_normals",
+      "channel": "g",
+      "levels": [
+       0.35,
+       0.6
+      ]
+     },
+     {
+      "op": "multiply",
+      "source": "map:position",
+      "channel": "g",
+      "levels": [
+       0.12,
+       0.32
+      ]
+     },
+     {
+      "op": "multiply",
+      "source": "map:ambient_occlusion_mesh",
+      "levels": [
+       0.6,
+       0.85
+      ]
+     }
+    ]
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "speckle",
+    "density": 0.6,
+    "seed": 96,
+    "color": 0.3
+   }
+  },
+  {
+   "name": "chalk_flecks",
+   "effect": "stains",
+   "edge": "crisp",
+   "fill": {
+    "basecolor": "#d8a090",
+    "roughness": 0.95
+   },
+   "opacity": 0.5,
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "scratches",
+     "scale": 1.2,
+     "density": 0.7,
+     "length": 0.015,
+     "width": 0.0014,
+     "seed": 91
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:chalk_patches",
+      "levels": [
+       0.05,
+       0.4
+      ],
+      "grow": 4
+     }
+    ]
+   }
+  },
+  {
+   "name": "rib_scratches",
+   "effect": "stains",
+   "edge": "crisp",
+   "fill": {
+    "basecolor": "#d8a090",
+    "roughness": 0.95
+   },
+   "opacity": 0.45,
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "scratches",
+     "scale": 1.0,
+     "density": 0.7,
+     "length": 0.015,
+     "width": 0.0012,
+     "seed": 121
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "map:curvature_mesh",
+      "levels": [
+       0.56,
+       0.64
+      ]
+     },
+     {
+      "op": "multiply",
+      "source": "map:position",
+      "channel": "g",
+      "levels": [
+       0.12,
+       0.32
+      ]
+     },
+     {
+      "op": "multiply",
+      "source": "map:ambient_occlusion_mesh",
+      "levels": [
+       0.6,
+       0.85
+      ]
+     }
     ]
    }
   },

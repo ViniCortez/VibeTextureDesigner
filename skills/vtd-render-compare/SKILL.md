@@ -71,6 +71,17 @@ Amount alone is not enough: a result can have the right share of pale spots and 
 them in the panel centres when the reference has them on the rims. Read `misplaced` for every
 kind of mark.
 
+Amount and place are still not enough: the jerrycan once matched the reference's share of
+small pale flecks (0.9 % vs 0.8 %) with rows of round near-white dots where the original has
+faint pinkish scuffs, and they read as salt. So the report also measures the flecks' shape:
+`streakiness` (structure-tensor coherence of the fleck mask, 0 round dots, 1 scratches and
+streaks), their L* step over the surroundings, and the chroma pale flecks lose (white chalk on
+red paint loses far more than faded paint). Round dots where the reference has streaks, or
+flecks 1.3x greyer or 1.6x stronger than the reference's, are critical.
+
+Then crop the same area of both renders large, side by side, and look at it: the boards are
+900 px for the whole object, and a row of 3-pixel dots is easy to miss there.
+
 When the object has parts the automatic regions do not separate (a lid, a handle, a label),
 add your own reading of them from the boards.
 
