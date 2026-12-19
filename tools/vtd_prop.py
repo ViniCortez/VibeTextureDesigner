@@ -637,7 +637,7 @@ def cmd_build(args) -> None:
             # speckle in color reads as salt-and-pepper noise. So: color from a soft mottle,
             # roughness and height from per-texel grain (texel_grain).
             layer["detail"] = [
-                {"source": "grunge", "name": "mottle", "scale": 0.25, "grain": 0.8, "seed": seed + 1,
+                {"source": "grunge", "name": "mottle", "scale": float(part.get("mottle_scale", 0.25)), "grain": 0.8, "seed": seed + 1,
                  "color": round(k_grain.get("color", 0) * float(part.get("mottle", 1.0)), 4)},
                 {"source": "grunge", "name": "texel_grain", "seed": seed,
                  "roughness": k_grain.get("roughness", 0)},

@@ -6,6 +6,7 @@ Skills that teach AI coding agents to use VibeTextureDesigner end to end.
 |---|---|
 | `vtd-texturing` | The pipeline: setup, mesh-map baking, the vtd library (grunges, mask presets, materials), layering, previews, token report. |
 | `vtd-realistic` | Photoreal calibration: physical value ranges, microsurface, where wear, rust, dirt and dust belong, validation. |
+| `vtd-render-compare` | Multi-step visual comparison of a result with its reference: enhanced boards (saturation, median, pale and dark spots, high-pass, hue), per-region amount and position of every kind of mark, ranked differences and a verdict. Mandatory before reporting a result. |
 
 Stylized art directions will get their own skills and pair with `vtd-texturing` the same way.
 

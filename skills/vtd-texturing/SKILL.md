@@ -456,6 +456,49 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     (old groove fills: 0.99-1.04; crease source: 0.06) and, with `--ref`, compares how much the
     basecolor darkens on the crease lines with the reference (0.4-2.5x). Crease layers skip the
     rule-37 fade check: they are thin on purpose.
+39. Pale spots: as many as the reference and where it has them; and look at every render with
+    `vtd_compare.py` before reporting (Vini, 18/12, jerrycan: "you added many more white, pale
+    spots than the original, and placed them completely wrong; you don't seem to analyse the
+    final renders well"). On the Poly Haven jerrycan the pale marks are rare and crisp: about
+    0.8 % of the paint in small chalky flecks and 2-3 % in soft pale areas, mostly on the rims,
+    the panel borders and the side strips; the open panels vary only in a fine grain. VTD's
+    version had 6.7 % of large pale clouds, three quarters of them in the panel centres, and
+    0.1 % of flecks. Ablations on the jerrycan (UV, pale clouds): no chalk 4.4 %, no color
+    mottle 4.0 %, neither 0.6 %. A dense speckle at low opacity (chalk at 22 %, clustered)
+    averages into soft pale blots, and so does the part's large color `mottle`; the pale areas
+    of a real can are scuffs on the parts that get handled, with crisp flecks inside them. So:
+    - Keep the part's color even when the reference paint is even (`"mottle": 0`; the
+      variation stays in the fine grain). `"mottle_scale"` multiplies the mottle's size, and a
+      smaller mottle is not a fix: at 0.05 it still made 11 % of pale clouds.
+    - Pale marks are a few soft scuff patches (`blotches`, `scale` 0.2, `density` 0.18,
+      `softness` 0.3, opacity 0.2) multiplied by where they happen: the rims band
+      (`map:curvature_mesh` levels [0.53, 0.6], `grow` 12), faces turned up
+      (`map:world_space_normals` channel g, levels [0.35, 0.6]), away from the ground
+      (`map:position` channel g, levels [0.12, 0.32]) and out of the occlusion
+      (`map:ambient_occlusion_mesh` levels [0.6, 0.85]). The jerrycan's reference has no pale
+      cloud on the bottom fifth or on downward faces.
+    - Pale flecks only inside those patches, and as short faint scuffs, never dots: grunge
+      `scratches` (`scale` 1.2, `density` 0.7, `length` 0.015, `width` 0.0014),
+      `"edge": "crisp"`, opacity 0.5, a pale tint of the paint (`#d8a090` on red, not
+      grey-white), multiplied by `layer:<patches>` (levels [0.05, 0.4], `grow` 4). The stamped
+      ribs' crests get a few of the same on their own (`density` 0.7, opacity 0.45, multiplied
+      by `map:curvature_mesh` levels [0.56, 0.64] with the same ground and occlusion limits).
+      Round `speckle` dots in a near-white chalk color matched the reference's amount
+      (0.9 % vs 0.8 %) and still looked wrong in the render: rows of white dots along the
+      edges read as salt. Long white scratches (`length` 0.03) read as fresh gouges, and a
+      `dust` grunge covered whole rims (17 % of pale clouds). `vtd_compare` now measures the
+      flecks' shape (round dots vs streaks) and how much color they lose, so this shows up as
+      a critical line, not only on close inspection.
+    - Grime in the cavities is a smooth falloff of the occlusion (brown, rough, levels
+      [0.8, 0.5], no noise multiply): a noise on it leaves clean gaps that read as pale clouds.
+    Jerrycan, v21 -> new: pale flecks 0.1 -> 0.8 % (ref 0.8), pale clouds 6.7 -> 2.3 % (ref
+    2.7), clouds where the reference has none 74 -> 49 %, weighted map score 35.1 -> 27.0.
+    `vtd_check` (with `--ref` and `--maps`) fails when more than half of the result's pale
+    flecks or pale clouds sit where the reference has none, or when a region of the bake
+    (creases, edges and rims, cavities, open panels) has under 0.5x or over 2x the reference's
+    share. They skip a reference whose pale clouds cover over 8 % of it: there pale is the main
+    pattern (paint peeled to pale wood, a two-tone design), not marks. The checks cannot see everything: run `tools/vtd_compare.py review` (skill
+    `vtd-render-compare`) and read its boards before calling a result done or showing it.
 
 See `docs/texturing_concepts.md` for the research behind 22-27 and the sources.
 
@@ -614,7 +657,10 @@ shots. Look at the stills and the GIF before changing anything, list what looks 
 (roughness and highlights show best in the GIF), change the recipe, and re-run steps 6-7
 (masks are cached).
 
-**Side by side with an original.** Render both with `--compare` (brighter HDRI 2.5, softer sun
+**Side by side with an original.** Use `tools/vtd_compare.py review` (skill
+`vtd-render-compare`, rule 39): it renders both sides with the same settings, makes the enhanced
+boards (saturation, median, pale and dark spots, high-pass, hue difference, regions) and ranks
+the differences; read every board before reporting. By hand: render both with `--compare` (brighter HDRI 2.5, softer sun
 1.2, same for both sides) and the same `--orbit`, so lighting never decides the comparison. If
 one side comes out near-black, check its maps before the lights: a roughness or metallic map
 that is white everywhere is a broken download (Poly Haven's ammo can arrived that way and

@@ -51,7 +51,7 @@ for agents in [`skills/`](skills/README.md):
 
 | | Story | Maps |
 |---|---|---|
-| **Jerrycan** | Poly Haven's red jerrycan rebuilt from a `vtd_prop.py` brief and measured against its own textures (score 73.7 → 10.9, all 31 checks pass): aged enamel that never wears through to steel, rust flecks and flat rust stains, rust crusted in the pressed ribs, chalky specks, a satin-to-dull weathered finish | 2048², procedural paint and rust |
+| **Jerrycan** | Poly Haven's red jerrycan rebuilt from a `vtd_prop.py` brief and measured against its own textures (all 50 checks pass, render compared view by view): aged enamel that never wears through to steel, rust flecks and flat rust stains, soft dirt traced along the pressed ribs, pale scuffs only where the original has them (rims and handled edges), a satin-to-dull weathered finish. | 2048², procedural paint and rust |
 | **Concrete road barrier** | Roadside barrier: crumbled edges, road grime band at the base, rain runs, rust bleeding from the lifting loops | 4096², scanned concrete |
 | **Wooden crate** | Shipping crate rebuilt from a brief (13 checks pass): grime and polish on the hand-holds, damp base, sun-greyed lid, blackened iron brackets with crusted rust on their edges, nails bleeding rust into the wood | 2048², scanned wood and scanned rusty iron |
 | **Oil drum** | 55-gallon drum: bare steel in thin broken lines on the hoops it rolled on, rust where that steel stayed wet, oil around the bung, calm satin paint between. Rebuilt from a `vtd_prop.py` brief with every feedback rule (all 26 checks pass) | 4096², procedural paint and steel |
@@ -84,6 +84,10 @@ repository. Each folder in [`examples/`](examples) has its recipe and the steps 
    With only a photo, or only a description, `tools/vtd_prop.py` builds the recipe from a
    short brief: parts on numbered UV islands, colors read from the photo, a wear condition and
    text decals ([`examples/props_from_photo`](examples/props_from_photo)).
+   **Look, don't trust the score**: `tools/vtd_compare.py review` renders the result and the
+   original with the same camera and light and compares them in several steps (saturation
+   boost, median filter, pale and dark spot maps, high-pass, hue difference, regions of the
+   bake), down to where each kind of mark sits, and ends with a ranked list of differences.
 5. **Preview** with `tools/blender/render_preview.py`: hero, top and detail views plus a
    turntable GIF, rendered in real time with EEVEE. While tuning layers,
    `layer_composite.py --preview 512` writes a contact sheet of every layer's mask and its
@@ -156,7 +160,8 @@ just fetch-scans           # optional: download the whole scan library for offli
 [`skills/`](skills/README.md) holds agent skills (`SKILL.md` files). `vtd-texturing` teaches
 the pipeline; `vtd-realistic` teaches how to make it look real: physical value ranges, the
 storytelling rules for wear and dirt, colour change over time, and the visual checks to run
-before calling a texture done. Point your agent at them and describe the object.
+before calling a texture done; `vtd-render-compare` is the visual review every result goes
+through before anyone calls it done. Point your agent at them and describe the object.
 
 ## Credits
 
