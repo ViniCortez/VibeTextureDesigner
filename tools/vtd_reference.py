@@ -373,6 +373,13 @@ def cmd_measure(args) -> None:
 def cmd_compare(args) -> None:
     size = args.size
     ids, entries = material_ids(Path(args.maps), size)
+    if getattr(args, "covered", False):
+        # Only texels inside the UV islands (rule 49): the gutter is padding, smeared or grown
+        # from the nearest island, and it was 24 % of the brass pot's texture. Its smeared pale
+        # rays in the original pulled the brass region's median toward the outside's color while
+        # VTD's padding grew the inside's, so a result with every face within 3 L* of the
+        # original scored a 13 delta E "clean color" gap.
+        ids = np.where(island_ids(Path(args.maps), size) > 0, ids, -1)
     ref = region_stats(load_set(Path(args.reference), size), ids, entries, args.worn_delta)
     res = region_stats(load_set(Path(args.result), size), ids, entries, args.worn_delta)
     rows, total, weight, bump_gap = [], 0.0, 0.0, 0.0
@@ -547,6 +554,8 @@ def main() -> None:
         p.add_argument("maps")
         p.add_argument("--size", type=int, default=1024)
         p.add_argument("--worn-delta", type=float, default=15.0, help="delta E from the clean color that counts as worn")
+        p.add_argument("--covered", action="store_true",
+                       help="score only texels inside the UV islands (needs island.png); the gutter is padding")
         p.add_argument("--json", action="store_true")
         p.set_defaults(func=func)
 

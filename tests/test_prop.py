@@ -47,3 +47,32 @@ def test_shade_keeps_the_hue():
     dark = vtd_prop.shade("#b32a29", 0.55, 0.6)
     r, g, b = (int(dark[i:i + 2], 16) for i in (1, 3, 5))
     assert r > g and r > b and r < 0xb3
+
+
+def test_parts_pad_into_the_gutter_from_the_nearest_island(tmp_path):
+    # Rule 48: the default part ("rest") used to keep the whole gutter, so a small wooden knob sat
+    # in a gutter of brass. Every gutter texel now takes the part of the nearest island texel.
+    isl = np.zeros((16, 16), np.int64)
+    isl[2:6, 2:6] = 1    # big island (brass, part 1)
+    isl[10:13, 10:13] = 2  # small island (knob, part 2)
+    ids = np.ones((16, 16), np.int32)  # "rest" took every texel, gutter included
+    ids[isl == 2] = 2
+    (tmp_path / "island.png").write_bytes(b"")  # only its presence is read; the ids come from the cache
+    changed = vtd_prop.pad_part_ids(ids, tmp_path, 16, {"ids": isl})
+    assert changed > 0
+    assert ids[14, 14] == 2 and ids[9, 11] == 2      # next to the knob: knob
+    assert ids[0, 0] == 1 and ids[7, 3] == 1         # next to the brass: brass
+    assert (ids[isl == 1] == 1).all() and (ids[isl == 2] == 2).all()  # islands untouched
+
+
+def test_metal_f0_skips_reflections_and_highlights():
+    # Rule 48: a polished metal's photo is mostly dark reflections; the F0 is the lit band.
+    import vtd_reference
+    rng = np.random.default_rng(0)
+    dark = np.tile([[0.45, 0.22, 0.05]], (700, 1))        # reflections of the room
+    lit = np.tile([[0.80, 0.58, 0.42]], (250, 1))          # the metal's own color
+    white = np.tile([[0.98, 0.97, 0.96]], (50, 1))         # specular highlights
+    px = np.clip(np.concatenate([dark, lit, white]) + rng.normal(0, 0.01, (1000, 3)), 0, 1)
+    lab = vtd_reference.srgb_to_lab(px)
+    f0 = vtd_reference.hex_srgb(vtd_prop.metal_f0(px, lab))
+    assert np.abs(f0 - np.array([0.80, 0.58, 0.42])).max() < 0.05

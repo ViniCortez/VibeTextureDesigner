@@ -58,6 +58,7 @@
   "crate": {"keywords": ["crate", "pallet", "wooden", "wood"],
    "condition": "used", "parts": [
     {"name": "wood", "material": "wood_varnished", "color": "#8a6a45", "roughness": 0.7, "params": {"varnish": 0.0}}]},
+  "cookware": {"keywords": ["pot", "pan", "saucepan", "kettle", "cookware", "cooking", "kitchen", "lid", "knob", "brass", "copper", "cauldron", "casserole"], "condition": "light", "parts": [{"name": "body", "material": "brass", "color": "#cc9469", "roughness": 0.22, "params": {"tarnish": 0.3, "tone": 0.5, "flecks": 0.5, "scratches": 0.2, "verdigris": 0.5}}, {"name": "knob", "material": "wood_varnished", "color": "#3a1210", "roughness": 0.42}], "notes": "Aged brass or copper kitchenware (Poly Haven brass_pot_01, 20/12): base color pink-beige #c59368 at roughness 0.2 (not yellow), a low-contrast warm mottle, short dark grey-olive oxidation flecks, green-grey verdigris only as thin lines in the grooves and rings, rims and edges polished paler. The inside and the lid underside are unpolished, about 15 L* darker and darkest low down: bake --ao-far and set \"interior\": true (rule 49). Knobs and handles dark red-brown wood, roughness about 0.4. No dirt clouds, no ground dirt: it is washed."},
   "generic_metal": {"keywords": ["metal", "steel", "machine", "industrial"],
    "condition": "used", "parts": [
     {"name": "body", "material": "steel_painted", "color": "#5f6660", "roughness": 0.45}]},

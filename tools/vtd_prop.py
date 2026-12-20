@@ -207,6 +207,24 @@ def cmd_palette(args) -> None:
             hint = ("no highlights: matte, roughness 0.7+ and even" if share < 0.4 else
                     "soft highlights: satin, roughness 0.4-0.6" if share < 2.5 else "sharp highlights: glossy, roughness 0.1-0.35")
         print(f"  {to_hex(col)}  {100 * shares[c]:5.1f} %  L {centers[c][0]:5.1f}  highlights {share:4.1f} %  {hint}")
+    if args.metal:
+        print(f"  bare metal base color (F0): {metal_f0(pixels, plab)}")
+
+
+def metal_f0(pixels: np.ndarray, plab: np.ndarray) -> str:
+    """Base color (F0) of a bare metal from a photo of it (rule 48). A metal shows its color only
+    where it reflects something bright; the rest of a product shot reflects the dark room, so the
+    dominant clusters of a polished brass pot are dark orange-browns (#773c08, #552907) that are
+    nobody's albedo. On Poly Haven's brass pot the median of the object's 70-92 % lightness band,
+    with white specular highlights left out, gave #d4976c against the original's #c59368 (delta E
+    5.4); the dominant cluster was 30+ away and the band 50-80 % 13.6."""
+    chroma = np.hypot(plab[:, 1], plab[:, 2])
+    ok = ~((plab[:, 0] > 85) & (chroma < 15))
+    if ok.sum() < 100:
+        ok[:] = True
+    lo, hi = np.percentile(plab[ok, 0], [70, 92])
+    band = ok & (plab[:, 0] >= lo) & (plab[:, 0] <= hi)
+    return to_hex(np.median(pixels[band], 0))
 
 
 def box_any(mask: np.ndarray, radius: int) -> np.ndarray:
@@ -235,6 +253,45 @@ def part_class(part: dict) -> str:
     if "class" in part:
         return part["class"]
     return MATERIAL_CLASS.get(part.get("material", ""), "unknown")
+
+
+def pad_part_ids(ids: np.ndarray, maps: Path, size: int, ids_cache: dict, max_steps: int = 4096) -> float:
+    """UV padding for the parts (rule 48). The default part ("rest", no "where") also takes the
+    gutter between the UV islands, so a small part kept the material of the big one all round
+    it: on the Poly Haven brass pot the wooden knob's islands sat in a gutter of brass, metallic
+    1, which bleeds into the knob's edges as soon as the texture is mip-mapped or filtered (and
+    66 % of the knob's region read as metal against the original). Every texel outside the
+    islands now takes the part of the nearest island texel, the way a bake's margin grows each
+    island outward. Needs island.png (bake --island); returns the share of texels changed."""
+    if not (maps / "island.png").is_file():
+        return 0.0
+    if "ids" not in ids_cache:
+        ids_cache["ids"] = island_ids(maps, size)
+    covered = ids_cache["ids"] > 0
+    if covered.all() or not covered.any():
+        return 0.0
+    out = np.where(covered, ids, 0)
+    todo = ~covered
+    for _ in range(max_steps):
+        if not todo.any():
+            break
+        grown = out.copy()
+        for axis, shift in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            moved = np.roll(out, shift, axis=axis)
+            # no wrap-around: the rolled-in edge row or column carries nothing
+            edge = [slice(None), slice(None)]
+            edge[axis] = slice(0, 1) if shift == 1 else slice(-1, None)
+            moved[tuple(edge)] = 0
+            take = (grown == 0) & (moved > 0)
+            grown[take] = moved[take]
+        new = todo & (grown > 0)
+        if not new.any():
+            break
+        out[new] = grown[new]
+        todo &= ~new
+    changed = ~covered & (out > 0) & (out != ids)
+    ids[~covered & (out > 0)] = out[~covered & (out > 0)]
+    return float(changed.mean())
 
 
 def part_mask(where, maps: Path, size: int, ids_cache: dict) -> np.ndarray:
@@ -578,6 +635,9 @@ def cmd_build(args) -> None:
                         "metallic": float(part.get("metallic", 1.0 if part_class(part) in ("metal", "chrome") else 0.0)),
                         "roughness": float(part.get("roughness", 0.5)), "alpha": 1.0, "transmission": 0.0,
                         "swatch": color})
+    padded = pad_part_ids(ids, maps, size, cache)
+    if padded:
+        print(f"  UV padding: {100.0 * padded:.1f} % of the texels (gutter) take the part of the nearest island")
     pixels = np.zeros((size, size, 3), np.float32)
     pixels[..., 0] = ids / 255.0
     write_png16(maps / "material_id.png", pixels)
@@ -813,6 +873,38 @@ def cmd_build(args) -> None:
                        "blend": {"basecolor": "darken"},
                        "opacity": float(brief["occlusion"]),
                        "mask": {"source": "map:ambient_occlusion", "invert": True, "levels": [0.35, 0.8]}})
+    interior = brief.get("interior")
+    if interior:
+        # Inside faces age apart from the outside (rule 49). On Poly Haven's brass pot the outside,
+        # which gets polished and handled, is a light pink-beige (L* 65-77), while the inside walls,
+        # the inside floor and the lid's underside, which nobody polishes and the heat tarnishes, are
+        # one even darker brown (L* 46-61); inside each face the tone varies only +-6 L*. VTD drew
+        # the same random tarnish clouds on every face. The far occlusion (bake --ao-far, about the
+        # object's size) is 0 on those faces and 1 outside, so it finds them on any closed vessel,
+        # box or case. A dict sets "color" (sRGB hex), "amount" (opacity, default 0.85), "levels"
+        # and "only" (part names; default every part of class metal).
+        if not (maps / "ambient_occlusion_far.png").is_file():
+            raise SystemExit("\"interior\" needs ambient_occlusion_far.png: bake with --ao-far <object size in m>")
+        spec = interior if isinstance(interior, dict) else {}
+        only = spec.get("only") or [p["name"] for p in parts if part_class(p) in ("metal", "chrome")]
+        layers.append({"name": "interior", "effect": "stains", "crisp": 0,
+                       "only": part_only(only),
+                       "fill": {"basecolor": srgb(spec.get("color", "#a57652")),
+                                "roughness": float(spec.get("roughness", 0.24))},
+                       "opacity": float(spec.get("amount", 0.85)),
+                       "mask": {"source": "map:ambient_occlusion_far", "invert": True,
+                                "levels": spec.get("levels", [0.15, 0.6])}})
+        # The inside is darkest low down, where heat, food and standing water act longest: on the
+        # brass pot the inside darkens by 8 L* in the lowest fifth and not at all near the rim.
+        if float(spec.get("floor", 0.6)) > 0:
+            layers.append({"name": "interior_floor", "effect": "stains", "crisp": 0,
+                           "only": part_only(only),
+                           "fill": {"basecolor": srgb(spec.get("floor_color", "#7c5238"))},
+                           "opacity": float(spec.get("floor", 0.6)),
+                           "mask": {"source": {"source": "map:ambient_occlusion_far", "invert": True,
+                                               "levels": spec.get("levels", [0.15, 0.6])},
+                                    "ops": [{"op": "multiply", "source": "map:position", "channel": "g",
+                                             "invert": True, "levels": [0.35, 0.95]}]}})
     for extra in brief.get("layers", []):  # raw recipe layers; hex colors in a fill read as sRGB
         extra = json.loads(json.dumps(extra))
         if "fill" in extra:
@@ -872,6 +964,7 @@ def main() -> None:
     p.add_argument("photo")
     p.add_argument("--k", type=int, default=8)
     p.add_argument("--texture", action="store_true", help="the image is a texture (no background to leave out)")
+    p.add_argument("--metal", action="store_true", help="also estimate a bare metal's base color (F0): the dominant clusters of a metal are reflections of the room")
     p = sub.add_parser("defaults")
     p.add_argument("description")
     p = sub.add_parser("build")

@@ -188,7 +188,8 @@ against the original textures: `examples/props_from_photo/README.md`.
    `{"islands": {"max_share": 0.45, "center": {"depth": [0.86, 1]}}}`. Read each big island's
    role from the sheet, not from its size: on the TV the biggest front island was the frame,
    not the screen; on the fire alarm the island beside the white panel was red frame.
-3. Colors: `vtd_prop.py palette <photo>` gives the photo's dominant colors. Use them almost as
+3. Colors: `vtd_prop.py palette <photo>` gives the photo's dominant colors (for bare metal add
+   `--metal`: its dominant clusters are reflections, rule 48). Use them almost as
    they are: on these renders the photo's main cluster was within 1 to 4 delta E of the
    original albedo (fire alarm red, gas bottle red, TV case). Do not brighten a dark photo:
    the ammo can's dark olive read right, and "correcting" it lighter cost 4 points.
@@ -563,6 +564,44 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     the `crease` source (width 8) times a fine `dust` grunge, limited to the faces that face the
     room, softened (rule 37); keep the open faces to a faint even film. Random `smudges` grime
     over the front read as dirt "spread at random" (Vini, 20/12).
+
+48. Bare metal is aged by its own material, never by big brown clouds (Poly Haven brass pot,
+    20/12, automatic training round). The old `brass` material drew its tarnish as noise of
+    object scale: olive-brown camouflage blotches over every face, long bright scratches and
+    round dark dots (vtd_compare: 151 critical lines). Real aged brass is a low-contrast two-tone
+    mottle (warm pink-copper and pale beige, `tone`), a fine tarnish film, short dark grey-olive
+    oxidation flecks in loose clusters (never round dots: `flecks`), faint use scratches and,
+    with `verdigris`, thin green-grey lines traced along the creases. Three more lessons came
+    with it:
+    - **UV padding follows the part.** The default part also took the gutter, so the wooden
+      knob sat in a gutter of metallic brass that bleeds into its edges once the texture is
+      filtered (66 % of the knob's region read as metal). `vtd_prop.py build` now grows every
+      part into the gutter from the nearest island (needs `--island`). Check 26: the gutter of a
+      non-metal part carries no metal.
+    - **A metal's color is not the photo's dominant color.** A polished pot reflects the dark
+      room, so its dominant clusters were #773c08 and #552907. `vtd_prop.py palette --metal`
+      takes the 70-92 % lightness band without white highlights: #d4976c against the
+      original's #c59368 (delta E 5.4).
+    - **Library materials keep their marks as marks.** A material's crisp sub-layers (flecks,
+      scratches) are saved as `masks/<layer>.marks.png` by `--save-masks`, and check 25 (hard
+      edges) leaves them to the spot checks, as it does for top-level crisp layers.
+    Score (`vtd_reference.py compare --covered`): photo only 37.1 -> 8.5, with the original's
+    regions and normal 28.1 -> 8.1.
+49. Inside faces age apart from the outside (brass pot, 20/12). The original's outside, which is
+    polished and handled, is a light pink-beige (L* 65-77); the inside walls, the inside floor and
+    the lid's underside, which nobody polishes and the heat tarnishes, are 15 L* darker, darkest
+    low down (8 L* more in the lowest fifth), and inside one face the tone varies only +-6 L*.
+    VTD drew the same random tarnish on every face. Bake `--ao-far <object size>`
+    (`ambient_occlusion_far.png`: 0 inside a closed vessel, box or lid, 1 outside) and give the
+    brief `"interior": true` (or `{"color", "amount", "floor", "floor_color", "only"}`): an even
+    darker tone on the inside faces and a darker floor. Check 27: the outside-minus-inside
+    lightness within 6 L* of the reference's. Two rulers changed with it: the UV gutter (24 % of
+    this texture) is padding, so `vtd_reference.py compare --covered` and `vtd_check`'s color,
+    grime-profile and relief checks read only the island texels (`island.png`); the smeared pale
+    rays of the original's gutter had made a result with every face within 3 L* score a 13 delta E
+    color gap. Recess shading (`"shading": true`) skips the dirt-fade check (it is the bake's
+    smooth field, not a drawn mask), and a whole-face `ambient_occlusion_far` zone skips the
+    groove-floor check. `vtd_prop.py defaults` knows `cookware` (brass or copper pot, wooden knob).
 
 See `docs/texturing_concepts.md` for the research behind 22-27 and the sources.
 

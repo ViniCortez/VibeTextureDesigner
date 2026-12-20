@@ -1,0 +1,4 @@
+{"_doc": "clean swatches of the Poly Haven brass_pot_01 (sRGB base color, metallic, roughness)",
+ "brass": {"class": "metal", "basecolor": "#c59368", "metallic": 1.0, "roughness": 0.21},
+ "wood_knob": {"class": "wood", "basecolor": "#2d0a09", "metallic": 0.0, "roughness": 0.42},
+ "verdigris": {"class": "unknown", "basecolor": "#616a48", "metallic": 0.0, "roughness": 0.7}}
