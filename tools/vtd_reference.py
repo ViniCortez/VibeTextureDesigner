@@ -218,6 +218,8 @@ def cmd_ids(args) -> None:
     swatches = json.loads(Path(args.swatches).read_text(encoding="utf-8"))
     swatches = {k: v for k, v in swatches.items() if not k.startswith("_")}
     names = list(swatches)
+    classes = [swatches[n].get("class", "unknown") if float(swatches[n].get("metallic", 0.0)) < 0.5 else "metal"
+               for n in names]
     ref = load_set(Path(args.reference), args.size)
     size = args.size
     islands = island_ids(Path(args.maps), size)
@@ -249,6 +251,17 @@ def cmd_ids(args) -> None:
         if counts[top] >= args.island_share * len(group):
             out[group] = top
             whole += 1
+        elif args.split == "class" and len(group) >= args.split_min:
+            # Inside one island, split per texel only where the material class changes (paint and
+            # rubber, plastic and metal). Two swatches of one class inside one island are one
+            # material with dirt or wear on it: split per texel, the dirt became a part of its own
+            # with a jagged hard outline (the gaming console's compartment wall and eject strip,
+            # 20/12: "the dirt mask is far too hard"). Those texels join the island's majority of
+            # their class; VTD draws the dirt. A real two-tone part of one class (the console's
+            # power-button rings) gets its own mask from the original. Islands under split_min
+            # texels (vent fins, tiny trims) keep their split: there it is a tone of the geometry.
+            sub = out[group]
+            out[group] = np.where(np.asarray(classes)[sub] == classes[top], top, sub)
     out = out.reshape(size, size)
 
     maps = Path(args.maps)
@@ -512,6 +525,11 @@ def main() -> None:
                                                      '"metallic": 0, "roughness": 0.35}, ...}')
     p.add_argument("--size", type=int, default=2048)
     p.add_argument("--island-share", type=float, default=0.55, help="majority that makes an island one region")
+    p.add_argument("--split", choices=("class", "any"), default="class",
+                   help="islands without a clear majority split per texel only between material classes "
+                        "(default), or between any two swatches (before 20/12)")
+    p.add_argument("--split-min", type=int, default=2000,
+                   help="islands from this many texels merge same-class splits (smaller ones keep them)")
     p.add_argument("--speck", type=int, default=6, help="radius (px) of the vote that removes worn specks")
     p.add_argument("--metal-weight", type=float, default=0.6)
     p.add_argument("--rough-weight", type=float, default=0.15)

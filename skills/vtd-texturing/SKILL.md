@@ -509,8 +509,9 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     (the dark inside of perforations and vents) blend their color with `"darken"`: a plain fill of
     `#2b2724` lightened and warmed the console's black plastic (`#161616`) in every recess
     (dE 2.2 on the black parts, now 0.0). Shading is not dirt, so the groove-floor check (rule 38)
-    skips it; where the opening is crisp (vent holes), `"edge": "crisp"` keeps the dirt-fade check
-    (rule 37) off it too. Check: "shading never lightens (recipe)".
+    skips it. `"edge": "crisp"` is only for dots and short marks (vent holes, flecks, scratches):
+    a crisp layer that draws areas gets the dirt-fade check anyway (rule 46). Check: "shading
+    never lightens (recipe)".
 42. Small inlays are read per texel and split by lightness. A logo or a row of icons is too small
     for the island vote of `vtd_reference.py ids` (the console's 0.9 % of metallic texels went to
     the plastic around them). Take them from the original's metallic map (threshold 0.5, open and
@@ -538,6 +539,30 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     would have spread over whole faces. 0.0015 (about four texels at 0.34 mm) brought the big
     panels back to mid grey (28 % saturated, all on the thin parts). Look at `curvature.png`
     before any curvature mask; most of it must be mid grey.
+
+46. Dirt is never a part, and a dirt mask never has a hard outline the original lacks (Vini, 20/12,
+    gaming console: "the original's dirt is much softer and placed where it makes sense; yours is
+    spread at random and the dirt mask is still far too hard, I have said it many times"). Two
+    causes on the console, both fixed in the tools:
+    - `vtd_reference.py ids` split an island per texel between two swatches of one class (glossy
+      and matte black plastic): the original's dirt became a part of its own, with a jagged hard
+      outline across the compartment wall. Now (`--split class`, default) an island of 2000
+      texels or more splits per texel only where the material class changes; same-class texels
+      join the island's majority and VTD draws the dirt. Small islands (vent fins) keep their
+      tones. A real two-tone part of one class gets its own mask from the original.
+    - The vent shading was marked `"edge": "crisp"` to pass the fade check while it drew dark
+      areas in the recesses. Crisp is for dots and marks only; `vtd_check` now gives the fade
+      check to any crisp layer whose texels sit in solid areas.
+    Check 25: inside every UV island, no hard one-texel step (6 L* or 0.12 roughness) where the
+    original has none within 3 texels, at most 1 % of an island (the console before: compartment
+    wall 3.3 %, 9 islands over; after: 0). Dots and marks of crisp layers are left to the spot
+    checks.
+47. Place the dirt where it has a cause; never spread a grunge over a whole face. On the console's
+    front the original is lighter, not darker, at the lips of the openings (+1.3 L* where the
+    baked AO is 0.7-0.85, +0.5 on the open face): dust that the cloth does not reach. Draw it with
+    the `crease` source (width 8) times a fine `dust` grunge, limited to the faces that face the
+    room, softened (rule 37); keep the open faces to a faint even film. Random `smudges` grime
+    over the front read as dirt "spread at random" (Vini, 20/12).
 
 See `docs/texturing_concepts.md` for the research behind 22-27 and the sources.
 

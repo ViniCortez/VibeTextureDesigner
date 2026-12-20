@@ -26,7 +26,8 @@ blender -b --factory-startup -P ../../tools/blender/convert_textures.py -- <maps
 blender -b --factory-startup -P ../../tools/blender/bake_mesh_maps.py -- --mesh model/gaming_console_2k.gltf \
     --out maps --size 2048 --bevel-radius 0.002 --island --ao-distance 0.05 --curvature-distance 0.0015 --samples 64
 
-# 3. regions from the original, its shape detail, and the part masks
+# 3. regions from the original, its shape detail, and the part masks (run ids again before
+#    make_masks.py whenever vtd_prop.py build has rewritten maps/material_id.png)
 python ../../tools/vtd_reference.py ids ref maps --swatches swatches.json
 python make_masks.py .
 python ../../tools/vtd_reference.py clean-normal ref/normal.png clean_normal.png --threshold 0.12
@@ -67,12 +68,28 @@ masks in `brief.json` are relative to it). Without a Blender install, `pip insta
 Also: the `crease` mask source (and `vtd_check`, which uses it) took over 40 minutes on this
 mesh's 6402 islands; `island_mean` now finds every island's box in one pass.
 
+## Round 2 (20/12): dirt soft and placed, never a hard part
+
+Vini's feedback on the first version: the original's dirt is softer and sits where it makes sense,
+VTD's was spread at random and had hard mask edges (he marked the bottom of the front
+compartment). Rules 46-47:
+
+- The hard jagged edge on the compartment wall was a part split through the original's dirt
+  (`vtd_reference.py ids` split glossy and matte black plastic per texel). Same-class splits now
+  join the island's majority; the new check 25 (no hard edge where the original is soft) failed
+  the first version on 9 islands, the compartment wall worst at 3.3 %, and passes now.
+- The front's random dark `smudges` grime is gone. Dust gathers on the lips of the openings
+  (`crease` source times a fine `dust` grunge), the open face keeps a faint film, the vent holes
+  are crisp dots only on the grey side panels, and the rough `edge_dust` frame on the glossy
+  panels is gone.
+- Same scale as round 1 (regions from the new ids): weighted score 7.0 -> 7.5, all 108 checks
+  pass. The small rise is the grey side panels, whose dark vent rows were partly drawn by the
+  hard recess shading that is now gone.
+
 ## What still differs
 
-- The front panel: VTD's dark grime marks are larger than the original's fine pale dust, which
-  `vtd_compare` counts as too many large dark clouds on the front (07_dark).
-- Roughness of the glossy panels: the `edge_dust` imperfection makes a rough frame a few mm wide
-  along the panel borders; the original has only a thin bright line at the very edge.
+- The front is a little grainier than the original's soft film, and the top of the open
+  compartment flap carries a dust grain the original does not have.
 - Vent grids: the original draws the rows of vent holes lighter and patterned in color and
   roughness on the side pieces; VTD only darkens the holes.
 - The original's top shell carries a few swirl-shaped wipe marks; VTD's dust film is even.

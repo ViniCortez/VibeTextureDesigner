@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from vtd_reference import box, find_map, read_image, srgb_to_lab  # noqa: E402
+from vtd_reference import box, find_map, island_ids, read_image, srgb_to_lab  # noqa: E402
 import vtd_regions  # noqa: E402
 
 SIZE = 2048
@@ -64,6 +64,9 @@ LIMITS = {
     "dirt_detail_ref": 0.4,  # or this share of the reference's (boots: 0.33; a plain blur: 0.01-0.08)
     "crease_texels": 2000,   # crease-line texels a 2K bake needs before checks 21-22 apply
     "crease_min": 0.03,      # mean mask on the crease lines before a layer counts as cavity dirt
+    "hard_L": 6.0,           # one-texel L* step that reads as a hard edge (check 25)
+    "hard_rough": 0.12,      # the same in roughness
+    "hard_drawn": 0.01,      # share of an island's texels with hard edges the reference lacks
     "metal_light": 8.0,      # L*, light end of a metal part vs the reference (console chrome logo 76 vs 94)
     "crease_fill": 0.6,      # groove floor (6-24 px off the line) over the line: jerrycan groove fill 0.99-1.04,
                              # occlusion 0.20, rim dirt 0.49, crease source 0.07
@@ -79,6 +82,19 @@ LIMITS = {
 }
 SOFT_EFFECTS = ("dirt", "dust", "stains")
 
+
+
+def crisp_areas(m) -> bool:
+    """True when a layer marked "edge": "crisp" draws areas, not dots and short marks: more than
+    a third of its texels sit inside a solid 9x9 block. The gaming console's vent shading
+    (20/12) used "crisp" to skip the dirt-fade check and drew hard dark blotches in the recesses."""
+    if m is None:
+        return False
+    on = m > 0.5
+    if on.sum() < 200:
+        return False
+    solid = box(on.astype(np.float32), 4) > 0.9
+    return float((solid & on).sum()) / float(on.sum()) > 0.33
 
 
 def is_occlusion_shading(layer: dict) -> bool:
@@ -571,7 +587,9 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
         need_fade = max(LIMITS["dirt_fade"], LIMITS["dirt_fade_ref"] * fade_ref) if fade_ref else LIMITS["dirt_fade"]
         need_detail = max(LIMITS["dirt_detail"], LIMITS["dirt_detail_ref"] * detail_ref) if detail_ref else LIMITS["dirt_detail"]
         for layer in layers:
-            if layer.get("edge") == "crisp" or vtd_regions.layer_effect(layer) not in SOFT_EFFECTS \
+            if layer.get("edge") == "crisp" and not crisp_areas(mask(out, layer["name"])):
+                continue  # dots and short marks keep a crisp outline (rule 37)
+            if vtd_regions.layer_effect(layer) not in SOFT_EFFECTS \
                     or layer.get("height_blend") or uses_source(layer.get("mask"), ("crease",)):
                 # A height blend draws its outline from the relief (pores, treads), not a mask edge;
                 # a crease line is thin on purpose and checks 21-22 judge it instead.
@@ -668,6 +686,51 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
                 low, high = LIMITS["pale_ratio"]
                 rep.add("as many pale spots as the reference", low <= ratio <= high,
                         f"{region}: {vc.KIND_TEXT[kind]} {a:.1%} vs ref {b:.1%} ({ratio:.1f}x, {low}-{high}x)")
+
+    # 25. No hard edge where the reference is soft (gaming console, 20/12: "the dirt mask is far
+    #     too hard, I have said it many times"). Inside every UV island (3 texels from its border),
+    #     a one-texel step in color (6 L*) or roughness (0.12) counts as hard. A hard texel whose
+    #     reference shows no step within 3 texels (3 L*, 0.06) is an edge VTD drew and the original
+    #     does not have: a binary dirt mask, or a part split through dirt. Per island of 2000
+    #     texels or more, at most 1 % of the texels may be such edges. The console's compartment
+    #     wall had 2.3 %, its jagged outline from a part split through dirt.
+    if ref is not None and maps is not None and (maps / "island.png").is_file():
+        ids = island_ids(maps, SIZE)
+        inner = ids > 0
+        for ax in (0, 1):
+            for shift in (1, -1, 2, -2, 3, -3):
+                inner &= ids == np.roll(ids, shift, ax)
+
+        def step(a):
+            out_ = np.zeros_like(a)
+            for ax in (0, 1):
+                out_ = np.maximum(out_, np.abs(a - np.roll(a, 1, ax)))
+            return out_
+
+        drawn = np.zeros((SIZE, SIZE), bool)
+        if o["basecolor"] is not None and r.get("basecolor") is not None:
+            lab = lambda bc: srgb_to_lab(bc[..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)[..., 0]
+            so, sr = step(lab(o["basecolor"])), step(lab(r["basecolor"]))
+            drawn |= (so > LIMITS["hard_L"]) & ~(box((sr > LIMITS["hard_L"] / 2).astype(np.float32), 3) > 0)
+        if o["roughness"] is not None and r.get("roughness") is not None:
+            so, sr = step(gray(o["roughness"])), step(gray(r["roughness"]))
+            drawn |= (so > LIMITS["hard_rough"]) & ~(box((sr > LIMITS["hard_rough"] / 2).astype(np.float32), 3) > 0)
+        drawn &= inner
+        # Dots and short marks drawn crisp on purpose (scratches, flecks, vent holes; "edge":
+        # "crisp" and no solid areas) are judged by the spot checks, not here.
+        for layer in layers:
+            if layer.get("edge") == "crisp" and (m := mask(out, layer["name"])) is not None and not crisp_areas(m):
+                drawn &= ~(box((m > 0.5).astype(np.float32), 2) > 0)
+        area = np.bincount(ids.ravel(), minlength=int(ids.max()) + 1)
+        count = np.bincount(ids[drawn].ravel(), minlength=len(area))
+        share = count / np.maximum(area, 1)
+        big = np.nonzero(area >= 2000)[0]
+        big = big[big > 0]
+        worst = big[np.argsort(-share[big])][:3]
+        bad = [int(i) for i in big if share[i] > LIMITS["hard_drawn"]]
+        detail = ", ".join(f"island {int(i)}: {share[i] * 100:.1f} %" for i in worst)
+        rep.add("no hard edge where the reference is soft", not bad,
+                f"{len(bad)} islands over {LIMITS['hard_drawn'] * 100:.0f} % ({detail})")
     return rep
 
 

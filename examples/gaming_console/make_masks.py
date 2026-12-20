@@ -58,12 +58,17 @@ def main() -> None:
     save(mid & (light > 0.38), work / "mask_metal_mid_hi.png")
     save(mid & ~(light > 0.38), work / "mask_metal_mid.png")
 
-    # Rubber feet: dark rough squares of more than 300 texels inside the glossy shell.
+    # Rubber feet: dark, rough squares (300-3000 texels, sides within 1.5x) inside the glossy shell.
     gloss = np.asarray(Image.open(work / "mask_gloss_shell.png")) > 127
     feet = (lum <= 26) & (rough > 0.7) & gloss
     labels, count = nd.label(feet)
-    sizes = nd.sum(feet, labels, range(1, count + 1))
-    save(nd.binary_closing(np.isin(labels, np.nonzero(sizes > 300)[0] + 1), iterations=2), work / "mask_feet.png")
+    keep = []
+    for index, box_ in enumerate(nd.find_objects(labels), 1):
+        h, w = box_[0].stop - box_[0].start, box_[1].stop - box_[1].start
+        area = int((labels[box_] == index).sum())
+        if 300 < area < 3000 and max(h, w) <= 1.5 * min(h, w):
+            keep.append(index)
+    save(nd.binary_closing(np.isin(labels, keep), iterations=2), work / "mask_feet.png")
 
     # Power button: the grey rings of its island (the island at the button's centre texel).
     islands = island_ids(maps, rgb.shape[0])
