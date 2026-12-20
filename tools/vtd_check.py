@@ -64,6 +64,7 @@ LIMITS = {
     "dirt_detail_ref": 0.4,  # or this share of the reference's (boots: 0.33; a plain blur: 0.01-0.08)
     "crease_texels": 2000,   # crease-line texels a 2K bake needs before checks 21-22 apply
     "crease_min": 0.03,      # mean mask on the crease lines before a layer counts as cavity dirt
+    "metal_light": 8.0,      # L*, light end of a metal part vs the reference (console chrome logo 76 vs 94)
     "crease_fill": 0.6,      # groove floor (6-24 px off the line) over the line: jerrycan groove fill 0.99-1.04,
                              # occlusion 0.20, rim dirt 0.49, crease source 0.07
     "crease_dark_min": 0.01,  # the reference darkens on its creases at least this much before 22 applies
@@ -78,6 +79,24 @@ LIMITS = {
 }
 SOFT_EFFECTS = ("dirt", "dust", "stains")
 
+
+
+def is_occlusion_shading(layer: dict) -> bool:
+    """Recess shading, not dirt: a layer marked "shading": true (vtd_prop's "occlusion", the dark
+    inside of perforations), or an older recipe's "occlusion" layer (crisp 0, no softening)."""
+    if layer.get("shading") is True:
+        return True
+    return layer.get("name") == "occlusion" and layer.get("crisp") == 0 and layer.get("soften") is False
+
+
+def only_names(only) -> list:
+    """Part names of a layer's "only": a string, a list, or {"name": ...} (vtd_prop writes the
+    dict so that a part named like a class, such as "chrome", still selects itself)."""
+    if isinstance(only, dict):
+        only = only.get("name") or []
+    if isinstance(only, str):
+        return [only]
+    return list(only or [])
 
 def gray(a: np.ndarray) -> np.ndarray:
     return a[..., :3].mean(-1) if a.ndim == 3 else a
@@ -141,6 +160,14 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
     for layer in layers:
         if layer.get("effect") in DAMAGE_EFFECTS and (m := mask(out, layer["name"])) is not None:
             clean &= box(m, 6) < 0.005
+
+    # 0. Every part of the brief gets its base layer (gaming console, 19/12: a part named
+    #    "chrome" was read as the class chrome and its layer covered no texel, so the chrome logo
+    #    came out as the plastic under it).
+    for p in parts:
+        if (m := mask(out, p["name"])) is not None:
+            rep.add("every part gets its base layer", bool((m > 0.5).any()),
+                    f"{p['name']}: {float((m > 0.5).mean() * 100):.2f} % of the texels")
 
     # 1. No flat-white or empty maps (a broken download or a failed bake reads as wrong lighting).
     for c, data in list(o.items()) + [(f"ref {c}", d) for c, d in r.items()]:
@@ -247,7 +274,7 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
     if r.get("basecolor") is not None:
         # Bare wood under peeled paint is caramel, not rust: parts whose damage shows wood skip this.
         wood_under = {n for layer in layers if str(layer.get("material", "")).startswith("wood")
-                      for n in ([layer["only"]] if isinstance(layer.get("only"), str) else layer.get("only") or [])
+                      for n in only_names(layer.get("only"))
                       if layer.get("effect") != "base"}
         for name, sel in part_sel.items():
             if sel.sum() < 4000 or name in wood_under:
@@ -376,6 +403,13 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
     for layer in layers:
         if layer.get("name") == "occlusion":
             rep.add("occlusion is smooth shading (recipe)", layer.get("crisp", 1) == 0, "occlusion crisp 0")
+        if is_occlusion_shading(layer) and "fill" in layer:
+            # Shading only darkens (gaming console, 19/12): a plain fill of #2b2724 lightened and
+            # warmed the black plastic (#161616) in every recess.
+            blend = layer.get("blend", "normal")
+            mode = blend.get("basecolor", "normal") if isinstance(blend, dict) else blend
+            rep.add("shading never lightens (recipe)", mode in ("darken", "multiply"),
+                    f"{layer['name']}: basecolor blend {mode}")
 
     # 14. Metallic per part like the reference (rack, 15/12): the photo-only version made the
     #     oxidised steel shelves fully metallic (they read white and blue in the render, the
@@ -393,6 +427,20 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
             a, b = float((mo[sel] > 0.5).mean()), float((mr[sel] > 0.5).mean())
             rep.add("bare metal share like the reference", abs(a - b) <= max(LIMITS["metal_share"], 0.5 * b),
                     f"{name}: {a * 100:.0f} % metal texels vs ref {b * 100:.0f} %")
+        # 14b. Bright metal stays bright (gaming console, 19/12): one swatch for every metallic
+        #      texel averaged the polished chrome logo (#eeeeed) with the dark metal around the
+        #      ports, and the logo rendered as dull grey. The light end of each metal part (90th
+        #      percentile L*) must match the reference's. Small inlays count: from 2000 texels.
+        if o["basecolor"] is not None and r.get("basecolor") is not None:
+            lo = srgb_to_lab(o["basecolor"][..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)[..., 0]
+            lr = srgb_to_lab(r["basecolor"][..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)[..., 0]
+            for name, sel in part_sel.items():
+                sel = sel & covered & (mr > 0.5)
+                if sel.sum() < 2000:
+                    continue
+                a, b = float(np.percentile(lo[sel], 90)), float(np.percentile(lr[sel], 90))
+                rep.add("bright metal like the reference", abs(a - b) <= LIMITS["metal_light"],
+                        f"{name}: light end L* {a:.0f} vs ref {b:.0f} (90th percentile of its metal texels)")
 
     # 15. Eye rest (16/12): detail gathers at edges, cavities and contact zones and leaves calm
     #     areas; the same noise everywhere reads as generated. Local detail energy (fine color and
@@ -428,8 +476,7 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
         for layer in layers:
             if not str(layer.get("name", "")).startswith("edge_wear") or (m := mask(out, layer["name"])) is None:
                 continue
-            only = layer.get("only")
-            only = [only] if isinstance(only, str) else (only or list(part_sel))
+            only = only_names(layer.get("only")) or list(part_sel)
             where = np.zeros_like(covered)
             for part in only:
                 if part in part_sel:
@@ -563,6 +610,12 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
         ring = dilate(lines, 24) & ~near & covered
         for layer in layers:
             if vtd_regions.layer_effect(layer) not in SOFT_EFFECTS + ("rust",) or layer.get("height_blend"):
+                continue
+            if is_occlusion_shading(layer):
+                # Rule 16: recess shading is not dirt (the AO occlusion layer, which rule 38 keeps
+                # at 0.2-0.35, and the dark inside of vents). On a mesh of narrow vents and ports
+                # (gaming console, 19/12) it fills every slot wall to wall by design; check 22
+                # below still holds how much the creases darken against the reference.
                 continue
             if not uses_source(layer.get("mask"), ("map:curvature", "map:ambient_occlusion", "crease")):
                 continue

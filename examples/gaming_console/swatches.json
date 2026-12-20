@@ -1,0 +1,6 @@
+{"_doc": "clean swatches of the Poly Haven gaming console (sRGB base color, metallic, roughness)",
+ "gloss_shell": {"class": "plastic", "basecolor": "#262626", "metallic": 0.0, "roughness": 0.27},
+ "satin_grey": {"class": "plastic", "basecolor": "#3c3c3b", "metallic": 0.0, "roughness": 0.54},
+ "dark_matte": {"class": "plastic", "basecolor": "#222222", "metallic": 0.0, "roughness": 0.78},
+ "black_matte": {"class": "plastic", "basecolor": "#161616", "metallic": 0.0, "roughness": 0.85},
+ "metal": {"class": "metal", "basecolor": "#7b7b79", "metallic": 1.0, "roughness": 0.55}}

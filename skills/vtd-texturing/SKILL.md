@@ -500,6 +500,45 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     pattern (paint peeled to pale wood, a two-tone design), not marks. The checks cannot see everything: run `tools/vtd_compare.py review` (skill
     `vtd-render-compare`) and read its boards before calling a result done or showing it.
 
+40. Every part gets its own base layer (Poly Haven gaming console, 19/12). A brief part named like
+    a material class (`chrome`, `metal`, `rubber`, `glass`, `plastic`) used to select that class
+    instead of itself: the console's chrome logo, a part named "chrome" of class metal, covered no
+    texel and rendered as the plastic under it. `vtd_prop.py` now writes `"only": {"name": ...}`
+    for every part. Check 0: every base layer of the recipe covers some texels.
+41. Recess shading only darkens. The `occlusion` layer and any layer marked `"shading": true`
+    (the dark inside of perforations and vents) blend their color with `"darken"`: a plain fill of
+    `#2b2724` lightened and warmed the console's black plastic (`#161616`) in every recess
+    (dE 2.2 on the black parts, now 0.0). Shading is not dirt, so the groove-floor check (rule 38)
+    skips it; where the opening is crisp (vent holes), `"edge": "crisp"` keeps the dirt-fade check
+    (rule 37) off it too. Check: "shading never lightens (recipe)".
+42. Small inlays are read per texel and split by lightness. A logo or a row of icons is too small
+    for the island vote of `vtd_reference.py ids` (the console's 0.9 % of metallic texels went to
+    the plastic around them). Take them from the original's metallic map (threshold 0.5, open and
+    close by 1 px) and split them by lightness: the polished `MEDIM` logo is `#eeeeed` at
+    roughness 0.2, the metal at the edges of the ports and icons `#2e2e2d`. One swatch for both
+    (`#7b7b79`) rendered the logo as dull grey. Check 14b: the light end (90th percentile L*) of
+    every metal part within 8 L* of the reference's.
+43. Glossy black plastic shows its use in the color, not in its gloss. On the console's shell the
+    original's roughness is one even 0.27 (10-90 % 0.26-0.34), while its basecolor carries a fine
+    dust and smudge film: a few L* on the top, up to 7 L* on the front, which faces the user and
+    gets the hands. Make it `"channels": ["basecolor"]` layers of the `dust` grunge
+    (`fineness` 0.85-0.9, `settle` 0) with a brightness adjust, the front one limited by the world
+    normal (`map:world_space_normals` channel b for a front along +z). Large `smudges` patches
+    read as pale clouds (vtd_compare: 2x the original's pale clouds on the top) and the plastic
+    material's own gloss and dull patches broke the even sheen (roughness spread 0.20 vs 0.04):
+    use a `fill` with `class: plastic` for a part whose original roughness is that even.
+44. Dirt on satin side panels gathers where it has a cause, not as clouds over the face. A
+    handled-grime layer of `smudges` across the console's grey sides drew brown camouflage
+    patches the original never had; the original darkens only along the top of the sides, under
+    the lip of the shell (darkening per height band 1-4 L* below, 7-11 L* in the top fifth). A
+    height band (`map:position` g, levels [0.8, 0.98]) broken by fine noise draws it; check 8
+    (grime placed like the reference) passes at r 0.84 against -0.9 for the clouds.
+45. Thin parts saturate the curvature bake. With `--curvature-distance 0.006` 39 % of the
+    console's texels were pure black or white (vents, ports, thin ribs), and curvature masks
+    would have spread over whole faces. 0.0015 (about four texels at 0.34 mm) brought the big
+    panels back to mid grey (28 % saturated, all on the thin parts). Look at `curvature.png`
+    before any curvature mask; most of it must be mid grey.
+
 See `docs/texturing_concepts.md` for the research behind 22-27 and the sources.
 
 #### Fine relief: per texel, per part

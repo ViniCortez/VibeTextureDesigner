@@ -749,12 +749,23 @@ class MaskContext:
         _, valid = self.position()
         out = np.zeros_like(data, dtype=np.float32)
         pad = 2 * int(pixels) + 2
-        for island in np.unique(ids[valid]):
-            sel = (ids == island) & valid
-            ys, xs = np.nonzero(sel)
-            y0, y1 = max(int(ys.min()) - pad, 0), int(ys.max()) + pad + 1
-            x0, x1 = max(int(xs.min()) - pad, 0), int(xs.max()) + pad + 1
-            weight = sel[y0:y1, x0:x1].astype(np.float32)
+        # One pass over the image for every island's bounding box: comparing the whole id map
+        # once per island took 40+ minutes on the gaming console's 6402 islands (19/12).
+        islands, inverse = np.unique(np.where(valid, ids, -1), return_inverse=True)
+        labels = inverse.reshape(ids.shape)
+        h, w = ids.shape
+        order = np.argsort(labels.ravel(), kind="stable")
+        starts = np.searchsorted(labels.ravel()[order], np.arange(len(islands)))
+        ys, xs = np.divmod(order, w)
+        y_min, y_max = np.minimum.reduceat(ys, starts), np.maximum.reduceat(ys, starts)
+        x_min, x_max = np.minimum.reduceat(xs, starts), np.maximum.reduceat(xs, starts)
+        for index, island in enumerate(islands):
+            if island == -1:
+                continue
+            y0, y1 = max(int(y_min[index]) - pad, 0), min(int(y_max[index]) + pad + 1, h)
+            x0, x1 = max(int(x_min[index]) - pad, 0), min(int(x_max[index]) + pad + 1, w)
+            sel = labels[y0:y1, x0:x1] == index
+            weight = sel.astype(np.float32)
             mean = soft_blur(data[y0:y1, x0:x1] * weight, pixels) / np.maximum(soft_blur(weight, pixels), 1e-3)
             out[y0:y1, x0:x1] = np.where(weight > 0, mean, out[y0:y1, x0:x1])
         return out
