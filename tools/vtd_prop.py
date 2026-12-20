@@ -96,6 +96,13 @@ FONT_DIRS = [Path("/usr/share/fonts/truetype/dejavu"), Path("/usr/share/fonts/TT
              Path("/Library/Fonts"), Path("C:/Windows/Fonts")]
 
 
+def part_only(names) -> dict:
+    """A layer's "only" for brief parts, always by name. A bare string that happens to be a class
+    name ("chrome", "metal", "rubber", "glass", "plastic") selects the class instead: the gaming
+    console's chrome logo, a part named "chrome" of class metal, came out with no texel at all."""
+    return {"name": names}
+
+
 def srgb(h: str) -> list:
     return [round(float(v), 4) for v in hex_srgb(h)]
 
@@ -590,7 +597,7 @@ def cmd_build(args) -> None:
         encoding="utf-8"))["materials"].items() if isinstance(e, dict) and "grain" in e}
     layers = []
     for part in parts:
-        layer = {"name": part["name"], "only": part["name"], "effect": "base"}
+        layer = {"name": part["name"], "only": part_only(part["name"]), "effect": "base"}
         if "fill" in part:
             layer["fill"] = {k: resolve(v, None) for k, v in part["fill"].items()}
         elif "textures" in part:
@@ -753,7 +760,7 @@ def cmd_build(args) -> None:
                 for p in targets:
                     copy = json.loads(json.dumps(layer))
                     copy["name"] = f"{layer['name']} {p['name']}"
-                    copy["only"] = p["name"]
+                    copy["only"] = part_only(p["name"])
                     color = p.get("color") or p.get("fill", {}).get("basecolor")
                     copy["fill"] = {k: resolve(v, color) for k, v in fill.items()}
                     if "textures" in p and effect == "fade":
@@ -764,7 +771,7 @@ def cmd_build(args) -> None:
                     layers.append(copy)
             else:
                 if restricted:
-                    layer["only"] = [p["name"] for p in targets]
+                    layer["only"] = part_only([p["name"] for p in targets])
                 layer["fill"] = {k: resolve(v, None) for k, v in fill.items()} if fill else layer.get("fill")
                 if layer["fill"] is None:
                     layer.pop("fill")
@@ -782,7 +789,7 @@ def cmd_build(args) -> None:
             if name not in imperfections:
                 raise SystemExit(f"part {p['name']}: unknown imperfection {name!r}: {', '.join(imperfections)}")
             layer = json.loads(json.dumps(imperfections[name]["layer"]))
-            layer.update(name=f"{name} {p['name']}", only=p["name"],
+            layer.update(name=f"{name} {p['name']}", only=part_only(p["name"]),
                          opacity=round(float(layer.get("opacity", 1.0)) * float(amount), 4))
             layers.append(layer)
     # Rest zones ("eye rest"): calm areas where the fine detail of everything above fades to
@@ -799,7 +806,11 @@ def cmd_build(args) -> None:
         # recess around the lever into dark red blotches (round 4). The AO bake's own noise is
         # the fine variation; bake it with --samples 64 or more so it is not speckle. The AO is
         # already a smooth field, so the dirt softening (rule 37) stays off.
-        layers.append({"name": "occlusion", "effect": "dirt", "crisp": 0, "soften": False, "fill": {"basecolor": srgb("#2b2724")},
+        # Blended with "darken": recess shading never lightens a part. A plain fill of #2b2724
+        # turned the gaming console's black plastic (#161616) lighter and warmer in every recess
+        # (dE 2.2 on the black parts, 19/12). On parts lighter than #2b2724 nothing changes.
+        layers.append({"name": "occlusion", "effect": "dirt", "shading": True, "crisp": 0, "soften": False, "fill": {"basecolor": srgb("#2b2724")},
+                       "blend": {"basecolor": "darken"},
                        "opacity": float(brief["occlusion"]),
                        "mask": {"source": "map:ambient_occlusion", "invert": True, "levels": [0.35, 0.8]}})
     for extra in brief.get("layers", []):  # raw recipe layers; hex colors in a fill read as sRGB
