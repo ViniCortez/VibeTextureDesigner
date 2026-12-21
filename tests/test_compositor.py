@@ -359,3 +359,51 @@ def test_brass_ages_without_large_blotches(small_maps, tmp_path):
     covered = np.asarray(Image.open(small_maps / "position.png").convert("RGB")).sum(-1) > 0
     large = vtd_reference.box(L, 8)
     assert float(np.std(large[covered])) < 3.0
+
+
+def test_ceramic_stains_come_from_above(small_maps, tmp_path):
+    # Rule 50 (Poly Haven ceramic pot, 21/12): the body is pale and calm low down and stained high
+    # up, where spills from the rim and the hands at the handles run down. The stains of
+    # ceramic_glazed follow the part's own height ("height" source with "per": "part").
+    import vtd_reference
+    calm = {"flow": 0, "tone": 0, "pool": 0, "breaks": 0, "rings": 0, "crazing": 0, "specks": 0}
+    _, out = run_recipe(small_maps, [{"name": "c", "material": "ceramic_glazed",
+                                      "params": dict(calm, stains=1.0)}], tmp_path)
+    rgb = np.asarray(Image.open(out / "basecolor.png").convert("RGB"), np.float32) / 255.0
+    L = vtd_reference.srgb_to_lab(rgb.reshape(-1, 3)).reshape(SIZE, SIZE, 3)[..., 0]
+    pos = np.asarray(Image.open(small_maps / "position.png").convert("RGB"), np.float32) / 255.0
+    covered = pos.sum(-1) > 0
+    up = pos[..., 1]
+    low, high = covered & (up < 0.25), covered & (up > 0.75)
+    assert float(L[high].mean()) < float(L[low].mean()) - 2.0
+
+
+def test_ceramic_glaze_is_smooth(small_maps, tmp_path):
+    # A fired glaze is glass: smooth to the touch (relief 0.1 in microsurface.json); the plastic
+    # stand-in carried five times the original's fine relief.
+    _, glaze = run_recipe(small_maps, [{"name": "c", "material": "ceramic_glazed"}], tmp_path / "glaze")
+    _, plastic = run_recipe(small_maps, [{"name": "p", "material": "plastic"}], tmp_path / "plastic")
+    def tilt(folder):
+        n = np.asarray(Image.open(folder / "normal.png").convert("RGB"), np.float32) / 255.0 * 2.0 - 1.0
+        return float(np.hypot(n[..., 0], n[..., 1]).mean())
+    assert tilt(glaze) <= tilt(plastic)
+
+
+def test_height_per_part_spans_each_part(small_maps, tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    regions = vtd_regions.Regions(small_maps, SIZE, None, None)
+    if not regions.available:
+        pytest.skip("synthetic maps have no material_id.png")
+    ctx = layer_composite.MaskContext(tmp_path, small_maps, SIZE, work, (1.2, 0.8, 0.6), regions=regions)
+    mask = ctx.evaluate({"source": "height", "per": "part", "full": 0.0, "zero": 1.0, "wobble": 0})
+    _, valid = ctx.position()
+    checked = 0
+    for label in np.unique(regions.ids[valid]):
+        sel = valid & (regions.ids == label)
+        if sel.sum() < 200:
+            continue
+        # every part reaches (nearly) both ends of the band, whatever its height in the object
+        assert float(mask[sel].max()) > 0.9 and float(mask[sel].min()) < 0.1
+        checked += 1
+    assert checked >= 2

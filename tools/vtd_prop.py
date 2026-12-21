@@ -65,6 +65,9 @@ Imperfections (roughness-only marks, library/imperfections.json), per part:
   "imperfections": {"edge_dust": 1, "smudges": 0.6, "fingerprints": 0.5, "specks": 0.8}
 Finish: "smooth" | "satin" | "textured" | "rough" or a number (scales the grain's height).
 Extra "layers": raw recipe layers appended last (e.g. grime placed from the reference).
+Sheltered faces: "interior" (inside a vessel, box, lid or handle loop: far occlusion; metal,
+chrome and ceramic parts by default) and "underside" (faces turned down under an overhang, like a
+lid's flange: world normal times the far occlusion, darken only), each {"color", "amount", "only"}.
 """
 from __future__ import annotations
 
@@ -86,7 +89,8 @@ LIBRARY = ROOT / "library"
 MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic": "plastic",
                   "rubber": "rubber", "steel_bare": "metal", "steel_galvanized": "metal",
                   "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal",
-                  "chrome": "chrome", "wood_varnished": "wood", "cardboard": "fabric", "concrete": "unknown"}
+                  "chrome": "chrome", "wood_varnished": "wood", "cardboard": "fabric", "concrete": "unknown",
+                  "ceramic_glazed": "ceramic"}
 # Keys of a scanned-texture part ("textures": "scan:<id>") that pass through to its layer.
 SCAN_KEYS = ("textures", "tile", "uv_rotate", "part_offset", "part_variation", "tint", "saturation",
              "brightness", "roughness_remap", "detile", "scan_res", "strips", "height_from_color")
@@ -240,12 +244,15 @@ def box_any(mask: np.ndarray, radius: int) -> np.ndarray:
 def cmd_defaults(args) -> None:
     types = json.loads((LIBRARY / "object_types.json").read_text(encoding="utf-8"))["types"]
     words = set(args.description.lower().replace("-", " ").split())
-    scored = sorted(((len(words & set(t["keywords"])), name) for name, t in types.items()), reverse=True)
+    # Material words count twice: "glazed ceramic pot with lid" shares "pot" and "lid" with
+    # cookware, and was textured as brass until the material decided (rule 50).
+    scored = sorted(((len(words & set(t["keywords"])) + len(words & set(t.get("strong", []))), name)
+                     for name, t in types.items()), reverse=True)
     if not scored or scored[0][0] == 0:
         print("no match; closest generic: " + ", ".join(n for n in types if n.startswith("generic")))
         return
     best = types[scored[0][1]]
-    print(json.dumps({"type": scored[0][1], **{k: v for k, v in best.items() if k != "keywords"}}, indent=1))
+    print(json.dumps({"type": scored[0][1], **{k: v for k, v in best.items() if k not in ("keywords", "strong")}}, indent=1))
 
 
 # ---------------------------------------------------------------- build
@@ -886,7 +893,7 @@ def cmd_build(args) -> None:
         if not (maps / "ambient_occlusion_far.png").is_file():
             raise SystemExit("\"interior\" needs ambient_occlusion_far.png: bake with --ao-far <object size in m>")
         spec = interior if isinstance(interior, dict) else {}
-        only = spec.get("only") or [p["name"] for p in parts if part_class(p) in ("metal", "chrome")]
+        only = spec.get("only") or [p["name"] for p in parts if part_class(p) in ("metal", "chrome", "ceramic")]
         layers.append({"name": "interior", "effect": "stains", "crisp": 0,
                        "only": part_only(only),
                        "fill": {"basecolor": srgb(spec.get("color", "#a57652")),
@@ -905,6 +912,33 @@ def cmd_build(args) -> None:
                                                "levels": spec.get("levels", [0.15, 0.6])},
                                     "ops": [{"op": "multiply", "source": "map:position", "channel": "g",
                                              "invert": True, "levels": [0.35, 0.95]}]}})
+    underside = brief.get("underside")
+    if underside:
+        # Faces turned to the ground under an overhang age dark (rule 50). On Poly Haven's
+        # ceramic_pot the underside of the lid's flange is L* 11-18 against 38-42 on the neck right
+        # below it, though the bake sees it as open (AO 0.92): no light, no cloth and no hand reaches
+        # it, and grime, soot and the scan's own shadow stay. The baked occlusion cannot find it; the
+        # world normal can. Darken-only shading like the occlusion layer. A dict sets "color" (sRGB
+        # hex), "amount" (opacity, default 0.8), "levels" (on 1 - up-facing, default [0.62, 0.8]),
+        # "shelter" (levels on 1 - the far occlusion, blurred, default [0.08, 0.22]: the handles' undersides,
+        # open to the room, stay pale as in the original) and "only" (part names; default every part).
+        spec = underside if isinstance(underside, dict) else {}
+        layer = {"name": "underside", "effect": "dirt", "shading": True, "crisp": 0, "soften": False,
+                 "fill": {"basecolor": srgb(spec.get("color", "#211911"))},
+                 "blend": {"basecolor": "darken"},
+                 "opacity": float(spec.get("amount", 0.8)),
+                 "mask": {"source": "map:world_space_normals", "channel": "g", "invert": True, "blur": 8,
+                          "levels": spec.get("levels", [0.62, 0.8])}}
+        if (maps / "ambient_occlusion_far.png").is_file():
+            # only where something shelters the face (the flange over the neck), not the open
+            # undersides of handles or the foot standing on the table (both stay their own color)
+            # blurred: a far-occlusion bake is grainy, and tight levels on it turned the grain into
+            # one-texel steps under the flange (check 25, 1.3 % of the neck's island)
+            layer["mask_ops"] = [{"op": "multiply", "source": "map:ambient_occlusion_far", "invert": True, "blur": 8,
+                                  "levels": spec.get("shelter", [0.08, 0.22])}]
+        if spec.get("only"):
+            layer["only"] = part_only(spec["only"])
+        layers.append(layer)
     for extra in brief.get("layers", []):  # raw recipe layers; hex colors in a fill read as sRGB
         extra = json.loads(json.dumps(extra))
         if "fill" in extra:

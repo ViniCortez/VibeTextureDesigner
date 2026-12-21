@@ -1,0 +1,129 @@
+{
+ "object": "Aged glazed stoneware pot with lid and two side handles (Poly Haven ceramic_pot, retextured against its own textures): pale beige glazed body with soft grey-olive seepage stains running down, brown glazed neck with strong vertical glaze runs and throwing rings, olive-brown lid and knob with a metallic lustre sheen, dark glazed bottom. A kept vessel: no dust, no grime.",
+ "condition": "light",
+ "size": 2048,
+ "finish": "smooth",
+ "parts": [
+  {
+   "name": "body",
+   "material": "ceramic_glazed",
+   "color": "#a79065",
+   "roughness": 0.5,
+   "params": {
+    "flow": 0.25,
+    "stains": 1.0,
+    "tone": 0.4,
+    "specks": 0.25,
+    "crazing": 0.1,
+    "pool": 0.6,
+    "breaks": 0.35,
+    "rings": 0.2,
+    "stain_tint": [
+     0.62,
+     0.6,
+     0.48
+    ],
+    "stain_low": 0.1,
+    "stain_high": 0.6
+   }
+  },
+  {
+   "name": "neck",
+   "material": "ceramic_glazed",
+   "color": "#543e23",
+   "roughness": 0.7,
+   "where": {
+    "islands": [
+     8
+    ]
+   },
+   "params": {
+    "flow": 0.9,
+    "stains": 0.3,
+    "tone": 0.5,
+    "rings": 0.7,
+    "specks": 0.2,
+    "seed": 3,
+    "pool": 0.9
+   }
+  },
+  {
+   "name": "lid",
+   "material": "ceramic_glazed",
+   "color": "#605535",
+   "roughness": 0.41,
+   "where": {
+    "islands": [
+     7,
+     5
+    ]
+   },
+   "params": {
+    "flow": 0.7,
+    "stains": 0.4,
+    "tone": 0.5,
+    "lustre": 0.7,
+    "breaks": 0.5,
+    "seed": 5,
+    "pool": 0.7,
+    "rings": 0.5
+   }
+  },
+  {
+   "name": "bottom",
+   "material": "ceramic_glazed",
+   "color": "#4d380d",
+   "roughness": 0.55,
+   "where": {
+    "islands": [
+     3
+    ]
+   },
+   "params": {
+    "flow": 0.8,
+    "stains": 0.5,
+    "tone": 0.5,
+    "seed": 7
+   }
+  },
+  {
+   "name": "foot",
+   "material": "ceramic_glazed",
+   "color": "#2f2a22",
+   "roughness": 0.43,
+   "where": {
+    "islands": [
+     1
+    ]
+   },
+   "params": {
+    "flow": 0.6,
+    "stains": 0.3,
+    "seed": 9,
+    "unglazed": 0,
+    "grit": 1.0
+   },
+   "relief": 14
+  }
+ ],
+ "wear": {
+  "fine_scratches": 0,
+  "grime": 0,
+  "dust": 0,
+  "handling": 0
+ },
+ "occlusion": 0.25,
+ "base_normal": "clean_normal.png",
+ "underside": {
+  "amount": 0.8,
+  "only": [
+   "neck"
+  ]
+ },
+ "interior": {
+  "color": "#5e4c33",
+  "amount": 0.75,
+  "floor": 0,
+  "roughness": 0.6
+ }
+}

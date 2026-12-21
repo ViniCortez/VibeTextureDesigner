@@ -1,0 +1,33 @@
+{
+ "_doc": "clean swatches of the Poly Haven ceramic_pot (sRGB base color, metallic, roughness); medians, used as the ruler: the briefs take the clean glaze from the calm band (rule 50)",
+ "glaze_beige": {
+  "class": "ceramic",
+  "basecolor": "#947a51",
+  "metallic": 0.0,
+  "roughness": 0.53
+ },
+ "glaze_brown": {
+  "class": "ceramic",
+  "basecolor": "#543e23",
+  "metallic": 0.0,
+  "roughness": 0.7
+ },
+ "lustre": {
+  "class": "ceramic",
+  "basecolor": "#605535",
+  "metallic": 0.4,
+  "roughness": 0.41
+ },
+ "bottom": {
+  "class": "ceramic",
+  "basecolor": "#4d380d",
+  "metallic": 0.0,
+  "roughness": 0.55
+ },
+ "foot": {
+  "class": "ceramic",
+  "basecolor": "#2f2a22",
+  "metallic": 0.0,
+  "roughness": 0.43
+ }
+}
