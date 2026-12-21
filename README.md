@@ -9,6 +9,11 @@
 </p>
 
 <p align="center">
+  <a href="https://x.com/vinicortezart"><img src="https://img.shields.io/badge/X-%40vinicortezart-black?logo=x" alt="X: @vinicortezart"></a>
+  <a href="https://www.linkedin.com/in/vini-cortez-342981143/"><img src="https://img.shields.io/badge/LinkedIn-Vini%20Cortez-0A66C2?logo=linkedin" alt="LinkedIn: Vini Cortez"></a>
+</p>
+
+<p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/Rust-1.85%2B-orange.svg" alt="Rust 1.85+">
   <img src="https://img.shields.io/badge/Python-3.11%2B-blue.svg" alt="Python 3.11+">
@@ -170,6 +175,12 @@ Scanned materials and the jerrycan and barrier models come from
 [Poly Haven](https://polyhaven.com) (CC0) through its public API; they are not stored in
 this repository. `tools/fetch_material.py` can also fetch CC0 materials from
 [ambientCG](https://ambientcg.com).
+
+## Author
+
+Made by Vini Cortez at Cortez Productions. Follow the work on
+[X (@vinicortezart)](https://x.com/vinicortezart) and
+[LinkedIn](https://www.linkedin.com/in/vini-cortez-342981143/).
 
 ## License
 
