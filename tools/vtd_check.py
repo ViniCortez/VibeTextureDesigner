@@ -66,6 +66,7 @@ LIMITS = {
     "crease_min": 0.03,      # mean mask on the crease lines before a layer counts as cavity dirt
     "hard_L": 6.0,           # one-texel L* step that reads as a hard edge (check 25)
     "hard_rough": 0.12,      # the same in roughness
+    "inside_dL": 6.0,        # rule 49: inside-vs-outside lightness gap within 6 L* of the reference's
     "hard_drawn": 0.01,      # share of an island's texels with hard edges the reference lacks
     "metal_light": 8.0,      # L*, light end of a metal part vs the reference (console chrome logo 76 vs 94)
     "crease_fill": 0.6,      # groove floor (6-24 px off the line) over the line: jerrycan groove fill 0.99-1.04,
@@ -170,6 +171,10 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
     clean = np.ones((SIZE, SIZE), bool)
     if maps is not None and (maps / "position.png").is_file():
         clean &= read_image(maps / "position.png", SIZE)[..., :3].sum(-1) > 0  # covered texels only
+    if maps is not None and (maps / "island.png").is_file():
+        # The bake grows position into the gutter, so only the island ids tell the islands from
+        # the padding (rule 49: the brass pot's gutter was 24 % of its texels).
+        clean &= island_ids(maps, SIZE) > 0
     covered = clean.copy()
     if maps is not None and (maps / "island_edge.png").is_file():
         clean &= gray(read_image(maps / "island_edge.png", SIZE)) < 0.94
@@ -354,6 +359,8 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
         for name, sel in part_sel.items():
             if sel.sum() < 0.05 * SIZE * SIZE:  # small parts give noisy height profiles
                 continue
+            if (sel & covered).sum() >= 0.05 * SIZE * SIZE:
+                sel = sel & covered  # the islands, not the padding (rule 49)
             po, pr = dark_profile(o["basecolor"], sel, pos), dark_profile(r["basecolor"], sel, pos)
             ok = np.isfinite(po) & np.isfinite(pr)
             if ok.sum() < 4 or np.std(pr[ok]) < 1.5:  # no clear grime structure in the reference
@@ -368,6 +375,8 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
         for name, sel in part_sel.items():
             if sel.sum() < 4000:
                 continue
+            if (sel & covered).sum() >= 4000:
+                sel = sel & covered  # the islands, not the padding (rule 49)
             de = float(np.linalg.norm(np.median(lo[sel], 0) - np.median(lr[sel], 0)))
             rep.add("part color like the reference", de <= LIMITS["part_de"], f"{name}: median dE {de:.1f}")
 
@@ -589,6 +598,8 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
         for layer in layers:
             if layer.get("edge") == "crisp" and not crisp_areas(mask(out, layer["name"])):
                 continue  # dots and short marks keep a crisp outline (rule 37)
+            if is_occlusion_shading(layer):
+                continue  # baked recess shading, not a drawn dirt mask (rule 41); check 25 holds its edges
             if vtd_regions.layer_effect(layer) not in SOFT_EFFECTS \
                     or layer.get("height_blend") or uses_source(layer.get("mask"), ("crease",)):
                 # A height blend draws its outline from the relief (pores, treads), not a mask edge;
@@ -637,6 +648,9 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
                 continue
             if not uses_source(layer.get("mask"), ("map:curvature", "map:ambient_occlusion", "crease")):
                 continue
+            if uses_source(layer.get("mask"), ("map:ambient_occlusion_far",)) and not uses_source(
+                    layer.get("mask"), ("map:curvature", "crease")):
+                continue  # a whole-face zone (the inside of a vessel, rule 49), not cavity dirt
             if (m := mask(out, layer["name"])) is None:
                 continue
             a, b = float(m[near].mean()), float(m[ring].mean())
@@ -721,6 +735,10 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
         for layer in layers:
             if layer.get("edge") == "crisp" and (m := mask(out, layer["name"])) is not None and not crisp_areas(m):
                 drawn &= ~(box((m > 0.5).astype(np.float32), 2) > 0)
+            # A library material's own crisp marks (flecks, scratches), saved by --save-masks as
+            # <layer>.marks.png: dots and marks, judged by the spot checks (rule 48).
+            if (m := mask(out, layer["name"] + ".marks")) is not None:
+                drawn &= ~(box((m > 0.25).astype(np.float32), 2) > 0)
         area = np.bincount(ids.ravel(), minlength=int(ids.max()) + 1)
         count = np.bincount(ids[drawn].ravel(), minlength=len(area))
         share = count / np.maximum(area, 1)
@@ -731,6 +749,43 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
         detail = ", ".join(f"island {int(i)}: {share[i] * 100:.1f} %" for i in worst)
         rep.add("no hard edge where the reference is soft", not bad,
                 f"{len(bad)} islands over {LIMITS['hard_drawn'] * 100:.0f} % ({detail})")
+    # 26. UV padding follows the part (rule 48, brass pot, 20/12). The gutter around a non-metal
+    #     part's islands carries that part, not the metal of the part next to it: a brass gutter
+    #     round the wooden knob bleeds metal into the knob's edges once the texture is filtered.
+    if maps is not None and (maps / "island.png").is_file() and o["metallic"] is not None:
+        isl_in = island_ids(maps, SIZE) > 0
+        met = gray(o["metallic"])
+        for name, sel in part_sel.items():
+            own = sel & isl_in
+            if own.sum() < 500 or float(met[own].mean()) >= 0.3:
+                continue
+            others = np.zeros_like(own)
+            for other, osel in part_sel.items():
+                if other != name:
+                    others |= osel & isl_in
+            ring = dilate(own, 3) & ~isl_in & ~dilate(others, 4)
+            if ring.sum() < 50:
+                continue
+            gm = float(met[ring].mean())
+            rep.add("UV padding follows the part", gm < 0.3,
+                    f"{name}: metallic {gm:.2f} in its gutter (non-metal part; vtd_prop pads the parts, rule 48)")
+
+    # 27. Inside faces age apart from the outside, like the reference (rule 49, brass pot: the
+    #     inside walls, floor and lid underside are 15-20 L* darker than the polished outside;
+    #     VTD drew the same tarnish everywhere). ambient_occlusion_far (bake --ao-far) is 0 inside.
+    if ref is not None and maps is not None and (maps / "ambient_occlusion_far.png").is_file() \
+            and o["basecolor"] is not None and r.get("basecolor") is not None:
+        far = gray(read_image(maps / "ambient_occlusion_far.png", SIZE))
+        lo = srgb_to_lab(o["basecolor"][..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)[..., 0]
+        lr = srgb_to_lab(r["basecolor"][..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)[..., 0]
+        for name, sel in part_sel.items():
+            inside, outside = sel & covered & (far < 0.25), sel & covered & (far > 0.75)
+            if inside.sum() < 2000 or outside.sum() < 2000:
+                continue
+            d_res = float(np.median(lo[outside]) - np.median(lo[inside]))
+            d_ref = float(np.median(lr[outside]) - np.median(lr[inside]))
+            rep.add("inside ages apart from the outside", abs(d_res - d_ref) <= LIMITS["inside_dL"],
+                    f"{name}: outside minus inside {d_res:+.1f} L* vs ref {d_ref:+.1f} (max off {LIMITS['inside_dL']})")
     return rep
 
 

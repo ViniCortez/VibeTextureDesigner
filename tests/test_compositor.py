@@ -346,3 +346,16 @@ def test_crease_traces_the_step_not_the_dents(tmp_path):
     assert (band.max(1) > 0.5).mean() > 0.9, "the step is traced end to end"
     away = inner & (np.abs(xx - line_x) > 24)
     assert (crease[away] > 0.5).mean() < 0.005, "dents and grain stay clean"
+
+
+def test_brass_ages_without_large_blotches(small_maps, tmp_path):
+    # Rule 48 (Poly Haven brass pot, 20/12): the old brass drew its tarnish as object-scale noise,
+    # olive-brown camouflage blotches (large-scale L* std 4.8 on this box); real aged brass varies
+    # in a low-contrast two-tone mottle with its detail at the fine scale (new: 1.8).
+    import vtd_reference
+    _, out = run_recipe(small_maps, [{"name": "b", "material": "brass"}], tmp_path)
+    rgb = np.asarray(Image.open(out / "basecolor.png").convert("RGB"), np.float32) / 255.0
+    L = vtd_reference.srgb_to_lab(rgb.reshape(-1, 3)).reshape(SIZE, SIZE, 3)[..., 0]
+    covered = np.asarray(Image.open(small_maps / "position.png").convert("RGB")).sum(-1) > 0
+    large = vtd_reference.box(L, 8)
+    assert float(np.std(large[covered])) < 3.0

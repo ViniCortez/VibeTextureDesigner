@@ -3,7 +3,7 @@
 Run:
   blender -b --factory-startup -P tools/blender/bake_mesh_maps.py -- \
       --mesh <file.blend|.glb|.gltf|.fbx|.obj> --out <dir> [--size 2048] [--object NAME] \
-      [--curvature-distance 0.012] [--curvature-gain 3.0] [--ao-distance 0.25] [--cpu]
+      [--curvature-distance 0.012] [--curvature-gain 3.0] [--ao-distance 0.25] [--ao-far M] [--cpu]
       [--attribute NAME ...] [--bbox scene|selected] [--no-material-id]
       [--material NAME ...] [--id-attribute NAME] [--island] [--only NAME ...] [--samples 96]
 
@@ -21,6 +21,7 @@ Writes 16-bit PNG maps (8-bit position maps quantize tri-planar projections into
                            "up" and "ground" mean the same on all of them.
   curvature.png            0.5 neutral, brighter convex edges, darker concave creases
   ambient_occlusion.png    1 open, 0 occluded
+  ambient_occlusion_far.png  (--ao-far) the same out to about the object's size: dark inside vessels and lids
   <NAME>.png               each --attribute: a color attribute baked as is, e.g. a random
                            value per board or part ("part_id") so masks can vary per piece
   material_id.png          one flat id per (object, material slot[, id color]): red = id / 255
@@ -65,6 +66,10 @@ def parse_args():
     parser.add_argument("--curvature-distance", type=float, default=0.012)
     parser.add_argument("--curvature-gain", type=float, default=3.0)
     parser.add_argument("--ao-distance", type=float, default=0.25)
+    parser.add_argument("--ao-far", type=float, default=None,
+                        help="also bake ambient_occlusion_far.png, occlusion out to this many meters "
+                             "(about the object's size): dark on the inside of vessels, boxes and lids "
+                             "(surfaces nobody polishes), light outside (rule 49)")
     parser.add_argument("--cpu", action="store_true")
     parser.add_argument("--attribute", action="append", default=[],
                         help="color attribute to bake into <name>.png (repeatable)")
@@ -567,6 +572,10 @@ def main():
                   f"baking again with --curvature-distance {distance:.5f}")
     if wanted("ambient_occlusion"):
         bake(objects, args.out, args.size, "ambient_occlusion", "AO")
+    if args.ao_far and wanted("ambient_occlusion_far"):
+        scene.world.light_settings.distance = args.ao_far
+        bake(objects, args.out, args.size, "ambient_occlusion_far", "AO")
+        scene.world.light_settings.distance = args.ao_distance
     if args.bevel_radius and wanted("bevel_normal"):
         scene.render.bake.normal_space = "TANGENT"
         scene.render.bake.normal_g = "POS_Y"  # OpenGL

@@ -1541,10 +1541,25 @@ def library_material(layer: dict, ctx: MaskContext, work: Path, size: int) -> di
     key = hashlib.sha1(json.dumps([layers, size, str(ctx.maps), stamp, CACHE_VERSION],
                                   sort_keys=True, default=str).encode()).hexdigest()[:12]
     cached = work / f"material_{layer['material']}_{key}.npz"
-    if cached.is_file():
+    # Dots and short marks the material draws crisp on purpose (its "edge": "crisp" layers: the
+    # brass flecks and scratches) are saved beside it, so vtd_check's hard-edge check (25) judges
+    # them as marks, not as a hard dirt outline (rule 48: a material's flecks counted as 3 % of
+    # the brass pot's lid).
+    marks_file = work / f"material_{layer['material']}_{key}_marks.png"
+    crisp = [sub["name"] for sub in layers if sub.get("edge") == "crisp"]
+    if crisp:
+        layer["_marks_file"] = str(marks_file)
+    if cached.is_file() and (not crisp or marks_file.is_file()):
         with np.load(cached) as data:
             return {name: data[name].astype(np.float32) for name in data.files}
-    maps, _ = composite_layers(layers, ctx, LIBRARY / "materials", work, size, None)  # no story rules inside a material
+    sub_masks = work / f"material_{layer['material']}_{key}_masks" if crisp else None
+    maps, _ = composite_layers(layers, ctx, LIBRARY / "materials", work, size, sub_masks)  # no story rules inside a material
+    if crisp:
+        marks = np.zeros((size, size), np.float32)
+        for name in crisp:
+            if (sub_masks / f"{name}.png").is_file():
+                marks = np.maximum(marks, np.asarray(Image.open(sub_masks / f"{name}.png"), np.float32) / 255.0)
+        Image.fromarray((np.clip(marks, 0, 1) * 255).astype(np.uint8)).save(marks_file)
     # height stays float32: half precision steps would show in the normal derived from it
     np.savez(cached, **{name: np.asarray(value, np.float32 if name == "height" else np.float16)
                         for name, value in maps.items()})
@@ -1822,6 +1837,11 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
             mask_dir.mkdir(parents=True, exist_ok=True)
             shown = alpha if stain is None else stain
             Image.fromarray((np.clip(shown, 0, 1) * 255).astype(np.uint8)).save(mask_dir / f"{layer['name']}.png")
+            if layer.get("_marks_file") and Path(layer["_marks_file"]).is_file():
+                marks = np.asarray(Image.open(layer["_marks_file"]), np.float32) / 255.0
+                if marks.shape == shown.shape:
+                    Image.fromarray((np.clip(marks * shown, 0, 1) * 255).astype(np.uint8)).save(
+                        mask_dir / f"{layer['name']}.marks.png")
         # Height steps at a mask edge become a ridge line in the normal map. Unless the layer
         # asks for a crisp step (chips, scratches: "height_edge": "sharp"), its height is
         # blended through a softened copy of the mask.
