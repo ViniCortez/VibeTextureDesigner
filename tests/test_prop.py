@@ -89,3 +89,49 @@ def test_defaults_weigh_material_words():
     assert kind("glazed ceramic pot with lid") == "pottery"
     assert kind("brass pot with lid") == "cookware"
     assert kind("cooking pot") == "cookware"
+
+
+def test_band_follows_a_plane_across_the_object(tmp_path):
+    # Rule 51: packing tape and straps are strips across the object, placed by a plane in 3D,
+    # straight along their length and crisp at their sides (a sheet, not dirt).
+    import vtd_reference
+    n = 64
+    rows, cols = np.mgrid[0:n, 0:n].astype(np.float32)
+    pos = np.zeros((n, n, 3), np.float32)
+    pos[..., 0] = (cols + 0.5) / n          # x runs along u
+    pos[..., 1] = 1.0 - (rows + 0.5) / n    # up runs along v
+    pos[..., 2] = 0.5
+    vtd_reference.write_png16(tmp_path / "position.png", pos)
+    (tmp_path / "mesh_info.json").write_text(json.dumps({"bbox_size_m": [0.64, 0.64, 0.2]}))
+    strap = vtd_prop.band_mask({"axis": "up", "at": 0.5, "width_m": 0.1, "ragged_m": 0}, tmp_path, n)
+    hit_rows = np.nonzero(strap.any(1))[0]
+    assert strap[hit_rows].all()                     # straight across the whole object
+    assert 9 <= len(hit_rows) <= 11                   # 0.1 m of 0.64 m on 64 texels
+    assert abs(hit_rows.mean() - (n - 1) / 2) < 1.0   # at half height
+    tape = vtd_prop.band_mask({"axis": "x", "at": 0.25, "width_m": 0.08, "ragged_m": 0, "torn_m": 0,
+                               "along": {"axis": "up", "min": 0.75}}, tmp_path, n)
+    assert tape[:14].any() and not tape[20:].any()   # only near the top
+    assert not tape[:, 32:].any()                     # only around x = 0.25
+    edges = np.abs(np.diff(tape.astype(np.int8), axis=1)).sum()
+    assert edges == 2 * tape.any(1).sum()             # one clean step at each side, no fade
+
+
+def test_defaults_know_cardboard_boxes():
+    # Rule 51: "cardboard box" used to come back as a painted steel toolbox.
+    import subprocess
+    def kind(text):
+        out = subprocess.run([sys.executable, str(TOOLS / "vtd_prop.py"), "defaults", text],
+                             capture_output=True, text=True, check=True).stdout
+        return json.loads(out)["type"]
+    assert kind("old cardboard box with packing tape") == "cardboard_box"
+    assert kind("metal toolbox") == "toolbox"
+    assert kind("ammo box") == "toolbox"
+
+
+def test_cardboard_is_paper():
+    import vtd_regions
+    assert vtd_prop.MATERIAL_CLASS["cardboard"] == "paper"
+    assert vtd_prop.MATERIAL_CLASS["packing_tape"] == "plastic"
+    assert "paper" in vtd_regions.CLASSES
+    rules = json.loads((TOOLS.parent / "library" / "material_rules.json").read_text())["classes"]
+    assert rules["paper"]["chips"] == 0 and rules["paper"]["rust"] == "runoff" and rules["paper"]["metallic"] is False

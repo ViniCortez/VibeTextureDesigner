@@ -51,8 +51,10 @@ part (paint, metal, plastic, rubber, glass, wood, ...) decides which wear it tak
 
 Where: {"islands": [..]} or {"islands": {"max_share", "center": {"x": [lo, hi] or a list of
 ranges, "up", "depth"}, "except": [..]}}, {"position": ...}, {"mask": file}, {"map":
-{"name": "part_kind", "channel": "g"}} (a baked attribute above 0.5), and "and":
-[where, ...] to intersect (the TV's speaker grille is island 6 inside a box).
+{"name": "part_kind", "channel": "g"}} (a baked attribute above 0.5), {"band": {"axis": "x" | "up" |
+"depth" | [x, up, depth], "at": 0.5 or "at_m", "width_m": 0.05, "along": {"axis": "up", "min": 0.8,
+"max": 1.0}}} (a strip across the object: packing tape, a strap, a torn seam; a list for several),
+and "and": [where, ...] to intersect (the TV's speaker grille is island 6 inside a box).
 
 Wear (copy it from the reference, effect by effect; the condition is only the start):
   "wear": {"chips": 0.6, "rust_spots": 0, "fine_scratches": {"amount": 0.6, "off": ["screen"]},
@@ -89,7 +91,7 @@ LIBRARY = ROOT / "library"
 MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic": "plastic",
                   "rubber": "rubber", "steel_bare": "metal", "steel_galvanized": "metal",
                   "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal",
-                  "chrome": "chrome", "wood_varnished": "wood", "cardboard": "fabric", "concrete": "unknown",
+                  "chrome": "chrome", "wood_varnished": "wood", "cardboard": "paper", "packing_tape": "plastic", "concrete": "unknown",
                   "ceramic_glazed": "ceramic"}
 # Keys of a scanned-texture part ("textures": "scan:<id>") that pass through to its layer.
 SCAN_KEYS = ("textures", "tile", "uv_rotate", "part_offset", "part_variation", "tint", "saturation",
@@ -301,6 +303,58 @@ def pad_part_ids(ids: np.ndarray, maps: Path, size: int, ids_cache: dict, max_st
     return float(changed.mean())
 
 
+
+AXES = {"x": 0, "up": 1, "depth": 2}
+
+
+def band_mask(spec: dict, maps: Path, size: int) -> np.ndarray:
+    """A strip across the object, as a strap or a piece of packing tape lies on it: the texels
+    within width_m / 2 of a plane across "axis" (at a fraction "at" of the bounding box, or
+    "at_m" meters from its low corner), optionally only where a second axis ("along") is in
+    [min, max] (fractions of the box), so a tape ends a few cm down the sides. Straight along its
+    length like real tape, with a slight waver ("ragged_m", default 0.6 mm) and torn ends
+    ("torn_m", default 6 mm), never a soft edge: tape is a sheet, not dirt (Poly Haven
+    cardboard_box_01, rule 51). A strap around a box is one band across "up" at its height."""
+    import vtd_grunge
+    pos = read_image(maps / "position.png", size)[..., :3]
+    info = json.loads((maps / "mesh_info.json").read_text(encoding="utf-8")) if (maps / "mesh_info.json").is_file() else {}
+    dims = np.asarray(info.get("bbox_size_m", [1.0, 1.0, 1.0]), np.float64)
+    valid = pos.max(-1) > 0
+    out = np.zeros((size, size), bool)
+    if not valid.any():
+        return out
+    m = pos[valid].astype(np.float64) * dims
+    seed = int(spec.get("seed", 0))
+
+    def coord(axis):
+        if isinstance(axis, str):
+            i = AXES[axis]
+            return m[:, i], float(dims[i])
+        v = np.asarray(axis, np.float64)
+        v = v / max(np.linalg.norm(v), 1e-9)
+        c = m @ v
+        return c - c.min(), float(c.max() - c.min())
+
+    def wobble(amp, freq, salt):
+        if amp <= 0:
+            return 0.0
+        return (vtd_grunge.fbm(m.astype(np.float32), freq, 3, seed + salt, 0.6) - 0.5) * 2.0 * amp
+
+    c, length = coord(spec.get("axis", "x"))
+    center = float(spec["at_m"]) if "at_m" in spec else float(spec.get("at", 0.5)) * length
+    half = 0.5 * float(spec.get("width_m", 0.048))
+    ragged = float(spec.get("ragged_m", 0.0006))
+    inside = np.abs(c - center) + wobble(ragged, 1.0 / 0.01, 1) < half
+    along = spec.get("along")
+    if along:
+        c2, length2 = coord(along.get("axis", "up"))
+        torn = float(along.get("torn_m", spec.get("torn_m", 0.006)))
+        t = wobble(torn, 1.0 / 0.004, 2)
+        lo, hi = float(along.get("min", 0.0)) * length2, float(along.get("max", 1.0)) * length2
+        inside &= (c2 + t >= lo) & (c2 + t <= hi)
+    out[valid] = inside
+    return out
+
 def part_mask(where, maps: Path, size: int, ids_cache: dict) -> np.ndarray:
     if where in (None, "rest"):
         return np.ones((size, size), bool)
@@ -321,6 +375,9 @@ def part_mask(where, maps: Path, size: int, ids_cache: dict) -> np.ndarray:
             axis = {"x": 0, "up": 1, "depth": 2}[value.get("axis", "up")]
             band = (pos[..., axis] >= value.get("min", 0.0)) & (pos[..., axis] <= value.get("max", 1.0))
             mask |= band
+        elif key == "band":  # straps and packing tape: a strip across the object (rule 51)
+            for spec in (value if isinstance(value, list) else [value]):
+                mask |= band_mask(spec, maps, size)
         elif key == "mesh_material":  # a material slot of the mesh itself (bake_mesh_maps.py)
             from vtd_regions import load_ids
             meta = maps / ("material_ids_mesh.json" if (maps / "material_ids_mesh.json").is_file() else "material_ids.json")
@@ -336,7 +393,7 @@ def part_mask(where, maps: Path, size: int, ids_cache: dict) -> np.ndarray:
             data = read_image(maps / f"{spec['name']}.png", size)
             mask |= data[..., "rgb".index(spec.get("channel", "r"))] > float(spec.get("above", 0.5))
         else:
-            raise SystemExit(f"unknown \"where\" key {key!r}: islands, position, mesh_material, map, mask or and")
+            raise SystemExit(f"unknown \"where\" key {key!r}: islands, position, band, mesh_material, map, mask or and")
     if "and" in where:
         for sub in (where["and"] if isinstance(where["and"], list) else [where["and"]]):
             mask &= part_mask(sub, maps, size, ids_cache)

@@ -1,0 +1,208 @@
+{
+ "name": "packing_tape",
+ "description": "Brown packing tape (polypropylene film with glue) stuck on cardboard: a little darker and more saturated than the board, glossier, the paper's cockle showing through, a few wrinkles and trapped-air streaks. Place it as a part with \"where\": {\"band\": ...} (rule 51).",
+ "params": {
+  "color": {
+   "default": [
+    0.61,
+    0.52,
+    0.38
+   ],
+   "doc": "tape over kraft, sRGB 0-1 (cardboard_box_01: #9b8563, 3.5 L* below its board)"
+  },
+  "roughness": {
+   "default": 0.45,
+   "doc": "film roughness: 0.41-0.49 on the scan, clearly glossier than the board"
+  },
+  "show": {
+   "default": 0.7,
+   "doc": "the board's fine mottle seen through the film (low contrast: tape L* std under 5 mm is 1.4 against 3.6 for bare kraft)"
+  },
+  "wrinkles": {
+   "default": 0.5,
+   "doc": "creases in the film: thin raised lines, a touch glossier"
+  },
+  "air": {
+   "default": 0.25,
+   "doc": "trapped air under the film: slightly paler, glossier streaks"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   }
+  },
+  {
+   "name": "show_dark",
+   "adjust": {
+    "tint": [
+     0.95,
+     0.95,
+     0.95
+    ]
+   },
+   "opacity": "$show",
+   "mask": {
+    "source": "grunge",
+    "name": "mottle",
+    "scale": 0.06,
+    "contrast": 1.1,
+    "grain": 0.8,
+    "veins": 0.1,
+    "seed": "$seed",
+    "levels": [
+     0.5,
+     0.95
+    ]
+   }
+  },
+  {
+   "name": "show_light",
+   "adjust": {
+    "tint": [
+     1.05,
+     1.05,
+     1.05
+    ]
+   },
+   "opacity": "$show",
+   "mask": {
+    "source": "grunge",
+    "name": "mottle",
+    "scale": 0.06,
+    "contrast": 1.1,
+    "grain": 0.8,
+    "veins": 0.1,
+    "seed": "$seed",
+    "invert": true,
+    "levels": [
+     0.5,
+     0.95
+    ]
+   }
+  },
+  {
+   "name": "grain_dark",
+   "adjust": {
+    "tint": [
+     0.94,
+     0.94,
+     0.935
+    ]
+   },
+   "opacity": "$show",
+   "mask": {
+    "source": "grunge",
+    "name": "texel_grain",
+    "mix": 0.6,
+    "seed": 31,
+    "levels": [
+     0.45,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "grain_light",
+   "adjust": {
+    "tint": [
+     1.06,
+     1.06,
+     1.055
+    ]
+   },
+   "opacity": "$show",
+   "mask": {
+    "source": "grunge",
+    "name": "texel_grain",
+    "mix": 0.6,
+    "seed": 32,
+    "levels": [
+     0.45,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "show_relief",
+   "fill": {
+    "height": 0.53
+   },
+   "opacity": "$show",
+   "mask": {
+    "source": "grunge",
+    "name": "mottle",
+    "scale": 0.04,
+    "contrast": 1.0,
+    "grain": 1.0,
+    "veins": 0.3,
+    "seed": "$seed",
+    "levels": [
+     0.3,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "wrinkles",
+   "fill": {
+    "height": 0.6
+   },
+   "adjust": {
+    "roughness": -0.03,
+    "tint": [
+     1.04,
+     1.04,
+     1.04
+    ]
+   },
+   "opacity": "$wrinkles",
+   "edge": "crisp",
+   "mask": {
+    "source": "grunge",
+    "name": "scratches",
+    "density": 0.5,
+    "length": 0.03,
+    "width": 0.0012,
+    "seed": "$seed",
+    "levels": [
+     0.2,
+     0.7
+    ]
+   }
+  },
+  {
+   "name": "air",
+   "adjust": {
+    "roughness": -0.05,
+    "tint": [
+     1.06,
+     1.06,
+     1.05
+    ],
+    "saturation": -0.05
+   },
+   "opacity": "$air",
+   "mask": {
+    "source": "grunge",
+    "name": "smudges",
+    "density": 0.3,
+    "length": 0.05,
+    "seed": "$seed",
+    "levels": [
+     0.3,
+     0.8
+    ]
+   }
+  }
+ ]
+}

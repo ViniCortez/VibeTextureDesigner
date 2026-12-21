@@ -14,11 +14,12 @@
   "iron_rusted":     {"relief": 0.8,  "surface": "rough", "roughness": [0.75, 0.95], "why": "rust scale, flakes and pits are real relief"},
   "concrete":        {"relief": 1.0,  "surface": "rough", "roughness": [0.75, 0.95], "why": "pores, aggregate and form marks are real relief"},
   "ceramic_glazed":  {"relief": 0.1, "grain": {"color": 0.08, "roughness": 0.05, "height": 0.002}, "surface": "smooth", "roughness": [0.15, 0.75], "why": "a fired glaze is glass: smooth to the touch; runs, pooling, stains and crazing are color and roughness (Poly Haven ceramic_pot: fine relief 0.10 on the glaze against 0.58 for a plastic stand-in)"},
-  "cardboard":       {"relief": 0.6,  "surface": "textured", "roughness": [0.75, 0.95], "why": "fluting and crushed corners show; the fibre is roughness"}
+  "cardboard":       {"relief": 1.0,  "surface": "textured", "roughness": [0.5, 0.75], "why": "kraft liner is satin, not chalk (Poly Haven cardboard_box_01: 0.56-0.62); its relief is the paper's fine cockle, wrinkles and crushed edges (fine normal 3.1 x100 on the scan)"},
+  "packing_tape":    {"relief": 0.5,  "surface": "smooth", "roughness": [0.35, 0.55], "why": "a plastic film glued on paper: glossier than the board (0.41-0.49 on cardboard_box_01) with the paper's cockle and its own wrinkles showing through"}
  },
  "classes": {
   "paint": 0.25, "metal": 0.15, "chrome": 0.05, "rubber": 0.2, "glass": 0.0, "lens": 0.0,
-  "plastic": 0.15, "wood": 0.8, "fabric": 0.6, "ceramic": 0.1, "unknown": 1.0
+  "plastic": 0.15, "wood": 0.8, "fabric": 0.6, "ceramic": 0.1, "paper": 0.8, "unknown": 1.0
  },
  "effects": {
   "scratches": {"relief": 0.0, "why": "use scratches (keys, tools, cleaning) are too shallow for the normal map: a brighter or duller line in roughness and a line of lighter color"},

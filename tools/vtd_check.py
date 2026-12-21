@@ -68,6 +68,7 @@ LIMITS = {
     "hard_rough": 0.12,      # the same in roughness
     "inside_dL": 6.0,        # rule 49: inside-vs-outside lightness gap within 6 L* of the reference's
     "streak_dir": 0.15,      # rule 50: share of a part's color-detail gradient along "up" within this of the ref's
+    "fine_detail": 0.6,      # rule 51: a part's color detail under 9 texels at least this share of the ref's (blur check)
     "hard_drawn": 0.01,      # share of an island's texels with hard edges the reference lacks
     "metal_light": 8.0,      # L*, light end of a metal part vs the reference (console chrome logo 76 vs 94)
     "crease_fill": 0.6,      # groove floor (6-24 px off the line) over the line: jerrycan groove fill 0.99-1.04,
@@ -813,7 +814,34 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
             rep.add("marks run like the reference's", abs(v_res - v_ref) <= LIMITS["streak_dir"],
                     f"{name}: {v_res:.2f} of the color detail's gradient points up vs ref {v_ref:.2f} "
                     f"(high = horizontal rings and bands, low = vertical runs; max off {LIMITS['streak_dir']})")
+    # 29. The fine detail is drawn, not blurred away (rule 51, cardboard box: the old cardboard
+    #     material put its variation in big soft clouds and long streaks, L* std under 9 texels
+    #     1.8 against 3.6 on the scanned kraft, and the render read as a smeared, dirty board;
+    #     Vini, 17/12: "no blur: gradients and noise"). Per part, the high-passed L* (9-texel box)
+    #     of the result keeps at least fine_detail of the reference's, where the reference has some.
+    if ref is not None and o["basecolor"] is not None and r.get("basecolor") is not None:
+        inner = covered & (box(covered.astype(np.float32), 6) > 0.999)
+        lo = srgb_to_lab(o["basecolor"][..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)[..., 0]
+        lr = srgb_to_lab(r["basecolor"][..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)[..., 0]
+        for name, sel in part_sel.items():
+            part = sel & inner
+            part = part & (box(part.astype(np.float32), 4) > 0.999)
+            if part.sum() < 10000:  # thin slits and dots: too few inner texels for a stable spread
+                continue
+            f_res, f_ref = fine_detail(lo, part), fine_detail(lr, part)
+            if f_ref < 0.8:
+                continue
+            rep.add("fine detail drawn, not blurred", f_res >= LIMITS["fine_detail"] * f_ref,
+                    f"{name}: color detail under 9 texels {f_res:.2f} L* vs ref {f_ref:.2f} "
+                    f"(min {LIMITS['fine_detail']:.1f}x; soft clouds and blur lose it)")
     return rep
+
+
+def fine_detail(lab_l: np.ndarray, sel: np.ndarray, radius: int = 4) -> float:
+    """Standard deviation of L* minus its (2 * radius + 1)-texel box mean on the texels of sel:
+    the color detail at the scale of paper fibre, grain and flecks."""
+    hp = lab_l - box(lab_l, radius)
+    return float(hp[sel].std())
 
 
 def streak_direction(lab_l: np.ndarray, pos: np.ndarray, sel: np.ndarray, radius: int = 8) -> float | None:

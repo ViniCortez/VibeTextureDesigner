@@ -1,0 +1,60 @@
+{
+ "object": "Old worn cardboard shipping box (Poly Haven cardboard_box_01, original textures as target): kraft board, packing tape, strap and the torn seam's dark slit as regions from the original.",
+ "condition": "light",
+ "size": 2048,
+ "base_normal": "clean_normal.png",
+ "parts": [
+  {
+   "name": "kraft",
+   "material": "cardboard",
+   "color": "#a58d5f",
+   "roughness": 0.6
+  },
+  {
+   "name": "tape",
+   "material": "packing_tape",
+   "color": "#9b8562",
+   "roughness": 0.45,
+   "where": {
+    "mask": "maps_ref/tape_mask_ref.png"
+   }
+  },
+  {
+   "name": "strap",
+   "where": {
+    "mask": "maps_ref/strap_mask_ref.png"
+   },
+   "material": "packing_tape",
+   "color": "#b3b3a7",
+   "roughness": 0.54,
+   "params": {
+    "show": 0.6,
+    "wrinkles": 0,
+    "air": 0
+   }
+  },
+  {
+   "name": "tear",
+   "class": "paper",
+   "where": {
+    "mask": "maps_ref/tear_mask_ref.png"
+   },
+   "material": "cardboard",
+   "color": "#201c16",
+   "roughness": 0.97,
+   "params": {
+    "fiber": 1.0,
+    "fade": 0,
+    "scuffs": 0,
+    "creases": 0,
+    "wrinkles": 0
+   }
+  }
+ ],
+ "wear": {
+  "fine_scratches": 0,
+  "grime": 0,
+  "dust": 0,
+  "handling": 0
+ }
+}

@@ -1,22 +1,54 @@
 {
  "name": "cardboard",
- "description": "Kraft cardboard: brown paper with embedded fibers, mottled tone, soft corrugation ripple and dust.",
+ "description": "Kraft cardboard (corrugated board, paper bags, cartons): an even brown paper whose look is in the fine paper mottle and fibre flecks, not in big clouds; crushed, scuffed edges; paper wrinkles; faint flutes under the liner; optional torn liner and water marks (Poly Haven cardboard_box_01, rule 51).",
  "params": {
   "color": {
    "default": [
-    0.64,
-    0.49,
-    0.32
+    0.65,
+    0.57,
+    0.39
    ],
-   "doc": "kraft paper albedo (sRGB 0-1)"
+   "doc": "kraft paper albedo (sRGB 0-1); measured kraft #a69164, L* 60"
   },
   "roughness": {
-   "default": 0.9,
-   "doc": "base roughness"
+   "default": 0.6,
+   "doc": "base roughness: scanned kraft is 0.56-0.62, satin, not chalk-matte (0.9 rendered as felt)"
+  },
+  "fiber": {
+   "default": 0.5,
+   "doc": "the paper's own fine mottle (2-15 mm cells) and pale and dark fibre flecks (0.5-2 mm): most of kraft's look; L* std about 3.6 under 5 mm on the scan"
+  },
+  "tone": {
+   "default": 0.3,
+   "doc": "low-contrast large tone variation (sun fade, handling); never brown clouds"
   },
   "corrugation": {
+   "default": 0.35,
+   "doc": "faint flutes under the liner (relief only)"
+  },
+  "scuffs": {
+   "default": 0.6,
+   "doc": "crushed and scuffed edges: paler, rougher, frayed fibres along convex edges and corners"
+  },
+  "wrinkles": {
    "default": 0.5,
-   "doc": "faint corrugation ripple under the liner, 0 = flat"
+   "doc": "paper wrinkles and crease lines (relief and a faint dark line)"
+  },
+  "fade": {
+   "default": 0.5,
+   "doc": "light fades kraft toward grey-beige on the faces turned up: the scanned box's top has chroma 19 against 26-29 on its sides, 1-2 L* paler"
+  },
+  "creases": {
+   "default": 0.4,
+   "doc": "crushed folds: the paper along concave creases and flap seams darker (crease lines in the curvature, rule 38 source)"
+  },
+  "peel": {
+   "default": 0.0,
+   "doc": "torn top liner: patches where the liner or old tape tore off, paler grey-beige and rougher, crisp torn outline"
+  },
+  "stains": {
+   "default": 0.0,
+   "doc": "water marks: soft darker patches with a darker tide line at their edge"
   },
   "seed": {
    "default": 0,
@@ -35,209 +67,677 @@
   },
   {
    "name": "tone_dark",
-   "fill": {
-    "basecolor": [
-     0.25,
-     0.16,
-     0.08
-    ]
+   "adjust": {
+    "tint": [
+     0.93,
+     0.93,
+     0.93
+    ],
+    "saturation": 0.03
    },
-   "opacity": 0.18,
+   "opacity": "$tone",
    "mask": {
-    "source": "noise",
-    "scale": 6,
-    "octaves": 3,
-    "gain": 0.5,
+    "source": "grunge",
+    "name": "mottle",
+    "scale": 0.9,
+    "contrast": 0.9,
+    "grain": 0.3,
+    "veins": 0.05,
     "seed": "$seed",
     "levels": [
-     0.3,
-     1.0
+     0.45,
+     0.95
     ]
    }
   },
   {
    "name": "tone_light",
-   "fill": {
-    "basecolor": [
-     0.85,
-     0.7,
-     0.5
-    ]
+   "adjust": {
+    "tint": [
+     1.06,
+     1.06,
+     1.06
+    ],
+    "saturation": -0.03
    },
-   "opacity": 0.25,
+   "opacity": "$tone",
    "mask": {
-    "source": "noise",
-    "scale": 6,
-    "octaves": 3,
-    "gain": 0.5,
+    "source": "grunge",
+    "name": "mottle",
+    "scale": 0.9,
+    "contrast": 0.9,
+    "grain": 0.3,
+    "veins": 0.05,
     "seed": "$seed",
     "invert": true,
     "levels": [
+     0.45,
+     0.95
+    ]
+   }
+  },
+  {
+   "name": "fade_up",
+   "adjust": {
+    "saturation": -0.3,
+    "tint": [
+     1.02,
+     1.02,
+     1.04
+    ]
+   },
+   "opacity": "$fade",
+   "mask": {
+    "source": "map:world_space_normals",
+    "channel": "g",
+    "levels": [
+     0.35,
+     0.85
+    ]
+   },
+   "mask_ops": [
+    {
+     "op": "multiply",
+     "source": "noise",
+     "scale": 4,
+     "octaves": 3,
+     "gain": 0.5,
+     "seed": "$seed",
+     "levels": [
+      0.0,
+      0.6
+     ]
+    }
+   ]
+  },
+  {
+   "name": "paper_dark",
+   "adjust": {
+    "tint": [
+     0.95,
+     0.95,
+     0.95
+    ],
+    "saturation": 0.04,
+    "roughness": -0.01
+   },
+   "opacity": "$fiber",
+   "mask": {
+    "source": "grunge",
+    "name": "mottle",
+    "scale": 0.025,
+    "contrast": 1.0,
+    "grain": 0.9,
+    "veins": 0.1,
+    "seed": "$seed",
+    "levels": [
+     0.55,
+     0.95
+    ]
+   }
+  },
+  {
+   "name": "paper_light",
+   "adjust": {
+    "tint": [
+     1.05,
+     1.05,
+     1.045
+    ],
+    "saturation": -0.04,
+    "roughness": 0.01
+   },
+   "opacity": "$fiber",
+   "mask": {
+    "source": "grunge",
+    "name": "mottle",
+    "scale": 0.025,
+    "contrast": 1.0,
+    "grain": 0.9,
+    "veins": 0.1,
+    "seed": "$seed",
+    "invert": true,
+    "levels": [
+     0.55,
+     0.95
+    ]
+   }
+  },
+  {
+   "name": "grain_dark",
+   "adjust": {
+    "tint": [
+     0.94,
+     0.935,
+     0.93
+    ]
+   },
+   "opacity": "$fiber",
+   "mask": {
+    "source": "grunge",
+    "name": "texel_grain",
+    "mix": 0.6,
+    "seed": 21,
+    "levels": [
      0.5,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "fibers",
-   "fill": {
-    "basecolor": [
-     0.42,
-     0.29,
-     0.16
-    ],
-    "height": 0.45
-   },
-   "opacity": 0.22,
-   "mask": {
-    "source": "noise",
-    "scale": [
-     120,
-     6,
-     12
-    ],
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.6,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "fibers_light",
-   "fill": {
-    "basecolor": [
-     0.82,
-     0.68,
-     0.48
-    ],
-    "height": 0.56
-   },
-   "opacity": 0.2,
-   "mask": {
-    "source": "noise",
-    "scale": [
-     14,
-     6,
-     130
-    ],
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.6,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "fuzz",
-   "fill": {
-    "height": 0.56,
-    "roughness": 1.0
-   },
-   "opacity": 0.8,
-   "mask": {
-    "source": "noise",
-    "scale": 300,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.2,
      0.9
     ]
    }
   },
   {
-   "name": "sheen",
-   "fill": {
-    "roughness": 0.78
+   "name": "grain_light",
+   "adjust": {
+    "tint": [
+     1.06,
+     1.06,
+     1.055
+    ]
    },
-   "opacity": 0.5,
+   "opacity": "$fiber",
    "mask": {
-    "source": "noise",
-    "scale": 6,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
+    "source": "grunge",
+    "name": "texel_grain",
+    "mix": 0.6,
+    "seed": 22,
     "levels": [
-     0.65,
-     1.0
+     0.5,
+     0.9
     ]
    }
   },
   {
-   "name": "ripple",
+   "name": "fleck_pale",
+   "adjust": {
+    "tint": [
+     1.16,
+     1.15,
+     1.13
+    ],
+    "saturation": -0.08,
+    "roughness": 0.02
+   },
+   "opacity": "$fiber",
+   "edge": "crisp",
+   "mask": {
+    "source": "grunge",
+    "name": "speckle",
+    "density": 0.3,
+    "clustering": 0.3,
+    "contrast": 0.7,
+    "seed": "$seed",
+    "levels": [
+     0.3,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "fleck_dark",
+   "adjust": {
+    "tint": [
+     0.9,
+     0.89,
+     0.88
+    ],
+    "saturation": 0.03
+   },
+   "opacity": "$fiber",
+   "edge": "crisp",
+   "mask": {
+    "source": "grunge",
+    "name": "speckle",
+    "density": 0.15,
+    "clustering": 0.3,
+    "contrast": 0.7,
+    "seed": 7,
+    "levels": [
+     0.3,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "fibre_strands",
+   "adjust": {
+    "tint": [
+     0.94,
+     0.93,
+     0.93
+    ]
+   },
+   "opacity": "$fiber",
+   "edge": "crisp",
+   "mask": {
+    "source": "grunge",
+    "name": "fibers",
+    "density": 0.25,
+    "length": 0.006,
+    "curl": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.3,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "flutes",
    "fill": {
-    "height": 0.58
+    "height": 0.56
    },
    "opacity": "$corrugation",
    "mask": {
     "source": "noise",
     "scale": [
+     60,
      1.2,
-     1,
-     36
+     60
     ],
     "octaves": 1,
     "gain": 0.5,
     "seed": "$seed",
     "levels": [
-     0.1,
+     0.2,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "paper_relief",
+   "fill": {
+    "height": 0.53
+   },
+   "opacity": "$fiber",
+   "mask": {
+    "source": "grunge",
+    "name": "mottle",
+    "scale": 0.04,
+    "contrast": 1.0,
+    "grain": 1.0,
+    "veins": 0.3,
+    "seed": "$seed",
+    "levels": [
+     0.3,
      0.9
     ]
    }
   },
   {
-   "name": "dust",
+   "name": "paper_grain",
    "fill": {
-    "basecolor": [
-     0.55,
-     0.48,
-     0.4
-    ],
-    "roughness": 0.97
+    "height": 0.62
    },
-   "opacity": 0.3,
+   "opacity": 1.0,
    "mask": {
-    "source": "noise",
-    "scale": [
-     120,
-     6,
-     12
-    ],
-    "octaves": 2,
-    "gain": 0.5,
+    "source": "grunge",
+    "name": "texel_grain",
+    "mix": 0.5,
     "seed": "$seed",
     "levels": [
-     0.7,
-     1.0
+     0.2,
+     0.8
     ]
    }
   },
   {
-   "name": "stains",
+   "name": "wrinkle_lines",
    "fill": {
-    "basecolor": [
-     0.28,
-     0.18,
-     0.1
+    "height": 0.42
+   },
+   "adjust": {
+    "tint": [
+     0.95,
+     0.95,
+     0.95
     ]
    },
-   "opacity": 0.25,
+   "opacity": "$wrinkles",
+   "edge": "crisp",
+   "mask": {
+    "source": "grunge",
+    "name": "cracks",
+    "scale": 0.7,
+    "density": 0.6,
+    "width": 0.0012,
+    "fine": 0.7,
+    "seed": "$seed",
+    "levels": [
+     0.15,
+     0.7
+    ]
+   },
+   "mask_ops": [
+    {
+     "op": "multiply",
+     "source": "noise",
+     "scale": 6,
+     "octaves": 2,
+     "gain": 0.5,
+     "seed": "$seed",
+     "levels": [
+      0.25,
+      0.7
+     ]
+    }
+   ]
+  },
+  {
+   "name": "scuffs",
+   "adjust": {
+    "tint": [
+     1.08,
+     1.07,
+     1.05
+    ],
+    "saturation": -0.08,
+    "roughness": 0.01
+   },
+   "opacity": "$scuffs",
+   "mask": {
+    "source": "map:curvature",
+    "blur": 2,
+    "levels": [
+     0.54,
+     0.64
+    ],
+    "breakup": {
+     "amount": 0.8,
+     "spread": 10,
+     "scale": 10
+    }
+   },
+   "mask_ops": [
+    {
+     "op": "multiply",
+     "source": "noise",
+     "scale": 25,
+     "octaves": 4,
+     "gain": 0.6,
+     "seed": "$seed",
+     "levels": [
+      0.25,
+      0.65
+     ]
+    }
+   ]
+  },
+  {
+   "name": "scuff_fibres",
+   "adjust": {
+    "tint": [
+     1.18,
+     1.16,
+     1.12
+    ],
+    "saturation": -0.15,
+    "roughness": 0.02
+   },
+   "opacity": "$scuffs",
+   "edge": "crisp",
+   "mask": {
+    "source": "grunge",
+    "name": "fibers",
+    "density": 0.6,
+    "length": 0.008,
+    "curl": 0.6,
+    "seed": "$seed",
+    "levels": [
+     0.25,
+     0.8
+    ]
+   },
+   "mask_ops": [
+    {
+     "op": "multiply",
+     "source": "map:curvature",
+     "blur": 3,
+     "levels": [
+      0.51,
+      0.58
+     ]
+    }
+   ]
+  },
+  {
+   "name": "edge_flecks_pale",
+   "adjust": {
+    "tint": [
+     1.18,
+     1.17,
+     1.14
+    ],
+    "saturation": -0.15
+   },
+   "opacity": "$scuffs",
+   "edge": "crisp",
+   "mask": {
+    "source": "grunge",
+    "name": "speckle",
+    "density": 0.95,
+    "clustering": 0.2,
+    "contrast": 0.6,
+    "seed": 13,
+    "levels": [
+     0.3,
+     0.8
+    ]
+   },
+   "mask_ops": [
+    {
+     "op": "multiply",
+     "source": "map:curvature",
+     "blur": 6,
+     "levels": [
+      0.505,
+      0.53
+     ]
+    }
+   ]
+  },
+  {
+   "name": "edge_flecks_dark",
+   "adjust": {
+    "tint": [
+     0.76,
+     0.73,
+     0.7
+    ],
+    "saturation": 0.05
+   },
+   "opacity": "$scuffs",
+   "edge": "crisp",
+   "mask": {
+    "source": "grunge",
+    "name": "speckle",
+    "density": 0.8,
+    "clustering": 0.2,
+    "contrast": 0.6,
+    "seed": 14,
+    "levels": [
+     0.3,
+     0.8
+    ]
+   },
+   "mask_ops": [
+    {
+     "op": "multiply",
+     "source": "map:curvature",
+     "blur": 6,
+     "levels": [
+      0.505,
+      0.53
+     ]
+    }
+   ]
+  },
+  {
+   "name": "cavity_grey",
+   "adjust": {
+    "saturation": -0.3,
+    "tint": [
+     0.96,
+     0.96,
+     0.97
+    ]
+   },
+   "opacity": "$creases",
+   "mask": {
+    "source": "map:ambient_occlusion",
+    "levels": [
+     0.9,
+     0.6
+    ]
+   },
+   "mask_ops": [
+    {
+     "op": "multiply",
+     "source": "noise",
+     "scale": 30,
+     "octaves": 3,
+     "gain": 0.6,
+     "seed": "$seed",
+     "levels": [
+      0.1,
+      0.6
+     ]
+    }
+   ]
+  },
+  {
+   "name": "crushed_folds",
+   "adjust": {
+    "tint": [
+     0.84,
+     0.8,
+     0.74
+    ],
+    "saturation": 0.1,
+    "roughness": 0.02
+   },
+   "opacity": "$creases",
+   "mask": {
+    "source": "crease",
+    "width": 2,
+    "levels": [
+     0.1,
+     0.8
+    ]
+   },
+   "mask_ops": [
+    {
+     "op": "multiply",
+     "source": "noise",
+     "scale": 20,
+     "octaves": 4,
+     "gain": 0.6,
+     "seed": "$seed",
+     "levels": [
+      0.2,
+      0.6
+     ]
+    }
+   ]
+  },
+  {
+   "name": "peel",
+   "adjust": {
+    "tint": [
+     1.12,
+     1.12,
+     1.15
+    ],
+    "saturation": -0.3,
+    "roughness": 0.06
+   },
+   "opacity": "$peel",
+   "edge": "crisp",
+   "mask": {
+    "source": "grunge",
+    "name": "blotches",
+    "scale": 0.5,
+    "density": 0.25,
+    "softness": 0.05,
+    "breakup": 0.8,
+    "seed": "$seed",
+    "levels": [
+     0.45,
+     0.55
+    ]
+   }
+  },
+  {
+   "name": "stain_body",
+   "adjust": {
+    "tint": [
+     0.86,
+     0.84,
+     0.8
+    ],
+    "saturation": 0.05
+   },
+   "opacity": "$stains",
+   "mask": {
+    "source": "grunge",
+    "name": "blotches",
+    "scale": 0.6,
+    "density": 0.3,
+    "softness": 0.3,
+    "seed": 11,
+    "levels": [
+     0.3,
+     0.7
+    ]
+   },
+   "mask_ops": [
+    {
+     "op": "multiply",
+     "source": "grunge",
+     "name": "mottle",
+     "scale": 0.1,
+     "contrast": 1.0,
+     "grain": 0.8,
+     "seed": "$seed",
+     "levels": [
+      0.1,
+      0.7
+     ]
+    }
+   ]
+  },
+  {
+   "name": "micro_rough",
+   "adjust": {
+    "roughness": 0.03
+   },
+   "opacity": 0.6,
    "mask": {
     "source": "noise",
-    "scale": 6,
-    "octaves": 3,
+    "scale": 200,
+    "octaves": 2,
+    "gain": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.5,
+     0.9
+    ]
+   }
+  },
+  {
+   "name": "micro_gloss",
+   "adjust": {
+    "roughness": -0.03
+   },
+   "opacity": 0.6,
+   "mask": {
+    "source": "noise",
+    "scale": 200,
+    "octaves": 2,
     "gain": 0.5,
     "seed": "$seed",
     "invert": true,
     "levels": [
-     0.6,
-     1.0
+     0.5,
+     0.9
     ]
    }
   }

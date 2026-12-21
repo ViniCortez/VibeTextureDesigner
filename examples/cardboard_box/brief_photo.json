@@ -1,0 +1,101 @@
+{
+ "object": "Old worn cardboard shipping box (Poly Haven cardboard_box_01, photo only): kraft cardboard, warm orange-tan sides and a faded grey-beige top, crushed and wrinkled edges, brown packing tape along the top seam and across it, the seam torn open in a dark slit, a white plastic strap around the middle.",
+ "condition": "light",
+ "size": 2048,
+ "parts": [
+  {
+   "name": "kraft",
+   "material": "cardboard",
+   "color": "#a78a60",
+   "roughness": 0.6
+  },
+  {
+   "name": "tape",
+   "material": "packing_tape",
+   "color": "#9d8459",
+   "roughness": 0.45,
+   "where": {
+    "band": [
+     {
+      "axis": "x",
+      "at": 0.5,
+      "width_m": 0.05,
+      "along": {
+       "axis": "up",
+       "min": 0.8,
+       "max": 1.0
+      }
+     },
+     {
+      "axis": "depth",
+      "at": 0.5,
+      "width_m": 0.05,
+      "along": {
+       "axis": "up",
+       "min": 0.8,
+       "max": 1.0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "strap",
+   "material": "packing_tape",
+   "color": "#b2b0a6",
+   "roughness": 0.55,
+   "params": {
+    "show": 0.6,
+    "wrinkles": 0,
+    "air": 0
+   },
+   "where": {
+    "band": {
+     "axis": "up",
+     "at": 0.48,
+     "width_m": 0.013,
+     "ragged_m": 0.0002
+    }
+   }
+  },
+  {
+   "name": "tear",
+   "material": "cardboard",
+   "color": "#201c16",
+   "roughness": 0.95,
+   "params": {
+    "fiber": 1.0,
+    "fade": 0,
+    "scuffs": 0,
+    "creases": 0,
+    "wrinkles": 0
+   },
+   "where": {
+    "band": {
+     "axis": "x",
+     "at": 0.5,
+     "width_m": 0.01,
+     "ragged_m": 0.003,
+     "along": {
+      "axis": "up",
+      "min": 0.75,
+      "max": 1.0
+     }
+    },
+    "and": {
+     "position": {
+      "axis": "depth",
+      "min": 0.2,
+      "max": 0.75
+     }
+    }
+   }
+  }
+ ],
+ "wear": {
+  "fine_scratches": 0,
+  "grime": 0,
+  "dust": 0,
+  "handling": 0
+ }
+}

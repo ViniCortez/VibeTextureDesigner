@@ -638,6 +638,40 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     Score (`compare --covered`): photo only 45.1 -> 32.8, original textures as the target
     41.4 -> 26.6; vtd_check 71/71 and 85/85 (the stand-in: 10 failures of 77).
 
+51. Kraft cardboard is an even board with its detail drawn small, and tape is a sheet, not dirt
+    (Poly Haven cardboard_box_01, 21/12, automatic training round). The old `cardboard`
+    material put its variation in big soft brown clouds and long fibre streaks at roughness 0.9:
+    the render read as a smeared, dirty, felt-like board (score 22.8 against its own textures),
+    and `defaults` called a cardboard box a painted steel toolbox. What the scan showed:
+    - **The look is under 1 cm.** Kraft is L* 60 (#a58d5f on the sides) with an L* std of 3.6
+      under 9 texels (paper mottle of 2-15 mm, pale and dark fibre flecks, about 3 % each) and
+      only faint large tone. Draw it with a fine `mottle` (scale 0.025), `texel_grain` tints
+      and sparse `speckle`; big `mottle` clouds and dark speckle at strong contrast read as
+      dirt or sandstone in the render even when the statistics match. Check 29: per part, the
+      color detail under 9 texels at least 0.6x the reference's (the old material 0.54x).
+    - **Satin, not chalk.** Roughness 0.56-0.62 (microsurface table now 0.5-0.75), fine
+      relief from per-texel grain (`texel_grain` height), not from cm-scale bumps.
+    - **Light fades the faces turned up.** The top is chroma 19 against 26-29 on the sides and
+      1-2 L* paler: `fade` (world normal up, broken by noise). Take the clean color from the
+      sides, not the median of the whole box.
+    - **Edges crush paler, folds darker.** `scuffs` on convex edges (paler, rougher, frayed
+      fibres), `creases` thin and warm-dark on the crease lines (width 2: at 4 they read as
+      smudges).
+    - **Tape and straps are parts with a hard outline.** Packing tape (#9b8562, 3.5 L* below
+      the board, roughness 0.45) and a white strap are sheets on the board: the new
+      `packing_tape` material (class plastic) placed with `"where": {"band": ...}`, a strip
+      across the object from a plane in 3D, straight along its length, a slight waver and torn
+      ends. A torn seam is a dark narrow band. Their crisp outline is right; only dirt fades
+      (rules 37, 46). With the original's textures, take tape, strap and tear from it (roughness
+      under 0.5; pale low-chroma long runs; L* under 32), as for any region.
+    - New class `paper` (cardboard, carton, kraft, paper): no chips, no rust but run-off,
+      no metallic, edge wear, dirt, dust, fade and stains. `defaults` knows `cardboard_box`.
+    Score (`compare --covered`, regions kraft, tape, strap): photo only 32.1 -> 11.0, original
+    textures as the target 22.8 -> 5.8; vtd_check (with `--ref`) 76/76 against 9 failures of 57;
+    `vtd_compare review` critical lines 114 -> 21 (original textures), 221 -> 136 (photo only).
+    Still open: the crushed rims of the original carry many more pale and dark crumbs and are
+    greyer; each face of the original has its own shade.
+
 See `docs/texturing_concepts.md` for the research behind 22-27 and the sources.
 
 #### Fine relief: per texel, per part
