@@ -84,8 +84,9 @@ PAIRS = _words("levels mask_levels range_m roughness_remap threshold along_range
 # Read only beside "textures", and only beside "textures" or "material".
 OF_TEXTURES = _words("uv_rotate part_offset height_from_color height_normal strips tile detile scan_res")
 OF_SURFACES = _words("tint saturation brightness part_variation")
-ALSO = {"colour": "color", "color": "basecolor", "albedo": "basecolor", "diffuse": "basecolor", "rough": "roughness", "metalness": "metallic",
-        "metal": "metallic", "strength": "opacity", "alpha": "opacity", "type": "source", "clip": "only", "exclude": "except"}
+ALSO = {"colour": "color", "color": "basecolor", "albedo": "basecolor", "diffuse": "basecolor", "rough": "roughness",
+        "metalness": "metallic", "metal": "metallic", "strength": "opacity", "alpha": "opacity", "type": "source", "clip": "only",
+        "exclude": "except"}
 
 
 def nearest(word: str, known) -> str:
@@ -224,7 +225,8 @@ class Check:
             self.errors.append(f'{where}: "spectrum" is a source of "detail" only, it cannot be a mask')
         elif source.startswith("map:"):
             if self.maps and source[4:] not in self.maps:
-                self.errors.append(f'{where}: no map "{source[4:]}"{nearest(source[4:], self.maps)}; the maps folder has {", ".join(sorted(self.maps))}')
+                self.errors.append(f'{where}: no map "{source[4:]}"{nearest(source[4:], self.maps)}; '
+                                   f'the maps folder has {", ".join(sorted(self.maps))}')
         elif source.startswith(("layer:", "stack:")):
             pass  # layer() knows the layers above, the engine the channels
         elif self.base is not None and not (self.base / source).is_file():
@@ -249,7 +251,8 @@ class Check:
         given = json.loads((LIBRARY / kind / f"{name}.json").read_text(encoding="utf-8")).get("params", {})
         for key in params or {}:
             if key not in given and not key.startswith("_"):
-                self.errors.append(f'{where}: {one} "{name}" has no parameter "{key}"{nearest(key, given)}; it takes {", ".join(sorted(given)) or "none"}')
+                self.errors.append(f'{where}: {one} "{name}" has no parameter "{key}"{nearest(key, given)}; '
+                                   f'it takes {", ".join(sorted(given)) or "none"}')
 
     # -------------------------------------------------------- layers
     def layer(self, layer, where: str, above=()) -> None:
@@ -347,7 +350,8 @@ class Check:
             if not name:
                 self.errors.append(f'{where}layer {i + 1}: no "name"')
             elif name in above:
-                self.warnings.append(f'{where}layer {i + 1}: "{name}" is the name of an earlier layer: its mask file and "layer:{name}" show this one')
+                self.warnings.append(f'{where}layer {i + 1}: "{name}" is the name of an earlier layer: '
+                                     f'its mask file and "layer:{name}" show this one')
             self.layer(layer, f'{where}layer "{name}"' if name else f"{where}layer {i + 1}", above)
             above.append(name)
 
@@ -360,13 +364,15 @@ class Check:
         levels = recipe["wear"].values() if isinstance(recipe.get("wear"), dict) else [recipe.get("wear", "light")]
         for level in levels:
             if isinstance(level, str) and level not in vtd_regions.LEVELS:
-                self.errors.append(f'recipe, wear: unknown level "{level}"{nearest(level, vtd_regions.LEVELS)}; use {", ".join(vtd_regions.LEVELS)} or 0-1')
+                self.errors.append(f'recipe, wear: unknown level "{level}"{nearest(level, vtd_regions.LEVELS)}; '
+                                   f'use {", ".join(vtd_regions.LEVELS)} or 0-1')
         self.options(recipe, "dirt_soften", "recipe", "soften")
         classes = recipe.get("material_classes") if isinstance(recipe.get("material_classes"), dict) else {}
         rules = recipe.get("material_rules") if isinstance(recipe.get("material_rules"), dict) else {}
         for key, name in [("material_classes", c) for c in classes.values()] + [("material_rules", c) for c in rules]:
             if name not in vtd_regions.CLASSES:
-                self.errors.append(f'recipe, {key}: unknown class "{name}"{nearest(name, vtd_regions.CLASSES)}; there are {", ".join(vtd_regions.CLASSES)}')
+                self.errors.append(f'recipe, {key}: unknown class "{name}"{nearest(name, vtd_regions.CLASSES)}; '
+                                   f'there are {", ".join(vtd_regions.CLASSES)}')
         for name, effects in rules.items():
             if isinstance(effects, dict):
                 self.keys(effects, (*vtd_regions.EFFECTS, "metallic"), f"recipe, material_rules, {name}")
@@ -401,8 +407,8 @@ def check_library() -> tuple[list, list]:
         for name, layers in json.loads(conditions.read_text(encoding="utf-8")).get("conditions", {}).items():
             walk = Check()
             for layer in layers:
-                walk.layer({k: v for k, v in layer.items() if k != "classes"}, f'library/conditions.json, {name}, layer "{layer.get("name")}"',
-                           [one.get("name") for one in layers])
+                walk.layer({k: v for k, v in layer.items() if k != "classes"},
+                           f'library/conditions.json, {name}, layer "{layer.get("name")}"', [one.get("name") for one in layers])
             errors, warnings = errors + walk.errors, warnings + walk.warnings
     return errors, warnings
 

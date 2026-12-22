@@ -654,6 +654,38 @@ if AVAILABLE:
                 break
         return grown
 
+    # ------------------------------------------------------------ levels
+    @njit(nogil=True, cache=True)
+    def _levels(mask, labels, out, lo, hi, invert, falling, half, center):
+        h, w = mask.shape
+        one, zero, half_, quarter, share = _F(1.0), _F(0.0), _F(0.5), _F(0.25), _F(0.75)
+        smallest = _F(max(half, 5e-6))
+        for y in range(lo, hi):
+            up, down = y - 1 if y > 0 else h - 1, y + 1 if y < h - 1 else 0
+            for x in range(w):
+                left, right = x - 1 if x > 0 else w - 1, x + 1 if x < w - 1 else 0
+                a, b, c, d, m = mask[y, left], mask[y, right], mask[up, x], mask[down, x], mask[y, x]
+                if invert:
+                    a, b, c, d, m = one - a, one - b, one - c, one - d, one - m
+                if falling:
+                    a, b, c, d, m = one - a, one - b, one - c, one - d, one - m
+                own = labels[y, x]
+                inside = own > 0
+                gx = abs(b - a) * half_ if inside and labels[y, right] == own and labels[y, left] == own else zero
+                gy = abs(d - c) * half_ if inside and labels[down, x] == own and labels[up, x] == own else zero
+                width = max(smallest, min(max(gx, gy), quarter) * share)
+                value = (m - center) / (_F(2.0) * width) + half_
+                out[y, x] = min(max(value, zero), one)
+
+    def levels(mask, labels, invert, falling, half, center):
+        """MaskContext.levels in one pass over the map."""
+        mask = np.ascontiguousarray(mask, np.float32)
+        labels = np.ones(mask.shape, np.int32) if labels is None else np.ascontiguousarray(labels, np.int32)
+        out = np.empty(mask.shape, np.float32)
+        run_ranges(mask.shape[0], lambda lo, hi: _levels(mask, labels, out, lo, hi, bool(invert), bool(falling), float(half),
+                                                         np.float32(center)), max(1, (1 << 18) // mask.shape[1]))
+        return out
+
     # ------------------------------------------------------------ blending
     @njit(nogil=True, cache=True)
     def _blend2(result, data, alpha, lo, hi):

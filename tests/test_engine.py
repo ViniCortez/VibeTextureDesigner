@@ -94,7 +94,8 @@ def finest(image: np.ndarray) -> float:
 # ------------------------------------------------------------------ what a layer does to the channels
 def test_adjust_and_fill_in_one_layer_both_count(flat, tmp_path):
     layer = {"name": "crease", "effect": "base", "height_edge": "sharp", "adjust": {"brightness": -0.2, "roughness": 0.2},
-             "fill": {"height": 0.3, "roughness": 0.9}, "mask": {"source": "map:position", "channel": "r", "wobble": 0, "levels": [0.499, 0.501]}}
+             "fill": {"height": 0.3, "roughness": 0.9},
+             "mask": {"source": "map:position", "channel": "r", "wobble": 0, "levels": [0.499, 0.501]}}
     maps, _, _ = compose(flat, [GREY, layer], tmp_path)
     left, right = (slice(8, -8), slice(4, 56)), (slice(8, -8), slice(72, 124))
     assert np.allclose(maps["basecolor"][left], 0.5, atol=1e-3) and np.allclose(maps["basecolor"][right], 0.3, atol=1e-3)
@@ -349,7 +350,8 @@ def test_blur_is_as_wide_at_every_size(tmp_path):
 WORN_BOX = [
     {"name": "paint", "effect": "base", "material": "steel_painted", "detail": {"source": "spectrum", "seed": 3}},
     {"name": "chips", "effect": "chips", "material": "steel_bare", "height_edge": "sharp", "mask": {
-        "source": "dissolve", "share": 0.03, "size_m": 0.02, "drivers": [{"weight": 2, "mask": {"source": "map:curvature", "levels": [0.55, 0.8]}}]}},
+        "source": "dissolve", "share": 0.03, "size_m": 0.02,
+        "drivers": [{"weight": 2, "mask": {"source": "map:curvature", "levels": [0.55, 0.8]}}]}},
     {"name": "scratches", "effect": "scratches", "fill": {"basecolor": [0.7, 0.7, 0.7], "roughness": 0.3},
      "mask": {"source": "grunge", "name": "scratches", "density": 0.6}},
     {"name": "dirt", "effect": "dirt", "fill": {"basecolor": [0.2, 0.15, 0.1], "roughness": 0.9},
@@ -486,7 +488,8 @@ def test_natural_cells_do_not_line_up_like_bricks():
     assert lined["natural"] < 0.5 * lined["classic"]
 
 
-@pytest.mark.parametrize("name, params", [("speckle", {"density": 0.8}), ("spots", {}), ("pitting", {"density": 0.9}), ("splatter", {"density": 1})])
+@pytest.mark.parametrize("name, params", [("speckle", {"density": 0.8}), ("spots", {}), ("pitting", {"density": 0.9}),
+                                          ("splatter", {"density": 1})])
 def test_small_marks_sit_in_the_same_places_at_every_size(tmp_path, name, params):
     """Their lattice followed the texel size, so a 1K look showed other flecks than the 2K result."""
     maps = plate(tmp_path / "maps", 1024, 0.6)  # 0.3 mm per texel at 2048
@@ -562,7 +565,8 @@ def swings(tmp_path, size=256, **detail) -> tuple[dict, dict]:
     """(what a detail adds to an even beige plate, the maps with it)."""
     ctx, _ = lc.build_context({"maps": str(plate(tmp_path / "maps", size, size * 0.0005)), "layers": []}, tmp_path, tmp_path, size)
     beige = np.broadcast_to(np.float32([0.62, 0.55, 0.42]), (size, size, 3))
-    made = {"basecolor": beige.copy(), "roughness": np.full((size, size), 0.5, np.float32), "height": np.full((size, size), 0.5, np.float32)}
+    grey = np.full((size, size), 0.5, np.float32)
+    made = {"basecolor": beige.copy(), "roughness": grey.copy(), "height": grey.copy()}
     vtd_spectrum.apply(made, {"source": "spectrum", "of": "brass", "seed": 4, "top_up": False, **detail}, ctx, np.ones((size, size), bool))
     lab = vtd_spectrum.to_lab(made["basecolor"])
     start = vtd_spectrum.to_lab(beige[:1, :1])

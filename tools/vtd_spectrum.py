@@ -175,7 +175,8 @@ def present(maps: dict, ctx, area: np.ndarray) -> dict:
     planes = {}
     slope = np.zeros((size, size), np.float32)
     if "height" in maps:
-        slope -= (np.roll(maps["height"], -1, 1) - np.roll(maps["height"], 1, 1)) * np.float32(getattr(ctx, "height_strength", 6.0) * size / 1024.0)
+        steep = np.float32(getattr(ctx, "height_strength", 6.0) * size / 1024.0)
+        slope -= (np.roll(maps["height"], -1, 1) - np.roll(maps["height"], 1, 1)) * steep
     for normal in (maps.get("normal"), ctx.mesh_normal()):  # the mesh's own normal map counts: it shows in the end
         if normal is not None:
             slope += normal[..., 0] / np.maximum(normal[..., 2], 0.05)
@@ -446,7 +447,8 @@ def shift_color(rgb: np.ndarray, lightness: np.ndarray | None, drift: np.ndarray
             du, dv = u * cos + v * sin + _F32(0.85), v * cos - u * sin + _F32(1.81)
             step = drift[a:b] * np.minimum(_F32(1.0), _F32(0.15) + chroma / _F32(18.0))
             most = _F32(0.6) * chroma + _F32(0.3)  # paler, never past grey into the opposite color
-            step = np.where(step < 0.0, most * np.expm1(np.minimum(step / most, _F32(0.0))), step) / np.maximum(np.sqrt(du * du + dv * dv), _F32(1e-6))
+            step = np.where(step < 0.0, most * np.expm1(np.minimum(step / most, _F32(0.0))), step)
+            step = step / np.maximum(np.sqrt(du * du + dv * dv), _F32(1e-6))
             fx, fz = fx + step * du / _F32(500.0), fz - step * dv / _F32(200.0)
         if lightness is not None:
             light = np.maximum(lightness[a:b] / _F32(116.0), _F32(16.0 / 116.0) - fy)

@@ -322,7 +322,7 @@ import vtd_spectrum  # noqa: E402
 
 LIBRARY = Path(__file__).resolve().parent.parent / "library"
 MATERIAL_CRISP = 0.5  # grain on the soft mask edges inside library materials (crisp_transition)
-from vtd_image import (PNG_LEVEL, fbm3, hex_detile, pick_index, read_float, resize_plain, resize_tileable,  # noqa: E402
+from vtd_image import (PNG_LEVEL, fbm3_values, hex_detile, pick_index, read_float, resize_plain, resize_tileable,  # noqa: E402
                        resize_within, sample_wrap, to_8bit, uv_grid, write_png16)
 
 CHANNELS = ("basecolor", "roughness", "metallic", "height", "normal")
@@ -724,8 +724,23 @@ class MaskContext:
             self._valid = self.labels() > 0
         return self._position, self._valid
 
+    def points(self) -> np.ndarray:
+        """Positions (N, 3) of the texels on the mesh, 0-1 of the box."""
+        if getattr(self, "_points", None) is None:
+            position, valid = self.position()
+            points = np.ascontiguousarray(position[valid])
+            if self.size > 2048:  # 200 MB at 4096: worked out again each time
+                return points
+            self._points = points
+        return self._points
+
     def meters(self) -> np.ndarray:
-        return self.position()[0] * np.asarray(self.extent, np.float32)
+        if getattr(self, "_meters", None) is None:
+            meters = self.position()[0] * np.asarray(self.extent, np.float32)
+            if self.size > 2048:
+                return meters
+            self._meters = meters
+        return self._meters
 
     def world_normals(self) -> np.ndarray | None:
         """Baked world normals (h, w, 3) in the maps' x, up, depth frame, unit length; None when
@@ -765,8 +780,8 @@ class MaskContext:
         covered = None if labels is None else labels > 0
         stored = load_cache(path, lambda file: np.load(file))
         if stored is None or stored.size != (covered.sum() if covered is not None else self.size ** 2):
-            data = np.clip(make(), 0.0, 1.0)
-            stored = np.rint((data[covered] if covered is not None else data.ravel()) * 65535.0).astype(np.uint16)
+            data = np.clip(make(), 0.0, 1.0)  # an image, or the values of the covered texels alone
+            stored = np.rint((data[covered] if covered is not None and data.ndim == 2 else data.ravel()) * 65535.0).astype(np.uint16)
             save_cache(path, lambda file: np.save(file, stored))
         values = stored.astype(np.float32) / np.float32(65535.0)
         if covered is None:
@@ -907,14 +922,14 @@ class MaskContext:
             octaves = resolved
 
             def make():
-                position, valid = self.position()
+                points = self.points()
                 if resolved == 0:
-                    return np.where(valid, 0.5, 0.0).astype(np.float32)  # finer than a texel: its average
-                return fbm3(position, cells, resolved, gain, seed, valid)
+                    return np.full(len(points), 0.5, np.float32)  # finer than a texel: its average
+                return fbm3_values(points, cells, resolved, gain, seed)
         return self.cached("noise", [cells, octaves, gain, seed, keep, style], ("position",), make)
 
     def _full_noise(self, cells: list, octaves: int, gain: float, seed: int, keep: float, style: str) -> np.ndarray:
-        position, valid = self.position()
+        points = self.points()
         texel = max(self.texel_m(), 1e-9)
         cell = float(np.min(np.asarray(self.extent) / np.maximum(cells, 1e-6)))  # meters, the finest axis
         amps, amp = [], 1.0
@@ -923,18 +938,15 @@ class MaskContext:
                 break
             amps.append(amp)
             amp *= gain if k + 1 < octaves else keep
-        out = np.zeros(valid.shape, np.float32)
         if not amps:  # finer than two texels: its average
-            out[valid] = 0.5
-            return out
-        points, own = position[valid], amps[:octaves]
+            return np.full(len(points), 0.5, np.float32)
+        own = amps[:octaves]
         field = vtd_grunge.styled(style, vtd_grunge.weighted_fbm, points, cells, own, seed) * np.float32(sum(own))
         if len(amps) > len(own):
             # What the spec's own octaves lack gathers in places: a stain is frayed here and smooth there.
             field = field + vtd_spectrum.finer(points * np.asarray(cells, np.float32), len(own),
                                                np.array(amps[len(own):]) * vtd_grunge.OCTAVE_SD, seed + 977)
-        out[valid] = vtd_grunge.match_distribution(field, vtd_grunge.classic_quantiles(max(1, min(octaves, 8)), gain))
-        return out
+        return vtd_grunge.match_distribution(field, vtd_grunge.classic_quantiles(max(1, min(octaves, 8)), gain))
 
     def resolvable_octaves(self, spec: dict, scale) -> int:
         """Octaves of a noise that the texture can show. When physical scale makes the noise
@@ -1003,7 +1015,8 @@ class MaskContext:
         out = np.zeros(valid.shape, np.float32)
         if share <= 0.0 or not scope.any():
             return out
-        out = self.crumbs(spec.get("size_m", 0.012), float(spec.get("keep", 0.95)), int(spec.get("seed", 0)), float(spec.get("uneven", 0.5)))
+        out = self.crumbs(spec.get("size_m", 0.012), float(spec.get("keep", 0.95)), int(spec.get("seed", 0)),
+                          float(spec.get("uneven", 0.5)))
         for driver in spec.get("drivers") or []:
             out += float(driver.get("weight", 1.0)) * self.evaluate(
                 driver.get("mask") or {k: v for k, v in driver.items() if k != "weight"})
@@ -1016,15 +1029,14 @@ class MaskContext:
         """Noise with every size from size_m down to two texels, each octave at `keep` of the one before,
         with its values in a normal distribution (mean 0, spread 1): any cut has a known share."""
         def make():
-            valid = self.position()[1]
+            points = self.points()
             size = np.broadcast_to(np.asarray(size_m, np.float64), (3,))
             octaves = 1 + int(np.floor(np.log2(max(float(size.min()) / (2.0 * max(self.texel_m(), 1e-9)), 1.0)) + 1e-6))
-            out = np.full(valid.shape, 0.5, np.float32)
-            if valid.any():
-                field = vtd_spectrum.finer(self.meters()[valid] / np.asarray(size, np.float32), 0,
-                                           [max(keep, 0.01) ** k for k in range(octaves)], seed, uneven)
-                out[valid] = vtd_grunge.standard_normal(field) / 16.0 + 0.5
-            return out
+            if not len(points):
+                return points[:, 0]
+            field = vtd_spectrum.finer(points * np.asarray(np.asarray(self.extent) / size, np.float32), 0,
+                                       [max(keep, 0.01) ** k for k in range(octaves)], seed, uneven)
+            return vtd_grunge.standard_normal(field) / 16.0 + 0.5
         stored = self.cached("crumbs", [np.asarray(size_m, np.float64).tolist(), keep, seed, uneven], ("position",), make)
         return (stored - 0.5) * 16.0
 
@@ -1415,24 +1427,21 @@ class MaskContext:
         outlines) get a smooth one-texel edge instead of jagged stair steps at 1K-2K."""
         if not levels or not self.antialias:
             return remap(mask, invert, levels)
-        if invert:
-            mask = 1.0 - mask
         low, high = float(levels[0]), float(levels[1])
-        if high < low:  # reversed levels are a falling ramp: flip once more and mirror the range
-            mask, low, high = 1.0 - mask, 1.0 - low, 1.0 - high
-            levels = (low, high)
-        half = (high - low) / 2.0
+        falling = high < low  # reversed levels are a falling ramp: flip once more and mirror the range
+        if falling:
+            low, high = 1.0 - low, 1.0 - high
+        half, center, labels = (high - low) / 2.0, (low + high) / 2.0, self.labels()
+        if vtd_fast.AVAILABLE:
+            return vtd_fast.levels(mask, labels, invert, falling, half, center)
+        for _ in range(bool(invert) + falling):
+            mask = 1.0 - mask
         gx = np.abs(np.roll(mask, -1, 1) - np.roll(mask, 1, 1)) * 0.5
         gy = np.abs(np.roll(mask, -1, 0) - np.roll(mask, 1, 0)) * 0.5
-        labels = self.labels()
         if labels is not None:  # no widening across island borders (other parts)
             gx = np.where((labels > 0) & (labels == np.roll(labels, -1, 1)) & (labels == np.roll(labels, 1, 1)), gx, 0.0)
             gy = np.where((labels > 0) & (labels == np.roll(labels, -1, 0)) & (labels == np.roll(labels, 1, 0)), gy, 0.0)
-        widen = np.minimum(np.maximum(gx, gy), 0.25) * 0.75
-        if not (widen > half).any():
-            return remap(mask, False, levels)
-        width = np.maximum(half, widen)
-        center = (low + high) / 2.0
+        width = np.maximum(np.minimum(np.maximum(gx, gy), 0.25) * 0.75, max(half, 5e-6))
         return np.clip((mask - center) / (2.0 * width) + 0.5, 0.0, 1.0).astype(np.float32)
 
     def evaluate(self, spec) -> np.ndarray:
@@ -2164,7 +2173,7 @@ def library_material(layer: dict, ctx: MaskContext, work: Path, size: int) -> tu
     # keep it, so iterating on masks does not rebuild every material.
     made = vtd_form.notes(ctx.maps)  # worked out from the others, so they say nothing new
     reads = [f for f in sorted(ctx.maps.glob("*.png")) if f.stem not in made] + [ctx.maps / "material_ids.json"] \
-        + sorted((LIBRARY / "masks").glob("*.json"))
+        + sorted((LIBRARY / "masks").glob("*.json")) + [vtd_spectrum.TABLE]
     thin = {k: ctx.rest[k] for k in ("thin", *REST_AREA_KEYS) if k in ctx.rest} if (ctx.rest or {}).get("thin") else None
     # A "dissolve" inside the material counts its share on the parts that wear the material.
     scope = hashlib.sha1(np.packbits(ctx.area()).tobytes()).hexdigest() if any(uses_share(sub) for sub in layers) else None

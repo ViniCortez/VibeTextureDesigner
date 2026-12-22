@@ -154,9 +154,6 @@
   },
   {
    "name": "wrinkles",
-   "fill": {
-    "height": 0.6
-   },
    "adjust": {
     "roughness": -0.03,
     "tint": [
@@ -178,6 +175,19 @@
      0.2,
      0.7
     ]
+   }
+  },
+  {
+   "name": "wrinkle_relief",
+   "opacity": "$wrinkles",
+   "detail": {
+    "source": "grunge",
+    "name": "wrinkles",
+    "length": 0.04,
+    "width": 0.0012,
+    "density": 0.5,
+    "seed": "$seed",
+    "height": 0.1
    }
   },
   {

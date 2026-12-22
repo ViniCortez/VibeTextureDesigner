@@ -313,6 +313,26 @@ def parallel_points(fn, points: np.ndarray, *args) -> np.ndarray:
     return out
 
 
+def _fbm3_raw(points: np.ndarray, scale, octaves: int, gain: float, seed: int) -> np.ndarray:
+    points = np.ascontiguousarray(points, np.float32)
+    scale = np.ascontiguousarray(np.broadcast_to(np.asarray(scale, np.float32), (3,)))
+    if vtd_fast.AVAILABLE:
+        return vtd_fast.fbm3_raw(points, scale, FAST_ROTATIONS, int(octaves), float(gain), int(seed))
+    return parallel_points(_fbm3_points, points, scale, octaves, gain, seed)
+
+
+def _stretch(values: np.ndarray, reference: np.ndarray) -> np.ndarray:
+    """values with the 1 and 99 % points of the reference at 0 and 1."""
+    low, high = np.percentile(reference, (1, 99)) if reference.size else (0.0, 1.0)
+    return np.clip((values - low) / max(high - low, 1e-5), 0.0, 1.0).astype(np.float32)
+
+
+def fbm3_values(points: np.ndarray, scale, octaves: int = 5, gain: float = 0.5, seed: int = 0) -> np.ndarray:
+    """fbm3() for a list of points (N, 3) of the box: the covered texels of a map."""
+    values = _fbm3_raw(points, scale, octaves, gain, seed)
+    return _stretch(values, values)
+
+
 def fbm3(position: np.ndarray, scale, octaves: int = 5, gain: float = 0.5, seed: int = 0,
          valid: np.ndarray | None = None) -> np.ndarray:
     """Fractal noise over a position map (..., 3), stretched to 0-1 on the valid pixels.
@@ -320,23 +340,14 @@ def fbm3(position: np.ndarray, scale, octaves: int = 5, gain: float = 0.5, seed:
     scale: float or [x, up, depth] cells across the object's bounding box (position map
     channel order). A large up value with small x/depth gives vertical streaks.
     """
-    scale = np.ascontiguousarray(np.broadcast_to(np.asarray(scale, np.float32), (3,)))
     flat = np.asarray(position, np.float32).reshape(-1, 3)
     keep = valid.reshape(-1) if valid is not None else np.ones(flat.shape[0], bool)
-
-    def raw(points):
-        if vtd_fast.AVAILABLE:
-            return vtd_fast.fbm3_raw(np.ascontiguousarray(points), scale, FAST_ROTATIONS, int(octaves), float(gain), int(seed))
-        return parallel_points(_fbm3_points, np.ascontiguousarray(points), scale, octaves, gain, seed)
     # Only texels covered by the mesh are evaluated; the empty ones sit at the origin.
     total = np.empty(flat.shape[0], np.float32)
-    total[keep] = raw(flat[keep])
+    total[keep] = _fbm3_raw(flat[keep], scale, octaves, gain, seed)
     if not keep.all():
-        total[~keep] = raw(np.zeros((1, 3), np.float32))[0]
-    total = total.reshape(position.shape[:-1])
-    ref = total[valid] if valid is not None and valid.any() else total
-    low, high = np.percentile(ref, (1, 99))
-    return np.clip((total - low) / max(high - low, 1e-5), 0.0, 1.0).astype(np.float32)
+        total[~keep] = _fbm3_raw(np.zeros((1, 3), np.float32), scale, octaves, gain, seed)[0]
+    return _stretch(total, total[keep] if keep.any() else total).reshape(position.shape[:-1])
 
 
 # ---------------------------------------------------------------- anti-tiling

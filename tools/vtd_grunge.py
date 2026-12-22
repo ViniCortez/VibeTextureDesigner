@@ -407,7 +407,8 @@ def _pick(h0, rel, corner, salt, threshold, cell, reach2):
     index = np.flatnonzero((h >> 20) < threshold)
     h = h[index]
     g = _fmix(h ^ 0x68E31DA4)
-    vectors = [(((rel[c][index] + _F32(corner[c])).astype(np.float64) + ((g >> (10 * c)) & 1023) / 1024.0) * float(cell[c])).astype(np.float32)
+    vectors = [(((rel[c][index] + _F32(corner[c])).astype(np.float64) + ((g >> (10 * c)) & 1023) / 1024.0)
+                * float(cell[c])).astype(np.float32)
                for c in range(3)]
     near = np.flatnonzero(sum(v * v for v in vectors) < reach2)
     return (index[near], *(v[near] for v in vectors), h[near])
@@ -1276,7 +1277,8 @@ def splatter(meters, valid, rng, scale=1.0, density=0.4, size=1.0, droplets=0.6,
             arms = (0.5 + 0.5 * np.cos(narm * ang + _u(h, 5) * 6.28)) ** 4
             arms = arms * (0.5 + 0.5 * np.cos(2.0 * ang + _u(h, 6) * 6.28))
             if ragged:  # each arm its own length
-                arms = arms * (1.0 - ragged + 2.0 * ragged * _u(_fmix(h ^ _idx_u32(np.floor((narm * ang + _u(h, 5) * 6.28) / 6.2832 + 0.5))), 12))
+                number = _idx_u32(np.floor((narm * ang + _u(h, 5) * 6.28) / 6.2832 + 0.5))
+                arms = arms * (1.0 - ragged + 2.0 * ragged * _u(_fmix(h ^ number), 12))
             edge_r = r0 * (1.0 + (1.0 + 1.4 * _u(h, 7)) * arms + 0.1 * np.cos(3.0 * ang + _u(h, 8) * 6.28))
             t = rho3 / edge_r
             core = 1.0 - smoothstep(0.88, 1.0, t)
@@ -1425,5 +1427,8 @@ def generate(name: str, meters: np.ndarray, valid: np.ndarray, params: dict, nor
 
 
 if __name__ == "__main__":
-    for key, (_, doc) in sorted(REGISTRY.items()):
-        print(f"{key:12s} {doc}")
+    import inspect
+    for key, (fn, doc) in sorted(REGISTRY.items()):
+        takes = [f"{p.name} {p.default}" for p in inspect.signature(fn).parameters.values()
+                 if p.name not in ("meters", "valid", "rng", "scale", "grain", "_")]
+        print(f"{key:12s} {doc}\n{'':13s}{', '.join(takes)}")
