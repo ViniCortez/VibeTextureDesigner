@@ -126,6 +126,8 @@ Roughness by surface (0 mirror, 1 fully diffuse):
 | Varnished wood | 0.25-0.45 |
 | Raw wood | 0.6-0.85 |
 | Concrete, stone | 0.7-0.95 |
+| Finished leather (seen and touched faces) | 0.35-0.45 |
+| Leather in gaps and folds nobody reaches | 0.7-0.8 |
 | Fabric | 0.8-1.0 |
 | Dust, dry dirt, mud | 0.85-1.0 |
 | Wet surfaces, oil, grease | 0.05-0.25 |

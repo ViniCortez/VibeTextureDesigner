@@ -1,0 +1,396 @@
+{
+ "name": "leather",
+ "description": "Finished leather (upholstery, bags, belts, shoes): a dyed hide whose look up close is its grain, a network of paler, rougher crevices between slightly raised cells; satin on the faces that are used and touched, matte in the gaps nobody reaches; rolled edges and welts rubbed paler; soft creases, a little darker along the fold (Poly Haven Ottoman_01, rule 52).",
+ "params": {
+  "color": {
+   "default": [
+    0.16,
+    0.135,
+    0.12
+   ],
+   "doc": "leather albedo (sRGB 0-1): dyed upholstery hide is dark; the Poly Haven ottoman is #2c2622 (L* 15), tan saddle leather about #8a5a35"
+  },
+  "roughness": {
+   "default": 0.4,
+   "doc": "roughness of the exposed, used faces: finished leather is satin (0.36-0.44 on the ottoman), never chalk-matte; the sheltered faces get more (sheltered)"
+  },
+  "grain": {
+   "default": 1.0,
+   "doc": "the hide's grain: a network of pale, rougher crevices between slightly raised cells (pebble); most of leather's look up close (L* std 2.3 under 9 texels on the ottoman)"
+  },
+  "grain_size": {
+   "default": 0.004,
+   "doc": "cell size of the grain in meters: upholstery 2-4 mm, pebbled bags 4-7 mm; the ottoman's scan is about 8 mm (texels of 0.9 mm)"
+  },
+  "grain_stretch": {
+   "default": 1.0,
+   "doc": "cells this many times longer across than up (hide grain runs one way)"
+  },
+  "crevice_tint": {
+   "default": 1.35,
+   "doc": "how much paler the crevices are than the cells (relative tint): the finish cracks open there; 1.35 on the ottoman's dark brown hide. Stronger reads as a crackle glaze in a close render even when the statistics match"
+  },
+  "tone": {
+   "default": 0.15,
+   "doc": "large tone variation: leather is dyed through and even (large-scale L* std 0.4 on the ottoman); never clouds"
+  },
+  "sheltered": {
+   "default": 1.0,
+   "doc": "faces nobody touches (gaps between cushions, undersides of overhangs) keep the matte finish: roughness 0.74 where the baked AO is under 0.5 against 0.40 on the open faces of the ottoman (rule 52)"
+  },
+  "rubs": {
+   "default": 0.3,
+   "doc": "a few soft paler, drier patches where the hide is rubbed (feet on an ottoman, arms of a chair)"
+  },
+  "wrinkles": {
+   "default": 0.4,
+   "doc": "soft creases where the hide is pulled or folds (relief, and a touch darker along the fold: the ottoman's crease lines are 1 % darker)"
+  },
+  "wear": {
+   "default": 0.25,
+   "doc": "rolled edges, welts and piping rubbed paler and duller along the convex edges, broken"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   }
+  },
+  {
+   "name": "tone_dark",
+   "adjust": {
+    "tint": [
+     0.95,
+     0.95,
+     0.95
+    ]
+   },
+   "opacity": "$tone",
+   "mask": {
+    "source": "grunge",
+    "name": "mottle",
+    "scale": 0.4,
+    "contrast": 0.9,
+    "grain": 0.4,
+    "veins": 0.05,
+    "seed": "$seed",
+    "invert": false,
+    "levels": [
+     0.45,
+     0.95
+    ]
+   }
+  },
+  {
+   "name": "tone_light",
+   "adjust": {
+    "tint": [
+     1.05,
+     1.05,
+     1.05
+    ]
+   },
+   "opacity": "$tone",
+   "mask": {
+    "source": "grunge",
+    "name": "mottle",
+    "scale": 0.4,
+    "contrast": 0.9,
+    "grain": 0.4,
+    "veins": 0.05,
+    "seed": "$seed",
+    "invert": true,
+    "levels": [
+     0.45,
+     0.95
+    ]
+   }
+  },
+  {
+   "name": "cells",
+   "fill": {
+    "height": 0.545
+   },
+   "opacity": "$grain",
+   "mask": {
+    "source": "grunge",
+    "name": "pebble",
+    "size": "$grain_size",
+    "stretch": "$grain_stretch",
+    "width": 0.25,
+    "fine": 0.25,
+    "seed": "$seed",
+    "output": "cells",
+    "levels": [
+     0.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "crevices",
+   "fill": {
+    "height": 0.45
+   },
+   "adjust": {
+    "tint": [
+     "$crevice_tint",
+     "$crevice_tint",
+     "$crevice_tint"
+    ],
+    "saturation": -0.05,
+    "roughness": 0.05
+   },
+   "opacity": "$grain",
+   "edge": "crisp",
+   "mask": {
+    "source": "grunge",
+    "name": "pebble",
+    "size": "$grain_size",
+    "stretch": "$grain_stretch",
+    "width": 0.25,
+    "fine": 0.25,
+    "seed": "$seed",
+    "levels": [
+     0.1,
+     0.85
+    ]
+   }
+  },
+  {
+   "name": "crowns_sheen",
+   "adjust": {
+    "roughness": -0.025
+   },
+   "opacity": "$grain",
+   "mask": {
+    "source": "grunge",
+    "name": "pebble",
+    "size": "$grain_size",
+    "stretch": "$grain_stretch",
+    "width": 0.25,
+    "fine": 0.25,
+    "seed": "$seed",
+    "output": "cells",
+    "levels": [
+     0.6,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "grain_relief",
+   "fill": {
+    "height": 0.6
+   },
+   "opacity": "$grain",
+   "mask": {
+    "source": "grunge",
+    "name": "texel_grain",
+    "mix": 0.0,
+    "seed": "$seed",
+    "levels": [
+     0.2,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "grain_tone",
+   "adjust": {
+    "tint": [
+     1.1,
+     1.1,
+     1.1
+    ]
+   },
+   "opacity": "$grain",
+   "mask": {
+    "source": "grunge",
+    "name": "texel_grain",
+    "mix": 0.5,
+    "seed": 31,
+    "levels": [
+     0.55,
+     0.95
+    ]
+   }
+  },
+  {
+   "name": "texel",
+   "adjust": {
+    "roughness": 0.02
+   },
+   "opacity": "$grain",
+   "mask": {
+    "source": "grunge",
+    "name": "texel_grain",
+    "mix": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.4,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "sheltered",
+   "adjust": {
+    "roughness": 0.34
+   },
+   "opacity": "$sheltered",
+   "crisp": 0,
+   "mask": {
+    "source": "map:ambient_occlusion",
+    "blur": 3,
+    "invert": true,
+    "levels": [
+     0.3,
+     0.65
+    ]
+   }
+  },
+  {
+   "name": "rubs",
+   "adjust": {
+    "tint": [
+     1.07,
+     1.065,
+     1.06
+    ],
+    "saturation": -0.06,
+    "roughness": 0.04
+   },
+   "opacity": "$rubs",
+   "mask": {
+    "source": "grunge",
+    "name": "blotches",
+    "scale": 0.35,
+    "density": 0.22,
+    "softness": 0.5,
+    "seed": "$seed",
+    "levels": [
+     0.2,
+     0.9
+    ]
+   },
+   "mask_ops": [
+    {
+     "op": "multiply",
+     "source": "grunge",
+     "name": "mottle",
+     "scale": 0.06,
+     "contrast": 1.0,
+     "grain": 0.8,
+     "seed": "$seed",
+     "levels": [
+      0.2,
+      0.8
+     ]
+    },
+    {
+     "op": "multiply",
+     "source": "map:ambient_occlusion",
+     "blur": 3,
+     "levels": [
+      0.6,
+      0.9
+     ]
+    }
+   ]
+  },
+  {
+   "name": "wrinkle_folds",
+   "fill": {
+    "height": 0.46
+   },
+   "adjust": {
+    "tint": [
+     0.985,
+     0.985,
+     0.985
+    ],
+    "roughness": 0.03
+   },
+   "opacity": "$wrinkles",
+   "mask": {
+    "source": "grunge",
+    "name": "cracks",
+    "scale": 0.5,
+    "density": 0.45,
+    "width": 0.004,
+    "fine": 0.3,
+    "seed": "$seed",
+    "blur": 1.5,
+    "levels": [
+     0.1,
+     0.9
+    ]
+   },
+   "mask_ops": [
+    {
+     "op": "multiply",
+     "source": "noise",
+     "scale": 5,
+     "octaves": 2,
+     "gain": 0.5,
+     "seed": "$seed",
+     "levels": [
+      0.3,
+      0.7
+     ]
+    }
+   ]
+  },
+  {
+   "name": "welt_wear",
+   "adjust": {
+    "tint": [
+     1.08,
+     1.075,
+     1.07
+    ],
+    "saturation": -0.05,
+    "roughness": 0.06
+   },
+   "opacity": "$wear",
+   "mask": {
+    "source": "map:curvature",
+    "blur": 2,
+    "levels": [
+     0.56,
+     0.68
+    ],
+    "breakup": {
+     "amount": 0.9,
+     "spread": 12,
+     "scale": 9
+    },
+    "seed": "$seed"
+   },
+   "mask_ops": [
+    {
+     "op": "multiply",
+     "source": "noise",
+     "scale": 25,
+     "octaves": 4,
+     "gain": 0.6,
+     "seed": "$seed",
+     "levels": [
+      0.25,
+      0.65
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -92,7 +92,7 @@ MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic
                   "rubber": "rubber", "steel_bare": "metal", "steel_galvanized": "metal",
                   "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal",
                   "chrome": "chrome", "wood_varnished": "wood", "cardboard": "paper", "packing_tape": "plastic", "concrete": "unknown",
-                  "ceramic_glazed": "ceramic"}
+                  "ceramic_glazed": "ceramic", "leather": "leather"}
 # Keys of a scanned-texture part ("textures": "scan:<id>") that pass through to its layer.
 SCAN_KEYS = ("textures", "tile", "uv_rotate", "part_offset", "part_variation", "tint", "saturation",
              "brightness", "roughness_remap", "detile", "scan_res", "strips", "height_from_color")
@@ -209,12 +209,32 @@ def cmd_palette(args) -> None:
             hint = "too light to judge from highlights: look for reflections"
         elif own.sum() < 400:
             hint = "too few pixels to judge"
+        elif centers[c][0] < 35 and share < 0.4:
+            # A satin highlight on a dark color stays far under L* 72: the ottoman's leather
+            # (roughness 0.40) showed none and read as "matte 0.7+" (rule 52).
+            hint = "dark: highlights too faint to judge, look for reflections by eye"
         else:
             hint = ("no highlights: matte, roughness 0.7+ and even" if share < 0.4 else
                     "soft highlights: satin, roughness 0.4-0.6" if share < 2.5 else "sharp highlights: glossy, roughness 0.1-0.35")
-        print(f"  {to_hex(col)}  {100 * shares[c]:5.1f} %  L {centers[c][0]:5.1f}  highlights {share:4.1f} %  {hint}")
+        albedo = sheen_free(col, args.sheen)
+        note = f"  albedo ~{to_hex(albedo)}" if centers[c][0] < 45 else ""
+        print(f"  {to_hex(col)}  {100 * shares[c]:5.1f} %  L {centers[c][0]:5.1f}  highlights {share:4.1f} %  {hint}{note}")
     if args.metal:
         print(f"  bare metal base color (F0): {metal_f0(pixels, plab)}")
+
+
+def sheen_free(col: np.ndarray, sheen: float = 0.03) -> np.ndarray:
+    """A dark non-metal's albedo from its color in a photo (rule 52). Every dielectric reflects
+    about 4-5 % of the light as a colorless sheen on top of its diffuse color; on a light color
+    that is a few percent, on a dark one it is most of what the camera sees. The Poly Haven
+    ottoman's leather (#2c2521, linear 0.022) rendered as #433f3d under the neutral HDRI: the
+    same +0.031 in linear on all three channels, a white sheen, which made the photo-only
+    version 14 delta E too light. Subtracting it in linear light gives the albedo. Assumes the
+    photo is exposed so that a mid grey reads mid grey (the neutral render is); only clusters
+    under L* 45 print it, where it matters."""
+    lin = srgb_to_linear(np.asarray(col, np.float64))
+    lin = np.clip(lin - float(sheen), 0.0115, 1.0)  # sRGB 30: the darkest real non-metal (charcoal ~50)
+    return np.where(lin <= 0.0031308, lin * 12.92, 1.055 * np.power(lin, 1 / 2.4) - 0.055)
 
 
 def metal_f0(pixels: np.ndarray, plab: np.ndarray) -> str:
@@ -354,6 +374,66 @@ def band_mask(spec: dict, maps: Path, size: int) -> np.ndarray:
         inside &= (c2 + t >= lo) & (c2 + t <= hi)
     out[valid] = inside
     return out
+
+def stitch_mask(spec: dict, maps: Path, size: int, ids_cache: dict) -> np.ndarray:
+    """A row of stitches (thread) along a seam: upholstery, bags, shoes, car seats (Poly Haven
+    Ottoman_01, rule 52). The seam is either the border of UV islands ("islands": [..], the row
+    "inset_mm" inside each island's edge, as topstitching runs beside a piping or welt seam) or
+    a plane across the object ("band": {"axis", "at" or "at_m"}, as for tape), for a seam in the
+    middle of a panel. "and" keeps it to part of the seam ({"position": {"axis": "up", "min":
+    0.8}}: only the row along the top); "along": ["x", "depth"] keeps only the rows that run
+    along those axes (the long sides of a strip, not its ends). The thread is dashed in 3D, "stitch_mm" long with
+    "gap_mm" between stitches, "width_mm" wide (1-1.5 mm upholstery thread). Measured on the
+    ottoman: 6-7 mm stitches, 3 mm gaps, 4-6 mm inside the piping seam. Returns 0-1 per texel."""
+    from scipy import ndimage as ndi
+    pos = read_image(maps / "position.png", size)[..., :3].astype(np.float64)
+    info = json.loads((maps / "mesh_info.json").read_text(encoding="utf-8")) if (maps / "mesh_info.json").is_file() else {}
+    dims = np.asarray(info.get("bbox_size_m", [1.0, 1.0, 1.0]), np.float64)
+    valid = pos.max(-1) > 0
+    m = pos * dims
+    mm = texel_mm(maps, size) or 1.0
+    if "islands" in spec:
+        if "ids" not in ids_cache:
+            ids_cache["ids"] = island_ids(maps, size)
+        ids = ids_cache["ids"]
+        inset = float(spec.get("inset_mm", 5.0)) / mm
+        f = np.full((size, size), 1e3, np.float64)
+        for i in spec["islands"]:
+            inside = ids == int(i)
+            if inside.any():
+                d = ndi.distance_transform_edt(inside)
+                f = np.where(inside, d - inset, f)
+        f = np.where(ids > 0, f, 1e3)
+    elif "band" in spec:
+        band = spec["band"]
+        i = AXES[band.get("axis", "x")]
+        center = float(band["at_m"]) if "at_m" in band else float(band.get("at", 0.5)) * dims[i]
+        f = np.where(valid, (m[..., i] - center) * 1000.0 / mm, 1e3)
+    else:
+        raise SystemExit("a stitch row needs \"islands\" or \"band\"")
+    half = 0.5 * float(spec.get("width_mm", 1.3)) / mm
+    line = np.clip(half - np.abs(f) + 0.5, 0.0, 1.0)
+    # Direction of the seam in 3D: the UV tangent of the line (across the gradient of f),
+    # carried through the position map. The stitches are dashed along the axis the seam runs on.
+    fs = ndi.gaussian_filter(np.clip(f, -50, 50), 2.0)
+    gy, gx = np.gradient(fs)
+    dpy, dpx = np.gradient(m, axis=(0, 1))
+    t3 = dpx * (-gy)[..., None] + dpy * gx[..., None]
+    axis = np.argmax(np.abs(t3), -1)
+    coord = np.take_along_axis(m, axis[..., None], -1)[..., 0] * 1000.0  # mm along the seam
+    period = float(spec.get("stitch_mm", 6.5)) + float(spec.get("gap_mm", 3.0))
+    duty = float(spec.get("stitch_mm", 6.5)) / period
+    phase = np.mod(coord / period + 0.37 * int(spec.get("seed", 0)), 1.0)
+    soft = max(mm / period, 1e-3)  # one texel of anti-aliasing, centred on each end of a stitch
+    dash = np.clip(np.minimum(phase / soft, (duty - phase) / soft) + 0.5, 0.0, 1.0)
+    out = line * dash * valid
+    if "along" in spec:  # only the rows that run along these axes (not the island's short ends)
+        keep = np.isin(axis, [AXES[a] for a in spec["along"]])
+        out = out * ndi.binary_opening(keep, iterations=2)
+    if "and" in spec:
+        out = out * part_mask(spec["and"], maps, size, ids_cache)
+    return out.astype(np.float32)
+
 
 def part_mask(where, maps: Path, size: int, ids_cache: dict) -> np.ndarray:
     if where in (None, "rest"):
@@ -689,6 +769,9 @@ def cmd_build(args) -> None:
     for name, backup in (("material_id.png", "material_id_mesh.png"), ("material_ids.json", "material_ids_mesh.json")):
         if (maps / name).is_file() and not (maps / backup).exists():
             shutil.copy(maps / name, maps / backup)
+    # island_edge.png first: a part can be "where": {"map": {"name": "island_edge", "above": ..}}
+    # (leather wrapped round the edge of a board, rule 52)
+    island_edge_map(maps, size)
     ids = np.zeros((size, size), np.int32)
     cache, entries = {}, []
     for i, part in enumerate(parts):
@@ -775,6 +858,20 @@ def cmd_build(args) -> None:
                 {"source": "grunge", "name": "texel_grain", "seed": seed + 2,
                  "height": k_grain.get("height", 0)}]
         layers.append(layer)
+
+    # Stitches: thread along the seams (rule 52). Part of the object, under the wear: a crisp
+    # raised thread over a faint pulled groove in the hide on each side.
+    for k, spec in enumerate(brief.get("stitches", [])):
+        img = stitch_mask(spec, maps, size, cache)
+        path = maps / f"stitch_{k}.png"
+        Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).save(path)
+        print(f"  stitches {k}: {100.0 * (img > 0.5).mean():.2f} % of the texels")
+        layers.append({"name": f"stitch_groove {k}", "fill": {"height": 0.46}, "opacity": 0.6, "crisp": 0, "soften": False,
+                       "mask": {"source": str(path), "blur": 2, "levels": [0.0, 0.35]}})
+        layers.append({"name": f"stitches {k}", "edge": "crisp", "soften": False, "crisp": 0,
+                       "fill": {"basecolor": srgb(spec.get("color", "#cfc8bb")), "roughness": float(spec.get("roughness", 0.55)),
+                                "metallic": 0.0, "height": 0.56},
+                       "opacity": float(spec.get("opacity", 1.0)), "mask": {"source": str(path)}})
 
     decal_dir = out.parent / "decals"
     protect = []
@@ -1056,6 +1153,7 @@ def main() -> None:
     p.add_argument("--k", type=int, default=8)
     p.add_argument("--texture", action="store_true", help="the image is a texture (no background to leave out)")
     p.add_argument("--metal", action="store_true", help="also estimate a bare metal's base color (F0): the dominant clusters of a metal are reflections of the room")
+    p.add_argument("--sheen", type=float, default=0.03, help="linear sheen a non-metal adds on top of its albedo in the photo (rule 52); dark clusters print the albedo without it")
     p = sub.add_parser("defaults")
     p.add_argument("description")
     p = sub.add_parser("build")

@@ -37,6 +37,7 @@ LIMITS = {
     "color_texel": 0.6,      # basecolor 1-texel band x100: above reads as salt-and-pepper noise
     "color_texel_ref": 2.5,  # or this many times the reference's
     "blob_ratio": 1.15,      # normal 2-3 + 4-8 bands over the 1-texel band: above reads as orange peel / blur
+    "sheltered_gloss": 0.12,  # check 30: sheltered minus open roughness, off the reference's by at most this
     "blob_ref": 1.6,         # or this many times the reference's mid bands
     "film_relief": 1.25,     # normal tilt inside a film layer over the part around it
     "film_floor": 0.3,       # x100 tilt a film may add on a near-smooth surface (noise, seams)
@@ -834,7 +835,34 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
             rep.add("fine detail drawn, not blurred", f_res >= LIMITS["fine_detail"] * f_ref,
                     f"{name}: color detail under 9 texels {f_res:.2f} L* vs ref {f_ref:.2f} "
                     f"(min {LIMITS['fine_detail']:.1f}x; soft clouds and blur lose it)")
+    # 30. Gloss follows exposure (rule 52, Poly Haven Ottoman_01: the leather is satin, 0.40, on
+    #     the faces that are seen, sat on and wiped, and matte, 0.74, in the gaps between the tiers
+    #     and under the overhangs, which nobody reaches; one roughness for all, the plastic
+    #     stand-in's 0.40, was 0.34 off in the gaps). Per part, the median roughness of sheltered
+    #     texels (baked AO under 0.5) minus that of open texels (AO over 0.85) within
+    #     sheltered_gloss of the reference's, where the part has enough of both.
+    if ref is not None and maps is not None and o["roughness"] is not None and r.get("roughness") is not None \
+            and (maps / "ambient_occlusion.png").is_file():
+        ao = gray(read_image(maps / "ambient_occlusion.png", SIZE))
+        inner = covered & (box(covered.astype(np.float32), 3) > 0.999)
+        ro, rr = gray(o["roughness"]), gray(r["roughness"])
+        for name, sel in part_sel.items():
+            d_res, d_ref = sheltered_gloss(ro, ao, sel & inner), sheltered_gloss(rr, ao, sel & inner)
+            if d_res is None or d_ref is None:
+                continue
+            rep.add("gloss follows exposure like the reference", abs(d_res - d_ref) <= LIMITS["sheltered_gloss"],
+                    f"{name}: sheltered minus open roughness {d_res:+.2f} vs ref {d_ref:+.2f} "
+                    f"(max off {LIMITS['sheltered_gloss']})")
     return rep
+
+
+def sheltered_gloss(rough: np.ndarray, ao: np.ndarray, sel: np.ndarray, min_texels: int = 20000) -> float | None:
+    """Median roughness of the sheltered texels of sel (baked AO under 0.5) minus that of its open
+    texels (AO over 0.85); None when either has fewer than min_texels (check 30, rule 52)."""
+    shel, open_ = sel & (ao < 0.5), sel & (ao > 0.85)
+    if shel.sum() < min_texels or open_.sum() < min_texels:
+        return None
+    return float(np.median(rough[shel]) - np.median(rough[open_]))
 
 
 def fine_detail(lab_l: np.ndarray, sel: np.ndarray, radius: int = 4) -> float:

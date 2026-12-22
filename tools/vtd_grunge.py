@@ -645,6 +645,61 @@ def mottle(meters, valid, rng, scale=1.0, contrast=1.0, grain=0.3, veins=0.25, *
     return ctx.image(np.clip(0.5 + (x - 0.5) * contrast, 0.0, 1.0))
 
 
+# ---------------------------------------------------------------- pebble (leather grain)
+@grunge("pebble", "leather grain: a network of crevices between irregular raised cells")
+def pebble(meters, valid, rng, scale=1.0, size=0.004, width=0.3, irregular=0.35, fine=0.3,
+           stretch=1.0, output="crevice", **_):
+    """Grain of finished leather (pebbled or tumbled hide): irregular cells, raised a little,
+    with a network of narrow crevices between them (Poly Haven Ottoman_01, rule 52). Measured on
+    the scan: the crevices are 2-3 texels wide, about 12 % of the surface, paler than the cells
+    (the finish cracks open there) and rougher; the cells are 5-10 texels across.
+
+    size       cell size in meters (upholstery 2-4 mm, pebbled bags 4-7 mm; times scale).
+    width      crevice width as a fraction of the cell (0.2 narrow, 0.45 wide), never under a texel.
+    irregular  0-1 domain warp: cells stretched and bent like real hide, not a honeycomb.
+    fine       0-1 strength of a second network of cells half the size (smaller cells and
+               broken crevices inside the big ones).
+    stretch    cells this many times longer across than up (hide grain often runs one way;
+               1.3 on the ottoman's side panels).
+    output     "crevice" (1 in the crevice, 0 on the cells: color and roughness),
+               "cells" (the raised domes, 0 in the crevice, 1 on the crown: height).
+    """
+    ctx = _Ctx(meters, valid)
+    seed = _seed(rng)
+    cell = float(size) * float(scale)
+    tex = ctx.texel
+
+    def net(p, n, c, s, w):
+        v = voronoi3(p, c, s)
+        # distance to the wall measured in the surface: a wall that grazes the surface would
+        # otherwise smear one crevice over a whole patch (as in the crack network)
+        cos_t = np.abs((v["wall_dir"] * n).sum(-1))
+        sin_t = np.sqrt(np.clip(1.0 - cos_t * cos_t, 0.0, 1.0))
+        edge = v["edge"] / np.maximum(sin_t, 0.3)
+        half = max(0.5 * w * c, 0.6 * tex)
+        crev = (1.0 - smoothstep(0.0, half, edge)) * smoothstep(0.15, 0.45, sin_t)
+        dome = np.clip(edge / (0.5 * c), 0.0, 1.0)
+        # crevices fade out here and there, as they do across real hide
+        gate = smoothstep(0.3, 0.6, _u(v["wall_id"], 3) * 0.5 + 0.5 * noise3(p * _F32(1.0 / (3.0 * c)), s + 7))
+        # each wall has its own strength, and breaks along its length: real crevices vary from
+        # deep and pale to faint, and a continuous outline round every cell reads as a crackle
+        # glaze in a close render (the ottoman's first try, 22/12)
+        brk = smoothstep(0.3, 0.65, noise3(p * _F32(1.0 / (0.45 * c)), s + 9))
+        return crev * (0.15 + 0.85 * gate) * (0.35 + 0.65 * _u(v["wall_id"], 5)) * (0.4 + 0.6 * brk), np.sqrt(dome)
+
+    def fn(p, n):
+        if stretch != 1.0:
+            p = p * np.asarray([1.0, float(stretch), 1.0], np.float32)
+        pw = warp(p, irregular * 0.6 * cell, 1.0 / (2.5 * cell), seed + 1, 2) if irregular > 0 else p
+        crev, dome = net(pw, n, cell, seed, width)
+        if fine > 0:
+            c2, d2 = net(pw, n, 0.5 * cell, seed + 11, width * 1.4)
+            crev = np.maximum(crev, fine * 0.8 * c2)
+            dome = dome * (1.0 - 0.35 * fine) + 0.35 * fine * d2
+        return crev if output == "crevice" else dome
+    return ctx.image(ctx.map(fn, ctx.normals))
+
+
 # ---------------------------------------------------------------- scratches
 @grunge("scratches", "thin random line segments")
 def scratches(meters, valid, rng, scale=1.0, density=0.4, length=0.05, direction="random",

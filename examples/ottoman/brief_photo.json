@@ -1,0 +1,132 @@
+{
+ "object": "Leather ottoman (Poly Haven Ottoman_01, photo only): three stacked cushioned tiers in dark brown, almost black, pebble-grain upholstery leather, satin on the faces you see and sit on, a stitched piping round the top cushion and two stitched seams across its top, soft creases on the sides, short black feet, a plain wooden board underneath with the leather wrapped round its edges. Indoor, used and cared for: no dust, no stains.",
+ "condition": "light",
+ "size": 2048,
+ "parts": [
+  {
+   "name": "leather",
+   "material": "leather",
+   "color": "#2d2623",
+   "roughness": 0.4,
+   "params": {
+    "grain_size": 0.008,
+    "grain_stretch": 1.3,
+    "wrinkles": 0.5,
+    "wear": 0.12
+   }
+  },
+  {
+   "name": "bottom",
+   "textures": "scan:plywood",
+   "class": "wood",
+   "color": "#7a5a40",
+   "roughness": 0.8,
+   "tile": 1.8,
+   "roughness_remap": [
+    0.72,
+    0.86
+   ],
+   "where": {
+    "islands": [
+     30
+    ]
+   }
+  },
+  {
+   "name": "wrap",
+   "material": "leather",
+   "color": "#2d2623",
+   "roughness": 0.45,
+   "params": {
+    "grain_size": 0.008,
+    "wrinkles": 0.6,
+    "seed": 2
+   },
+   "where": {
+    "islands": [
+     30
+    ],
+    "and": {
+     "map": {
+      "name": "island_edge",
+      "above": 0.72
+     }
+    }
+   }
+  },
+  {
+   "name": "feet",
+   "material": "plastic",
+   "color": "#1c1c1c",
+   "roughness": 0.31,
+   "params": {
+    "scuffs": 0,
+    "dull": 0,
+    "smudge": 0
+   },
+   "where": {
+    "islands": [
+     49,
+     50,
+     51,
+     52,
+     53,
+     54
+    ]
+   }
+  }
+ ],
+ "stitches": [
+  {
+   "islands": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "inset_mm": 5,
+   "along": [
+    "x",
+    "depth"
+   ],
+   "color": "#7a6e68",
+   "width_mm": 1.0,
+   "roughness": 0.42
+  },
+  {
+   "band": {
+    "axis": "x",
+    "at": 0.25
+   },
+   "and": {
+    "islands": [
+     1
+    ]
+   },
+   "color": "#7a6e68",
+   "width_mm": 1.0,
+   "roughness": 0.42
+  },
+  {
+   "band": {
+    "axis": "x",
+    "at": 0.74
+   },
+   "and": {
+    "islands": [
+     1
+    ]
+   },
+   "color": "#7a6e68",
+   "width_mm": 1.0,
+   "roughness": 0.42
+  }
+ ],
+ "wear": {
+  "fine_scratches": 0,
+  "grime": 0,
+  "dust": 0,
+  "handling": 0
+ },
+ "occlusion": 0.15
+}
