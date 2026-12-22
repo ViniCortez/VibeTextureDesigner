@@ -115,6 +115,39 @@ def calm_share(dense: np.ndarray, blocks: np.ndarray, floor: float, least: int =
     return tuple(float(np.mean(r)) if r else None for r in (fine, large))
 
 
+def shape_columns(cause: list) -> np.ndarray:
+    """What the tone of a block can follow: every slice of height, shelter, edges and direction as a column
+    of 0 and 1. `cause` is a list of (one value per block, number of slices)."""
+    columns = []
+    for value, slices in cause:
+        cut = np.digitize(value, np.unique(np.quantile(value, np.linspace(0, 1, slices + 1)[1:-1])))
+        columns += [(cut == u).astype(float) for u in np.unique(cut)]
+    return np.stack(columns, 1)
+
+
+def follow_shape(tones: list, labels: np.ndarray, weight: np.ndarray, columns: np.ndarray) -> tuple:
+    """For each tone (one row per block): how much of its variation inside the regions the shape explains
+    (fitted on 7/8 of the blocks, tested on the rest: chance earns 0) and its spread. Then whether the
+    first two tones vary in the same places (correlation). Real wear has a cause: 0.2-0.6 of the large
+    tone of an original follows its shape, of a random field 0.0."""
+    fold, rows, kept = np.arange(len(labels)) * 7919 % 8, [], []
+    for tone in tones:
+        y = tone.astype(float).reshape(len(labels), -1).copy()
+        for u in np.unique(labels):
+            y[labels == u] -= np.average(y[labels == u], axis=0, weights=weight[labels == u])
+        fit = np.zeros_like(y)
+        for i in range(8):
+            t = fold != i
+            A = columns[t] * weight[t, None]
+            fit[~t] = columns[~t] @ np.linalg.solve(A.T @ columns[t] + 0.3 * weight.mean() * np.eye(columns.shape[1]), A.T @ y[t])
+        total = float((weight[:, None] * y ** 2).sum())
+        rows.append({"follows_shape": round(1 - float((weight[:, None] * (y - fit) ** 2).sum()) / max(total, 1e-9), 2) if total > 1e-9 else 0.0,
+                     "spread": round(float(np.sqrt(total / weight.sum())), 3)})
+        kept.append(y)
+    dot = [float((weight[:, None] * p * q).sum()) for p, q in ((kept[0], kept[-1]), (kept[0], kept[0]), (kept[-1], kept[-1]))]
+    return rows, round(dot[0] / max(np.sqrt(dot[1] * dot[2]), 1e-9), 2)
+
+
 def load(folder: Path, size: int) -> dict:
     """The three channels of a texture set as (size, size, n) arrays."""
     color, rough, normal = (read_map(folder, c, size) for c in ("basecolor", "roughness", "normal"))
@@ -321,29 +354,11 @@ class Look:
     def logic(self, a: np.ndarray, b: np.ndarray) -> dict:
         """How much of the large tone inside the regions follows the shape (height, direction, shelter,
         edges), and whether it sits where the original's does."""
-        lab, ok = self.labels[TONE], (self.ref["color", "tone"][1] > 0.5) & (self.labels[TONE] > 0)
-        w, lab, cols = self.seen[TONE][ok].astype(float), lab[ok], []
-        for x, k in ((self.high, 8), (self.ao, 6), (self.far, 6), (self.curve, 6), *((self.up[..., i], 5) for i in range(3))):
-            v = self.down(x)[ok]
-            cut = np.digitize(v, np.unique(np.quantile(v, np.linspace(0, 1, k + 1)[1:-1])))
-            cols += [(cut == u).astype(float) for u in np.unique(cut)]
-        X, fold, out, kept = np.stack(cols, 1), np.arange(len(lab)) * 7919 % 8, {}, []
-        for name, y in (("result", a), ("original", b)):
-            y = y[ok].astype(float).reshape(len(lab), -1).copy()
-            for u in np.unique(lab):
-                y[lab == u] -= np.average(y[lab == u], axis=0, weights=w[lab == u])
-            fit = np.zeros_like(y)
-            for i in range(8):  # fitted on 7/8 of the blocks, tested on the rest
-                t = fold != i
-                A = X[t] * w[t, None]
-                fit[~t] = X[~t] @ np.linalg.solve(A.T @ X[t] + 0.3 * w.mean() * np.eye(X.shape[1]), A.T @ y[t])
-            total = float((w[:, None] * y ** 2).sum())
-            out[name] = {"follows_shape": round(1 - float((w[:, None] * (y - fit) ** 2).sum()) / max(total, 1e-9), 2),
-                         "spread": round(float(np.sqrt(total / w.sum())), 3)}
-            kept.append(y)
-        dot = [float((w[:, None] * p * q).sum()) for p, q in ((kept[0], kept[1]), (kept[0], kept[0]), (kept[1], kept[1]))]
-        out["same_places"] = round(dot[0] / max(np.sqrt(dot[1] * dot[2]), 1e-9), 2)
-        return out
+        ok = (self.ref["color", "tone"][1] > 0.5) & (self.labels[TONE] > 0)
+        columns = shape_columns([(self.down(x)[ok], k) for x, k in ((self.high, 8), (self.ao, 6), (self.far, 6), (self.curve, 6),
+                                                                    *((self.up[..., i], 5) for i in range(3)))])
+        rows, same = follow_shape([a[ok], b[ok]], self.labels[TONE][ok], self.seen[TONE][ok].astype(float), columns)
+        return {"result": rows[0], "original": rows[1], "same_places": same}
 
     # ------------------------------------------------------------ places
     def place_masks(self) -> dict:

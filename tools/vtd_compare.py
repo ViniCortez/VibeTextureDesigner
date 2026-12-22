@@ -58,7 +58,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from vtd_reference import box, coverage, find_map, flat_white, read_image, read_map, srgb_to_lab  # noqa: E402
+from vtd_reference import box, coverage, find_map, flat_white, material_ids, read_image, read_map, srgb_to_lab  # noqa: E402
 
 SPOT = 6.0       # L* above/below the local average for a fleck
 CLOUD = 4.0      # L* the median-filtered image stays above/below the object's large-scale average
@@ -171,18 +171,34 @@ def overlay(gray: np.ndarray, layers: list) -> np.ndarray:
 
 
 # ---------------------------------------------------------------- analysis
-def analyse(rgb: np.ndarray, mask: np.ndarray, scale: float, rough: np.ndarray | None = None) -> dict:
-    """Spot and detail maps of one image. `scale` is the object's size in pixels (the
-    bounding box diagonal in a render, the texture size in UV)."""
+def level_parts(data: np.ndarray, mask: np.ndarray, parts: np.ndarray | None) -> np.ndarray:
+    """Every part of the object moved to the object's own median. Without this a dark part beside a light
+    one is a "cloud": on the gaming console a flat fill without a single mark read 15.9 % pale and
+    18.9 % dark clouds, the original 13.3 and 18.9 (22/12)."""
+    if parts is None or not mask.any():
+        return data
+    out, middle = data.copy(), float(np.median(data[mask]))
+    for part in np.unique(parts[mask]):
+        inside = (parts == part) & mask
+        out[inside] += middle - float(np.median(data[inside]))
+    return out
+
+
+def analyse(rgb: np.ndarray, mask: np.ndarray, scale: float, rough: np.ndarray | None = None,
+            parts: np.ndarray | None = None) -> dict:
+    """Spot and detail maps of one image. `scale` is the object's size in pixels (the bounding box
+    diagonal in a render, the texture size in UV). `parts` is a map of part numbers: flecks and clouds
+    are then measured against their own part, not against the part next to it."""
     lab = srgb_to_lab(rgb)
-    L = lab[..., 0]
+    plain = lab[..., 0]
+    L = level_parts(plain, mask, parts)
     local = masked_blur(L, mask, 0.025 * scale)
     fine = masked_blur(L, mask, 0.004 * scale)
     big = masked_blur(L, mask, 0.12 * scale)
     med = median(L, mask, int(0.006 * scale) | 1)
     low = masked_blur(med, mask, 0.008 * scale)
     a = {
-        "lab": lab, "L": L, "mask": mask, "med": med,
+        "lab": lab, "L": L, "plain": plain, "mask": mask, "med": med,
         "hp": np.where(mask, L - fine, 0),
         "pale_fleck": mask & (L - local > SPOT),
         "dark_fleck": mask & (local - L > SPOT),
@@ -191,15 +207,16 @@ def analyse(rgb: np.ndarray, mask: np.ndarray, scale: float, rough: np.ndarray |
         "low": low, "big": big, "local": local,
     }
     if rough is not None:
-        r_local = masked_blur(rough, mask, 0.025 * scale)
-        r_big = masked_blur(rough, mask, 0.12 * scale)
-        r_med = median(rough, mask, int(0.006 * scale) | 1, 0.0, 1.0)
+        R = level_parts(rough, mask, parts)
+        r_local = masked_blur(R, mask, 0.025 * scale)
+        r_big = masked_blur(R, mask, 0.12 * scale)
+        r_med = median(R, mask, int(0.006 * scale) | 1, 0.0, 1.0)
         r_low = masked_blur(r_med, mask, 0.008 * scale)
         a.update({
             "rough": rough, "rough_med": r_med,
-            "rough_hp": np.where(mask, rough - masked_blur(rough, mask, 0.004 * scale), 0),
-            "gloss_fleck": mask & (r_local - rough > ROUGH_SPOT),
-            "dull_fleck": mask & (rough - r_local > ROUGH_SPOT),
+            "rough_hp": np.where(mask, R - masked_blur(R, mask, 0.004 * scale), 0),
+            "gloss_fleck": mask & (r_local - R > ROUGH_SPOT),
+            "dull_fleck": mask & (R - r_local > ROUGH_SPOT),
             "gloss_cloud": mask & (r_big - r_low > ROUGH_CLOUD),
             "dull_cloud": mask & (r_low - r_big > ROUGH_CLOUD),
         })
@@ -446,20 +463,20 @@ def write_boards(out: Path, prefix: str, res_rgb, ref_rgb, ra: dict, fa: dict, r
     board(out / f"{prefix}02_saturation.jpg", [(labels[0], np.where(m3, saturate(res_rgb, 2.5), bgc)),
                                                 (labels[1], np.where(m3, saturate(ref_rgb, 2.5), bgc))],
           "Saturation x2.5: hue drift and tinted marks")
-    lo, hi = np.percentile(fa["L"][fa["mask"]], [2, 98]) if fa["mask"].any() else (0, 100)
+    lo, hi = np.percentile(fa["plain"][fa["mask"]], [2, 98]) if fa["mask"].any() else (0, 100)
 
     def lev(x):
         return np.where(mask, (x - lo) / max(hi - lo, 1e-3), 0.09)
     board(out / f"{prefix}03_median.jpg", [(labels[0], lev(ra["med"])), (labels[1], lev(fa["med"]))],
           "Median filter: only the large shapes of the marks")
-    board(out / f"{prefix}04_levels.jpg", [(labels[0], lev(ra["L"])), (labels[1], lev(fa["L"]))],
+    board(out / f"{prefix}04_levels.jpg", [(labels[0], lev(ra["plain"])), (labels[1], lev(fa["plain"]))],
           "Luminance, levels stretched on the reference")
     board(out / f"{prefix}05_highpass.jpg", [(labels[0], np.where(mask, 0.5 + ra["hp"] / 30, 0)),
                                               (labels[1], np.where(mask, 0.5 + fa["hp"] / 30, 0))],
           "High-pass: fine detail only (grain, scratches, flecks)")
 
     def spots(a, k1, k2, c1, c2):
-        return overlay(lev(a["L"]).clip(0, 1), [(a[k2], c2), (a[k1], c1)])
+        return overlay(lev(a["plain"]).clip(0, 1), [(a[k2], c2), (a[k1], c1)])
     board(out / f"{prefix}06_pale.jpg",
           [(f"{labels[0]}: flecks {ra['pale_fleck'][ra['mask']].mean():.1%}, clouds {ra['pale_cloud'][ra['mask']].mean():.1%}",
             spots(ra, "pale_fleck", "pale_cloud", (1, 0.15, 0.1), (1, 0.85, 0.2))),
@@ -487,7 +504,7 @@ def write_boards(out: Path, prefix: str, res_rgb, ref_rgb, ra: dict, fa: dict, r
     # region map
     palette = [(0.9, 0.3, 0.3), (0.3, 0.8, 0.3), (0.3, 0.5, 0.95), (0.95, 0.8, 0.2), (0.8, 0.4, 0.9),
                (0.3, 0.9, 0.9), (0.95, 0.6, 0.3), (0.6, 0.9, 0.5), (0.6, 0.6, 0.95), (0.9, 0.5, 0.7)]
-    reg = np.repeat((lev(fa["L"]).clip(0, 1) * 0.35)[..., None], 3, -1)
+    reg = np.repeat((lev(fa["plain"]).clip(0, 1) * 0.35)[..., None], 3, -1)
     for k, (name, m) in enumerate(regions.items()):
         reg = np.where((m & mask)[..., None], reg * 0.5 + np.array(palette[k % len(palette)], np.float32) * 0.5, reg)
     body = to_img(reg).convert("RGB")
@@ -655,9 +672,9 @@ def map_regions(maps: Path, size: int, recipe, out: Path, lines: np.ndarray | No
 
 
 def measure_maps(res_dir: Path, ref_dir: Path, maps: Path, work: Path, recipe=None, size: int = 1024,
-                 lines: np.ndarray | None = None) -> dict:
+                 lines: np.ndarray | None = None, parts: np.ndarray | None = None) -> dict:
     """Region stats and placement of the marks of two texture sets in UV space (no boards).
-    vtd_check.py uses it for rule 39."""
+    vtd_check.py uses it for rule 39. `parts`: a map of part numbers, by default material_id.png."""
     pr, pf = find_map(res_dir, "basecolor"), find_map(ref_dir, "basecolor")
     if pr is None or pf is None:
         raise SystemExit("basecolor missing in " + str(res_dir if pr is None else ref_dir))
@@ -666,8 +683,13 @@ def measure_maps(res_dir: Path, ref_dir: Path, maps: Path, work: Path, recipe=No
     mask = erode(valid, 1)
     rr, fr = read_map(res_dir, "roughness", size), read_map(ref_dir, "roughness", size)
     have_rough = rr is not None and fr is not None and not flat_white(fr)  # a white one is a broken file
-    ra = analyse(res, mask, size, rr if have_rough else None)
-    fa = analyse(ref, mask, size, fr if have_rough else None)
+    if parts is None and (maps / "material_ids.json").is_file():
+        parts = material_ids(maps, size)[0]
+    elif parts is not None and len(parts) != size:
+        pick = ((np.arange(size) + 0.5) * len(parts) / size).astype(int)
+        parts = parts[pick][:, pick]
+    ra = analyse(res, mask, size, rr if have_rough else None, parts)
+    fa = analyse(ref, mask, size, fr if have_rough else None, parts)
     rs, fs = region_stats(ra, regions), region_stats(fa, regions)
     kinds = SPOT_KINDS + (ROUGH_KINDS if have_rough else ())
     places = {k: placement(ra, fa, k, size) for k in kinds}
@@ -687,7 +709,7 @@ def compare_maps(res_dir: Path, ref_dir: Path, maps: Path, out: Path, recipe: Pa
     diffs = sorted(diffs + sd, key=lambda d: (-SEVERITY[d["severity"]], -d["score"]))
 
     def extra(o, prefix):
-        lo, hi = np.percentile(fa["L"][mask], [2, 98])
+        lo, hi = np.percentile(fa["plain"][mask], [2, 98])
         def geo(a):
             dark = a["dark_fleck"] | a["dark_cloud"]
             layers = [(dark, (0.92, 0.92, 0.92))]
@@ -695,7 +717,7 @@ def compare_maps(res_dir: Path, ref_dir: Path, maps: Path, out: Path, recipe: Pa
                 layers.append((edges & ~dark, (0.25, 0.8, 0.3)))
             if creases is not None:
                 layers.append((blur(creases.astype(np.float32), 2) > 0.2, (1, 0.2, 0.15)))
-            return overlay(np.clip((a["L"] - lo) / max(hi - lo, 1e-3), 0, 1) * mask, layers)
+            return overlay(np.clip((a["plain"] - lo) / max(hi - lo, 1e-3), 0, 1) * mask, layers)
         board(o / f"{prefix}10_edges.jpg", [("result: dark marks white", geo(ra)), ("reference: dark marks white", geo(fa))],
               "Geometry over the dark marks: creases red, convex edges green")
         if have_rough:

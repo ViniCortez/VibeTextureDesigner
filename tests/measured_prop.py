@@ -17,7 +17,7 @@ from vtd_reference import box, srgb_to_lab  # noqa: E402
 N = 512
 MAPS = ("basecolor", "roughness", "metallic", "normal")
 PARTS = {  # name: class, color, roughness, slope of its fine relief
-    "shell": ("paint", (0.52, 0.21, 0.13), 0.35, 0.02),
+    "shell": ("paint", (0.52, 0.21, 0.13), 0.35, 0.006),
     "grip": ("leather", (0.21, 0.19, 0.18), 0.55, 0.12),
 }
 
@@ -86,7 +86,7 @@ def original(plan: dict) -> dict:
             "metallic": np.zeros((n, n), np.float32), "normal": np.full((n, n, 3), (0.5, 0.5, 1.0), np.float32)}
     for i, (_, color, rough, relief) in enumerate(PARTS.values()):
         s = plan["ids"] == i + 1
-        shade = 1 + 0.035 * grain[0] + 0.02 * smooth(grain[4], 1) - 0.28 * marks - 0.18 * shelter
+        shade = 1 + 0.022 * grain[0] + 0.012 * smooth(grain[4], 1) - 0.28 * marks - 0.18 * shelter
         maps["basecolor"][s] = (np.array(color, np.float32) * shade[..., None])[s]
         maps["roughness"][s] = (rough + 0.02 * grain[1] + 0.12 * marks + 0.22 * shelter)[s]
         slope = relief * np.stack([grain[2], grain[3]], -1)

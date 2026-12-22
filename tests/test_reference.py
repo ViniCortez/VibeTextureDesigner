@@ -25,6 +25,20 @@ YELLOW = "#a07c2a"
 STEEL = "#929090"
 
 
+def test_lines_add_up_along_a_scratch_and_cancel_in_grain(monkeypatch):
+    n = 96
+    rng = np.random.default_rng(3)
+    slope = rng.normal(0, 0.1, (n, n, 2)).astype(np.float32)
+    plain = vtd_reference.lines(slope)
+    slope[30:70, 48, 0] += 0.2   # a vertical groove: its two sides tilt left and right
+    slope[30:70, 49, 0] -= 0.2
+    cut = vtd_reference.lines(slope)
+    assert cut[40:60, 48:50].min() > 0.13 > np.percentile(plain, 99.5)
+    monkeypatch.setattr(vtd_reference, "njit", None)  # the numpy version gives the same, away from the border
+    slow = vtd_reference.lines(slope)
+    assert np.abs(slow - cut)[12:-12, 12:-12].max() < 1e-4
+
+
 def run(*args: str) -> str:
     proc = subprocess.run([sys.executable, str(TOOLS / "vtd_reference.py"), *args],
                           capture_output=True, text=True, check=True)

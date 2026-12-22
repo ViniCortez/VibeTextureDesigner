@@ -204,6 +204,47 @@ if njit is not None:
         return out
 
 
+    @njit(cache=True)
+    def _lines(sx, sy, steps, along):
+        h, w = sx.shape
+        out = np.zeros((h, w), np.float32)
+        count = steps.shape[1]
+        for d in range(steps.shape[0]):
+            tx, ty = along[d, 0], along[d, 1]
+            for y in range(h):
+                for x in range(w):
+                    total = 0.0
+                    for i in range(count):
+                        yy = min(max(y + steps[d, i, 1], 0), h - 1)
+                        xx = min(max(x + steps[d, i, 0], 0), w - 1)
+                        total += tx * sy[yy, xx] - ty * sx[yy, xx]
+                    total = abs(total) / count
+                    if total > out[y, x]:
+                        out[y, x] = total
+        return out
+
+
+def lines(slope: np.ndarray, length: int = 17, directions: int = 12) -> np.ndarray:
+    """How much of a straight groove or ridge runs through every texel of a slope map (size, size, 2;
+    the red and green of a normal map, -1 to 1): the slope across a line, averaged over `length` texels
+    along it, in the direction where that is largest. Grain cancels out along a line, a scratch does not."""
+    slope = slope - box(slope, 6)  # bevels and dents are wider than a scratch
+    sx, sy = np.ascontiguousarray(slope[..., 0]), np.ascontiguousarray(-slope[..., 1])  # image rows run down
+    angle = np.arange(directions) * np.pi / directions
+    along = np.stack([np.cos(angle), np.sin(angle)], -1).astype(np.float32)
+    reach = np.arange(length) - length // 2
+    steps = np.rint(reach[None, :, None] * along[:, None]).astype(np.int64)
+    if njit is not None:
+        return _lines(sx, sy, steps, along)
+    out = np.zeros(sx.shape, np.float32)
+    for (tx, ty), path in zip(along, steps):
+        across, total = tx * sy - ty * sx, np.zeros(sx.shape, np.float32)
+        for dx, dy in path:
+            total += np.roll(across, (-dy, -dx), (0, 1))
+        out = np.maximum(out, np.abs(total) / length)
+    return out
+
+
 def box(data: np.ndarray, radius: int) -> np.ndarray:
     """Mean over (2 * radius + 1) squared texels, the border texels repeated outside the image."""
     if radius < 1:
