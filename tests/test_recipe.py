@@ -95,6 +95,8 @@ def test_files_and_maps_are_looked_for(tmp_path):
     assert 'did you mean "curvature"' in errors[0] and "no folder" in errors[1] and "nor a file" in errors[2]
     errors, _ = lines(GREY, base=tmp_path, maps="nowhere")
     assert "no maps folder" in errors[0]
+    errors, _ = lines(GREY, base=tmp_path, base_normal="bevel.png")
+    assert '"base_normal": no file' in errors[0]
     assert lines(with_mask(source="map:shelter"), base=tmp_path)[0] == [], "a map of the form is made on demand"
 
 

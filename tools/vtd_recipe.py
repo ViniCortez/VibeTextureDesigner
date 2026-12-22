@@ -48,7 +48,7 @@ SOURCES = {  # mask sources and the keys only they read
     "crease": _words("from side scale length texture pre_blur width threshold"),
     "material": _words("select class"),
     "streaks": _words("from length width depth falloff grid erode"),
-    "dissolve": _words("share size_m keep soft seed drivers"),
+    "dissolve": _words("share size_m uneven keep soft seed drivers"),
     "random": _words("per seed map"),
     "sky": _words("spread"),
     "rest": _words("share size_m seed interior flat"),
@@ -69,7 +69,7 @@ PLACES = {
     "adjust": _words("saturation brightness contrast hue tint roughness metallic"),
     "halo": _words("fringe_mm fringe granular width_mm adjust strength noise noise_mm seed gain lip_mm lip"),
     "rest": _words("share size_m seed interior flat amount fine mid thin fine_px mid_px"),
-    "soften": _words("width detail scale keep seed style size gain edge tear"),
+    "soften": _words("width detail scale keep seed style size gain edge tear uneven"),
     "breakup": _words("amount spread scale detail seed"),
     "warp": _words("amount scale seed"),
     "part_variation": _words("map brightness saturation roughness"),
@@ -372,6 +372,9 @@ class Check:
                 self.keys(effects, (*vtd_regions.EFFECTS, "metallic"), f"recipe, material_rules, {name}")
         if self.base is not None and recipe.get("maps") and not (self.base / recipe["maps"]).is_dir():
             self.errors.append(f'recipe: no maps folder {self.base / recipe["maps"]} (bake_mesh_maps.py writes it)')
+        for key in ("base_normal", "ambient_occlusion"):
+            if self.base is not None and recipe.get(key) and not (self.base / str(recipe[key])).is_file():
+                self.errors.append(f'recipe: "{key}": no file {self.base / str(recipe[key])}')
         self.stack(recipe.get("layers"))
 
 

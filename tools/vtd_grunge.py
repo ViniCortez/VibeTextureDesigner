@@ -181,6 +181,9 @@ def weighted_fbm(p: np.ndarray, freq, amps, seed: int = 0, lacunarity: float = 2
     return total / _F32(norm)
 
 
+OCTAVE_SD = 0.2003  # spread of one octave of noise, the same in both styles
+
+
 def styled(style: str, fn, *args):
     """fn(*args) with the helpers in the given noise style."""
     before = _NOW["natural"]

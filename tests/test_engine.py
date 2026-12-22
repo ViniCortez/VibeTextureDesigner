@@ -582,6 +582,25 @@ def test_grain_gathers_in_places(tmp_path):
     assert gathered[2] > 1.5 * even[2]
 
 
+def test_marks_gather_too(tmp_path):
+    """The edge of a stain is frayed here and smooth there; "dissolve" leaves clusters and clean places."""
+    ctx, _ = lc.build_context({"maps": str(plate(tmp_path / "maps", 512, 0.256)), "layers": []}, tmp_path, tmp_path, 512)
+
+    def patchy(mask):  # how much the amount differs between places of 64 texels
+        return mask.reshape(8, 64, 8, 64).mean(axis=(1, 3)).std() / mask.mean()
+    salt, clusters = (ctx.evaluate({"source": "dissolve", "share": 0.04, "size_m": 0.012, "seed": 5, "uneven": u}) for u in (0, 0.6))
+    assert salt.mean() == pytest.approx(0.04, rel=0.1) and clusters.mean() == pytest.approx(0.04, rel=0.1)
+    assert patchy(clusters) > 1.4 * patchy(salt)
+
+    def edges(detail):  # texels on the outline of a stain
+        stain = ctx.evaluate({"source": "noise", "size_m": 0.08, "octaves": 2, "seed": 3, "noise_style": "natural", "noise_detail": detail,
+                              "levels": [0.55, 0.6]})
+        return stain.mean(), np.abs(np.diff(stain, axis=1))[:, :511].sum(axis=1).reshape(16, 32).sum(axis=1)
+    (plain, few), (fine, many) = edges(0), edges(0.9)
+    assert fine == pytest.approx(plain, rel=0.05), "the levels still cover the same share"
+    assert many.sum() > 3 * few.sum()
+
+
 def test_spectrum_color_follows_the_pigment(tmp_path):
     for chroma, sign in ((0.8, 1), (-0.8, -1)):
         grain, _ = swings(tmp_path, chroma=chroma, hue=0)

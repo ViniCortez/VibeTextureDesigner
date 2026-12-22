@@ -163,7 +163,7 @@ Recipe keys:
                               it off. {"style": "torn"} frays the edge into tongues, islands and crumbs
                               instead of a cloudy fade ("width" 96, "size": largest tongue as a share of the
                               width 1.5, "tear" 0.7: share of that against the smooth ramp, "edge" 0.6: how
-                              soft each crumb is, "gain" 0.8).
+                              soft each crumb is, "uneven" 0.5: torn here, smooth there, "gain" 0.8).
                               "edge": "crisp" keeps a hard outline (splash dots, chalk
                               marks, drips with a dried rim). Top-level "dirt_soften" sets the
                               default for a whole recipe (false = off).
@@ -229,7 +229,8 @@ Mask spec (every key optional except the source):
               a driver's mask is 1 the marks come `weight` standard deviations easier (from 1 %: +1 makes 9 %,
               +2 makes 37 %, -2 almost none). Chips, flecks and stains then cluster at edges and thin
               out by density, never by fading. The wear level scales the share (light 0.5, medium 1,
-              heavy 2.6). "keep" 0.95 crumbly to 0.6 smooth, "soft" 0.15: width of the outline, "seed".
+              heavy 2.6). "uneven" 0.5: how much they gather in places (0 scatters them like salt),
+              "keep" 0.95 crumbly to 0.6 smooth, "soft" 0.15: width of the outline, "seed".
   "random" source: one value 0-1 for each "per": "face" (default, by the direction a place looks) |
               "island" | "part" (or the ids of a "map": "part_id"), "seed". For "detail": the faces of a
               real box never have quite the same shade or gloss.
@@ -926,7 +927,12 @@ class MaskContext:
         if not amps:  # finer than two texels: its average
             out[valid] = 0.5
             return out
-        field = vtd_grunge.styled(style, vtd_grunge.weighted_fbm, position[valid], cells, amps, seed)
+        points, own = position[valid], amps[:octaves]
+        field = vtd_grunge.styled(style, vtd_grunge.weighted_fbm, points, cells, own, seed) * np.float32(sum(own))
+        if len(amps) > len(own):
+            # What the spec's own octaves lack gathers in places: a stain is frayed here and smooth there.
+            field = field + vtd_spectrum.finer(points * np.asarray(cells, np.float32), len(own),
+                                               np.array(amps[len(own):]) * vtd_grunge.OCTAVE_SD, seed + 977)
         out[valid] = vtd_grunge.match_distribution(field, vtd_grunge.classic_quantiles(max(1, min(octaves, 8)), gain))
         return out
 
@@ -990,13 +996,14 @@ class MaskContext:
         depends on the object. The recipe's "wear" level scales the share (light 0.5, heavy 2.6).
 
         size_m: size of the clumps; keep: strength of each finer octave (0.95 crumbly, 0.6 smooth outlines);
-        soft: width of the outline (0.15; wider is softer); seed."""
+        uneven: how much the marks gather in places (0.5; 0 scatters the crumbs like salt); soft: width of
+        the outline (0.15; wider is softer); seed."""
         share = float(spec.get("share", 0.01)) * self.share_gain
         valid, scope = self.position()[1], self.area()
         out = np.zeros(valid.shape, np.float32)
         if share <= 0.0 or not scope.any():
             return out
-        out = self.crumbs(spec.get("size_m", 0.012), float(spec.get("keep", 0.95)), int(spec.get("seed", 0)))
+        out = self.crumbs(spec.get("size_m", 0.012), float(spec.get("keep", 0.95)), int(spec.get("seed", 0)), float(spec.get("uneven", 0.5)))
         for driver in spec.get("drivers") or []:
             out += float(driver.get("weight", 1.0)) * self.evaluate(
                 driver.get("mask") or {k: v for k, v in driver.items() if k != "weight"})
@@ -1005,21 +1012,20 @@ class MaskContext:
         out = np.clip(out / 16.0 + 0.5, 0.0, 1.0)  # into the range levels() works in
         return np.where(valid, self.levels(out, False, [(cut - half) / 16.0 + 0.5, (cut + half) / 16.0 + 0.5]), 0.0).astype(np.float32)
 
-    def crumbs(self, size_m, keep: float, seed: int) -> np.ndarray:
+    def crumbs(self, size_m, keep: float, seed: int, uneven: float = 0.5) -> np.ndarray:
         """Noise with every size from size_m down to two texels, each octave at `keep` of the one before,
         with its values in a normal distribution (mean 0, spread 1): any cut has a known share."""
         def make():
-            position, valid = self.position()
-            cells = self.noise_scale({"size_m": size_m})
-            texel, cell = max(self.texel_m(), 1e-9), float(np.min(np.broadcast_to(np.asarray(size_m, np.float64), (3,))))
-            octaves = max(1, 1 + int(np.floor(np.log2(max(cell / (2.0 * texel), 1.0)) + 1e-6)))
+            valid = self.position()[1]
+            size = np.broadcast_to(np.asarray(size_m, np.float64), (3,))
+            octaves = 1 + int(np.floor(np.log2(max(float(size.min()) / (2.0 * max(self.texel_m(), 1e-9)), 1.0)) + 1e-6))
             out = np.full(valid.shape, 0.5, np.float32)
             if valid.any():
-                field = vtd_grunge.styled("natural", vtd_grunge.weighted_fbm, position[valid], cells,
-                                          [max(keep, 0.01) ** k for k in range(octaves)], seed)
+                field = vtd_spectrum.finer(self.meters()[valid] / np.asarray(size, np.float32), 0,
+                                           [max(keep, 0.01) ** k for k in range(octaves)], seed, uneven)
                 out[valid] = vtd_grunge.standard_normal(field) / 16.0 + 0.5
             return out
-        stored = self.cached("crumbs", [np.asarray(size_m, np.float64).tolist(), keep, seed], ("position",), make)
+        stored = self.cached("crumbs", [np.asarray(size_m, np.float64).tolist(), keep, seed, uneven], ("position",), make)
         return (stored - 0.5) * 16.0
 
     def random(self, spec: dict) -> np.ndarray:
@@ -1228,7 +1234,7 @@ class MaskContext:
         that against the smooth ramp under it, "edge" how soft each crumb is."""
         tear, edge = float(options.get("tear", 0.7)), float(options.get("edge", 0.6))
         size_m = float(options.get("size", 1.5)) * width * max(self.texel_m(), 1e-9)
-        noise = self.crumbs(size_m, float(options.get("gain", 0.8)), int(options.get("seed", 0)) + 311)
+        noise = self.crumbs(size_m, float(options.get("gain", 0.8)), int(options.get("seed", 0)) + 311, float(options.get("uneven", 0.5)))
         noise = vtd_grunge.share_below(noise)  # spread evenly over 0-1, so a ramp of 0.3 leaves 30 % covered
         half = edge * np.minimum(1.0, 4.0 * soft * (1.0 - soft)) + 1e-3
         crumbs = np.clip((soft - noise) / (2.0 * half) + 0.5, 0.0, 1.0)

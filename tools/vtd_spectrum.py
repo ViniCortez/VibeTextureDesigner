@@ -259,35 +259,35 @@ def weights(target: tuple, shift: int, relief: bool) -> tuple:
 
 # ---------------------------------------------------------------- noise
 @lru_cache(maxsize=64)
-def _strengths(numbers_: tuple, uneven: float) -> tuple:
-    """(slope, level) per octave and for the one below the finest: an octave is multiplied by
-    level * (1 + slope * the sum of the larger octaves of the gathering noise) ** 8, close to an exponential,
-    whose mean square is 1."""
-    slope, level = np.zeros(len(numbers_) + 1), np.ones(len(numbers_) + 1)
+def _strengths(uneven: tuple) -> tuple:
+    """(slope, level) of every octave: it is multiplied by level * (1 + slope * the sum of the larger octaves
+    of the gathering noise) ** 8, close to an exponential, whose mean square is 1. uneven: spread of its
+    logarithm, per octave from the finest up, then for the one below the finest."""
+    count = len(uneven) - 1
+    slope, level = np.zeros(count + 1), np.ones(count + 1)
     x = np.linspace(-5.0, 5.0, 2001)
     bell = np.exp(-0.5 * x * x) / np.exp(-0.5 * x * x).sum()
-    for o in range(len(numbers_) + 1):
-        larger = len(numbers_) - 1 - o if o < len(numbers_) else len(numbers_)
-        number = numbers_[o] if o < len(numbers_) else numbers_[0] - 1
-        if larger < 1 or uneven <= 0.0:
-            continue
-        s = uneven * GATHER[int(np.clip(number, 0, OCTAVES - 1))] / 8.0
-        slope[o] = s / (vtd_fast.GRADIENT_SD * np.sqrt(sum(DECAY ** (2 * m) for m in range(larger))))
-        level[o] = 1.0 / np.sqrt(np.sum(bell * (1.0 + s * x) ** 16))
+    for o, spread in enumerate(uneven):
+        larger = count - 1 - o if o < count else count
+        if larger > 0 and spread > 0.0:
+            s = spread / 8.0
+            slope[o] = s / (vtd_fast.GRADIENT_SD * np.sqrt(sum(DECAY ** (2 * m) for m in range(larger))))
+            level[o] = 1.0 / np.sqrt(np.sum(bell * (1.0 + s * x) ** 16))
     return np.array(slope, np.float32), np.array(level, np.float32)
 
 
-def octave_sums(points: np.ndarray, cells, numbers_, seed: int, mix: np.ndarray, uneven: float = 0.0) -> tuple:
+def octave_sums(points: np.ndarray, cells, numbers_, seed: int, mix: np.ndarray, uneven=None) -> tuple:
     """(sum over octaves of mix[channel, field, octave] * noise[field, octave] * strength[octave], (channels, N);
-    the strength of the next finer octave, (N,)). The octaves go from the finest to the largest. Every field
-    is a gradient noise of its own, all from one hash per lattice corner."""
+    the strength of the next finer octave, (N,)). The octaves go from the finest to the largest; their
+    numbers choose the seeds. Every field is a gradient noise of its own, all from one hash per lattice
+    corner. uneven: how much each octave gathers, see _strengths (None: not at all)."""
     points = np.ascontiguousarray(points, np.float32)
     cells = np.asarray(cells, np.float32)
     rotations = np.ascontiguousarray(NATURAL_ROTATIONS[[k % len(NATURAL_ROTATIONS) for k in numbers_]], np.float32)
     shifts = np.array([k * 17.31 for k in numbers_], np.float32)
     mixes = np.array([vtd_grunge._seedmix(seed + 101 * k) for k in numbers_], np.uint32)
     mix = np.ascontiguousarray(mix, np.float32)
-    slope, level = _strengths(tuple(int(k) for k in numbers_), float(uneven))
+    slope, level = _strengths(tuple(float(u) for u in uneven) if uneven is not None else (0.0,) * (len(cells) + 1))
     if vtd_fast.AVAILABLE:
         return vtd_fast.spectrum(points, cells, rotations, shifts, mixes, mix, slope, level, DECAY)
     out = np.zeros((mix.shape[0], len(points)), np.float32)
@@ -367,6 +367,17 @@ def squashed(points: np.ndarray, stretch: float, direction: str, ctx, index: np.
     return (points - along * ((points * along).sum(axis=1, keepdims=True) * (1.0 - 1.0 / stretch))).astype(np.float32)
 
 
+def finer(points: np.ndarray, first: int, spreads, seed: int, uneven: float = 0.5) -> np.ndarray:
+    """Octaves first, first + 1, ... of a noise whose octave k has cells 2 ** -k wide, each with its spread, and
+    marks that gather: here a cluster with crumbs around it, there nothing. The octaves keep their marks
+    whatever the number asked for, so a coarser map shows the same ones."""
+    count, larger = len(spreads), FARTHER if uneven > 0.0 else 0
+    octaves = range(first + count - 1, first - 1 - larger, -1)
+    mix = np.zeros((1, FIELDS, count + larger))
+    mix[0, 0, :count] = np.array(spreads)[::-1] / vtd_fast.GRADIENT_SD
+    return octave_sums(points, [2.0 ** -k for k in octaves], [32 - k for k in octaves], seed, mix, [uneven] * (count + larger + 1))[0][0]
+
+
 def fields(targets: dict, ctx, area: np.ndarray, seed: int, link=LINK, uneven: float = 0.0, points: np.ndarray | None = None) -> dict:
     """{"color": L*, "roughness": 0-1, "normal": height, "hue": dE} swings on the texels of `area`.
     points: other places than the texels' own to read the noise at (squashed())."""
@@ -388,8 +399,9 @@ def fields(targets: dict, ctx, area: np.ndarray, seed: int, link=LINK, uneven: f
     weigh = np.zeros((len(CHANNELS), FIELDS, len(octaves)))
     weigh[:, :, :len(numbers_) - first] = mix[:, :, first:] / vtd_fast.GRADIENT_SD
     texel = ctx.nominal_texel()
+    gather = [uneven * GATHER[int(np.clip(k, 0, OCTAVES - 1))] for k in (*octaves, octaves[0] - 1)]
     out, strength = octave_sums(ctx.meters().reshape(-1, 3)[index] if points is None else points,
-                                [CELL * 2.0 ** k * texel for k in octaves], octaves, seed, weigh, uneven)
+                                [CELL * 2.0 ** k * texel for k in octaves], octaves, seed, weigh, gather)
     if first:
         out = white(index, size, seed, mix[:, :, 0]) * strength + out
     return dict(zip(CHANNELS, out))
