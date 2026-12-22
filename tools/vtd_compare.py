@@ -58,7 +58,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from vtd_reference import coverage, find_map, read_image, srgb_to_lab  # noqa: E402
+from vtd_reference import box, coverage, find_map, flat_white, read_image, read_map, srgb_to_lab  # noqa: E402
 
 SPOT = 6.0       # L* above/below the local average for a fleck
 CLOUD = 4.0      # L* the median-filtered image stays above/below the object's large-scale average
@@ -87,24 +87,11 @@ SEVERITY = {"critical": 3, "medium": 2, "small": 1}
 
 
 # ---------------------------------------------------------------- image helpers
-def box_blur(data: np.ndarray, radius: int) -> np.ndarray:
-    if radius < 1:
-        return data.astype(np.float32)
-    out = data.astype(np.float64)
-    for axis in (0, 1):
-        pad = [(0, 0)] * out.ndim
-        pad[axis] = (radius + 1, radius)
-        c = np.cumsum(np.pad(out, pad, mode="edge"), axis=axis)
-        w = 2 * radius + 1
-        out = (np.take(c, range(w, c.shape[axis]), axis=axis) - np.take(c, range(0, c.shape[axis] - w), axis=axis)) / w
-    return out.astype(np.float32)
-
-
 def blur(data: np.ndarray, pixels: float) -> np.ndarray:
     """Three box blurs: close to a Gaussian of about `pixels` radius."""
     r = max(1, int(round(pixels / 3)))
     for _ in range(3):
-        data = box_blur(data, r)
+        data = box(data, r)
     return data
 
 
@@ -624,25 +611,26 @@ def cmd_render(args) -> None:
 
 
 # ---------------------------------------------------------------- maps mode
-def map_regions(maps: Path, size: int, recipe, out: Path) -> tuple:
-    """Regions of the UV layout from the bake. `recipe` (a path or a loaded recipe) adds the creases."""
+def map_regions(maps: Path, size: int, recipe, out: Path, lines: np.ndarray | None = None) -> tuple:
+    """Regions of the UV layout from the bake. `recipe` (a path or a loaded recipe) adds the creases, or
+    `lines`, the crease lines when the caller has them already."""
     valid = coverage(maps, size)
     if valid is None:
         raise SystemExit(f"{maps}: no coverage.png, island.png or position.png to tell the mesh from the gutter")
     regions = {}
     taken = np.zeros_like(valid)
     creases = None
-    if recipe is not None:
+    if lines is None and recipe is not None:
         import vtd_check
         rec = recipe if isinstance(recipe, dict) else json.loads(Path(recipe).read_text(encoding="utf-8"))
         lines = vtd_check.crease_lines(rec, out, maps)
-        if lines is not None:
-            if lines.shape[0] != size:
-                lines = np.asarray(Image.fromarray(lines.astype(np.uint8) * 255).resize((size, size), Image.NEAREST)) > 0
-            creases = lines
-            band = blur(lines.astype(np.float32), 0.006 * size) > 0.08
-            regions["creases"] = band & valid
-            taken |= regions["creases"]
+    if lines is not None:
+        if lines.shape[0] != size:
+            lines = np.asarray(Image.fromarray(lines.astype(np.uint8) * 255).resize((size, size), Image.NEAREST)) > 0
+        creases = lines
+        band = blur(lines.astype(np.float32), 0.006 * size) > 0.08
+        regions["creases"] = band & valid
+        taken |= regions["creases"]
     edges = None
     curv = maps / "curvature_mesh.png"  # the mesh's own folds, without the detail of a normal map
     if not curv.is_file():
@@ -666,25 +654,18 @@ def map_regions(maps: Path, size: int, recipe, out: Path) -> tuple:
     return valid, regions, creases, edges
 
 
-def read_rough(folder: Path, size: int) -> np.ndarray | None:
-    p = find_map(folder, "roughness")
-    if p is None:
-        return None
-    r = read_image(p, size)
-    return r[..., 0] if r.ndim == 3 else r
-
-
-def measure_maps(res_dir: Path, ref_dir: Path, maps: Path, work: Path, recipe=None, size: int = 1024) -> dict:
+def measure_maps(res_dir: Path, ref_dir: Path, maps: Path, work: Path, recipe=None, size: int = 1024,
+                 lines: np.ndarray | None = None) -> dict:
     """Region stats and placement of the marks of two texture sets in UV space (no boards).
     vtd_check.py uses it for rule 39."""
     pr, pf = find_map(res_dir, "basecolor"), find_map(ref_dir, "basecolor")
     if pr is None or pf is None:
         raise SystemExit("basecolor missing in " + str(res_dir if pr is None else ref_dir))
     res, ref = read_image(pr, size)[..., :3], read_image(pf, size)[..., :3]
-    valid, regions, creases, edges = map_regions(maps, size, recipe, work)
+    valid, regions, creases, edges = map_regions(maps, size, recipe, work, lines)
     mask = erode(valid, 1)
-    rr, fr = read_rough(res_dir, size), read_rough(ref_dir, size)
-    have_rough = rr is not None and fr is not None
+    rr, fr = read_map(res_dir, "roughness", size), read_map(ref_dir, "roughness", size)
+    have_rough = rr is not None and fr is not None and not flat_white(fr)  # a white one is a broken file
     ra = analyse(res, mask, size, rr if have_rough else None)
     fa = analyse(ref, mask, size, fr if have_rough else None)
     rs, fs = region_stats(ra, regions), region_stats(fa, regions)
