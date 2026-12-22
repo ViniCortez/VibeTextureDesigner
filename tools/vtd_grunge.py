@@ -621,15 +621,41 @@ def _stroke_field(ctx, seed, cell, reach, count, prob, direction, spread, shape_
     return ctx.map(fn, n, e1, e2)
 
 
+def _irregular(value) -> float:
+    """How far a mark is from a disc (0-1): the grunge's own "irregular", else 0.8 in the natural style."""
+    return float(np.clip(0.8 if value is None and natural() else value or 0.0, 0.0, 1.0))
+
+
+def _outline(p, frame, idx, dx, dy, dz, h, r, amount, reach, seed):
+    """Distance from each point to its feature, in radii of an outline of the feature's own.
+
+    A drop, a chip or a fleck is never a disc: it is drawn out up to 2.5 times in some direction along the
+    surface, and bays and tongues of its own size break its border."""
+    n, e1, e2 = (a[idx] for a in frame)
+    out = dx * n[:, 0] + dy * n[:, 1] + dz * n[:, 2]
+    x = dx * e1[:, 0] + dy * e1[:, 1] + dz * e1[:, 2]
+    y = dx * e2[:, 0] + dy * e2[:, 1] + dz * e2[:, 2]
+    turn, long = _u(h, 21) * _F32(np.pi), np.sqrt(1.0 + 1.5 * amount * _u(h, 22))
+    cos, sin = np.cos(turn), np.sin(turn)
+    distance = np.sqrt(((x * cos + y * sin) / long) ** 2 + ((y * cos - x * sin) * long) ** 2 + out * out)
+    r = np.minimum(r, reach / (1.55 * long))  # nothing is cut off at the end of its reach
+    own = np.stack([_u(h, 23), _u(h, 24), _u(h, 25)], axis=1) * _F32(97.0)
+    q = p[idx] / r[:, None] + own
+    bays = 0.55 * noise3(q * _F32(1.1), seed + 41) + 0.30 * noise3(q * _F32(2.7) + _F32(3.1), seed + 42) \
+        + 0.15 * noise3(q * _F32(6.1) + _F32(7.7), seed + 43) - 0.5
+    return distance / (r * np.maximum(1.0 + 2.2 * amount * bays, 0.2))
+
+
 # ---------------------------------------------------------------- spots
 @grunge("spots", "round soft spots of mixed sizes (1-5 cm)")
-def spots(meters, valid, rng, scale=1.0, density=0.35, softness=0.35, size=1.0, **_):
+def spots(meters, valid, rng, scale=1.0, density=0.35, softness=0.35, size=1.0, irregular=None, **_):
     """Round soft-edged spots of mixed sizes, 1-5 cm across, with wobbly outlines.
 
     density   0-1 spot count: 0.15 = a few scattered spots, 0.35 = default (~12% covered),
               0.8 = heavily spotted (~35%).
     softness  0-1 edge softness (0.1 crisp, 0.8 fuzzy halo).
     size      extra multiplier on the spot radius (on top of scale).
+    irregular 0-1: 0 = nearly round (default, 0.8 in the natural style), 1 = torn, drawn-out outlines.
     Output: 0 outside spots, 0.55-1 inside (per-spot intensity), soft rims.
     """
     ctx = _Ctx(meters, valid)
@@ -637,31 +663,36 @@ def spots(meters, valid, rng, scale=1.0, density=0.35, softness=0.35, size=1.0, 
     s = scale * size
     rmax = max(0.025 * s, 2.5 * ctx.texel)
     rmin = min(max(0.005 * s, 1.5 * ctx.texel), 0.6 * rmax)
-    reach = 1.3 * rmax
+    ragged = _irregular(irregular)
+    reach, count = (1.65 * rmax, 6) if ragged else (1.3 * rmax, 3)  # as many per area, in larger cells
     prob = float(np.clip(density * 1.2, 0.0, 1.0))
 
-    def fn(p):
+    def fn(p, *frame):
         wob = (fbm(p, 1.0 / (1.4 * rmax), 3, seed + 3) - 0.5) * 3.0
         wob = np.clip(wob, -1.0, 1.0)
         acc = np.zeros(len(p), np.float32)
-        for idx, dx, dy, dz, h in _features(p, 2.0 * reach, seed, 3, prob, reach=reach):
+        for idx, dx, dy, dz, h in _features(p, 2.0 * reach, seed, count, prob, reach=reach):
             r = rmin + (rmax - rmin) * _u(h, 5) ** 2
-            t = np.sqrt(dx * dx + dy * dy + dz * dz) / (r * (1.0 + 0.3 * wob[idx]))
+            if ragged:
+                t = _outline(p, frame, idx, dx, dy, dz, h, r, ragged, reach, seed)
+            else:
+                t = np.sqrt(dx * dx + dy * dy + dz * dz) / (r * (1.0 + 0.3 * wob[idx]))
             prof = 1.0 - smoothstep(1.0 - 0.9 * softness, 1.0, t)
             amp = 0.55 + 0.45 * _u(h, 6)
             acc[idx] = np.maximum(acc[idx], prof * amp)
         return acc * (0.82 + 0.36 * fbm(p, 1.0 / (0.6 * rmax), 2, seed + 9))
-    return ctx.image(ctx.map(fn))
+    return ctx.image(ctx.map(fn, *(ctx.frame("random") if ragged else ())))
 
 
 # ---------------------------------------------------------------- speckle
 @grunge("speckle", "fine dense dots")
-def speckle(meters, valid, rng, scale=1.0, density=0.5, clustering=0.5, contrast=0.7, **_):
+def speckle(meters, valid, rng, scale=1.0, density=0.5, clustering=0.5, contrast=0.7, irregular=None, **_):
     """Fine dense flecks, 0.5-2 mm, crisp jagged edges, clustered in patches.
 
     density     0-1: 0.2 = sparse flecks, 0.5 = default (~10% covered), 0.9 = peppered.
     clustering  0-1: 0 uniform, 1 dots only in patches.
     contrast    0-1 spread of per-dot brightness (0 = all full strength).
+    irregular   0-1: how far from round the flecks are (default 0, 0.8 in the natural style).
     Dot size never drops below ~1.2 texels, so dots survive at low resolution.
     """
     ctx = _Ctx(meters, valid)
@@ -671,8 +702,9 @@ def speckle(meters, valid, rng, scale=1.0, density=0.5, clustering=0.5, contrast
     reach = 1.5 * rmax
     prob = float(np.clip(density * 1.3, 0.0, 1.0))
     aa = ctx.texel * 0.8
+    ragged = _irregular(irregular)
 
-    def fn(p):
+    def fn(p, *frame):
         acc = np.zeros(len(p), np.float32)
         gate_all = smoothstep(0.3, 0.7, fbm(p, 1.0 / (0.12 * scale), 3, seed + 5))
         # Real flecks are never discs: a noise at the fleck's own scale makes the outline
@@ -685,12 +717,15 @@ def speckle(meters, valid, rng, scale=1.0, density=0.5, clustering=0.5, contrast
                 continue
             idx, dx, dy, dz, h = idx[ok], dx[ok], dy[ok], dz[ok], h[ok]
             r = rmin + (rmax - rmin) * _u(h, 5) ** 2.2
-            d = np.sqrt(dx * dx + dy * dy + dz * dz) / jag_all[idx]
+            if ragged:
+                d = _outline(p, frame, idx, dx, dy, dz, h, r, ragged, reach, seed) * r
+            else:
+                d = np.sqrt(dx * dx + dy * dy + dz * dz) / jag_all[idx]
             cov = np.clip((r - d) / aa + 0.5, 0.0, 1.0)
             amp = 1.0 - contrast * 0.7 * _u(h, 6)
             acc[idx] = np.maximum(acc[idx], cov * amp)
         return acc
-    return ctx.image(ctx.map(fn))
+    return ctx.image(ctx.map(fn, *(ctx.frame("random") if ragged else ())))
 
 
 # ---------------------------------------------------------------- pitting
@@ -1178,12 +1213,14 @@ def dust(meters, valid, rng, scale=1.0, density=0.5, settle=0.4, fineness=0.5, *
 
 # ---------------------------------------------------------------- splatter
 @grunge("splatter", "splashes with droplets")
-def splatter(meters, valid, rng, scale=1.0, density=0.4, size=1.0, droplets=0.6, **_):
+def splatter(meters, valid, rng, scale=1.0, density=0.4, size=1.0, droplets=0.6, irregular=None, **_):
     """Spiky splashes (1-3 cm cores with radial arms) surrounded by flung droplets.
 
     density   0-1 splash count: 0.15 = a couple, 0.4 = default, 0.8 = splattered all over.
     size      multiplier on the splash core and arm length.
     droplets  0-1 amount of satellite droplets (0 = cores only).
+    irregular 0-1: arms of uneven length and torn borders instead of a star and discs (default 0,
+              0.8 in the natural style).
     Output: 0 background, 0.85-1 on splashes and droplets (crisp edges).
     """
     ctx = _Ctx(meters, valid)
@@ -1193,12 +1230,17 @@ def splatter(meters, valid, rng, scale=1.0, density=0.4, size=1.0, droplets=0.6,
     cell = 2.0 * rs
     texel = ctx.texel
     nrays = 32
+    rcore, dcore = max(0.02 * s * size, 2.0 * texel), max(0.006 * s * size, 2.0 * texel)
     d_rho = max(0.008 * s, 2.5 * texel)
     prob = float(np.clip(density * 1.3, 0.0, 1.0))
     n, e1, e2 = ctx.frame("random")
+    ragged = _irregular(irregular)
 
     def fn(p, n_, e1_, e2_):
         acc = np.zeros(len(p), np.float32)
+        if ragged:  # bends the plane the splash is drawn in, in bays as large as a core and as a droplet
+            bend = [ragged * (0.9 * rcore * (fbm(p, 1.0 / (0.9 * rcore), 3, seed + 61 + c, 0.6) - 0.5)
+                              + 1.2 * dcore * (noise3(p / _F32(1.1 * dcore), seed + 71 + c) - 0.5)) for c in range(2)]
         for idx, dx, dy, dz, h in _features(p, cell, seed, 3, prob, reach=rs):
             dn = dx * n_[idx, 0] + dy * n_[idx, 1] + dz * n_[idx, 2]
             ok = np.abs(dn) < 0.3 * rs
@@ -1207,6 +1249,8 @@ def splatter(meters, valid, rng, scale=1.0, density=0.4, size=1.0, droplets=0.6,
             idx, dx, dy, dz, h = idx[ok], dx[ok], dy[ok], dz[ok], h[ok]
             x1 = -(dx * e1_[idx, 0] + dy * e1_[idx, 1] + dz * e1_[idx, 2])
             x2 = -(dx * e2_[idx, 0] + dy * e2_[idx, 1] + dz * e2_[idx, 2])
+            if ragged:
+                x1, x2 = x1 + bend[0][idx], x2 + bend[1][idx]
             rho = np.sqrt(x1 * x1 + x2 * x2)
             rho3 = rho
             ang = np.arctan2(x2, x1)
@@ -1214,6 +1258,8 @@ def splatter(meters, valid, rng, scale=1.0, density=0.4, size=1.0, droplets=0.6,
             narm = 5.0 + np.floor(_u(h, 4) * 5.0)
             arms = (0.5 + 0.5 * np.cos(narm * ang + _u(h, 5) * 6.28)) ** 4
             arms = arms * (0.5 + 0.5 * np.cos(2.0 * ang + _u(h, 6) * 6.28))
+            if ragged:  # each arm its own length
+                arms = arms * (1.0 - ragged + 2.0 * ragged * _u(_fmix(h ^ _idx_u32(np.floor((narm * ang + _u(h, 5) * 6.28) / 6.2832 + 0.5))), 12))
             edge_r = r0 * (1.0 + (1.0 + 1.4 * _u(h, 7)) * arms + 0.1 * np.cos(3.0 * ang + _u(h, 8) * 6.28))
             t = rho3 / edge_r
             core = 1.0 - smoothstep(0.88, 1.0, t)
@@ -1250,6 +1296,97 @@ def splatter(meters, valid, rng, scale=1.0, density=0.4, size=1.0, droplets=0.6,
             acc[idx] = np.maximum(acc[idx], val)
         return acc
     return ctx.image(ctx.map(fn, n, e1, e2))
+
+
+# ---------------------------------------------------------------- creases
+@grunge("creases", "folds and score lines of board, sheet and hide, as relief")
+def creases(meters, valid, rng, scale=1.0, spacing=0.035, width=0.0016, length=0.16, density=0.5, stray=0.3,
+            power=3.0, **_):
+    """Long folds along the object's own directions: each a valley between two soft shoulders, most of
+    them faint and a few deep. Signed relief around 0.5, for a layer's "detail" ("height": 0.1 to 0.2,
+    "color": -0.05 for a paler fold), with "where" for the places that have them.
+
+    spacing   meters between two folds that could be there (0.035); density: share that is (0.5).
+    width     half width of the valley in meters (0.0016 for board, 0.006 for hide), never under a texel.
+    length    typical length of a stretch (0.16); a fold comes and goes along its line.
+    stray     0-1: 0 = parallel to the object's sides, 1 = wandering as far as the next fold.
+    power     how rare the deep ones are (1 = every depth alike, 3 = mostly faint).
+    "wrinkles" are the short ones that lie any which way.
+    """
+    ctx = _Ctx(meters, valid)
+    seed = _seed(rng)
+    w = float(max(width * scale, 0.9 * ctx.texel))
+    gap, stretch = float(spacing * scale), float(length * scale)
+
+    def fn(p, n):
+        total = np.zeros(len(p), np.float32)
+        for axis in range(3):
+            # The folds of one family lie in planes across the axis: they go round the edges of a box
+            # and fade where a face runs along the plane. Distances are taken along the surface.
+            across = np.sqrt(np.clip(1.0 - n[:, axis] ** 2, 0.0, 1.0))
+            seen = smoothstep(0.45, 0.75, across)
+            if not seen.any():
+                continue
+            x, d = p[:, axis], gap * (1.0 + 0.27 * axis)
+            first = np.floor(x / _F32(d))
+            for step in (-1.0, 0.0, 1.0):
+                k = first + _F32(step)
+                h = _fmix((_idx_u32(k) * 0x8DA6B343) ^ np.uint32((axis + 1) * 0xD8163 & _M32) ^ np.uint32(_seedmix(seed)))
+                on = np.flatnonzero((_u(h, 4) < density) & (seen > 0.0))
+                if not on.size:
+                    continue
+                g = h[on]
+                own = np.stack([_u(g, 7), _u(g, 8), _u(g, 9)], axis=1) * _F32(97.0)
+                q = p[on]
+                run = smoothstep(0.48, 0.64, noise3(q / _F32(stretch) + own, seed + 5))
+                wander = (noise3(q / _F32(0.22 * stretch) + own, seed + 9) - 0.5) * 2.4 * w
+                wander = wander + (noise3(q / _F32(1.6 * stretch) + own, seed + 13) - 0.5) * (stray * d)
+                centre = (k[on] + 0.15 + 0.7 * _u(g, 1)) * _F32(d)
+                off = np.abs(x[on] - centre - wander) / np.maximum(across[on], 0.3)
+                total[on] += run * seen[on] * (0.12 + 0.88 * _u(g, 3) ** _F32(power)) * _fold(off, w * (0.7 + 1.3 * _u(g, 2)))
+        return total
+    return ctx.image(0.5 + 0.5 * np.clip(ctx.map(fn, ctx.normals), -1.0, 1.0))
+
+
+def _fold(off, w):
+    """Cross-section of a fold at distance `off`: a valley of half width w and two soft shoulders."""
+    t = off / w
+    return 0.45 * np.exp(-((t - 2.2) / 1.3) ** 2) - np.exp(-t * t)
+
+
+@grunge("wrinkles", "short folds lying any which way, as relief: crushed board, worked hide")
+def wrinkles(meters, valid, rng, scale=1.0, length=0.03, width=0.0014, density=0.7, direction="random", spread=40.0,
+             power=1.5, **_):
+    """Short bent folds with soft ends, dense where board or leather was crushed or worked. Signed
+    relief around 0.5, like "creases", for a layer's "detail" with "where".
+
+    length     of the longest in meters (0.03 for board; 0.12 with width 0.006 for the folds of hide).
+    width      half width of the valley in meters, never under a texel.
+    density    0-1: 0.3 = single ones, 0.7 = default, 1 = packed.
+    direction  "random" or degrees around the up axis; spread: +- degrees around it.
+    power      how rare the deep ones are (1 = every depth alike).
+    """
+    ctx = _Ctx(meters, valid)
+    seed = _seed(rng)
+    big, w = length * scale, float(max(width * scale, 0.9 * ctx.texel))
+    reach = 0.55 * big + 3.5 * w
+    prob = float(np.clip(density, 0.0, 1.0))
+    n, e1, e2 = ctx.frame(direction)
+
+    def fn(p, n_, e1_, e2_):
+        total = np.zeros(len(p), np.float32)
+        for idx, dx, dy, dz, h in _features(p, 2.0 * reach, seed, 6, prob, reach=reach):
+            off_plane = np.abs(dx * n_[idx, 0] + dy * n_[idx, 1] + dz * n_[idx, 2])
+            s, b = _stroke_xy(dx, dy, dz, e1_[idx], e2_[idx], _stroke_angle(h, direction, spread))
+            half = 0.5 * big * (0.35 + 0.65 * _u(h, 8))
+            own = np.stack([s / _F32(0.35 * big), _u(h, 13) * _F32(97.0), _u(h, 14) * _F32(97.0)], axis=1)
+            b = b + (_u(h, 12) - 0.5) * 0.7 * s * s / half + (noise3(own, seed + 9) - 0.5) * 3.0 * w
+            ends = np.clip(1.0 - (s / half) ** 2, 0.0, 1.0)
+            own_width = np.maximum(np.minimum(w * (0.6 + 0.8 * _u(h, 9)), half / 5.0) * (0.6 + 0.4 * ends), 0.7 * ctx.texel)
+            depth = (0.12 + 0.88 * _u(h, 10) ** _F32(power)) * ends * np.clip(1.5 - 3.0 * off_plane / reach, 0.0, 1.0)
+            total[idx] += depth * _fold(np.abs(b), own_width) * smoothstep(reach, 0.8 * reach, np.sqrt(dx * dx + dy * dy + dz * dz))
+        return total
+    return ctx.image(0.5 + 0.5 * np.clip(ctx.map(fn, n, e1, e2), -1.0, 1.0))
 
 
 def generate(name: str, meters: np.ndarray, valid: np.ndarray, params: dict, normals=None,

@@ -43,6 +43,17 @@ WORK_SIZE = 1024  # these maps are smooth: made at this size, enlarged inside th
 
 
 # ---------------------------------------------------------------- space
+def between(meters: np.ndarray, labels: np.ndarray) -> np.ndarray:
+    """The points halfway between neighbouring texels of an island, so that a sparsely unwrapped wall
+    leaves no holes in the grid."""
+    out = []
+    for dy, dx in ((0, 1), (1, 0), (1, 1)):
+        a, b = (slice(0, -dy or None), slice(0, -dx or None)), (slice(dy, None), slice(dx, None))
+        same = (labels[a] == labels[b]) & (labels[a] > 0)
+        out.append((meters[a][same] + meters[b][same]) * 0.5)
+    return np.concatenate(out)
+
+
 def occupancy(points: np.ndarray, cells: int = CELLS) -> tuple[np.ndarray, np.ndarray, float]:
     """(True where the surface passes, lower corner, cell size) of a grid with a free border."""
     low, high = points.min(0), points.max(0)
@@ -110,10 +121,11 @@ def _read_grid(volume: np.ndarray, at: np.ndarray) -> np.ndarray:
     return out
 
 
-def visibility(points: np.ndarray, normals: np.ndarray, directions: np.ndarray, soft: float = 1.0) -> np.ndarray:
+def visibility(points: np.ndarray, normals: np.ndarray, surface: np.ndarray, directions: np.ndarray, soft: float = 1.0) -> np.ndarray:
     """Share (0-1) of the directions that reach each point, weighed by how squarely they meet it.
-    soft: 1 = by the cosine; higher values count slanted ones more (up to full)."""
-    grid, low, cell = occupancy(points)
+    surface: points that fill the object's surface. soft: 1 = by the cosine; higher values count slanted
+    directions more (up to full)."""
+    grid, low, cell = occupancy(surface)
     start = (points + normals * (1.8 * cell) - low) / cell  # clear of the point's own surface
     total = np.zeros(len(points), np.float32)
     for direction in directions:
@@ -132,13 +144,13 @@ def cone(count: int, spread: float) -> np.ndarray:
     return np.stack([side * np.cos(turn), height, side * np.sin(turn)], axis=1)
 
 
-def sky(points: np.ndarray, normals: np.ndarray, spread: float = 35.0, count: int = 32) -> np.ndarray:
-    return visibility(points, normals, cone(count, spread), 1.5) / count
+def sky(bake, spread: float = 35.0, count: int = 32) -> np.ndarray:
+    return visibility(bake.points, bake.normals, bake.surface(), cone(count, spread), 1.5) / count
 
 
-def far_occlusion(points: np.ndarray, normals: np.ndarray, count: int = 96) -> np.ndarray:
+def far_occlusion(bake, count: int = 96) -> np.ndarray:
     """0-1 openness to all sides, for bakes without ambient_occlusion_far."""
-    return np.clip(visibility(points, normals, cone(count, 180.0)) / (0.25 * count), 0.0, 1.0)
+    return np.clip(visibility(bake.points, bake.normals, bake.surface(), cone(count, 180.0)) / (0.25 * count), 0.0, 1.0)
 
 
 def _box3(grid: np.ndarray, r: int) -> np.ndarray:
@@ -210,6 +222,9 @@ class Bake:
         self.points = self.ctx.meters()[self.on_mesh].astype(np.float64)
         self.normals = self.ctx.world_normals()[self.on_mesh]
 
+    def surface(self) -> np.ndarray:
+        return np.concatenate([self.points, between(self.ctx.meters(), self.labels)])
+
     def image(self, values: np.ndarray) -> np.ndarray:
         out = np.zeros(self.on_mesh.shape, np.float32)
         out[self.on_mesh] = values
@@ -227,7 +242,7 @@ def make(name: str, maps: Path) -> np.ndarray:
         radius = float(np.clip(0.04 * max(bake.extent), 0.004, 0.03))
         return bake.image(np.clip(0.5 + curvature_wide(bake.points, bake.normals, radius), 0.0, 1.0))
     if name == "sky":
-        return bake.image(sky(bake.points, bake.normals))
+        return bake.image(sky(bake))
     if name == "face_tone":
         ids = None
         if (maps / "material_id.png").is_file():
@@ -238,7 +253,7 @@ def make(name: str, maps: Path) -> np.ndarray:
         if (maps / "ambient_occlusion_far.png").is_file():
             far = bake.ctx.baked("ambient_occlusion_far", "r")[bake.on_mesh]
         else:
-            far = far_occlusion(bake.points, bake.normals)
+            far = far_occlusion(bake)
         far = np.clip((0.75 - far) / 0.6, 0.0, 1.0)
         image = np.zeros(bake.on_mesh.shape, np.float32)
         image[bake.on_mesh] = 1.0 - (1.0 - near) * (1.0 - far)

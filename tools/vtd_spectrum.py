@@ -15,9 +15,13 @@ set of noises drives the three channels, each octave weighted from what was meas
   roughness   the same, x 100
   normal      the same for the tangent x of the normal map, x 100; it goes into the height
   hue         drift along the color's own hue, as a share of the L* values (0 = none)
+  top_up      true (default): only what the layer lacks is added. The layer's own detail is measured first,
+              octave by octave, so a scan or a rich material gets little and a flat fill everything
+  uneven      0-1, how much the grain comes and goes over the surface (0.25; the originals 0.15 to 0.4)
   link        [color, roughness, relief] 0-1: how much of each comes from the common marks
-              (default [0.7, 0.87, 0.5], which gives the correlations of the originals)
+              (default [0.7, 0.87, 0.75], which gives about the correlations of the originals)
   seed        one number for all channels
+  where       a mask spec: the grain fades out where it is 0
 
 The numbers belong to texels of a 2048 map. A 4096 map gets one finer octave, a 1024 map loses its
 finest one; the octaves they share are the same marks in the same places.
@@ -38,12 +42,13 @@ import vtd_grunge  # noqa: E402
 from vtd_image import NATURAL_ROTATIONS  # noqa: E402
 
 TABLE = Path(__file__).resolve().parent.parent / "library" / "spectra.json"
-KEYS = ("source", "of", "amount", "color", "roughness", "normal", "hue", "link", "seed")
+KEYS = ("source", "of", "amount", "color", "roughness", "normal", "hue", "top_up", "uneven", "link", "seed")
 CHANNELS = ("color", "roughness", "normal", "hue")
 OCTAVES = 8
-# Measured between 2 and 16 texels on the originals: L* against roughness -0.6, L* against height
-# +0.35, roughness against height -0.45. A darker mark is rougher and lower.
-LINK = (0.7, 0.87, 0.5)
+# Measured between 2 and 16 texels on the originals: L* against roughness -0.6, L* against height +0.24
+# to +0.62, roughness against height -0.30 to -0.75. A darker mark is rougher and lower. The relief
+# grows with the size of an octave and the color does not, which costs their pairs half of the link.
+LINK = (0.7, 0.87, 0.75)
 SIGN = (1.0, -1.0, 1.0)
 CELL = 1.35  # octave k is gradient noise with cells of CELL * 2^k texels; the finest one is white noise
 FIELDS = 4  # three noises mixed into color, roughness and relief, one for the hue
@@ -106,14 +111,97 @@ def resolve(detail: dict, material: str | None) -> dict:
     out = {c: np.array(numbers(given.get(c, row.get(c, (0.0,) * OCTAVES)), c)) for c in ("color", "roughness", "normal")}
     for c in ("color", "roughness"):
         if c not in given:
-            # What a row has beyond 1.5 times its usual level in the three largest octaves (19 to 77 texels)
-            # is ageing and shelter on that prop, which follow the form and have layers of their own.
-            out[c][5:] = np.minimum(out[c][5:], 1.5 * np.median(out[c][:5]))
+            # Color and gloss stop at patches of about 60 texels. What a row has beyond that came from ageing,
+            # shelter and handling, which follow the form and have layers of their own: as noise, with the
+            # very same numbers, it made camouflage of the cardboard box and the ceramic pot.
+            out[c][5] = min(out[c][5], 1.2 * np.median(out[c][:5]))
+            out[c][6:] = 0.0
         out[c] *= amounts[c]
     out["normal"] *= amounts["normal"]
     ratio = float(detail["hue"] if detail.get("hue") is not None else row.get("hue", 0.0))
     # Color drift is measured from the second octave on; below it a photo has little of its own.
     out["hue"] = out["color"] * ratio * amounts["hue"] * np.array([0.5] + [1.0] * (OCTAVES - 1))
+    return out
+
+
+# ---------------------------------------------------------------- what is there already
+def _bands(planes: np.ndarray, weight: np.ndarray, sigmas, tile: int, first: np.ndarray | None = None) -> np.ndarray:
+    """Median over tiles of the spread left between successive Gaussian blurs, for planes (n, h, w);
+    texels of weight 0 do not count. The statistic library/spectra.json was measured with."""
+    n, h, w = planes.shape
+    fy, fx = np.fft.fftfreq(h)[:, None], np.fft.rfftfreq(w)[None]
+    decay = -2.0 * np.pi ** 2 * (fy ** 2 + fx ** 2)
+    data, cover = np.fft.rfft2(planes * weight), np.fft.rfft2(weight)
+    before, out = first if first is not None else planes, []
+    margin = (h % tile) // 2
+    rows, cols = (h - 2 * margin) // tile, (w - 2 * margin) // tile
+
+    def tiles(image):
+        inner = image[:, margin:margin + rows * tile, margin:margin + cols * tile]
+        return inner.reshape(n, rows, tile, cols, tile).sum(axis=(2, 4)).reshape(n, -1)
+    full = tiles(weight)
+    good = full > 0.5 * tile * tile
+    for sigma in sigmas:
+        spread = np.exp(decay * sigma ** 2)
+        blurred = np.fft.irfft2(data * spread, s=(h, w)) / np.maximum(np.fft.irfft2(cover * spread, s=(h, w)), 0.05)
+        power = tiles((before - blurred) ** 2 * weight) / np.maximum(full, 1.0)
+        out.append(float(np.sqrt(np.median(power[good]))) if good.any() else 0.0)
+        before = blurred
+    return np.array(out)
+
+
+def present(maps: dict, ctx, area: np.ndarray) -> dict:
+    """The detail a layer already has on `area`, per octave of a 2048 map, in the units of the table."""
+    size = ctx.size
+    shift = int(round(np.log2(2048.0 / size)))
+    out = {c: np.zeros(OCTAVES) for c in CHANNELS}
+    planes = {}
+    slope = np.zeros((size, size), np.float32)
+    if "height" in maps:
+        slope -= (np.roll(maps["height"], -1, 1) - np.roll(maps["height"], 1, 1)) * np.float32(getattr(ctx, "height_strength", 6.0) * size / 1024.0)
+    for normal in (maps.get("normal"), ctx.mesh_normal()):  # the mesh's own normal map counts: it shows in the end
+        if normal is not None:
+            slope += normal[..., 0] / np.maximum(normal[..., 2], 0.05)
+    sources = {"normal": slope, **{c: maps[c] for c in ("basecolor", "roughness") if c in maps}}
+    # Fine octaves on up to 48 windows of the full map, large ones on the map shrunk 8 times.
+    window, margin = 96, 16
+    starts = [(y, x) for y in range(0, size - window + 1, 48) for x in range(0, size - window + 1, 48)]
+    covered = [(float(area[y:y + window:4, x:x + window:4].mean()), y, x) for y, x in starts]
+    best = [c for c in covered if c[0] > 0.97] or sorted(covered, reverse=True)[:16]
+    pick = np.random.default_rng(5).permutation(len(best))[:48]
+    cut = lambda data: np.stack([data[best[i][1]:best[i][1] + window, best[i][2]:best[i][2] + window] for i in pick])
+    block = 8
+    n = size // block
+    mean = lambda data: data[:n * block, :n * block].reshape((n, block, n, block) + data.shape[2:]).mean(axis=(1, 3))
+    small = mean(area.astype(np.float32))
+
+    def views(data):
+        shape = data.shape[2:]
+        weighed = mean(data * area.reshape(area.shape + (1,) * len(shape)))
+        return cut(data), (weighed / np.maximum(small, 1e-3).reshape(small.shape + (1,) * len(shape)))[None]
+    for name, data in sources.items():
+        near, far = views(np.asarray(data, np.float32))
+        if name == "basecolor":
+            near, far = to_lab(near), to_lab(far)
+            planes["color"] = near[..., 0], far[..., 0]
+            planes["a"], planes["b"] = (near[..., 1], far[..., 1]), (near[..., 2], far[..., 2])
+        else:
+            planes[name] = near * 100.0, far * 100.0
+    fine, large = [0.6 * 2.0 ** k for k in range(4)], [0.6 * 2.0 ** k / block for k in range(4, 9)]
+    weights_near, weights_far = cut(area).astype(np.float32), (small > 0.5).astype(np.float32)[None]
+    found = {}
+    for name, (near, far) in planes.items():
+        spread = _bands(near, weights_near, fine, window - 2 * margin)
+        blurred = [np.sqrt(max((0.6 * 8.0) ** 2 - (block ** 2 - 1) / 12.0, 0.01)) / block]  # the block mean is a blur too
+        rest = _bands(far, weights_far, blurred + large, 8)[1:]
+        found[name] = np.concatenate([spread, rest])
+    if "a" in found:
+        found["hue"] = np.sqrt(found["a"] ** 2 + found["b"] ** 2)
+    for channel in CHANNELS:
+        if channel in found:
+            for k in range(OCTAVES):
+                if 0 <= k - shift < len(found[channel]):
+                    out[channel][k] = found[channel][k - shift]
     return out
 
 
@@ -236,7 +324,16 @@ def fields(targets: dict, ctx, area: np.ndarray, seed: int, link=LINK) -> dict:
 
 # ---------------------------------------------------------------- color
 _TO_XYZ = np.array([[0.4124564, 0.3575761, 0.1804375], [0.2126729, 0.7151522, 0.0721750], [0.0193339, 0.1191920, 0.9503041]])
-_WHITE = _TO_XYZ.sum(axis=1)
+_TO_WHITE = _TO_XYZ / _TO_XYZ.sum(axis=1)[:, None]
+
+
+def to_lab(rgb: np.ndarray) -> np.ndarray:
+    """CIE L*a*b* (D65) of sRGB colors 0-1."""
+    c = np.clip(np.asarray(rgb, np.float64), 0.0, 1.0)
+    linear = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    xyz = linear @ _TO_WHITE.T
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16.0 / 116.0)
+    return np.stack([116.0 * f[..., 1] - 16.0, 500.0 * (f[..., 0] - f[..., 1]), 200.0 * (f[..., 1] - f[..., 2])], axis=-1)
 
 
 def shift_color(rgb: np.ndarray, lightness: np.ndarray | None, drift: np.ndarray | None) -> np.ndarray:
@@ -245,8 +342,8 @@ def shift_color(rgb: np.ndarray, lightness: np.ndarray | None, drift: np.ndarray
     Real surfaces vary along the hue they have, turned a little toward red (0 to 35 degrees on
     13 originals), hardly across it; two equal axes gave pink and green camouflage. A grey has
     no hue to drift along, so its share fades to 0.15."""
-    to_xyz = (_TO_XYZ / _WHITE[:, None]).astype(np.float32)
-    to_rgb = np.linalg.inv(_TO_XYZ / _WHITE[:, None]).astype(np.float32)
+    to_xyz = _TO_WHITE.astype(np.float32)
+    to_rgb = np.linalg.inv(_TO_WHITE).astype(np.float32)
 
     def part(a, b):
         c = np.clip(np.asarray(rgb[a:b], np.float32), 0.0, 1.0)
@@ -262,7 +359,9 @@ def shift_color(rgb: np.ndarray, lightness: np.ndarray | None, drift: np.ndarray
             cos, sin = np.cos(turn), np.sin(turn)
             # own hue turned, plus a bit of warm yellow that only a near grey feels
             du, dv = u * cos + v * sin + _F32(0.85), v * cos - u * sin + _F32(1.81)
-            step = drift[a:b] * np.minimum(_F32(1.0), _F32(0.15) + chroma / _F32(18.0)) / np.maximum(np.sqrt(du * du + dv * dv), _F32(1e-6))
+            step = drift[a:b] * np.minimum(_F32(1.0), _F32(0.15) + chroma / _F32(18.0))
+            most = _F32(0.6) * chroma + _F32(0.3)  # paler, never past grey into the opposite color
+            step = np.where(step < 0.0, most * np.expm1(np.minimum(step / most, _F32(0.0))), step) / np.maximum(np.sqrt(du * du + dv * dv), _F32(1e-6))
             fx, fz = fx + step * du / _F32(500.0), fz - step * dv / _F32(200.0)
         if lightness is not None:
             light = np.maximum(lightness[a:b] / _F32(116.0), _F32(16.0 / 116.0) - fy)
@@ -278,14 +377,27 @@ def shift_color(rgb: np.ndarray, lightness: np.ndarray | None, drift: np.ndarray
 
 
 # ---------------------------------------------------------------- the detail
-def apply(maps: dict, detail: dict, ctx, area: np.ndarray, material: str | None = None) -> None:
-    """Adds the grain to the channels a layer has, in place, on the texels of `area`."""
+def apply(maps: dict, detail: dict, ctx, area: np.ndarray, material: str | None = None, where: np.ndarray | None = None) -> None:
+    """Adds the grain to the channels a layer has, in place, on the texels of `area`, faded by `where`."""
     unknown = set(detail) - set(KEYS)
     if unknown:
         raise SystemExit(f"spectrum detail: unknown keys {sorted(unknown)}; it takes {', '.join(KEYS[1:])}")
-    targets = resolve(detail, material)
-    swing = fields(targets, ctx, area, int(detail.get("seed", 0)), detail.get("link", LINK))
+    targets, seed = resolve(detail, material), int(detail.get("seed", 0))
     index = np.flatnonzero(area.ravel())
+    if not len(index):
+        return
+    if detail.get("top_up", True):
+        have = present(maps, ctx, area)
+        targets = {c: np.sqrt(np.maximum(t ** 2 - have[c] ** 2, 0.0)) for c, t in targets.items()}
+    swing = fields(targets, ctx, area, seed, detail.get("link", LINK))
+    fade = None if where is None else where.ravel()[index]
+    uneven = float(np.clip(detail.get("uneven", 0.25), 0.0, 1.0))
+    if uneven:
+        patches = octave_sums(ctx.meters().reshape(-1, 3)[index], [180.0 * ctx.nominal_texel()], (8,), seed + 7,
+                              np.full((1, 1, 1), uneven / vtd_fast.GRADIENT_SD, np.float32))[0]
+        fade = np.exp(patches) if fade is None else fade * np.exp(patches)
+    if fade is not None:
+        swing = {channel: values * fade for channel, values in swing.items()}
     if "basecolor" in maps and (targets["color"].any() or targets["hue"].any()):
         color = maps["basecolor"].reshape(-1, 3)
         color[index] = shift_color(color[index], swing["color"], swing["hue"] if targets["hue"].any() else None)

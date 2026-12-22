@@ -554,6 +554,7 @@ class MaskContext:
         self.regions = regions
         self.antialias = antialias
         self.height_strength = 6.0  # the recipe's height_normal_strength
+        self.base_normal = None  # (path, DirectX or not)
         # The look of procedural noise; a recipe's noise_style, noise_detail and noise_space set them.
         self.noise_style, self.noise_detail, self.isotropic = "classic", 0.0, False
         # Noise "scale" is cells across the bounding box: on a 9 m machine scale 6 made 1.5 m
@@ -674,6 +675,21 @@ class MaskContext:
                 n = self._fit(read_float(path, True)) * 2.0 - 1.0
                 self._normals = (n / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6)).astype(np.float32)
         return self._normals
+
+    def mesh_normal(self) -> np.ndarray | None:
+        """The recipe's base_normal, the mesh's own tangent normal map (baked from a high-poly: bolts,
+        vents, embossed letters) that lies under everything the layers add; None without one."""
+        if self.base_normal is None:
+            return None
+        if getattr(self, "_mesh_normal", None) is None:
+            path, directx = self.base_normal
+            if not path.is_file():
+                raise SystemExit(f"base_normal: no file {path}")
+            normal = decode_normal(self._fit(read_float(path, True)))
+            if directx:
+                normal[..., 1] *= -1.0
+            self._mesh_normal = normal.astype(np.float32)
+        return self._mesh_normal
 
     # ------------------------------------------------------------ cache
     def cached(self, kind: str, params, reads: tuple, make) -> np.ndarray:
@@ -971,7 +987,7 @@ class MaskContext:
 
         def make():
             bake = vtd_form.Bake(self.maps)
-            return self._fit(bake.image(vtd_form.sky(bake.points, bake.normals, spread)))
+            return self._fit(bake.image(vtd_form.sky(bake, spread)))
         return self.cached("sky", [spread], ("position", "world_space_normals"), make)
 
     def calm(self, spec: dict | None = None) -> np.ndarray:
@@ -1117,7 +1133,9 @@ class MaskContext:
             gain = peak_mask / np.maximum(peak_soft, 1e-3)
             soft = np.minimum(soft * (1.0 + keep * (gain - 1.0)), peak_mask)
         if torn:
-            return self._tear(soft, width, options)
+            out = self._tear(soft, width, options)
+            inner = np.clip((soft - 0.8) * 5.0, 0.0, 1.0)
+            return (out * (1.0 - inner) + np.maximum(mask, out) * inner).astype(np.float32)
         big = self.noise({"scale": scale, "octaves": 3, "gain": 0.5, "seed": seed + 301})
         fine = self.noise({"scale": scale * 6, "octaves": 3, "gain": 0.6, "seed": seed + 302})
         grain = (big - 0.5) * 0.7 + (fine - 0.5)
@@ -1993,22 +2011,27 @@ def apply_detail(maps: dict, detail: dict, ctx: MaskContext, area: np.ndarray | 
               "color": brightness swing (0.3 = +-30 %), "roughness": swing, "height": swing,
               "drift": dE along the color's own hue}
     or {"source": "spectrum", ...} (tools/vtd_spectrum.py), which drives all of them from one seed.
-    The source is centred on its own mean, so the layer keeps its average colour. area: the
-    texels the layer can reach (all of the mesh when None).
+    The source is centred on its own mean, so the layer keeps its average colour. "where" is a mask
+    spec that fades the detail out where it is 0. area: the texels the layer can reach (all of
+    the mesh when None).
     """
     labels = ctx.labels()
     on_mesh = np.ones((ctx.size, ctx.size), bool) if labels is None else labels > 0
     if detail.get("source") == "spectrum":
-        vtd_spectrum.apply(maps, detail, ctx, on_mesh if area is None else area, material)
+        where = ctx.evaluate(detail["where"]) if detail.get("where") else None
+        vtd_spectrum.apply(maps, {k: v for k, v in detail.items() if k != "where"}, ctx, on_mesh if area is None else area,
+                           material, where)
         return
     swings = {k: float(detail[k]) for k in DETAIL_SWINGS if detail.get(k)}
     if not swings:  # nothing would change: 13 of the 30 details of the gaming console were such
         return
-    field = ctx.evaluate({k: v for k, v in detail.items() if k != "op" and k not in DETAIL_SWINGS})
+    field = ctx.evaluate({k: v for k, v in detail.items() if k not in ("op", "where") and k not in DETAIL_SWINGS})
     # Centred on the texels on the mesh and 0 off it: the zeros of the empty space pulled the mean
     # down, which made every part 8 to 15 % paler, the more so the looser its UVs.
     mean = float(field[on_mesh].mean()) if on_mesh.any() else 0.5
     field = np.where(on_mesh, np.clip((field - mean) * 2.0, -1.0, 1.0), 0.0).astype(np.float32)
+    if detail.get("where"):
+        field = field * ctx.evaluate(detail["where"])
     if "basecolor" in maps and "color" in swings:
         maps["basecolor"] = np.clip(maps["basecolor"] * (1.0 + swings["color"] * field[..., None]), 0, 1)
     if "basecolor" in maps and "drift" in swings:
@@ -2581,13 +2604,9 @@ def finish(result: dict, recipe: dict, base: Path, ctx: MaskContext, size: int) 
     height = np.clip(result["height"], 0, 1)
     detail = normal_from_height(height, float(recipe.get("height_normal_strength", 6.0)) * size / 1024.0)
     normal = rnm(result["normal"] / np.linalg.norm(result["normal"], axis=2, keepdims=True), detail)
-    if recipe.get("base_normal"):
-        # The mesh's own normal map (baked from a high-poly: bolts, vents, embossed letters)
-        # under everything the layers add.
-        base_n = decode_normal(ctx._fit(read_float((base / recipe["base_normal"]).resolve(), True)))
-        if recipe.get("base_normal_directx"):
-            base_n[..., 1] = -base_n[..., 1]
-        normal = rnm(base_n / np.linalg.norm(base_n, axis=2, keepdims=True), normal)
+    under = ctx.mesh_normal()
+    if under is not None:
+        normal = rnm(under, normal)
     maps = {**{c: np.clip(result[c], 0, 1) for c in ("basecolor", "roughness", "metallic")},
             "height": height, "normal": normal.astype(np.float32)}
     if recipe.get("ambient_occlusion"):
@@ -2638,6 +2657,8 @@ def build_context(recipe: dict, base: Path, work: Path, size: int, px_scale: flo
     ctx.isotropic = one_of(recipe, "noise_space", ("bounds", "isotropic")) == "isotropic"
     ctx.noise_detail = float(np.clip(float(recipe.get("noise_detail") or 0.0), 0.0, 1.0))
     ctx.height_strength = float(recipe.get("height_normal_strength", 6.0))
+    if recipe.get("base_normal"):
+        ctx.base_normal = ((base / recipe["base_normal"]).resolve(), bool(recipe.get("base_normal_directx")))
     if regions.available:
         for row in regions.report():
             log(f"material {row['id']}: {row['material'] or row['object']}"

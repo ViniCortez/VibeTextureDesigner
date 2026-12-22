@@ -7,6 +7,7 @@ Run from the repo root:  python -m pytest tests -q
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 import zlib
 from pathlib import Path
@@ -22,8 +23,10 @@ sys.path.insert(0, str(ROOT / "tests"))
 import layer_composite as lc  # noqa: E402
 import synthetic_maps  # noqa: E402
 import vtd_fast  # noqa: E402
+import vtd_form  # noqa: E402
 import vtd_grunge  # noqa: E402
 import vtd_image  # noqa: E402
+import vtd_spectrum  # noqa: E402
 
 GREY = {"name": "base", "effect": "base", "fill": {"basecolor": [0.5, 0.5, 0.5], "roughness": 0.5, "height": 0.5}}
 UP, DOWN, SIDE = (0.0, 1.0, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0)
@@ -393,3 +396,306 @@ def test_numpy_and_compiled_paths_give_the_same_values(box, style, monkeypatch):
     slow = everything()
     for name in fast:
         assert np.array_equal(fast[name], slow[name]), name
+
+
+@pytest.mark.parametrize("seed", [0, 3])
+def test_natural_noise_keeps_the_coverage_of_a_mask(flat, tmp_path, seed):
+    """Levels were tuned on the classic noise; another style or more octaves must cover the same share."""
+    spec = {"source": "noise", "size_m": 0.02, "octaves": 3, "seed": seed}
+    share = {}
+    for name, keys in (("classic", {}), ("natural", {"noise_style": "natural"}), ("full", {"noise_detail": 0.9}),
+                       ("both", {"noise_style": "natural", "noise_detail": 0.9})):
+        ctx, _ = lc.build_context({"maps": str(flat), "layers": [], **keys}, tmp_path, tmp_path, 128)
+        field = ctx.evaluate(spec)
+        share[name] = [float((field > level).mean()) for level in (0.3, 0.5, 0.7)]
+        assert field.min() >= 0.0 and field.max() <= 1.0
+    for name in ("natural", "full", "both"):
+        assert np.allclose(share[name], share["classic"], atol=0.09), (name, share)
+    assert np.allclose(share["both"], share["natural"], atol=0.02), "matched to the same values"
+
+
+def test_noise_detail_goes_down_to_two_texels(flat, tmp_path):
+    spec = {"source": "noise", "size_m": 0.04, "octaves": 2, "seed": 1}
+    coarse, fine = (lc.build_context({"maps": str(flat), "layers": [], "noise_detail": keep}, tmp_path, tmp_path, 128)[0].evaluate(spec)
+                    for keep in (0.0, 0.9))
+    assert finest(fine) > 3 * finest(coarse)
+
+
+def test_isotropic_noise_is_round_on_a_long_object(tmp_path):
+    maps = plate(tmp_path / "maps", 128, normal=SIDE, box=[0.9, 0.3, 0.02])  # the same texels, three times as wide in meters
+    stretch = {}
+    for space in ("bounds", "isotropic"):
+        ctx, _ = lc.build_context({"maps": str(maps), "layers": [], "noise_space": space}, tmp_path, tmp_path, 128)
+        field = ctx.evaluate({"source": "noise", "scale": 12, "octaves": 1, "seed": 2})
+        across, up = np.abs(np.diff(field, axis=1)).mean() / (0.9 / 128), np.abs(np.diff(field, axis=0)).mean() / (0.3 / 128)
+        stretch[space] = up / across  # steepness per meter in the two directions
+    assert stretch["bounds"] > 2.2 and stretch["isotropic"] == pytest.approx(1.0, abs=0.35)
+
+
+def test_natural_cells_do_not_line_up_like_bricks():
+    """Sites in the middle of an axis-aligned cell made rows: their distances repeat along the axes."""
+    rng = np.random.default_rng(0)
+    points = (rng.random((40000, 3)) * [30.0, 30.0, 0.0] + [0.0, 0.0, 0.4]).astype(np.float32)
+    lined = {}
+    for style in ("classic", "natural"):
+        cells = vtd_grunge.styled(style, vtd_grunge.voronoi3, points, 1.0, 1)
+        ids, where = np.unique(cells["site_id"], return_index=True)
+        # where the walls stand: classic ones gather at the borders of the lattice
+        at_wall = points[cells["edge"] < 0.05][:, :2] % 1.0
+        lined[style] = np.histogram(at_wall[:, 0], 10, (0, 1))[0].std() / (len(at_wall) / 10)
+        assert len(ids) > 500
+    assert lined["natural"] < 0.5 * lined["classic"]
+
+
+# ------------------------------------------------------------------ spectrum
+def octaves(image: np.ndarray, count: int = 5) -> np.ndarray:
+    """Median spread per octave, as library/spectra.json was measured."""
+    size = image.shape[0]
+    f = np.fft.fftfreq(size)[:, None] ** 2 + np.fft.rfftfreq(size)[None] ** 2
+    wave, before, out = np.fft.rfft2(image), image, []
+    for k in range(count):
+        blurred = np.fft.irfft2(wave * np.exp(-2 * np.pi ** 2 * f * (0.6 * 2 ** k) ** 2), s=image.shape)
+        tiles = ((before - blurred) ** 2).reshape(size // 64, 64, size // 64, 64).mean(axis=(1, 3))
+        out.append(np.sqrt(np.median(tiles)))
+        before = blurred
+    return np.array(out)
+
+
+@pytest.mark.parametrize("row", ["paint_aged", "brass", "cardboard"])
+def test_spectrum_gives_the_measured_detail(tmp_path, row):
+    size = 256
+    maps = plate(tmp_path / "maps", size, 0.128)
+    layer = {**GREY, "detail": {"source": "spectrum", "of": row, "seed": 4, "uneven": 0}}
+    # a map of 256 texels stands for 2048 here, so that all octaves of the table fit in
+    ctx, _ = lc.build_context({"maps": str(maps), "layers": []}, tmp_path, tmp_path, size)
+    made = {"basecolor": np.full((size, size, 3), 0.5, np.float32), "roughness": np.full((size, size), 0.5, np.float32),
+            "height": np.full((size, size), 0.5, np.float32)}
+    targets = vtd_spectrum.resolve({"of": row}, None)
+    vtd_spectrum.apply(made, layer["detail"], ctx, np.ones((size, size), bool))
+    shift = 3  # 256 is three octaves coarser than 2048
+    want = {c: targets[c][shift:] for c in ("color", "roughness")}
+    got = {"color": octaves(vtd_spectrum.to_lab(made["basecolor"])[..., 0]), "roughness": octaves(made["roughness"]) * 100}
+    for channel in want:
+        assert np.allclose(got[channel][:3], want[channel][:3], rtol=0.25), channel
+    light = vtd_spectrum.to_lab(made["basecolor"])[..., 0]
+    band = lambda one: (lc.soft_blur(one, 3) - lc.soft_blur(one, 6)).ravel()  # one octave: each channel weighs them its own way
+    pairs = np.corrcoef([band(one.astype(np.float32)) for one in (light, made["roughness"], made["height"])])
+    assert pairs[0, 1] < -0.4 and pairs[0, 2] > 0.1 and pairs[1, 2] < -0.1, "darker marks are rougher and lower"
+    assert light.mean() == pytest.approx(vtd_spectrum.to_lab(np.full(3, 0.5))[0], abs=0.3)
+
+
+def test_spectrum_shares_its_marks_between_sizes(tmp_path):
+    maps = plate(tmp_path / "maps", 512, 0.256)
+    height = {}
+    for size in (256, 512):
+        ctx, _ = lc.build_context({"maps": str(maps), "layers": []}, tmp_path, tmp_path, size)
+        made = {"height": np.zeros((size, size), np.float32)}
+        vtd_spectrum.apply(made, {"source": "spectrum", "of": "leather", "seed": 1, "top_up": False}, ctx, np.ones((size, size), bool))
+        height[size] = made["height"]
+    shrunk = height[512].reshape(256, 2, 256, 2).mean(axis=(1, 3))
+    assert np.corrcoef(shrunk.ravel(), height[256].ravel())[0, 1] > 0.93
+
+
+def test_spectrum_adds_only_what_is_missing(tmp_path):
+    maps = plate(tmp_path / "maps", 256, 0.128)
+    once = {"source": "spectrum", "of": "brass", "seed": 4}
+    one, _, _ = compose(maps, [{**GREY, "detail": [once]}], tmp_path, 256)
+    two, _, _ = compose(maps, [{**GREY, "detail": [once, {**once, "seed": 9}]}], tmp_path, 256)
+    both, _, _ = compose(maps, [{**GREY, "detail": [once, {**once, "seed": 9, "top_up": False}]}], tmp_path, 256)
+    assert two["roughness"].std() < 1.1 * one["roughness"].std() < 0.9 * both["roughness"].std()
+
+
+def test_spectrum_drifts_along_the_own_hue():
+    color = np.repeat([[0.62, 0.5, 0.3]], 4000, axis=0).astype(np.float32)
+    drift = np.random.default_rng(1).normal(0, 4, 4000).astype(np.float32)
+    before, after = vtd_spectrum.to_lab(color[:1]), vtd_spectrum.to_lab(vtd_spectrum.shift_color(color, None, drift))
+    moved = after - before
+    assert np.abs(moved[:, 0]).max() < 0.05, "lightness stays"
+    hue = np.degrees(np.arctan2(before[0, 2], before[0, 1]))
+    along = moved[:, 1:] @ np.array([np.cos(np.radians(hue - 15)), np.sin(np.radians(hue - 15))])
+    assert along.std() > 6 * (moved[:, 1:] @ np.array([-np.sin(np.radians(hue - 15)), np.cos(np.radians(hue - 15))])).std()
+    grey = vtd_spectrum.to_lab(vtd_spectrum.shift_color(np.full((50, 3), 0.5, np.float32), None, np.full(50, -20.0, np.float32)))
+    assert np.hypot(grey[:, 1], grey[:, 2]).max() < 1.0, "a grey stays grey"
+
+
+def test_spectrum_says_which_rows_there_are(flat, tmp_path):
+    with pytest.raises(SystemExit, match="brass"):
+        compose(flat, [{**GREY, "detail": {"source": "spectrum"}}], tmp_path)
+    with pytest.raises(SystemExit, match="8 numbers"):
+        compose(flat, [{**GREY, "detail": {"source": "spectrum", "color": [1, 2]}}], tmp_path)
+
+
+@pytest.mark.skipif(not vtd_fast.AVAILABLE, reason="needs numba")
+def test_spectrum_is_the_same_without_numba(box, tmp_path, monkeypatch):
+    def made():
+        maps, _, _ = compose(box, [{**GREY, "detail": {"source": "spectrum", "of": "cardboard", "seed": 2}}], tmp_path, 192)
+        return maps
+    fast = made()
+    monkeypatch.setattr(vtd_fast, "AVAILABLE", False)
+    slow = made()
+    for channel in fast:
+        assert np.allclose(fast[channel], slow[channel], atol=1e-6), channel
+
+
+# ------------------------------------------------------------------ new mask sources
+def masks(maps: Path, work: Path, size: int = 128, **recipe):
+    return lc.build_context({"maps": str(maps), "layers": [], **recipe}, work, work, size)[0]
+
+
+@pytest.mark.parametrize("share", [0.01, 0.1, 0.4])
+def test_dissolve_covers_the_share_it_is_asked_for(box, tmp_path, share):
+    ctx = masks(box, tmp_path, 192)
+    driver = {"weight": 2.0, "mask": {"source": "map:curvature", "levels": [0.55, 0.6]}}
+    for spec in ({}, {"drivers": [driver]}):
+        mask = ctx.evaluate({"source": "dissolve", "share": share, "size_m": 0.03, **spec})
+        assert (mask[ctx.labels() > 0] > 0.5).mean() == pytest.approx(share, rel=0.08)
+    edges = ctx.evaluate(driver["mask"]) > 0.5
+    assert mask[edges].mean() > 2 * mask[(ctx.labels() > 0) & ~edges].mean(), "more marks where the driver is"
+
+
+def test_dissolve_counts_its_share_on_the_layers_own_part(box, tmp_path):
+    chips = {"name": "chips", "effect": "chips", "only": {"class": "paint"}, "fill": {"basecolor": [0, 0, 0]},
+             "mask": {"source": "dissolve", "share": 0.2, "size_m": 0.02}, "crisp": 0}
+    amounts = {}
+    for wear in ("light", "medium", "heavy"):
+        maps, ctx, _ = compose(box, [{**GREY, "fill": {"basecolor": [1, 1, 1]}}, chips], tmp_path, 192, wear=wear)
+        paint = ctx.regions.select({"class": "paint"}) > 0
+        assert 0.1 < paint[ctx.labels() > 0].mean() < 1.0
+        amounts[wear] = float((maps["basecolor"][paint & (ctx.labels() > 0)][:, 0] < 0.5).mean())
+    assert amounts["medium"] == pytest.approx(0.2, abs=0.02)
+    assert amounts["light"] == pytest.approx(0.1, abs=0.02) and amounts["heavy"] == pytest.approx(0.53, abs=0.05)
+
+
+def test_random_gives_one_value_per_thing(box, tmp_path):
+    ctx = masks(box, tmp_path, 192)
+    labels = ctx.labels()
+    for per, groups in (("island", labels), ("part", ctx.regions.ids)):
+        field = ctx.evaluate({"source": "random", "per": per, "seed": 3})
+        values = [np.unique(field[(groups == g) & (labels > 0)]) for g in np.unique(groups[labels > 0])]
+        assert all(len(v) == 1 for v in values) and len({float(v[0]) for v in values}) == len(values), per
+    faces = ctx.evaluate({"source": "random", "per": "face", "seed": 3})
+    normals = np.rint(ctx.world_normals()[labels > 0]).astype(int)
+    body = ctx.regions.ids[labels > 0] == 1
+    tones = [faces[labels > 0][body & (normals == n).all(1)] for n in np.unique(normals[body], axis=0)]
+    assert max(t.std() for t in tones) < 0.12 < np.std([t.mean() for t in tones]), "even on a face, different between faces"
+    assert not np.array_equal(faces, ctx.evaluate({"source": "random", "per": "face", "seed": 4}))
+
+
+def test_sky_reaches_open_places_only(tmp_path):
+    """A floor half under a roof: the normal faces up everywhere, the sky does not."""
+    size = 128
+    folder = tmp_path / "maps"
+    folder.mkdir()
+    v, u = (np.mgrid[0:size, 0:size] + 0.5) / size
+    position, normal, island = np.zeros((size, size, 3)), np.zeros((size, size, 3)), np.zeros((size, size, 3), np.uint8)
+    left, right = u < 0.5, u >= 0.5
+    position[left] = np.stack([u * 2, np.full_like(u, 0.05), v], 2)[left]  # the floor, a square meter
+    position[right] = np.stack([(u - 0.5), np.full_like(u, 0.25), v], 2)[right]  # a low roof over its half x < 0.5
+    normal[:] = UP
+    island[left, 0], island[right, 0] = 1, 2
+    vtd_image.write_png16(folder / "position.png", position.astype(np.float32))
+    vtd_image.write_png16(folder / "world_space_normals.png", (normal * 0.5 + 0.5).astype(np.float32))
+    Image.fromarray(island).save(folder / "island.png")
+    (folder / "mesh_info.json").write_text(json.dumps({"bbox_size_m": [1.0, 1.0, 1.0]}))
+    sky = masks(folder, tmp_path, size).evaluate({"source": "map:sky"})
+    x = position[..., 0]
+    assert sky[left & (x > 0.85)].mean() > 0.9 and sky[left & (x > 0.2) & (x < 0.3)].mean() < 0.1
+    assert sky[right & (x > 0.1) & (x < 0.4)].mean() > 0.9, "the roof itself is open"
+
+
+def test_form_maps_are_made_once_and_again_when_the_bake_changes(box, tmp_path):
+    maps = tmp_path / "maps"
+    shutil.copytree(box, maps)
+    ctx = masks(maps, tmp_path, 192)
+    for name in vtd_form.MAPS:
+        ctx.evaluate({"source": f"map:{name}"})
+        assert (maps / f"{name}.png").is_file()
+    wide = ctx.evaluate({"source": "map:curvature_wide"})
+    labels, edge = ctx.labels(), vtd_image.read_float(maps / "curvature.png", False) > 0.6
+    assert wide[(labels > 0) & edge].mean() > 0.6 and abs(np.median(wide[labels > 0]) - 0.5) < 0.05
+    before = (maps / "sky.png").stat().st_mtime_ns
+    vtd_form.ensure(maps, "sky")
+    assert (maps / "sky.png").stat().st_mtime_ns == before
+    normals = vtd_image.read_float(maps / "world_space_normals.png", True)
+    vtd_image.write_png16(maps / "world_space_normals.png", normals[..., ::-1])
+    vtd_form.ensure(maps, "sky")
+    assert (maps / "sky.png").stat().st_mtime_ns != before
+    Image.fromarray(np.full((8, 8), 200, np.uint8)).save(maps / "shelter.png")
+    (maps / vtd_form.NOTE).unlink()
+    assert vtd_form.ensure(maps, "shelter").stat().st_size < 200, "a map from elsewhere is left alone"
+
+
+def test_runs_go_down_the_surface(tmp_path):
+    maps = plate(tmp_path / "maps", 192, 0.192, normal=SIDE)
+    ctx = masks(maps, tmp_path, 192)
+    top = {"source": "map:position", "channel": "g", "wobble": 0, "levels": [0.89, 0.9]}
+    drops = ctx.evaluate({"source": "runs", "from": {**top, "ops": [{"op": "multiply", "source": "map:position", "channel": "g", "wobble": 0,
+                                                                    "invert": True, "levels": [0.08, 0.09]}]},
+                          "count": 12, "length": 0.1, "width": 0.006, "seed": 1})
+    height = ctx.position()[0][..., 1]
+    assert (drops > 0.3).sum() > 100
+    assert drops[height > 0.94].max() < 0.05 and drops[height < 0.3].max() < 0.05, "from the start down, no longer than asked"
+    columns = np.flatnonzero((drops > 0.3).any(0))
+    assert (drops > 0.3).sum(0)[columns].max() > 40, "along gravity, not across"
+    level = masks(plate(tmp_path / "level", 96), tmp_path, 96)  # nothing runs on a level plate
+    assert (level.evaluate({"source": "runs", "from": {"source": "map:island", "levels": [0, 0.001]}, "count": 5}) > 0.3).mean() < 0.05
+    with pytest.raises(SystemExit, match="from"):
+        ctx.evaluate({"source": "runs"})
+
+
+def test_rest_thins_the_marks_and_keeps_the_grain(flat, tmp_path):
+    marks = {"name": "stains", "effect": "stains", "soften": False, "crisp": 0, "fill": {"basecolor": [0.2, 0.2, 0.2]},
+             "mask": {"source": "noise", "size_m": 0.01, "octaves": 2, "levels": [0.4, 0.9]}}
+    grain = {**GREY, "detail": {"source": "grunge", "name": "texel_grain", "roughness": 0.2}}
+    rest = {"name": "rest", "rest": {"share": 0.5, "size_m": 0.05, "fine": 0.0, "mid": 0.0, "thin": 0.7}}
+    plain, _, _ = compose(flat, [grain, marks], tmp_path / "a")
+    calm, ctx, _ = compose(flat, [grain, marks, rest], tmp_path / "b")
+    zone = ctx.evaluate({"source": "rest"})
+    inside, outside = zone > 0.95, zone < 0.02
+    assert inside.mean() > 0.2 and outside.mean() > 0.2
+    dirt = lambda maps, where: float((0.5 - maps["basecolor"][..., 0][where]).mean())
+    assert dirt(calm, inside) < 0.5 * dirt(plain, inside)
+    assert dirt(calm, outside) == pytest.approx(dirt(plain, outside), rel=0.02)
+    assert np.array_equal(calm["roughness"], plain["roughness"]), "nothing is blurred"
+
+
+def test_torn_edges_keep_the_coverage_and_the_grain(flat, tmp_path):
+    ctx = masks(flat, tmp_path)
+    ramp = {"source": "map:position", "channel": "r", "wobble": 0, "levels": [0.4, 0.6]}
+    smooth = ctx.evaluate(ramp)
+    torn = ctx.evaluate({**ramp, "soften": {"style": "torn", "width": 96 * 16, "keep": 0}})  # 96 of a 2048 map
+    assert torn.mean() == pytest.approx(smooth.mean(), abs=0.04)
+    assert np.abs(np.diff(torn, axis=0)).mean() > 4 * np.abs(np.diff(smooth, axis=0)).mean(), "broken along the edge"
+    with pytest.raises(SystemExit, match="torn"):
+        ctx.evaluate({**ramp, "soften": {"style": "ripped"}})
+
+
+def test_detail_where_and_drift(flat, tmp_path):
+    half = {"source": "map:position", "channel": "r", "wobble": 0, "levels": [0.499, 0.501]}
+    base = {**GREY, "fill": {"basecolor": [0.6, 0.5, 0.3], "roughness": 0.5, "height": 0.5},
+            "detail": [{"source": "grunge", "name": "texel_grain", "seed": 1, "drift": 6, "height": 0.02, "where": half}]}
+    maps, _, _ = compose(flat, [base], tmp_path)
+    left, right = maps["basecolor"][:, 4:60], maps["basecolor"][:, 68:124]
+    assert left.std(axis=(0, 1)).max() < 1e-4 and right[..., 2].std() > 0.01
+    assert maps["height"][:, 4:60].std() < 1e-6 < maps["height"][:, 68:124].std()
+
+
+@pytest.mark.parametrize("name", ["creases", "wrinkles"])
+def test_folds_are_signed_relief(name):
+    size, texel = 256, 0.001
+    v, u = np.mgrid[0:size, 0:size] * texel
+    meters = np.stack([u, np.zeros_like(u), v], axis=2).astype(np.float32) + 0.1
+    field = vtd_grunge.generate(name, meters, np.ones((size, size), bool), {"seed": 2, "density": 1.0},
+                                normals=np.broadcast_to(np.float32(UP), meters.shape))
+    assert field.mean() == pytest.approx(0.5, abs=0.02)
+    assert field.min() < 0.3 and 0.52 < field.max() < 0.95, "a valley with lower shoulders"
+
+
+@pytest.mark.parametrize("name", ["spots", "speckle", "splatter"])
+def test_irregular_marks_keep_their_amount(name):
+    size, texel = 384, 0.0012
+    v, u = np.mgrid[0:size, 0:size] * texel
+    meters = np.stack([u, np.zeros_like(u), v], axis=2).astype(np.float32) + 0.1
+    normals, whole = np.broadcast_to(np.float32(UP), meters.shape), np.ones((size, size), bool)
+    draw = lambda **keys: np.mean([vtd_grunge.generate(name, meters, whole, {"seed": s, **keys}, normals=normals).mean() for s in range(4)])
+    assert draw(irregular=0.8) == pytest.approx(draw(), rel=0.3)
