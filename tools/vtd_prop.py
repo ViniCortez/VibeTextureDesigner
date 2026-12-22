@@ -385,7 +385,7 @@ def stitch_mask(spec: dict, maps: Path, size: int, ids_cache: dict) -> np.ndarra
     along those axes (the long sides of a strip, not its ends). The thread is dashed in 3D, "stitch_mm" long with
     "gap_mm" between stitches, "width_mm" wide (1-1.5 mm upholstery thread). Measured on the
     ottoman: 6-7 mm stitches, 3 mm gaps, 4-6 mm inside the piping seam. Returns 0-1 per texel."""
-    from scipy import ndimage as ndi
+    import vtd_morph as ndi
     pos = read_image(maps / "position.png", size)[..., :3].astype(np.float64)
     info = json.loads((maps / "mesh_info.json").read_text(encoding="utf-8")) if (maps / "mesh_info.json").is_file() else {}
     dims = np.asarray(info.get("bbox_size_m", [1.0, 1.0, 1.0]), np.float64)

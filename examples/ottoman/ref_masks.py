@@ -17,9 +17,9 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+import vtd_morph as ndi  # noqa: E402
 from vtd_reference import island_ids, srgb_to_lab, to_hex  # noqa: E402
 
 ref, maps = Path(sys.argv[1]), Path(sys.argv[2])
