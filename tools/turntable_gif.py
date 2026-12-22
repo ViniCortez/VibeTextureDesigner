@@ -9,6 +9,17 @@ from pathlib import Path
 from PIL import Image
 
 
+def shared_palette(frames: list) -> Image.Image:
+    """One palette for the whole turn, taken from every frame: the colours stay steady, and a side that
+    the first frame does not show (a red label at the back) keeps its own."""
+    width, height = frames[0].size
+    small = max(1, width // 4), max(1, height // 4)
+    sheet = Image.new("RGB", (small[0], small[1] * len(frames)))
+    for i, frame in enumerate(frames):
+        sheet.paste(frame.resize(small, Image.NEAREST), (0, i * small[1]))
+    return sheet.quantize(colors=255, method=Image.MEDIANCUT)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("frames", type=Path)
@@ -20,8 +31,7 @@ def main():
     if not paths:
         raise SystemExit(f"no PNG frames in {args.frames}")
     frames = [Image.open(p).convert("RGB").resize((args.size, args.size), Image.LANCZOS) for p in paths]
-    # One shared palette keeps the colours steady from frame to frame.
-    palette = frames[0].quantize(colors=255, method=Image.MEDIANCUT)
+    palette = shared_palette(frames)
     gif = [f.quantize(palette=palette, dither=Image.FLOYDSTEINBERG) for f in frames]
     gif[0].save(args.out, save_all=True, append_images=gif[1:], duration=int(1000 / args.fps), loop=0,
                 optimize=True)

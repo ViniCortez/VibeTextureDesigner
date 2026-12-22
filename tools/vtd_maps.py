@@ -56,6 +56,22 @@ def channel_of(name: str) -> str | None:
     return match[0] if match else None
 
 
+def find_map(folder: Path, channel: str) -> Path | None:
+    """The file that holds one map: its plain name first (basecolor.png), then names ending in it."""
+    best = None
+    for path in sorted(Path(folder).iterdir()):
+        if path.suffix.lower() not in (".png", ".jpg", ".jpeg"):
+            continue
+        if path.stem.lower() == channel:
+            return path
+        match = name_match(path.stem)
+        if match and match[0] in ((channel, "normal_dx") if channel == "normal" else (channel,)):
+            rank = (match[0] != channel, match[1])  # an OpenGL normal map before a DirectX one
+            if best is None or rank < best[0]:
+                best = (rank, path)
+    return best[1] if best else None
+
+
 def write_png16(path: Path, pixels: np.ndarray, gray: bool = False) -> None:
     """RGB 16-bit PNG from float 0-1 pixels (rows top to bottom); a gray image fills all three
     channels, or stays one channel with gray=True. vtd_reference.read_image reads both back at

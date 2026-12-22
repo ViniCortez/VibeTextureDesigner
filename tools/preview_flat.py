@@ -1,23 +1,25 @@
 """Quick lit preview of composited maps on a flat surface, no 3D renderer needed.
 
   python tools/preview_flat.py <tex dir> <out.jpg> [--size 512]
-Shows basecolor, roughness, metallic, height, and a shaded view (one key light, a soft sky
-and a roughness-dependent highlight) side by side. For judging materials and masks fast.
+Shows basecolor, roughness, metallic, height (when there is one: an original has none), and a
+shaded view (one key light, a soft sky and a roughness-dependent highlight) side by side. For
+judging materials and masks fast.
 """
 
 import argparse
+import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vtd_reference import read_map  # noqa: E402
 
-def load(path: Path, size: int, color: bool) -> np.ndarray:
-    image = Image.open(path)
-    image = image.convert("RGB") if color else image.convert("I;16") if image.mode.startswith("I") else image.convert("L")
-    image = image.resize((size, size), Image.LANCZOS)
-    data = np.asarray(image, np.float32)
-    return data / (65535.0 if data.max() > 255 else 255.0)
+
+def load(folder: Path, channel: str, size: int, missing: float) -> np.ndarray:
+    data = read_map(folder, channel, size)
+    return np.full((size, size), missing, np.float32) if data is None else data
 
 
 def main():
@@ -27,11 +29,12 @@ def main():
     parser.add_argument("--size", type=int, default=512)
     args = parser.parse_args()
     n = args.size
-    color = load(args.tex / "basecolor.png", n, True) ** 2.2
-    rough = load(args.tex / "roughness.png", n, False)
-    metal = load(args.tex / "metallic.png", n, False)
-    height = load(args.tex / "height.png", n, False)
-    normal = load(args.tex / "normal.png", n, True) * 2 - 1
+    color, normal, height = (read_map(args.tex, channel, n) for channel in ("basecolor", "normal", "height"))
+    if color is None:
+        raise SystemExit(f"no basecolor map in {args.tex}")
+    color = (np.repeat(color[..., None], 3, axis=2) if color.ndim == 2 else color[..., :3]) ** 2.2
+    rough, metal = load(args.tex, "roughness", n, 0.5), load(args.tex, "metallic", n, 0.0)
+    normal = np.full((n, n, 3), (0.0, 0.0, 1.0), np.float32) if normal is None else normal[..., :3] * 2 - 1
     normal[..., 1] *= -1  # OpenGL green up -> image rows down
     normal /= np.linalg.norm(normal, axis=2, keepdims=True) + 1e-6
     light = np.array([-0.5, -0.6, 0.62]); light /= np.linalg.norm(light)
@@ -46,10 +49,13 @@ def main():
     diffuse = color * (1 - metal[..., None]) * (ndl * 0.9 + 0.25)
     shaded = np.clip((diffuse + spec * 1.5 + f0 * 0.15) ** (1 / 2.2), 0, 1)
     gray = lambda a: np.repeat(a[..., None], 3, axis=2)
-    tiles = [color ** (1 / 2.2), gray(rough), gray(metal), gray(height), shaded]
-    sheet = np.concatenate(tiles, axis=1)
-    Image.fromarray((sheet * 255).astype(np.uint8)).save(args.out, quality=90)
-    print(f"[preview_flat] basecolor | roughness | metallic | height | shaded -> {args.out}")
+    tiles = {"basecolor": color ** (1 / 2.2), "roughness": gray(rough), "metallic": gray(metal)}
+    if height is not None:
+        tiles["height"] = gray(height)
+    tiles["shaded"] = shaded
+    sheet = np.concatenate(list(tiles.values()), axis=1)
+    Image.fromarray((np.clip(sheet, 0, 1) * 255 + 0.5).astype(np.uint8)).save(args.out, quality=90)
+    print(f"[preview_flat] {' | '.join(tiles)} -> {args.out}")
 
 
 if __name__ == "__main__":

@@ -26,12 +26,15 @@ HDRI is the courtyard studio light bundled with Blender. Cameras frame the asset
 import argparse
 import math
 import sys
+from pathlib import Path
 
 import numpy as np  # before bpy
-from pathlib import Path
 
 import bpy
 from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from vtd_maps import find_map  # noqa: E402
 
 
 def parse_args():
@@ -135,16 +138,18 @@ def pbr_material(name, maps, uv_scale=1.0, glass=False):
     return mat
 
 
-def find(folder: Path, channel: str):
-    exact = folder / f"{channel}.png"
-    found = [exact] if exact.is_file() else sorted(folder.glob(f"*_{channel}.png"))
-    path = found[0] if found else None
-    if path is not None and channel in ("roughness", "metallic") and flat_white(path):
-        # A white-everywhere roughness or metallic map is a broken download (Poly Haven's
-        # ammo_box): it renders the asset as a black, fully metallic, fully matte box.
-        log(f"WARNING {path}: flat white {channel} map ignored (broken or placeholder file)")
-        return None
-    return path
+def find_maps(folder: Path, channels: tuple) -> dict:
+    """The file of each channel, by the names every tool shares (vtd_maps.NAMES)."""
+    maps = {c: find_map(folder, c) for c in channels}
+    # A roughness map white everywhere is a broken download (Poly Haven's ammo_box, its metallic map
+    # too): it renders the asset as a black, fully metallic, fully matte box. A white metallic map alone
+    # is an object all of metal, like a brass pot.
+    if maps.get("roughness") and flat_white(maps["roughness"]):
+        for channel in ("roughness", "metallic"):
+            if maps.get(channel) and flat_white(maps[channel]):
+                log(f"WARNING {maps[channel]}: flat white {channel} map ignored (broken or placeholder file)")
+                maps[channel] = None
+    return maps
 
 
 def flat_white(path: Path) -> bool:
@@ -188,11 +193,11 @@ def main():
 
     channels = ("basecolor", "roughness", "metallic", "normal", "opacity")
     per_material = {m.name: args.textures / m.name for m in bpy.data.materials
-                    if (args.textures / m.name / "basecolor.png").is_file()}
+                    if (args.textures / m.name).is_dir() and find_map(args.textures / m.name, "basecolor")}
     if per_material:
         built = {}
         for name, folder in per_material.items():
-            maps = {c: find(folder, c) for c in channels}
+            maps = find_maps(folder, channels)
             glass = bool(maps["opacity"]) or "glass" in name.lower()
             built[name] = pbr_material(f"MAT_{name}", maps, glass=glass)
             log(f"{name}: maps from {folder}{' (glass)' if glass else ''}")
@@ -205,7 +210,7 @@ def main():
         if missing:
             log(f"no maps for: {', '.join(sorted(missing))}")
     else:
-        maps = {c: find(args.textures, c) for c in channels}
+        maps = find_maps(args.textures, channels)
         if not maps["basecolor"]:
             raise SystemExit(f"basecolor map missing in {args.textures}")
         material = pbr_material("MAT_Preview", maps)
@@ -222,7 +227,7 @@ def main():
     if args.ground:
         bpy.ops.mesh.primitive_plane_add(size=radius * 60, location=(center.x, center.y, low.z))
         ground = bpy.context.active_object
-        gmaps = {c: find(args.ground, c) for c in ("basecolor", "roughness", "normal")}
+        gmaps = find_maps(args.ground, ("basecolor", "roughness", "normal"))
         ground.data.materials.append(pbr_material("MAT_Ground", gmaps, uv_scale=radius * 24))
 
     hdri = args.hdri or Path(bpy.utils.system_resource("DATAFILES", path="studiolights/world")) / "courtyard.exr"

@@ -72,7 +72,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vtd_image import read_png16_rgb  # noqa: E402
-from vtd_maps import MARGIN_PX, PACKED, grow, name_match, write_png16  # noqa: E402
+from vtd_maps import MARGIN_PX, PACKED, find_map, grow, name_match, write_png16  # noqa: E402
 
 try:
     from numba import njit
@@ -83,22 +83,6 @@ CHANNELS = ("basecolor", "roughness", "metallic", "normal")
 
 
 # ---------------------------------------------------------------- io
-def find_map(folder: Path, channel: str) -> Path | None:
-    """The file that holds one map: its plain name first (basecolor.png), then names ending in it."""
-    best = None
-    for path in sorted(Path(folder).iterdir()):
-        if path.suffix.lower() not in (".png", ".jpg", ".jpeg"):
-            continue
-        if path.stem.lower() == channel:
-            return path
-        match = name_match(path.stem)
-        if match and match[0] in ((channel, "normal_dx") if channel == "normal" else (channel,)):
-            rank = (match[0] != channel, match[1])  # an OpenGL normal map before a DirectX one
-            if best is None or rank < best[0]:
-                best = (rank, path)
-    return best[1] if best else None
-
-
 def read_map(folder: Path, channel: str, size: int | None = None) -> np.ndarray | None:
     """One map of a texture folder (data maps as one channel), also out of a packed
     occlusion-roughness-metallic image when it has no file of its own."""
