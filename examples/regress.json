@@ -1,0 +1,39 @@
+{
+ "_doc": "The trained props tools/vtd_regress.py rebuilds. Two bake passes: 12 samples are enough for curvature, 48 for occlusion.",
+ "jerrycan": {
+  "asset": "metal_jerrycan", "parts": true,
+  "bake": ["--bevel-radius 0.0015 --samples 12 --only curvature --only position --only world_space_normals --only bevel_normal",
+           "--ao-distance 0.05 --samples 48 --only ambient_occlusion --only island --only material_id"]
+ },
+ "painted_stool": {
+  "asset": "painted_wooden_stool", "detail": true,
+  "swatches": {"paint": {"class": "paint", "basecolor": "#b5b0a4", "metallic": 0, "roughness": 0.7}},
+  "bake": ["--bevel-radius 0.0015 --samples 12 --only curvature --only position --only world_space_normals --only bevel_normal",
+           "--ao-distance 0.05 --samples 48 --only ambient_occlusion --only island --only material_id"]
+ },
+ "brass_pot": {
+  "asset": "brass_pot_01",
+  "bake": ["--bevel-radius 0.0015 --curvature-distance 0.002 --samples 12 --only curvature --only position --only world_space_normals --only bevel_normal",
+           "--ao-distance 0.05 --ao-far 0.3 --samples 48 --only ambient_occlusion --only ambient_occlusion_far --only island --only material_id"]
+ },
+ "ceramic_pot": {
+  "asset": "ceramic_pot",
+  "bake": ["--bevel-radius 0.002 --curvature-distance 0.004 --samples 12 --only curvature --only position --only world_space_normals --only bevel_normal",
+           "--ao-distance 0.08 --ao-far 0.7 --samples 48 --only ambient_occlusion --only ambient_occlusion_far --only island --only material_id"]
+ },
+ "cardboard_box": {
+  "asset": "cardboard_box_01", "ruler": "examples/cardboard_box/ref_masks.py ref maps_ref",
+  "bake": ["--bevel-radius 0.002 --curvature-distance 0.003 --samples 12 --only curvature --only position --only world_space_normals --only bevel_normal",
+           "--ao-distance 0.06 --ao-far 0.5 --samples 48 --only ambient_occlusion --only ambient_occlusion_far --only island --only material_id"]
+ },
+ "ottoman": {
+  "asset": "Ottoman_01", "ruler": "examples/ottoman/ref_masks.py ref maps_ref", "copy": {"maps_ref/stitch_mask_ref.png": "stitch_mask_ref.png"},
+  "bake": ["--bevel-radius 0.003 --curvature-distance 0.004 --samples 12 --only curvature --only position --only world_space_normals --only bevel_normal",
+           "--ao-distance 0.08 --ao-far 1.0 --samples 48 --only ambient_occlusion --only ambient_occlusion_far --only island --only material_id"]
+ },
+ "gaming_console": {
+  "asset": "gaming_console", "parts": true, "after": ["examples/gaming_console/make_masks.py ."],
+  "bake": ["--bevel-radius 0.002 --curvature-distance 0.0015 --samples 12 --only curvature --only position --only world_space_normals --only bevel_normal",
+           "--ao-distance 0.05 --samples 48 --only ambient_occlusion --only island --only material_id"]
+ }
+}
