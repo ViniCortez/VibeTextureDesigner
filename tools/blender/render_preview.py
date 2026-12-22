@@ -6,7 +6,7 @@ Run:
       [--ground <dir>] [--hdri <file.exr> | --hdri neutral] [--engine eevee|cycles] [--samples 256] [--resolution 1600] \
       [--views hero,top,detail] [--hdri-rotation 110] [--sun 3.0] \
       [--background 0.035 | --background hdri] [--turntable 36 --turntable-size 512] \
-      [--orbit 35,145,215,325 --orbit-height 0.3]
+      [--orbit 35,145,215,325 --orbit-height 0.3] [--low-light hero,orbit_215]
 
 The HDRI lights the asset; the camera sees a flat dark grey background unless
 --background hdri is given. --turntable N also renders N light frames (16 samples,
@@ -18,9 +18,12 @@ tools/layer_composite.py; every mesh object gets that material. For an asset wit
 texture sets, <dir> can instead hold one folder per material name (<dir>/<material>/basecolor.png
 ...); each material slot then gets its own maps, and a material whose folder holds an
 opacity.png, or whose name contains "glass", renders as tinted glass. --orbit renders extra
-views from these azimuths in degrees (0 = +X, counter-clockwise from above) around the asset. --ground takes a folder with
-*_basecolor/_roughness/_normal PNGs (e.g. a scanned ground material). The default
-HDRI is the courtyard studio light bundled with Blender. Cameras frame the asset bounds.
+views from these azimuths in degrees (0 = +X, counter-clockwise from above) around the asset.
+--low-light renders some of the views a second time as <prefix>_<view>_low.png, lit low from the
+sides and behind: wrinkles, dents, grain and gloss marks that the other lights hide show there.
+--ground takes a folder with *_basecolor/_roughness/_normal PNGs (e.g. a scanned ground material).
+The default HDRI is the courtyard studio light bundled with Blender: warm, black plastic turns brown
+in it. Judge colors with --hdri neutral. Cameras frame the asset bounds.
 """
 
 import argparse
@@ -35,6 +38,11 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from vtd_maps import find_map  # noqa: E402
+
+
+# The lights of --low-light: (degrees around the object from the camera, energy), their height over the
+# horizon and their width in degrees, and the strength of the sky under them.
+LOW_LIGHTS, LOW_HEIGHT, LOW_WIDTH, LOW_SKY = ((110, 2.0), (-110, 2.0), (180, 1.2)), 18, 30, 0.15
 
 
 def parse_args():
@@ -64,6 +72,9 @@ def parse_args():
     parser.add_argument("--turntable-samples", type=int, default=16)
     parser.add_argument("--orbit", default="", help="comma separated azimuths for orbit_<deg> views")
     parser.add_argument("--orbit-height", type=float, default=0.3, help="camera elevation as sin of the angle")
+    parser.add_argument("--low-light", default="", metavar="VIEWS",
+                        help="comma separated views to render once more as <view>_low, under lights that graze the object from the "
+                             "sides and behind: relief and gloss show, colors hardly")
     parser.add_argument("--lens", type=float, default=60.0)
     parser.add_argument("--margin", type=float, default=1.15, help="camera distance over the bounding sphere fit (lower = closer)")
     parser.add_argument("--width", type=int, default=0, help="image width (default: square)")
@@ -179,6 +190,23 @@ def setup_gpu(scene):
     log("rendering on CPU")
 
 
+def low_light(scene, offset) -> list:
+    """Three wide soft lights, low beside and behind the object as the camera sees it, the way a product
+    photographer lights leather or metal: light that grazes a surface shows its relief and every change
+    of gloss, which an even light hides. They turn with the camera, so every view, and both texture sets
+    of a comparison, get the same light."""
+    lights, height = [], math.radians(LOW_HEIGHT)
+    for azimuth, energy in LOW_LIGHTS:
+        around = math.atan2(offset.y, offset.x) + math.radians(azimuth)
+        light = bpy.data.objects.new("LGT_Low", bpy.data.lights.new("LGT_Low", "SUN"))
+        light.data.energy, light.data.angle = energy, math.radians(LOW_WIDTH)
+        shines = -Vector((math.cos(height) * math.cos(around), math.cos(height) * math.sin(around), math.sin(height)))
+        light.rotation_euler = shines.to_track_quat("-Z", "Y").to_euler()
+        scene.collection.objects.link(light)
+        lights.append(light)
+    return lights
+
+
 def main():
     args = parse_args()
     for name in ("mesh", "textures", "out", "ground", "hdri"):
@@ -262,12 +290,11 @@ def main():
         nt.links.new(mix.outputs[0], out.inputs["Surface"])
     scene.world = world
 
-    if args.sun > 0:
-        sun = bpy.data.objects.new("LGT_Sun", bpy.data.lights.new("LGT_Sun", "SUN"))
-        sun.data.energy = args.sun
-        sun.data.angle = math.radians(3)
-        sun.rotation_euler = (math.radians(50), 0, math.radians(35))
-        scene.collection.objects.link(sun)
+    sun = bpy.data.objects.new("LGT_Sun", bpy.data.lights.new("LGT_Sun", "SUN"))
+    sun.data.energy = args.sun
+    sun.data.angle = math.radians(3)
+    sun.rotation_euler = (math.radians(50), 0, math.radians(35))
+    scene.collection.objects.link(sun)
 
     cam = bpy.data.objects.new("CAM_Preview", bpy.data.cameras.new("CAM_Preview"))
     cam.data.lens = args.lens
@@ -306,13 +333,22 @@ def main():
     args.out.parent.mkdir(parents=True, exist_ok=True)
     names = [v.strip() for v in args.views.split(",") if v.strip()]
     names += [n for n in views if n.startswith("orbit_")]
-    for name in names:
+    low = [v.strip() for v in args.low_light.split(",") if v.strip()]
+    if unknown := [n for n in names + low if n not in views]:
+        raise SystemExit(f"no view named {', '.join(unknown)} (there are {', '.join(views)})")
+    for name, ending in [(n, "") for n in names] + [(n, "_low") for n in low]:
         offset, target = views[name]
         cam.location = target + offset
         cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
-        scene.render.filepath = f"{args.out}_{name}.png"
+        lights = low_light(scene, offset) if ending else []
+        sun.hide_render = bool(lights)
+        background.inputs["Strength"].default_value = LOW_SKY if lights else args.hdri_strength
+        scene.render.filepath = f"{args.out}_{name}{ending}.png"
         bpy.ops.render.render(write_still=True)
-        log(f"{name} -> {scene.render.filepath}")
+        log(f"{name}{ending} -> {scene.render.filepath}")
+        for light in lights:
+            bpy.data.objects.remove(light)
+    sun.hide_render, background.inputs["Strength"].default_value = False, args.hdri_strength
 
     if args.turntable > 0:
         pivot = bpy.data.objects.new("EMPTY_Turntable", None)

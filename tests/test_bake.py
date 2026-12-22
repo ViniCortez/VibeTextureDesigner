@@ -1,4 +1,5 @@
-"""bake_mesh_maps.py on small boxes. Needs the bpy module or a `blender` on PATH, else skipped."""
+"""The Blender tools on small boxes: bake_mesh_maps.py and render_preview.py. Needs the bpy module or a
+`blender` on PATH, else skipped."""
 from __future__ import annotations
 
 import importlib.util
@@ -17,11 +18,10 @@ import vtd_maps  # noqa: E402
 import vtd_reference as vr  # noqa: E402
 
 SIZE = 128
-SCRIPT = ROOT / "tools" / "blender" / "bake_mesh_maps.py"
 if importlib.util.find_spec("bpy"):
-    BLENDER = [sys.executable, str(SCRIPT), "--"]
+    BLENDER = [sys.executable]
 elif shutil.which("blender"):
-    BLENDER = [shutil.which("blender"), "-b", "--factory-startup", "-P", str(SCRIPT), "--"]
+    BLENDER = [shutil.which("blender"), "-b", "--factory-startup", "-P"]
 else:
     pytest.skip("no Blender here", allow_module_level=True)
 
@@ -52,11 +52,14 @@ def write_box(path: Path, wall: float | None = None, outside: bool = False) -> N
                               + ["f " + " ".join(f) for f in faces]) + "\n")
 
 
-def bake(mesh: Path, out: Path, *args: str) -> str:
-    done = subprocess.run([*BLENDER, "--mesh", str(mesh), "--out", str(out), "--size", str(SIZE), "--samples", "4",
-                           "--cpu", *args], capture_output=True, text=True)
+def blender(script: str, *args) -> str:
+    done = subprocess.run([*BLENDER, str(ROOT / "tools/blender" / script), "--", *map(str, args)], capture_output=True, text=True)
     assert done.returncode == 0, done.stdout[-2000:] + done.stderr[-2000:]
     return done.stdout
+
+
+def bake(mesh: Path, out: Path, *args: str) -> str:
+    return blender("bake_mesh_maps.py", "--mesh", mesh, "--out", out, "--size", SIZE, "--samples", 4, "--cpu", *args)
 
 
 @pytest.fixture(scope="module")
@@ -132,3 +135,42 @@ def test_coverage_alone_and_padding_an_old_folder(tmp_path):
     bake(tmp_path / "box.obj", maps, "--only", "coverage")
     assert pad(maps).returncode == 0
     assert (vr.coverage(maps, SIZE) == mesh).all() and np.abs(vr.read_image(maps / "island.png") - ids).max() < 2e-5
+
+
+# ---------------------------------------------------------------- render_preview
+def render(folder: Path, *args) -> tuple:
+    """(what it printed, {picture: pixels}) of one small render of the box."""
+    log = blender("render_preview.py", "--mesh", folder / "box.obj", "--textures", folder, "--out", folder / "shot/box", "--engine", "cycles",
+                  "--samples", 4, "--resolution", 64, "--views", "hero", "--hdri", "neutral", *args)
+    return log, {p.stem: vr.read_image(p)[..., :3] for p in (folder / "shot").glob("*.png")}
+
+
+def test_the_low_light_shows_gloss_and_turns_with_the_camera(tmp_path):
+    write_box(tmp_path / "box.obj")
+    stripes = np.where(np.indices((SIZE, SIZE)).sum(0) // 6 % 2, 0.25, 0.7).astype(np.float32)
+    vr.write_png16(tmp_path / "basecolor.png", np.full((SIZE, SIZE, 3), 0.2, np.float32))
+    even, striped = None, None
+    for rough in (np.full_like(stripes, 0.45), stripes):
+        vr.write_png16(tmp_path / "roughness.png", rough)
+        _, shots = render(tmp_path, "--orbit", "40,220", "--low-light", "hero,orbit_40,orbit_220")
+        even, striped = striped, shots
+    assert set(even) == {f"box_{view}{low}" for view in ("hero", "orbit_40", "orbit_220") for low in ("", "_low")}
+    gap = lambda a, b: float(np.abs(a - b).mean())  # noqa: E731
+    assert gap(even["box_hero_low"], striped["box_hero_low"]) > 1.5 * gap(even["box_hero"], striped["box_hero"])
+    # The box looks the same from opposite sides: in the low light, not under the sun, which stays where it is.
+    turned = {low: gap(even[f"box_orbit_40{low}"], even[f"box_orbit_220{low}"]) for low in ("", "_low")}
+    assert turned["_low"] < 0.3 * turned[""], turned
+
+
+def test_only_a_broken_download_loses_its_white_metal_map(tmp_path):
+    # Poly Haven's ammo box had roughness and metal white everywhere. A brass pot has only its metal map white.
+    write_box(tmp_path / "box.obj")
+    vr.write_png16(tmp_path / "pot_diff_2k.png", np.full((8, 8, 3), 0.5, np.float32))
+    vr.write_png16(tmp_path / "metallic.png", np.ones((8, 8), np.float32))
+    vr.write_png16(tmp_path / "roughness.png", np.full((8, 8), 0.4, np.float32))
+    log, metal = render(tmp_path)
+    assert "flat white" not in log
+    vr.write_png16(tmp_path / "roughness.png", np.ones((8, 8), np.float32))
+    log, broken = render(tmp_path)
+    assert "flat white roughness" in log and "flat white metallic" in log
+    assert np.abs(metal["box_hero"] - broken["box_hero"]).max() > 0.02

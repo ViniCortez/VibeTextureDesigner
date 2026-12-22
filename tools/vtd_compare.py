@@ -19,10 +19,16 @@ differences and a verdict. Rule 39 in skills/vtd-texturing/SKILL.md makes it man
       the open panels between them.
 
   python3 tools/vtd_compare.py review --mesh MESH --tex RES_TEX --ref REF_TEX --maps BAKED
-          --out DIR [--recipe R] [--skip-render]
-      The whole visual review: renders the result and the reference with identical settings
-      (hero and four sides, Cycles), runs `render` on every view and `maps` on the textures,
-      and writes DIR/summary.md with the merged ranked differences and the verdict.
+          --out DIR [--recipe R] [--ruler MAPS_REF] [--hdri neutral|courtyard|FILE] [--skip-render]
+      The whole visual review. Renders the result and the reference with one command (Cycles: hero
+      and four sides in a neutral light, two of them again in a low light), runs `render` on every
+      side and `maps` on the textures, scores them with vtd_look.py and writes DIR/summary.md: the
+      scores, the merged ranked differences, the verdict and three pictures to look at first:
+        worst_places.jpg  the places whose textures differ most, at full resolution
+        low_light.jpg     two sides under lights that graze the surface: relief and gloss
+        all_sides.jpg     the five sides in neutral light
+      The renders rank nothing: a flat fill can be closer to the reference per pixel than a drawn
+      texture. Their pictures are for the eye, the scores come from the textures.
 
 Every command writes numbered boards (result left, reference right) and report.md/report.json:
   01_board        result | reference | difference heat map
@@ -743,26 +749,105 @@ def cmd_maps(args) -> None:
 
 
 # ---------------------------------------------------------------- review
-VIEWS = "hero,orbit_300,orbit_30,orbit_120,orbit_210"
+SIDES = ("hero", "orbit_300", "orbit_30", "orbit_120", "orbit_210")
+LOW_SIDES = ("hero", "orbit_210")  # opposite sides, rendered a second time in the low light
 
 
-def render_set(mesh: Path, tex: Path, prefix: Path, samples: int, resolution: int, blender: str) -> None:
-    script = Path(__file__).resolve().parent / "blender" / "render_preview.py"
-    cmd = [blender, "-b", "--factory-startup", "-P", str(script), "--", "--mesh", str(mesh), "--textures", str(tex),
-           "--out", str(prefix), "--engine", "cycles", "--samples", str(samples), "--resolution", str(resolution),
-           "--views", "hero", "--orbit", "300,30,120,210", "--compare"]
-    log = prefix.parent / (prefix.name + ".log")
-    with open(log, "w") as fh:
-        if subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT).returncode != 0:
+def light_options(hdri: str) -> list:
+    """The light of a review, as options of render_preview.py. Neutral by default: the courtyard HDRI turns
+    black plastic brown and steel blue, and colors were judged in it until 22/12 (rule 18)."""
+    if hdri == "neutral":
+        return ["--hdri", "neutral"]
+    return ["--compare"] + ([] if hdri == "courtyard" else ["--hdri", hdri])
+
+
+def render_both(args, folder: Path) -> None:
+    """The result and the reference, rendered with one and the same command but for the textures: any
+    other light, camera or sample count on one side would read as a difference of the textures."""
+    script = Path(__file__).resolve().parent / "blender/render_preview.py"
+    same = [args.blender, "-b", "--factory-startup", "-P", str(script), "--", "--mesh", str(args.mesh), "--engine", "cycles",
+            "--samples", str(args.samples), "--resolution", str(args.resolution), "--views", "hero",
+            "--orbit", ",".join(v[6:] for v in SIDES[1:]), "--low-light", ",".join(LOW_SIDES), *light_options(args.hdri)]
+    for side, textures in (("result", args.tex), ("reference", args.ref)):
+        pictures = [folder / f"{side}_{v}.png" for v in SIDES + tuple(f"{v}_low" for v in LOW_SIDES)]
+        for picture in pictures:  # one of an earlier version must not stand in for a failed render
+            picture.unlink(missing_ok=True)
+        command, log = [*same, "--textures", str(textures), "--out", str(folder / side)], folder / f"{side}.log"
+        with open(log, "w", encoding="utf-8") as out:
+            print(*command, file=out, flush=True)
+            code = subprocess.run(command, stdout=out, stderr=subprocess.STDOUT).returncode
+        # Blender ends with 0 when its script fails: only the pictures tell.
+        if code != 0 or not all(p.is_file() for p in pictures):
             raise SystemExit(f"render failed, see {log}")
 
 
-def summary(out: Path, reports: list, title: str) -> None:
+def sides_sheet(path: Path, folder: Path, sides: tuple, title: str, ending: str = "") -> bool:
+    """One picture of several sides, the original above the result, cropped to the object. False when a
+    render is missing."""
+    cell, line, gap, head, shots = min(760, 2400 // len(sides)), 26, 8, 34, []
+    for v in sides:
+        plain, lit = ([folder / f"{who}_{v}{e}.png" for who in ("reference", "result")] for e in ("", ending))
+        if not all(p.is_file() for p in plain + lit):
+            return False
+        # Where the object is, from the plain render: in the low light parts of it are black.
+        seen = object_mask(load_rgb(plain[0])) | object_mask(load_rgb(plain[1]))
+        ys, xs = np.nonzero(seen) if seen.any() else map(np.arange, seen.shape)
+        pad = int(0.03 * len(seen))
+        left, upper, right, lower = (int(n) for n in (max(xs.min() - pad, 0), max(ys.min() - pad, 0), min(xs.max() + pad, seen.shape[1]),
+                                                      min(ys.max() + pad, seen.shape[0])))
+        scale = min(cell / (right - left), cell / (lower - upper), 1.6)
+        size = int((right - left) * scale), int((lower - upper) * scale)
+        shots.append([Image.open(p).convert("RGB").crop((left, upper, right, lower)).resize(size, Image.LANCZOS) for p in lit])
+    tall = max(shot.height for pair in shots for shot in pair)
+    sheet = Image.new("RGB", (len(sides) * (cell + gap) - gap, head + 2 * (tall + line)), (24, 24, 24))
+    draw = ImageDraw.Draw(sheet)
+    draw.text((8, 7), title, fill=(255, 214, 120), font=font(18))
+    for i, (side, pair) in enumerate(zip(sides, shots)):
+        for j, (who, shot) in enumerate(zip(("original", "result"), pair)):
+            x, y = i * (cell + gap), head + j * (tall + line)
+            draw.text((x + 8, y + 3), f"{who}, {side}", fill=(235, 235, 235), font=font(16))
+            sheet.paste(shot, (x + (cell - shot.width) // 2, y + line + (tall - shot.height) // 2))
+    sheet.save(path, quality=93)
+    return True
+
+
+def look_first(out: Path, args) -> tuple:
+    """(lines for the top of the summary, the numbers of vtd_look or None): the pictures to look at first and
+    the scores of the textures."""
+    import vtd_look
+    lines, r, pictures = [], None, []
+    if args.maps:
+        look = vtd_look.Look(args.ref, args.ruler or args.maps, args.size)
+        r = look(args.tex)
+        look.board(args.tex, out)
+        pictures.append(("worst_places.jpg", "the places whose textures differ most, at full resolution"))
+        (out / "look.txt").write_text(vtd_look.report(r, look, str(args.tex)) + "\n", encoding="utf-8")
+    for name, sides, ending, text, title in (
+            ("low_light.jpg", LOW_SIDES, "_low", "lights that graze the surface: is the relief the same, are the glossy and dull places?", "Low light: relief and gloss"),
+            ("all_sides.jpg", SIDES, "", "every side in the light the colors are judged in", "All sides")):
+        if sides_sheet(out / name, out / "renders", sides, title, ending):
+            pictures.append((name, text))
+        else:
+            (out / name).unlink(missing_ok=True)
+            lines.append(f"Not made: {name}, its renders are missing (run without --skip-render).")
+    lines = [f"{i}. [{name}]({name}): {text}" for i, (name, text) in enumerate(pictures, 1)] + ([""] + lines if lines else [])
+    lines = ["Look at these first, the original beside or above the result:", ""] + lines + [""]
+    if r:
+        lines += ["| score of the textures | all | color | gloss | relief |", "|---|---|---|---|---|"]
+        lines += [f"| {n}: {ask} | {r[n]:.0f} | " + " | ".join(f"{r[c][n]:.0f}" for c in vtd_look.CHANNELS) + " |"
+                  for n, ask in vtd_look.ASKS.items()]
+        lines += ["", "100 = the original, 0 = every part filled flat. Everything vtd_look.py measured is in look.txt.", "", "The textures differ most:", ""]
+        lines += [f"- {p['region']}, {p['place']} ({100 * p['share']:.0f} %): {p['what']}" for p in r["places"][:6]] or ["- nothing over the limit"]
+        lines.append("")
+    return lines, r
+
+
+def summary(out: Path, reports: list, title: str, top: list | None = None, look: dict | None = None) -> None:
     allf = [d for r in reports for d in r["differences"]]
     allf.sort(key=lambda d: (-SEVERITY[d["severity"]], -d["score"]))
     crit = [d for d in allf if d["severity"] == "critical"]
     verdict = "critical differences: not done" if crit else ("medium differences only" if allf else "no visible difference found")
-    lines = [f"# {title}", "", f"**Verdict: {verdict}** ({len(crit)} critical, {sum(d['severity'] == 'medium' for d in allf)} medium)", ""]
+    lines = [f"# {title}", "", f"**Verdict: {verdict}** ({len(crit)} critical, {sum(d['severity'] == 'medium' for d in allf)} medium)", ""] + (top or [])
     # group: the same difference seen in several views counts once, with its views listed
     groups = {}
     for d in allf:
@@ -773,29 +858,33 @@ def summary(out: Path, reports: list, title: str) -> None:
     for k, ((what, region), ds) in enumerate(rank[:30], 1):
         sev = max(ds, key=lambda d: SEVERITY[d["severity"]])["severity"]
         lines.append(f"| {k} | {sev} | {what} | {region} | {', '.join(sorted({d['where'] for d in ds}))} | {ds[0]['detail']} | {board_for(what)} |")
-    lines += ["", "Per view: see each folder's report.md and boards. Look at every board before reporting."]
+    lines += ["", "Per side: report.md and the numbered boards in its folder. Open the boards this table names before you report."]
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    (out / "summary.json").write_text(json.dumps({"verdict": verdict, "differences": allf}, indent=1), encoding="utf-8")
+    (out / "summary.json").write_text(json.dumps({"verdict": verdict, "differences": allf, **({"look": look} if look else {})}, indent=1), encoding="utf-8")
     print(f"summary: {verdict} -> {out}/summary.md")
 
 
 def cmd_review(args) -> None:
-    out = args.out
-    rdir = out / "renders"
-    rdir.mkdir(parents=True, exist_ok=True)
+    out, renders = args.out, args.out / "renders"
+    renders.mkdir(parents=True, exist_ok=True)
     if not args.skip_render:
-        render_set(args.mesh, args.tex, rdir / "result", args.samples, args.resolution, args.blender)
-        render_set(args.mesh, args.ref, rdir / "reference", args.samples, args.resolution, args.blender)
+        render_both(args, renders)
     reports = []
-    for v in VIEWS.split(","):
-        a, b = rdir / f"result_{v}.png", rdir / f"reference_{v}.png"
+    for v in SIDES:
+        a, b = renders / f"result_{v}.png", renders / f"reference_{v}.png"
         if a.is_file() and b.is_file():
             reports.append(compare_render(a, b, out / v, v))
             print(f"{v}: {reports[-1]['verdict']}")
+        else:
+            print(f"{v}: not compared, no render of {'both' if not a.is_file() and not b.is_file() else 'one side'}")
     if args.maps:
         reports.append(compare_maps(args.tex, args.ref, args.maps, out / "uv", args.recipe))
         print(f"uv: {reports[-1]['verdict']}")
-    summary(out, reports, "Visual review: result vs reference")
+    if not reports:
+        raise SystemExit(f"nothing to compare: no renders in {renders} and no --maps")
+    top, look = look_first(out, args)
+    summary(out, reports, "Visual review: result vs reference", top, look)
+    print("\n".join(["", *top]))
 
 
 def main() -> None:
@@ -819,9 +908,13 @@ def main() -> None:
     p.add_argument("--mesh", type=Path, required=True)
     p.add_argument("--tex", type=Path, required=True)
     p.add_argument("--ref", type=Path, required=True)
-    p.add_argument("--maps", type=Path)
+    p.add_argument("--maps", type=Path, help="the baked maps; without them only the renders are compared")
+    p.add_argument("--ruler", type=Path, metavar="MAPS_REF", help="baked maps with the original's regions, for the scores and the worst places "
+                   "(default: --maps, whose regions are the result's own)")
     p.add_argument("--recipe", type=Path)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--hdri", default="neutral", help="neutral (default), courtyard (warm, the only light until 22/12) or an .exr; both sides get it")
+    p.add_argument("--size", type=int, default=2048, help="pixels the textures are scored at (default 2048)")
     p.add_argument("--samples", type=int, default=32)
     p.add_argument("--resolution", type=int, default=900)
     p.add_argument("--blender", default="blender")

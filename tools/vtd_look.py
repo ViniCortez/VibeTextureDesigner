@@ -58,6 +58,7 @@ KIND = 0.20  # direction gap at which detail counts as the wrong kind (lines aga
 MATCH = {"tone": 1.0, "detail": 1.0, "extra": 1.5, "lack": 0.5}
 CHARACTER = {"offset": 1.0, "cause": 1.0, "spread": 0.5, "detail": 1.0, "uneven": 1.0}
 SCORES = {"character": CHARACTER, "match": MATCH}
+ASKS = {"character": "the same kind of surface, wherever the marks are?", "match": "the marks where the original has them?"}
 WORDS = {"offset": "part", "cause": "by place", "spread": "large tone", "detail": "detail", "uneven": "busy/calm",
          "tone": "tone", "extra": "too busy", "lack": "too calm"}
 OCTAVES, TONE = 8, 5  # detail at 1, 2 ... 128 texels; tone in blocks of 2^5
@@ -486,8 +487,7 @@ def report(r: dict, look: Look, result: str = "result") -> str:
     """The printed block."""
     lines = [f"{result} against {look.ref_dir}, {look.size} px (100 = the original, 0 = every part filled flat)", "",
              f"{'':<11}{'all':>5}{'color':>8}{'gloss':>8}{'relief':>8}"]
-    asks = {"character": "the same kind of surface, wherever the marks are?", "match": "the marks where the original has them?"}
-    lines += [f"{n:<11}{r[n]:5.0f}" + "".join(f"{r[c][n]:8.0f}" for c in CHANNELS) + f"   {asks[n]}" for n in SCORES]
+    lines += [f"{n:<11}{r[n]:5.0f}" + "".join(f"{r[c][n]:8.0f}" for c in CHANNELS) + f"   {ASKS[n]}" for n in SCORES]
     lines += ["", f"{'points lost':<11}" + " | ".join("".join(f"{WORDS[t]:>11}" for t in w) for w in SCORES.values())]
     for c in CHANNELS:
         cells = lambda n: "".join(f"{'-':>11}" if c not in UNIT and t in ("offset", "cause", "spread", "tone")  # noqa: E731
