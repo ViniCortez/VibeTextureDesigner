@@ -42,7 +42,7 @@ _INV24 = np.float32(1.0 / 16777216.0)
 _F32 = np.float32
 # What generate() tells the helpers for the length of one call: the noise style and the baked
 # normals. A module value, not a parameter, because every grunge calls noise3 and fbm freely.
-_NOW = {"natural": False, "normals": None}
+_NOW = {"natural": False, "normals": None, "lattice": None}
 
 
 def natural() -> bool:
@@ -411,6 +411,24 @@ def _pick(h0, rel, corner, salt, threshold, cell, reach2):
 
 
 # ---------------------------------------------------------------- surface context
+def mean_texel(meters: np.ndarray, valid: np.ndarray) -> float:
+    """Mean distance between neighbouring covered texels in meters, without the jumps between islands."""
+    vals = []
+    for axis in (0, 1):
+        m = meters[::4] if axis == 1 else meters[:, ::4]
+        v = valid[::4] if axis == 1 else valid[:, ::4]
+        a = np.take(m, range(1, m.shape[axis]), axis=axis)
+        b = np.take(m, range(0, m.shape[axis] - 1), axis=axis)
+        ok = np.take(v, range(1, m.shape[axis]), axis=axis) & np.take(v, range(0, m.shape[axis] - 1), axis=axis)
+        d = np.sqrt(((a - b) ** 2).sum(-1))[ok]
+        if d.size:
+            vals.append(d)
+    d = np.concatenate(vals) if vals else np.array([0.001], np.float32)
+    top = np.percentile(d, 90)
+    d = d[d <= 3.0 * max(top, 1e-9)]
+    return float(max(d.mean() if d.size else 0.001, 1e-5))
+
+
 class _Ctx:
     """Flat view of the covered texels plus lazily computed texel size and surface normals."""
 
@@ -430,21 +448,14 @@ class _Ctx:
     def texel(self) -> float:
         """Typical distance between neighbouring covered texels, meters."""
         if self._texel is None:
-            vals = []
-            for axis in (0, 1):
-                m = self.meters[::4] if axis == 1 else self.meters[:, ::4]
-                v = self.valid[::4] if axis == 1 else self.valid[:, ::4]
-                a = np.take(m, range(1, m.shape[axis]), axis=axis)
-                b = np.take(m, range(0, m.shape[axis] - 1), axis=axis)
-                ok = np.take(v, range(1, m.shape[axis]), axis=axis) & np.take(v, range(0, m.shape[axis] - 1), axis=axis)
-                d = np.sqrt(((a - b) ** 2).sum(-1))[ok]
-                if d.size:
-                    vals.append(d)
-            d = np.concatenate(vals) if vals else np.array([0.001], np.float32)
-            top = np.percentile(d, 90)
-            d = d[d <= 3.0 * max(top, 1e-9)]
-            self._texel = float(max(d.mean() if d.size else 0.001, 1e-5))
+            self._texel = mean_texel(self.meters, self.valid)
         return self._texel
+
+    @property
+    def lattice(self) -> float:
+        """The texel size that the places and sizes of small marks may depend on: that of a 2048 map of the
+        object, whatever the size of this one, so the same flecks sit in the same places at 1K, 2K and 4K."""
+        return _NOW["lattice"] or self.texel
 
     @property
     def normals(self) -> np.ndarray:
@@ -661,8 +672,8 @@ def spots(meters, valid, rng, scale=1.0, density=0.35, softness=0.35, size=1.0, 
     ctx = _Ctx(meters, valid)
     seed = _seed(rng)
     s = scale * size
-    rmax = max(0.025 * s, 2.5 * ctx.texel)
-    rmin = min(max(0.005 * s, 1.5 * ctx.texel), 0.6 * rmax)
+    rmax = max(0.025 * s, 2.5 * ctx.lattice)
+    rmin = min(max(0.005 * s, 1.5 * ctx.lattice), 0.6 * rmax)
     ragged = _irregular(irregular)
     reach, count = (1.65 * rmax, 6) if ragged else (1.3 * rmax, 3)  # as many per area, in larger cells
     prob = float(np.clip(density * 1.2, 0.0, 1.0))
@@ -693,12 +704,12 @@ def speckle(meters, valid, rng, scale=1.0, density=0.5, clustering=0.5, contrast
     clustering  0-1: 0 uniform, 1 dots only in patches.
     contrast    0-1 spread of per-dot brightness (0 = all full strength).
     irregular   0-1: how far from round the flecks are (default 0, 0.8 in the natural style).
-    Dot size never drops below ~1.2 texels, so dots survive at low resolution.
+    Dot size never drops below ~1.2 texels of a 2048 map, so dots survive at low resolution.
     """
     ctx = _Ctx(meters, valid)
     seed = _seed(rng)
-    rmax = max(0.0012 * scale, 2.0 * ctx.texel)
-    rmin = min(max(0.0005 * scale, 1.0 * ctx.texel), 0.6 * rmax)
+    rmax = max(0.0012 * scale, 2.0 * ctx.lattice)
+    rmin = min(max(0.0005 * scale, 1.0 * ctx.lattice), 0.6 * rmax)
     reach = 1.5 * rmax
     prob = float(np.clip(density * 1.3, 0.0, 1.0))
     aa = ctx.texel * 0.8
@@ -741,8 +752,8 @@ def pitting(meters, valid, rng, scale=1.0, density=0.6, clustering=0.8, size=1.0
     ctx = _Ctx(meters, valid)
     seed = _seed(rng)
     s = scale * size
-    rmax = max(0.004 * s, 2.5 * ctx.texel)
-    rmin = min(max(0.0008 * s, 1.1 * ctx.texel), 0.6 * rmax)
+    rmax = max(0.004 * s, 2.5 * ctx.lattice)
+    rmin = min(max(0.0008 * s, 1.1 * ctx.lattice), 0.6 * rmax)
     reach = 1.25 * rmax
     prob = float(np.clip(density * 1.6, 0.0, 1.0))
 
@@ -830,7 +841,7 @@ def mottle(meters, valid, rng, scale=1.0, contrast=1.0, grain=0.3, veins=0.25, *
 # ---------------------------------------------------------------- pebble (leather grain)
 @grunge("pebble", "leather grain: a network of crevices between irregular raised cells")
 def pebble(meters, valid, rng, scale=1.0, size=0.004, width=0.3, irregular=0.35, fine=0.3,
-           stretch=1.0, output="crevice", **_):
+           stretch=1.0, broken=1.0, output="crevice", **_):
     """Grain of finished leather (pebbled or tumbled hide): irregular cells, raised a little,
     with a network of narrow crevices between them (Poly Haven Ottoman_01, rule 52). Measured on
     the scan: the crevices are 2-3 texels wide, about 12 % of the surface, paler than the cells
@@ -843,6 +854,8 @@ def pebble(meters, valid, rng, scale=1.0, size=0.004, width=0.3, irregular=0.35,
                broken crevices inside the big ones).
     stretch    cells this many times longer across than up (hide grain often runs one way;
                1.3 on the ottoman's side panels).
+    broken     0-1: how much the crevices fade and break off along their length (1). 0 draws the
+               whole network, as in the relief of a scan; color takes the broken one.
     output     "crevice" (1 in the crevice, 0 on the cells: color and roughness),
                "cells" (the raised domes, 0 in the crevice, 1 on the crown: height).
     """
@@ -867,7 +880,8 @@ def pebble(meters, valid, rng, scale=1.0, size=0.004, width=0.3, irregular=0.35,
         # deep and pale to faint, and a continuous outline round every cell reads as a crackle
         # glaze in a close render (the ottoman's first try, 22/12)
         brk = smoothstep(0.3, 0.65, noise3(p * _F32(1.0 / (0.45 * c)), s + 9))
-        return crev * (0.15 + 0.85 * gate) * (0.35 + 0.65 * _u(v["wall_id"], 5)) * (0.4 + 0.6 * brk), np.sqrt(dome)
+        kept = (0.15 + 0.85 * gate) * (0.35 + 0.65 * _u(v["wall_id"], 5)) * (0.4 + 0.6 * brk)
+        return crev * (kept if broken >= 1.0 else 1.0 - broken * (1.0 - kept)), np.sqrt(dome)
 
     def fn(p, n):
         if stretch != 1.0:
@@ -1228,7 +1242,7 @@ def splatter(meters, valid, rng, scale=1.0, density=0.4, size=1.0, droplets=0.6,
     s = scale
     rs = 0.09 * s * max(size, 0.3)
     cell = 2.0 * rs
-    texel = ctx.texel
+    texel, aa = ctx.lattice, 0.8 * ctx.texel
     nrays = 32
     rcore, dcore = max(0.02 * s * size, 2.0 * texel), max(0.006 * s * size, 2.0 * texel)
     d_rho = max(0.008 * s, 2.5 * texel)
@@ -1290,7 +1304,7 @@ def splatter(meters, valid, rng, scale=1.0, density=0.4, size=1.0, droplets=0.6,
                         ddx = rho * np.cos(ang) - rho_c * np.cos(ang_c)
                         ddy = rho * np.sin(ang) - rho_c * np.sin(ang_c)
                         dist = np.sqrt(ddx * ddx + ddy * ddy)
-                        dv = np.clip((rd - dist) / (0.8 * texel) + 0.5, 0.0, 1.0) * present
+                        dv = np.clip((rd - dist) / aa + 0.5, 0.0, 1.0) * present
                         val = np.maximum(val, dv * (0.7 + 0.3 * _u(hc, 5)))
             val *= smoothstep(rs, 0.85 * rs, rho3)
             acc[idx] = np.maximum(acc[idx], val)
@@ -1390,16 +1404,17 @@ def wrinkles(meters, valid, rng, scale=1.0, length=0.03, width=0.0014, density=0
 
 
 def generate(name: str, meters: np.ndarray, valid: np.ndarray, params: dict, normals=None,
-             style: str = "classic") -> np.ndarray:
+             style: str = "classic", lattice: float | None = None) -> np.ndarray:
     """One grunge of the library as an image. normals: baked world normals (H, W, 3), unit length;
-    style: "classic" or "natural" (see the module docstring)."""
+    style: "classic" or "natural" (see the module docstring); lattice: texel size of a 2048 map of the
+    object in meters (default: this map's own), see _Ctx.lattice."""
     if name not in REGISTRY:
         raise SystemExit(f"Unknown grunge {name!r}; library has: {', '.join(sorted(REGISTRY))}")
     params = dict(params)
     rng = np.random.default_rng(int(params.pop("seed", 0)))
     fn, _ = REGISTRY[name]
     before = dict(_NOW)
-    _NOW.update(natural=style == "natural", normals=normals)
+    _NOW.update(natural=style == "natural", normals=normals, lattice=lattice)
     try:
         return np.asarray(fn(np.asarray(meters, np.float32), np.asarray(valid, bool), rng, **params), np.float32)
     finally:

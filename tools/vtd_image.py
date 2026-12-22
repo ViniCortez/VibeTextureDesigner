@@ -76,6 +76,9 @@ def read_png16_rgb(path: Path) -> np.ndarray | None:
     return data if data is not None and data.ndim == 3 else None
 
 
+PNG_LEVEL = 4  # half the time of zlib's own 6 for 2 to 4 % more bytes
+
+
 def write_png16(path: Path, pixels: np.ndarray) -> None:
     """16-bit RGB PNG with unfiltered rows, the layout the bake writes and every VTD tool reads
     at full precision."""
@@ -87,7 +90,7 @@ def write_png16(path: Path, pixels: np.ndarray) -> None:
     def chunk(tag: bytes, body: bytes) -> bytes:
         return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body) & 0xFFFFFFFF)
     Path(path).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 16, 2, 0, 0, 0))
-                           + chunk(b"IDAT", zlib.compress(rows.tobytes(), 6)) + chunk(b"IEND", b""))
+                           + chunk(b"IDAT", zlib.compress(rows.tobytes(), PNG_LEVEL)) + chunk(b"IEND", b""))
 
 
 def to_8bit(data: np.ndarray) -> np.ndarray:

@@ -346,6 +346,45 @@ def test_blur_is_as_wide_at_every_size(tmp_path):
     assert wide[64] == pytest.approx(wide[256], rel=0.12) and wide[128] == pytest.approx(wide[256], rel=0.06)
 
 
+WORN_BOX = [
+    {"name": "paint", "effect": "base", "material": "steel_painted", "detail": {"source": "spectrum", "seed": 3}},
+    {"name": "chips", "effect": "chips", "material": "steel_bare", "height_edge": "sharp", "mask": {
+        "source": "dissolve", "share": 0.03, "size_m": 0.02, "drivers": [{"weight": 2, "mask": {"source": "map:curvature", "levels": [0.55, 0.8]}}]}},
+    {"name": "scratches", "effect": "scratches", "fill": {"basecolor": [0.7, 0.7, 0.7], "roughness": 0.3},
+     "mask": {"source": "grunge", "name": "scratches", "density": 0.6}},
+    {"name": "dirt", "effect": "dirt", "fill": {"basecolor": [0.2, 0.15, 0.1], "roughness": 0.9},
+     "detail": {"source": "grunge", "name": "dust", "color": 0.3},
+     "mask": {"source": "map:ambient_occlusion", "invert": True, "levels": [0.1, 0.6], "ops": [
+         {"op": "multiply", "source": "noise", "size_m": 0.05, "levels": [0.3, 0.7]}]}}]
+NEW_LOOK = {"noise_style": "natural", "noise_detail": 0.9, "noise_space": "isotropic", "dirt_soften": {"style": "torn"}, "crisp": 0.4}
+
+
+@pytest.mark.parametrize("look", [{}, NEW_LOOK], ids=["old", "new"])
+def test_two_output_sizes_show_the_same_object(tmp_path, look):
+    """A 1K look must show what the 2K result will have: the same marks, in the same places, as much of them."""
+    maps, out = tmp_path / "maps", {}
+    synthetic_maps.build(maps, 512, (0.3, 0.3, 0.3), 0.004)
+    for size in (256, 512):
+        out[size], ctx, _ = compose(maps, WORN_BOX, tmp_path / str(size), size, **look)
+        on_mesh = ctx.labels() > 0 if size == 256 else on_mesh
+    for channel in ("basecolor", "roughness"):
+        small = out[256][channel].reshape(256, 256, -1)[on_mesh]
+        shrunk = out[512][channel].reshape(256, 2, 256, 2, -1).mean(axis=(1, 3))[on_mesh]
+        assert small.mean() == pytest.approx(shrunk.mean(), rel=0.03), channel
+        assert np.corrcoef(small.ravel(), shrunk.ravel())[0, 1] > 0.93, channel
+
+
+@pytest.mark.skipif(not vtd_fast.AVAILABLE, reason="needs numba")
+@pytest.mark.parametrize("look", [{}, NEW_LOOK], ids=["old", "new"])
+def test_a_whole_recipe_is_the_same_without_numba(box, tmp_path, monkeypatch, look):
+    fast, _, _ = compose(box, WORN_BOX, tmp_path / "fast", 192, **look)
+    monkeypatch.setattr(vtd_fast, "AVAILABLE", False)
+    slow, _, _ = compose(box, WORN_BOX, tmp_path / "slow", 192, **look)
+    for channel in fast:
+        off = np.abs(fast[channel] - slow[channel])
+        assert off.max() < 2e-3 and off.mean() < 1e-5, channel
+
+
 def test_a_second_run_is_the_same_picture(box, tmp_path):
     layers = [{"name": "m", "effect": "base", "material": "steel_painted"},
               {"name": "rust", "effect": "rust", "fill": {"basecolor": [0.4, 0.2, 0.1], "roughness": 0.9},
@@ -447,6 +486,20 @@ def test_natural_cells_do_not_line_up_like_bricks():
     assert lined["natural"] < 0.5 * lined["classic"]
 
 
+@pytest.mark.parametrize("name, params", [("speckle", {"density": 0.8}), ("spots", {}), ("pitting", {"density": 0.9}), ("splatter", {"density": 1})])
+def test_small_marks_sit_in_the_same_places_at_every_size(tmp_path, name, params):
+    """Their lattice followed the texel size, so a 1K look showed other flecks than the 2K result."""
+    maps = plate(tmp_path / "maps", 1024, 0.6)  # 0.3 mm per texel at 2048
+    image = {}
+    for size in (512, 1024):
+        ctx, _ = lc.build_context({"maps": str(maps), "layers": []}, tmp_path, tmp_path, size)
+        image[size] = ctx.evaluate({"source": "grunge", "name": name, "seed": 3, **params})
+    shrunk = image[1024].reshape(512, 2, 512, 2).mean(axis=(1, 3))
+    assert shrunk.std() > 0.01
+    assert np.corrcoef(shrunk.ravel(), image[512].ravel())[0, 1] > 0.85
+    assert image[512].mean() == pytest.approx(shrunk.mean(), rel=0.25)
+
+
 # ------------------------------------------------------------------ spectrum
 def octaves(image: np.ndarray, count: int = 5) -> np.ndarray:
     """Median spread per octave, as library/spectra.json was measured."""
@@ -498,11 +551,61 @@ def test_spectrum_shares_its_marks_between_sizes(tmp_path):
 
 def test_spectrum_adds_only_what_is_missing(tmp_path):
     maps = plate(tmp_path / "maps", 256, 0.128)
-    once = {"source": "spectrum", "of": "brass", "seed": 4}
+    once = {"source": "spectrum", "of": "brass", "seed": 4, "uneven": 0}
     one, _, _ = compose(maps, [{**GREY, "detail": [once]}], tmp_path, 256)
     two, _, _ = compose(maps, [{**GREY, "detail": [once, {**once, "seed": 9}]}], tmp_path, 256)
     both, _, _ = compose(maps, [{**GREY, "detail": [once, {**once, "seed": 9, "top_up": False}]}], tmp_path, 256)
     assert two["roughness"].std() < 1.1 * one["roughness"].std() < 0.9 * both["roughness"].std()
+
+
+def swings(tmp_path, size=256, **detail) -> tuple[dict, dict]:
+    """(what a detail adds to an even beige plate, the maps with it)."""
+    ctx, _ = lc.build_context({"maps": str(plate(tmp_path / "maps", size, size * 0.0005)), "layers": []}, tmp_path, tmp_path, size)
+    beige = np.broadcast_to(np.float32([0.62, 0.55, 0.42]), (size, size, 3))
+    made = {"basecolor": beige.copy(), "roughness": np.full((size, size), 0.5, np.float32), "height": np.full((size, size), 0.5, np.float32)}
+    vtd_spectrum.apply(made, {"source": "spectrum", "of": "brass", "seed": 4, "top_up": False, **detail}, ctx, np.ones((size, size), bool))
+    lab = vtd_spectrum.to_lab(made["basecolor"])
+    start = vtd_spectrum.to_lab(beige[:1, :1])
+    chroma = np.hypot(lab[..., 1], lab[..., 2]) - np.hypot(start[..., 1], start[..., 2])
+    return {"light": (lab - start)[..., 0], "chroma": chroma, "roughness": made["roughness"] - 0.5, "height": made["height"] - 0.5}, made
+
+
+def test_grain_gathers_in_places(tmp_path):
+    def grain(uneven):
+        light = swings(tmp_path, uneven=uneven)[0]["light"].astype(np.float32)
+        fine = light - lc.soft_blur(light, 3)
+        tiles = np.sort(fine.reshape(16, 16, 16, 16).std(axis=(1, 3)).ravel())
+        return light.std(), (fine ** 4).mean() / (fine ** 2).mean() ** 2, tiles[-26:].mean() / tiles[:26].mean()
+    even, gathered = grain(0), grain(0.5)
+    assert gathered[0] == pytest.approx(even[0], rel=0.2), "as much grain in all"
+    assert even[1] < 3.2 and gathered[1] > 4.0, "a few strong marks and much that is calm, as on scanned surfaces"
+    assert gathered[2] > 1.5 * even[2]
+
+
+def test_spectrum_color_follows_the_pigment(tmp_path):
+    for chroma, sign in ((0.8, 1), (-0.8, -1)):
+        grain, _ = swings(tmp_path, chroma=chroma, hue=0)
+        assert sign * np.corrcoef(grain["light"].ravel(), grain["chroma"].ravel())[0, 1] > 0.9
+    free, _ = swings(tmp_path, chroma=0, hue=0.8)
+    assert abs(np.corrcoef(free["light"].ravel(), free["chroma"].ravel())[0, 1]) < 0.3
+    assert free["chroma"].std() > 0.4 * free["light"].std()
+
+
+def test_spectrum_marks_stretch_along_a_direction(tmp_path):
+    def reach(image, axis):  # how alike texels 4 apart are along an axis
+        a, b = (image[:-4], image[4:]) if axis == 0 else (image[:, :-4], image[:, 4:])
+        return np.corrcoef(a.ravel(), b.ravel())[0, 1]
+    light, _ = swings(tmp_path, stretch=8, direction="x")
+    assert reach(light["light"], 1) > 0.5 > 0.25 > reach(light["light"], 0)
+    with pytest.raises(SystemExit, match="grain_dir.png"):
+        swings(tmp_path, stretch=8)
+    with pytest.raises(SystemExit, match="direction"):
+        swings(tmp_path, stretch=8, direction="left")
+    along = np.zeros((256, 256, 3), np.float32) + 0.5
+    along[..., 2] = 1.0  # depth: down the image
+    vtd_image.write_png16(tmp_path / "maps" / "grain_dir.png", along)
+    grain, _ = swings(tmp_path, of="wood_varnished")
+    assert reach(grain["light"], 0) > 0.5 > reach(grain["light"], 1), "varnished wood follows the grain by itself"
 
 
 def test_spectrum_drifts_along_the_own_hue():
@@ -526,9 +629,10 @@ def test_spectrum_says_which_rows_there_are(flat, tmp_path):
 
 
 @pytest.mark.skipif(not vtd_fast.AVAILABLE, reason="needs numba")
-def test_spectrum_is_the_same_without_numba(box, tmp_path, monkeypatch):
+@pytest.mark.parametrize("extra", [{}, {"uneven": 0}, {"stretch": 5, "direction": "up", "uneven": 0.7}])
+def test_spectrum_is_the_same_without_numba(box, tmp_path, monkeypatch, extra):
     def made():
-        maps, _, _ = compose(box, [{**GREY, "detail": {"source": "spectrum", "of": "cardboard", "seed": 2}}], tmp_path, 192)
+        maps, _, _ = compose(box, [{**GREY, "detail": {"source": "spectrum", "of": "cardboard", "seed": 2, **extra}}], tmp_path, 192)
         return maps
     fast = made()
     monkeypatch.setattr(vtd_fast, "AVAILABLE", False)

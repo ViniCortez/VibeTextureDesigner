@@ -321,7 +321,7 @@ import vtd_spectrum  # noqa: E402
 
 LIBRARY = Path(__file__).resolve().parent.parent / "library"
 MATERIAL_CRISP = 0.5  # grain on the soft mask edges inside library materials (crisp_transition)
-from vtd_image import (fbm3, hex_detile, pick_index, read_float, resize_plain, resize_tileable,  # noqa: E402
+from vtd_image import (PNG_LEVEL, fbm3, hex_detile, pick_index, read_float, resize_plain, resize_tileable,  # noqa: E402
                        resize_within, sample_wrap, to_8bit, uv_grid, write_png16)
 
 CHANNELS = ("basecolor", "roughness", "metallic", "height", "normal")
@@ -803,6 +803,18 @@ class MaskContext:
             self._nominal = max(texel, 1e-9) * native / 2048.0
         return self._nominal
 
+    def lattice_texel(self) -> float:
+        """The same for the grunges, which measure a texel as a mean (vtd_grunge.mean_texel)."""
+        if getattr(self, "_lattice", None) is None:
+            native = Image.open(self.maps / "position.png").size[0]
+            if native == self.size:
+                meters, valid = self.meters(), self.position()[1]
+            else:
+                meters = read_float(self.maps / "position.png", True) * np.asarray(self.extent, np.float32)
+                valid = self.labels(native) > 0
+            self._lattice = vtd_grunge.mean_texel(meters, valid) * native / 2048.0
+        return self._lattice
+
     def _measure_texel(self, meters=None, labels=None) -> float:
         meters = self.meters() if meters is None else meters
         labels = self.labels() if labels is None else labels
@@ -954,7 +966,8 @@ class MaskContext:
                 if not path.is_file():
                     raise SystemExit(f"direction 'grain' needs {path} (vtd_prop.py build writes it)")
                 own["grain"] = self._fit(read_float(path, True)) * 2.0 - 1.0
-            data = vtd_grunge.generate(name, self.meters(), valid, own, normals=self.world_normals(), style=style)
+            data = vtd_grunge.generate(name, self.meters(), valid, own, normals=self.world_normals(), style=style,
+                                       lattice=self.lattice_texel())
             return np.where(valid, data, 0.0)
         if "name" not in params:
             raise SystemExit(f"a grunge mask needs a \"name\": {', '.join(sorted(vtd_grunge.REGISTRY))}")
@@ -2404,7 +2417,7 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
     def save_mask(name, mask):
         if mask_dir is not None:
             mask_dir.mkdir(parents=True, exist_ok=True)
-            Image.fromarray(to_8bit(mask)).save(mask_dir / f"{name}.png")
+            Image.fromarray(to_8bit(mask)).save(mask_dir / f"{name}.png", compress_level=PNG_LEVEL)
 
     outer = ctx.where
     for number, layer in enumerate(layers):
@@ -2692,16 +2705,16 @@ def save_maps(maps: dict, out: Path, normal_bits: int = 16) -> None:
     are (the engine compresses to BC5 either way). "normal_bits": 8 in the recipe is for tools
     that need 8: it is dithered, which trades the terraces for grain of half a step."""
     for channel in ("basecolor", "roughness", "metallic"):
-        Image.fromarray(to_8bit(maps[channel])).save(out / f"{channel}.png")
-    Image.fromarray(np.rint(maps["height"] * 65535.0).astype(np.uint16)).save(out / "height.png")
+        Image.fromarray(to_8bit(maps[channel])).save(out / f"{channel}.png", compress_level=PNG_LEVEL)
+    Image.fromarray(np.rint(maps["height"] * 65535.0).astype(np.uint16)).save(out / "height.png", compress_level=PNG_LEVEL)
     normal = encode_normal(maps["normal"])
     if normal_bits == 8:
         dither = np.random.default_rng(8).random(normal.shape, np.float32)
-        Image.fromarray(np.floor(normal * 255.0 + dither).clip(0, 255).astype(np.uint8)).save(out / "normal.png")
+        Image.fromarray(np.floor(normal * 255.0 + dither).clip(0, 255).astype(np.uint8)).save(out / "normal.png", compress_level=PNG_LEVEL)
     else:
         write_png16(out / "normal.png", normal)
     ao = maps["ao"] if "ao" in maps else np.ones_like(maps["roughness"])
-    Image.fromarray(to_8bit(np.stack([ao, maps["roughness"], maps["metallic"]], axis=2))).save(out / "orm.png")
+    Image.fromarray(to_8bit(np.stack([ao, maps["roughness"], maps["metallic"]], axis=2))).save(out / "orm.png", compress_level=PNG_LEVEL)
 
 
 def mesh_info(maps: Path) -> dict:

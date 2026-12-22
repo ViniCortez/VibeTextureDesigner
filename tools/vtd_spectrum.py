@@ -14,10 +14,15 @@ set of noises drives the three channels, each octave weighted from what was meas
   color       eight numbers instead of the row's: L* per octave (finest first, see spectra.json)
   roughness   the same, x 100
   normal      the same for the tangent x of the normal map, x 100; it goes into the height
-  hue         drift along the color's own hue, as a share of the L* values (0 = none)
+  chroma      how much more saturated a lighter mark is, dE per L* (glaze 0.5: gold on black; leather
+              -0.2: the darker, the more saturated). Default: the row's
+  hue         drift of the saturation on its own, as a share of the L* values (0 = none)
+  uneven      0-1, how much the grain gathers in places and leaves others calm (default: the row's,
+              about 0.5; 0 is the same everywhere, like felt)
+  stretch     how many times longer than wide the marks are (1; wood 6), along "direction": "grain" (default,
+              maps/grain_dir.png from vtd_prop.py), "up", "x" or "depth"
   top_up      true (default): only what the layer lacks is added. The layer's own detail is measured first,
               octave by octave, so a scan or a rich material gets little and a flat fill everything
-  uneven      0-1, how much the grain comes and goes over the surface (0.25; the originals 0.15 to 0.4)
   link        [color, roughness, relief] 0-1: how much of each comes from the common marks
               (default [0.7, 0.87, 0.75], which gives about the correlations of the originals)
   seed        one number for all channels
@@ -39,10 +44,12 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtd_fast  # noqa: E402
 import vtd_grunge  # noqa: E402
-from vtd_image import NATURAL_ROTATIONS  # noqa: E402
+from vtd_image import NATURAL_ROTATIONS, read_float  # noqa: E402
 
 TABLE = Path(__file__).resolve().parent.parent / "library" / "spectra.json"
-KEYS = ("source", "of", "amount", "color", "roughness", "normal", "hue", "top_up", "uneven", "link", "seed")
+KEYS = ("source", "of", "amount", "color", "roughness", "normal", "chroma", "hue", "uneven", "stretch", "direction", "top_up",
+        "link", "seed")
+AXES = {"x": 0, "up": 1, "depth": 2}
 CHANNELS = ("color", "roughness", "normal", "hue")
 OCTAVES = 8
 # Measured between 2 and 16 texels on the originals: L* against roughness -0.6, L* against height +0.24
@@ -52,6 +59,12 @@ LINK = (0.7, 0.87, 0.75)
 SIGN = (1.0, -1.0, 1.0)
 CELL = 1.35  # octave k is gradient noise with cells of CELL * 2^k texels; the finest one is white noise
 FIELDS = 4  # three noises mixed into color, roughness and relief, one for the hue
+# Grain gathers: on calm places of 12 originals the marks of one octave have a kurtosis of 5 to 17 at
+# one texel and 3 to 5 at 30, where noise has 3 everywhere (the same amount in every spot, which reads as
+# felt). So a noise of its own, summed from the largest octave down, says how strong each finer octave is.
+GATHER = (1.0, 1.0, 1.0, 0.9, 0.7, 0.5, 0.35, 0.25)  # share of "uneven" per octave
+FARTHER = 2  # octaves above the table that only say where the grain gathers
+DECAY = 0.8
 _F32 = np.float32
 
 # What an octave of unit deviation leaves in every measuring band (bands as in spectra.json, in texels
@@ -102,7 +115,8 @@ def numbers(values, name: str) -> tuple:
 
 
 def resolve(detail: dict, material: str | None) -> dict:
-    """{"color", "roughness", "normal", "hue"}: targets per octave of a detail spec, amounts included."""
+    """{"color", "roughness", "normal", "hue"}: targets per octave of a detail spec, amounts included, and
+    its "chroma", "uneven" and "stretch"."""
     given = {c: detail[c] for c in ("color", "roughness", "normal") if detail.get(c) is not None}
     known = detail.get("of") is not None or material in table()["materials"]
     row = row_of(detail.get("of"), material) if known or not given else {}
@@ -117,10 +131,13 @@ def resolve(detail: dict, material: str | None) -> dict:
             out[c][5] = min(out[c][5], 1.2 * np.median(out[c][:5]))
             out[c][6:] = 0.0
         out[c] *= amounts[c]
-    out["normal"] *= amounts["normal"]
-    ratio = float(detail["hue"] if detail.get("hue") is not None else row.get("hue", 0.0))
+    out["normal"] *= amounts["normal"] * (1.0 if "normal" in given else row.get("grain", 1.0))
+    one = lambda key, default: float(detail[key] if detail.get(key) is not None else row.get(key, default))
     # Color drift is measured from the second octave on; below it a photo has little of its own.
-    out["hue"] = out["color"] * ratio * amounts["hue"] * np.array([0.5] + [1.0] * (OCTAVES - 1))
+    out["hue"] = out["color"] * one("hue", 0.0) * amounts["hue"] * np.array([0.5] + [1.0] * (OCTAVES - 1))
+    out["chroma"] = one("chroma", 0.0) * amounts["hue"]
+    out["uneven"] = float(np.clip(one("uneven", 0.5), 0.0, 1.0))
+    out["stretch"] = max(one("stretch", 1.0), 1.0)
     return out
 
 
@@ -241,19 +258,47 @@ def weights(target: tuple, shift: int, relief: bool) -> tuple:
 
 
 # ---------------------------------------------------------------- noise
-def octave_sums(points: np.ndarray, cells, numbers_, seed: int, mix: np.ndarray) -> np.ndarray:
-    """Sum over octaves of mix[channel, field, octave] * noise[field, octave], (channels, N).
-    Every field is a gradient noise of its own, all from one hash per lattice corner."""
+@lru_cache(maxsize=64)
+def _strengths(numbers_: tuple, uneven: float) -> tuple:
+    """(slope, level) per octave and for the one below the finest: an octave is multiplied by
+    level * (1 + slope * the sum of the larger octaves of the gathering noise) ** 8, close to an exponential,
+    whose mean square is 1."""
+    slope, level = np.zeros(len(numbers_) + 1), np.ones(len(numbers_) + 1)
+    x = np.linspace(-5.0, 5.0, 2001)
+    bell = np.exp(-0.5 * x * x) / np.exp(-0.5 * x * x).sum()
+    for o in range(len(numbers_) + 1):
+        larger = len(numbers_) - 1 - o if o < len(numbers_) else len(numbers_)
+        number = numbers_[o] if o < len(numbers_) else numbers_[0] - 1
+        if larger < 1 or uneven <= 0.0:
+            continue
+        s = uneven * GATHER[int(np.clip(number, 0, OCTAVES - 1))] / 8.0
+        slope[o] = s / (vtd_fast.GRADIENT_SD * np.sqrt(sum(DECAY ** (2 * m) for m in range(larger))))
+        level[o] = 1.0 / np.sqrt(np.sum(bell * (1.0 + s * x) ** 16))
+    return np.array(slope, np.float32), np.array(level, np.float32)
+
+
+def octave_sums(points: np.ndarray, cells, numbers_, seed: int, mix: np.ndarray, uneven: float = 0.0) -> tuple:
+    """(sum over octaves of mix[channel, field, octave] * noise[field, octave] * strength[octave], (channels, N);
+    the strength of the next finer octave, (N,)). The octaves go from the finest to the largest. Every field
+    is a gradient noise of its own, all from one hash per lattice corner."""
     points = np.ascontiguousarray(points, np.float32)
     cells = np.asarray(cells, np.float32)
     rotations = np.ascontiguousarray(NATURAL_ROTATIONS[[k % len(NATURAL_ROTATIONS) for k in numbers_]], np.float32)
     shifts = np.array([k * 17.31 for k in numbers_], np.float32)
     mixes = np.array([vtd_grunge._seedmix(seed + 101 * k) for k in numbers_], np.uint32)
     mix = np.ascontiguousarray(mix, np.float32)
+    slope, level = _strengths(tuple(int(k) for k in numbers_), float(uneven))
     if vtd_fast.AVAILABLE:
-        return vtd_fast.spectrum(points, cells, rotations, shifts, mixes, mix)
+        return vtd_fast.spectrum(points, cells, rotations, shifts, mixes, mix, slope, level, DECAY)
     out = np.zeros((mix.shape[0], len(points)), np.float32)
-    for o in range(len(cells)):
+    run = np.zeros(len(points), np.float32)
+
+    def strength(o):
+        value = run * slope[o] + _F32(1.0)
+        value = value * value
+        value = value * value
+        return value * value * level[o]
+    for o in range(len(cells) - 1, -1, -1):
         inv = _F32(1.0) / cells[o]
         x, y, z = (points[:, c] * inv for c in range(3))
         r = rotations[o]
@@ -262,7 +307,7 @@ def octave_sums(points: np.ndarray, cells, numbers_, seed: int, mix: np.ndarray)
         f = [v - w for v, w in zip(q, fl)]
         t = [v * v * v * (v * (v * _F32(6.0) - _F32(15.0)) + _F32(10.0)) for v in f]
         ix = [vtd_grunge._idx_u32(v) for v in fl]
-        noise, corner = np.empty((mix.shape[1], len(points)), np.float32), {}
+        noise, corner = np.empty((FIELDS + 1, len(points)), np.float32), {}
         for dz in (0, 1):
             for dy in (0, 1):
                 for dx in (0, 1):
@@ -270,15 +315,18 @@ def octave_sums(points: np.ndarray, cells, numbers_, seed: int, mix: np.ndarray)
                     h = vtd_grunge._fmix(((ix[0] + np.uint32(dx)) * 0x8DA6B343) ^ ((ix[1] + np.uint32(dy)) * 0xD8163841)
                                          ^ ((ix[2] + np.uint32(dz)) * 0xCB1AB31F) ^ mixes[o])
                     g = [f[c] - _F32(d[c]) for c in range(3)]
-                    corner[d] = [vtd_grunge._edge_dot(h >> np.uint32(28 - 4 * n), *g) for n in range(mix.shape[1])]
-        for n in range(mix.shape[1]):
+                    corner[d] = [vtd_grunge._edge_dot(h >> np.uint32(28 - 4 * n), *g) for n in range(FIELDS + 1)]
+        for n in range(FIELDS + 1):
             rows = [corner[0, dy, dz][n] + (corner[1, dy, dz][n] - corner[0, dy, dz][n]) * t[0] for dz in (0, 1) for dy in (0, 1)]
             low, high = rows[0] + (rows[1] - rows[0]) * t[1], rows[2] + (rows[3] - rows[2]) * t[1]
             noise[n] = low + (high - low) * t[2]
-        for c in range(mix.shape[0]):
-            for n in range(mix.shape[1]):
-                out[c] += mix[c, n, o] * noise[n]
-    return out
+        if mix[:, :, o].any():
+            power = strength(o)
+            for c in range(mix.shape[0]):
+                for n in range(mix.shape[1]):
+                    out[c] += mix[c, n, o] * (noise[n] * power)
+        run = run * _F32(DECAY) + noise[FIELDS]
+    return out, strength(len(cells))
 
 
 def white(index: np.ndarray, width: int, seed: int, mix: np.ndarray) -> np.ndarray:
@@ -300,8 +348,28 @@ def shares(link) -> np.ndarray:
     return np.linalg.cholesky(correlation)
 
 
-def fields(targets: dict, ctx, area: np.ndarray, seed: int, link=LINK) -> dict:
-    """{"color": L*, "roughness": 0-1, "normal": height, "hue": dE} swings on the texels of `area`."""
+def squashed(points: np.ndarray, stretch: float, direction: str, ctx, index: np.ndarray, asked: bool) -> np.ndarray | None:
+    """The points with their distances along the direction divided by `stretch`, so that the noise comes out
+    that much longer; None when the direction is the grain and there is no map of it (an error when asked for)."""
+    if direction in AXES:
+        points = points.copy()
+        points[:, AXES[direction]] /= _F32(stretch)
+        return points
+    if direction != "grain":
+        raise SystemExit(f"spectrum: \"direction\": {direction!r}: use grain, {', '.join(AXES)}")
+    path = ctx.maps / "grain_dir.png"
+    if not path.is_file():
+        if asked:
+            raise SystemExit(f"spectrum: \"stretch\" along the grain needs {path} (vtd_prop.py build writes it); or set \"direction\"")
+        return None
+    along = (ctx._fit(read_float(path, True)) * 2.0 - 1.0).reshape(-1, 3)[index]
+    along = along / np.maximum(np.linalg.norm(along, axis=1, keepdims=True), 1e-6)
+    return (points - along * ((points * along).sum(axis=1, keepdims=True) * (1.0 - 1.0 / stretch))).astype(np.float32)
+
+
+def fields(targets: dict, ctx, area: np.ndarray, seed: int, link=LINK, uneven: float = 0.0, points: np.ndarray | None = None) -> dict:
+    """{"color": L*, "roughness": 0-1, "normal": height, "hue": dE} swings on the texels of `area`.
+    points: other places than the texels' own to read the noise at (squashed())."""
     size = ctx.size
     shift = int(round(np.log2(2048.0 / size)))
     index = np.flatnonzero(area.ravel())
@@ -314,11 +382,16 @@ def fields(targets: dict, ctx, area: np.ndarray, seed: int, link=LINK) -> dict:
     mix = np.zeros((len(CHANNELS), FIELDS, len(numbers_)))
     mix[:3, :3] = shares(link)[:, :, None] * np.array(per_octave[:3])[:, None, :]
     mix[3, 3] = per_octave[3]
-    out = white(index, size, seed, mix[:, :, 0])
-    if len(numbers_) > 1:
-        texel = ctx.nominal_texel()
-        cells = [CELL * 2.0 ** k * texel for k in numbers_[1:]]
-        out += octave_sums(ctx.meters().reshape(-1, 3)[index], cells, numbers_[1:], seed, mix[:, :, 1:] / vtd_fast.GRADIENT_SD)
+    # The finest octave is one value per texel, unless the marks are drawn out along a direction.
+    first = 1 if points is None else 0
+    octaves = [int(k) for k in numbers_[first:]] + [int(numbers_[-1]) + 1 + k for k in range(FARTHER if uneven > 0.0 else 0)]
+    weigh = np.zeros((len(CHANNELS), FIELDS, len(octaves)))
+    weigh[:, :, :len(numbers_) - first] = mix[:, :, first:] / vtd_fast.GRADIENT_SD
+    texel = ctx.nominal_texel()
+    out, strength = octave_sums(ctx.meters().reshape(-1, 3)[index] if points is None else points,
+                                [CELL * 2.0 ** k * texel for k in octaves], octaves, seed, weigh, uneven)
+    if first:
+        out = white(index, size, seed, mix[:, :, 0]) * strength + out
     return dict(zip(CHANNELS, out))
 
 
@@ -382,25 +455,26 @@ def apply(maps: dict, detail: dict, ctx, area: np.ndarray, material: str | None 
     unknown = set(detail) - set(KEYS)
     if unknown:
         raise SystemExit(f"spectrum detail: unknown keys {sorted(unknown)}; it takes {', '.join(KEYS[1:])}")
-    targets, seed = resolve(detail, material), int(detail.get("seed", 0))
+    row, seed = resolve(detail, material), int(detail.get("seed", 0))
+    targets = {c: row[c] for c in CHANNELS}
     index = np.flatnonzero(area.ravel())
     if not len(index):
         return
     if detail.get("top_up", True):
         have = present(maps, ctx, area)
         targets = {c: np.sqrt(np.maximum(t ** 2 - have[c] ** 2, 0.0)) for c, t in targets.items()}
-    swing = fields(targets, ctx, area, seed, detail.get("link", LINK))
-    fade = None if where is None else where.ravel()[index]
-    uneven = float(np.clip(detail.get("uneven", 0.25), 0.0, 1.0))
-    if uneven:
-        patches = octave_sums(ctx.meters().reshape(-1, 3)[index], [180.0 * ctx.nominal_texel()], (8,), seed + 7,
-                              np.full((1, 1, 1), uneven / vtd_fast.GRADIENT_SD, np.float32))[0]
-        fade = np.exp(patches) if fade is None else fade * np.exp(patches)
-    if fade is not None:
+    points = None
+    if row["stretch"] > 1.0:
+        points = squashed(ctx.meters().reshape(-1, 3)[index], row["stretch"], detail.get("direction", "grain"), ctx, index,
+                          detail.get("stretch") is not None)
+    swing = fields(targets, ctx, area, seed, detail.get("link", LINK), row["uneven"], points)
+    if where is not None:
+        fade = where.ravel()[index]
         swing = {channel: values * fade for channel, values in swing.items()}
+    drift = swing["hue"] + _F32(row["chroma"]) * swing["color"]
     if "basecolor" in maps and (targets["color"].any() or targets["hue"].any()):
         color = maps["basecolor"].reshape(-1, 3)
-        color[index] = shift_color(color[index], swing["color"], swing["hue"] if targets["hue"].any() else None)
+        color[index] = shift_color(color[index], swing["color"], drift if targets["hue"].any() or row["chroma"] else None)
     if "roughness" in maps and targets["roughness"].any():
         rough = maps["roughness"].reshape(-1)
         rough[index] = np.clip(rough[index] + swing["roughness"], 0.0, 1.0)

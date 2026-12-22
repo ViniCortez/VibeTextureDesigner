@@ -275,8 +275,8 @@ if AVAILABLE:
 
     # ------------------------------------------------------------ spectrum detail
     @njit(nogil=True, cache=True)
-    def _gradient4_block(x, y, z, a, b, c, d, n, sm):
-        """Four independent raw gradient noises from the hash bits of one lattice."""
+    def _gradient5_block(x, y, z, a, b, c, d, e, n, sm):
+        """Five independent raw gradient noises from the hash bits of one lattice."""
         for i in range(n):
             flx, fly, flz = np.floor(x[i]), np.floor(y[i]), np.floor(z[i])
             rx, ry, rz = x[i] - flx, y[i] - fly, z[i] - flz
@@ -286,33 +286,65 @@ if AVAILABLE:
             b[i] = _mix_gradients(h, _U(24), rx, ry, rz, tx, ty, tz)
             c[i] = _mix_gradients(h, _U(20), rx, ry, rz, tx, ty, tz)
             d[i] = _mix_gradients(h, _U(16), rx, ry, rz, tx, ty, tz)
+            e[i] = _mix_gradients(h, _U(12), rx, ry, rz, tx, ty, tz)
 
     @njit(nogil=True, cache=True)
-    def _spectrum_range(points, out, lo, hi, cells, rotations, shifts, seedmixes, weights):
+    def _gradient_last_block(x, y, z, e, n, sm):
+        """The fifth noise of _gradient5_block alone."""
+        for i in range(n):
+            flx, fly, flz = np.floor(x[i]), np.floor(y[i]), np.floor(z[i])
+            rx, ry, rz = x[i] - flx, y[i] - fly, z[i] - flz
+            e[i] = _mix_gradients(_corners(flx, fly, flz, sm), _U(12), rx, ry, rz, _fade(rx), _fade(ry), _fade(rz))
+
+    @njit(nogil=True, cache=True)
+    def _spectrum_range(points, out, strength, lo, hi, cells, rotations, shifts, seedmixes, weights, swell, level, decay):
         channels, fields, octaves = weights.shape
-        w = np.empty((7, BLOCK), np.float32)
-        x, y, z = w[0], w[1], w[2]
+        w = np.empty((10, BLOCK), np.float32)
+        x, y, z, e, run, power = w[0], w[1], w[2], w[7], w[8], w[9]
         scale = np.empty(3, np.float32)
         for start in range(lo, hi, BLOCK):
             n = min(BLOCK, hi - start)
-            for o in range(octaves):
+            run[:n] = _F(0.0)
+            for o in range(octaves - 1, -1, -1):
                 scale[:] = _F(1.0) / cells[o]
                 _place(points, start, n, scale, rotations[o], shifts[o], x, y, z)
-                _gradient4_block(x, y, z, w[3], w[4], w[5], w[6], n, seedmixes[o])
+                used = False
                 for c in range(channels):
                     for f in range(fields):
-                        m = weights[c, f, o]
-                        if m != _F(0.0):
-                            for i in range(n):
-                                out[c, start + i] += m * w[3 + f, i]
+                        used |= weights[c, f, o] != _F(0.0)
+                if used:
+                    _gradient5_block(x, y, z, w[3], w[4], w[5], w[6], e, n, seedmixes[o])
+                else:
+                    _gradient_last_block(x, y, z, e, n, seedmixes[o])
+                if used:
+                    for i in range(n):
+                        v = run[i] * swell[o] + _F(1.0)
+                        v = v * v
+                        v = v * v
+                        power[i] = v * v * level[o]
+                    for c in range(channels):
+                        for f in range(fields):
+                            m = weights[c, f, o]
+                            if m != _F(0.0):
+                                for i in range(n):
+                                    out[c, start + i] += m * (w[3 + f, i] * power[i])
+                for i in range(n):
+                    run[i] = run[i] * decay + e[i]
+            for i in range(n):
+                v = run[i] * swell[octaves] + _F(1.0)
+                v = v * v
+                v = v * v
+                strength[start + i] = v * v * level[octaves]
 
-    def spectrum(points, cells, rotations, shifts, seedmixes, weights):
-        """vtd_spectrum.octave_sums: (channels, N), up to four fields that share one hash, so color,
-        gloss and relief share or split their marks at little more than the cost of one noise."""
+    def spectrum(points, cells, rotations, shifts, seedmixes, weights, swell, level, decay):
+        """vtd_spectrum.octave_sums: ((channels, N), strength of the next finer octave). Up to four fields
+        that share one hash, so color, gloss and relief share or split their marks at little more than
+        the cost of one noise; the fifth, summed from the largest octave down, says where they are strong."""
         out = np.zeros((weights.shape[0], points.shape[0]), np.float32)
-        run_ranges(points.shape[0], lambda lo, hi: _spectrum_range(points, out, lo, hi, cells, rotations, shifts,
-                                                                   seedmixes, weights))
-        return out
+        strength = np.empty(points.shape[0], np.float32)
+        run_ranges(points.shape[0], lambda lo, hi: _spectrum_range(points, out, strength, lo, hi, cells, rotations, shifts,
+                                                                   seedmixes, weights, swell, level, np.float32(decay)))
+        return out, strength
 
     # ------------------------------------------------------------ hashes of features
     @njit(nogil=True, cache=True)
