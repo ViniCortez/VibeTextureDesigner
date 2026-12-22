@@ -376,8 +376,7 @@
      "amount": 0.9,
      "spread": 12,
      "scale": 9
-    },
-    "seed": "$seed"
+    }
    },
    "mask_ops": [
     {

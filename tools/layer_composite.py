@@ -7,8 +7,12 @@ blended. The final normal combines the blended material normals with a normal de
 the composite height (chips, layer edges) using reoriented normal mapping. An ORM texture
 (ambient occlusion, roughness, metallic) is packed too.
 
+Every key is checked before the run (tools/vtd_recipe.py): an unknown or ignored one gives a warning with
+the nearest valid name, or stops the run with --strict. `python tools/vtd_recipe.py --keys` lists them all.
+
 Recipe keys:
   size, ambient_occlusion, height_normal_strength (default 6.0)
+  normal_bits                 16 (default) or 8, dithered: bits per channel of normal.png (see save_maps)
   base_normal                 the mesh's own tangent normal map (OpenGL; "base_normal_directx":
                               true for DirectX), e.g. baked from a high-poly: kept under every
                               layer, so retexturing a game-ready asset keeps its bolts and vents
@@ -51,6 +55,17 @@ Recipe keys:
                               (default 0: the lowest point). Used by the "height" mask source.
   antialias                   true (default): mask "levels" never cut harder than the texel size,
                               so low resolution masks get smooth instead of stair-stepped edges.
+  noise_style                 "classic" (default, how recipes looked before the key existed) or "natural":
+                              gradient noise with every octave turned, so no patch, spot or leather cell
+                              lines up with the axes, and rounder marks get irregular outlines. The values keep
+                              their distribution: masks keep their coverage. A "noise" or "grunge" spec
+                              can set its own.
+  noise_detail                0-1 (default 0; 0.9 is a good value): every "noise" mask goes on below its own
+                              octaves down to two texels, each at this share of the one before. Without it a
+                              10 cm patch has nothing smaller than 25 texels in it and reads as a cloud.
+                              Also per spec.
+  noise_space                 "bounds" (default): "scale" counts cells across each side of the box, so a long
+                              object gets long stains; "isotropic": across the longest side, so they stay round
   layers[]:
     name                      unique label
     material | textures | fill
@@ -61,7 +76,9 @@ Recipe keys:
                               "scan_res" picks 1k/2k/4k) or a folder of scanned/photo maps
                               named basecolor, roughness,
                               normal (OpenGL), height, ao (.png/.jpg), e.g. fetch_material.py output
-                              fill: {"basecolor": [r,g,b], "roughness": x, "metallic": x, "height": x}
+                              fill: {"basecolor": [r,g,b] or "#rrggbb", "roughness": x, "metallic": x,
+                              "height": x}. Beside an "adjust" both count: tint what is there and carve it
+                              (a crease). A film (a wear layer without "height") leaves the relief below alone.
     uv_rotate                 textures: 0/90/180/270, turns the texture (and its normals) on the
                               UVs, e.g. so wood grain runs along U
     part_offset               textures: name of a per-part id map in the maps folder (bake with
@@ -88,7 +105,8 @@ Recipe keys:
                               rotate only for materials without direction (no brushing/grain).
     roughness_remap           [min, max]: rescales the material roughness into a physical range
     normal_strength           scales the layer's normal and height relief (0 = roughness and color only);
-                              "relief" is the same key. Unset, library/microsurface.json decides
+                              "relief" is the same key; on a fill with a "height" it is the share of the
+                              step that is kept. Unset, library/microsurface.json decides
                               for top-level layers: wear effects such as scratches, dirt and stains
                               get none, smooth materials (paint, plastic, machined metal) a little
     height_offset             added to the layer height (negative = chipped below paint)
@@ -104,6 +122,14 @@ Recipe keys:
                               is a material, not wear. Presets set it automatically.
     rules                     false: ignore the per-material rules for this layer
     intensity                 false: ignore the global wear intensity for this layer
+    rest                      a layer of its own, after the wear: {"share": 0.35, "fine": 0.15, "mid": 0.45,
+                              "thin": 0.6}. Calm zones over about "share" of the surface ("size_m", "seed",
+                              "interior", "flat" place them), where the eye rests. "fine" and "mid" (0-1) are
+                              how much of the grain ("fine_px" 3) and of the small blotches ("mid_px" 14)
+                              goes; "thin" (0-1) leaves out the weak marks of every wear layer there
+                              instead of blurring them, which is what calm places of real surfaces look like.
+                              The older "amount" (without "fine") blurs the grain away.
+    thin                      false: the "thin" of the rest zones leaves this layer alone (broad shading)
     decal                     instead of material/textures/fill: an RGBA image projected in 3D
                               (see tools/vtd_decals.py for the keys). Wear above ages it.
     halo                      {"fringe_mm", "fringe", "granular", "width_mm", "adjust", "noise",
@@ -123,13 +149,22 @@ Recipe keys:
                               layer (grain of dirt, dust clumps, grime). Use it on every dirt,
                               dust and grime fill: a flat fill reads as blur up close.
                               A list of such dicts applies each in turn (color from a soft
-                              mottle, roughness and height from per-texel grain).
+                              mottle, roughness and height from per-texel grain). "drift": 2 moves the
+                              color along its own hue (dE), "where": a mask spec fades the detail out.
+                              {"source": "spectrum"} is the grain of a real surface in one entry: color,
+                              gloss and relief from one seed, at every size, as measured on originals
+                              (library/spectra.json, keys in tools/vtd_spectrum.py). Use it instead of a
+                              mottle plus a texel grain on every base material.
     soften                    dirt, dust and stain layers ("effect" dirt, dust, stains, or their
                               presets) get a soft edge with detail by default (MaskContext.soften,
                               width 48 px of a 2048 map): real dirt fades out over a few
                               centimeters and keeps its grain in the fade (rule 37). A dict
                               {"width", "detail", "scale", "keep", "seed"} tunes it, false turns
-                              it off; "edge": "crisp" keeps a hard outline (splash dots, chalk
+                              it off. {"style": "torn"} frays the edge into tongues, islands and crumbs
+                              instead of a cloudy fade ("width" 96, "size": largest tongue as a share of the
+                              width 1.5, "tear" 0.7: share of that against the smooth ramp, "edge" 0.6: how
+                              soft each crumb is, "gain" 0.8).
+                              "edge": "crisp" keeps a hard outline (splash dots, chalk
                               marks, drips with a dried rim). Top-level "dirt_soften" sets the
                               default for a whole recipe (false = off).
     blend                     how the layer lands on each channel (Painter's per-channel blend
@@ -158,17 +193,21 @@ Recipe keys:
                               "direction": "grain" (maps/grain_dir.png from vtd_prop.py).
 
 Mask spec (every key optional except the source):
-  "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "streaks" | "crease" | "layer:<name>"
-             | "stack:<channel>" | another spec
+  "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "height" | "crease" | "material" | "decal"
+             | "streaks" | "runs" | "dissolve" | "random" | "sky" | "rest" | "layer:<name>" | "stack:<channel>"
+             | another spec
              ("mask" is accepted as an alias of "source"). "map:curvature" reads
-             <maps>/curvature.png from the recipe's maps folder.
+             <maps>/curvature.png from the recipe's maps folder. Four maps of the form are worked out from
+             the others when a recipe first asks for them (tools/vtd_form.py): "map:shelter" (places hands,
+             rain and cloths do not reach), "map:curvature_wide" (dents and bulges centimeters
+             across), "map:sky" (open to the sky, whatever the normal says) and "map:face_tone".
   grunge only: "name" (see `python tools/vtd_grunge.py`), "scale", "seed" and the grunge's
               own params. Evaluated in 3D meters on the position map: no tiling, no seams.
   preset only: "name" of library/masks/<name>.json and "params": {...}.
   noise only: "scale": float or [x, up, depth] cells across the object (in physical mode:
               across a 1.6 m object, so features keep their size in meters), or "size_m":
-              feature size in meters; "octaves" (5), "gain" (0.5), "seed". Evaluated in 3D
-              on the position map: no tiling, no seams.
+              feature size in meters; "octaves" (5), "gain" (0.5), "seed", "noise_style",
+              "noise_detail". Evaluated in 3D on the position map: no tiling, no seams.
   "height" source: 1 near the ground, fading upward. "range_m": [full, zero] meters above
               the ground, or "full"/"zero" as fractions of the object's height with
               "max_m" capping them in meters (ground dirt reaches ~1 m on a tall machine).
@@ -181,9 +220,25 @@ Mask spec (every key optional except the source):
               that drops dents and paint texture. "side": step (default: both sides of a
               stamped step, where dirt gathers) | concave (only the foot) | convex (the
               ridge, where paint wears) | both; "width" px of the soft
-              line (6); "scale" (16), "length" (64), "texture" (2.0), "threshold". Use it
+              line (6); "scale" (16), "length" (64), "texture" (2.0), "pre_blur" (3), "threshold". Use it
               for cavity dirt and crease wear instead of a blurred curvature or AO band
               (rule 38).
+  "dissolve" source: marks whose amount is a share of the surface and whose places follow the form.
+              {"share": 0.012, "size_m": 0.012, "drivers": [{"weight": 1.6, "mask": {...}}]}: a noise with
+              crumbs of every size is cut where it leaves `share` of the texels the layer can reach; where
+              a driver's mask is 1 the marks come `weight` standard deviations easier (from 1 %: +1 makes 9 %,
+              +2 makes 37 %, -2 almost none). Chips, flecks and stains then cluster at edges and thin
+              out by density, never by fading. The wear level scales the share (light 0.5, medium 1,
+              heavy 2.6). "keep" 0.95 crumbly to 0.6 smooth, "soft" 0.15: width of the outline, "seed".
+  "random" source: one value 0-1 for each "per": "face" (default, by the direction a place looks) |
+              "island" | "part" (or the ids of a "map": "part_id"), "seed". For "detail": the faces of a
+              real box never have quite the same shade or gloss.
+  "runs" source: drops that follow gravity over the real surface, across UV islands, from the places
+              of "from" (a mask). "count" 40, "length" 0.12 and "width" 0.004 in meters, "meander" 0.3,
+              "fade" 0.5, "bulb" 0.5 (the drop at the end), "seed". See tools/vtd_runs.py.
+  "sky" source: how much of the open sky within "spread" (35) degrees of straight up reaches a place:
+              where dust settles and rain and sun arrive; it stops under an overhang.
+  "rest" source: the calm zones of the recipe's "rest" layer (or of its own "share", "size_m", ...).
   "material" source: 1 on the selected materials ("select": same as a layer's "only").
   "decal" source: the coverage of a decal spec (e.g. to keep dirt off a fresh sticker).
   "layer:<name>" source (an anchor): the final mask of an earlier layer of the same stack,
@@ -220,6 +275,7 @@ Mask spec (every key optional except the source):
                              with grain inside the fade, never a plain blur. The fade is
                              centred on the old edge, thin lines keep their strength ("keep"),
                              and the inside keeps its own texture. Dirt layers get it by default.
+                             "style": "torn" as in the layer's "soften".
   "ops": [{"op": ..., ...spec}]  combine fields BEFORE this spec's levels, e.g. noise
                              averaged with an edge_falloff so puddles form near the rim
   "source": "streaks": run-off below emitters (rust from nails and brackets, dirt from
@@ -230,10 +286,13 @@ Mask spec (every key optional except the source):
               "erode" (px removed from the emitter mask border, default 2).
               Needs the recipe's "bbox_size": [x, up, depth] meters of the baked mesh.
 Ops: multiply, max, min, subtract, add, screen, average.
-Order: source, channel, ops, warp, blur, invert, levels, gamma, grow, edge_falloff, border, soften.
+Order: source, channel, ops, warp, blur, breakup, invert, levels, gamma, grow, edge_falloff, border, soften.
 Paths are relative to the recipe file.
 
-Usage: python tools/layer_composite.py recipe.json --out <dir> [--vtd <vtd executable>]
+Usage: python tools/layer_composite.py recipe.json --out <dir> [--size N] [--save-masks] [--strict]
+           [--preview SIZE] [--until LAYER]
+Environment: VTD_THREADS (default: the cores, at most 8), VTD_CACHE_MB (600, size of <out>/work kept),
+VTD_DEBUG=1 (traceback instead of one line when a layer fails).
 """
 
 from __future__ import annotations
@@ -257,6 +316,7 @@ import vtd_regions  # noqa: E402
 import vtd_runs  # noqa: E402
 import vtd_decals  # noqa: E402
 import vtd_form  # noqa: E402
+import vtd_recipe  # noqa: E402
 import vtd_spectrum  # noqa: E402
 
 LIBRARY = Path(__file__).resolve().parent.parent / "library"
@@ -564,6 +624,7 @@ class MaskContext:
             else np.ones(3)
         # Set for each layer: the texels it can reach, and how much the wear level scales a "share".
         self.scope, self.share_gain = None, 1.0
+        self.where = ()  # the layer at work, inside the layer that holds its material
         self.rest = None  # the recipe's rest layer: where the eye rests ("source": "rest")
         self._labels = {}
         self._maps = {}
@@ -2345,8 +2406,10 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
             mask_dir.mkdir(parents=True, exist_ok=True)
             Image.fromarray(to_8bit(mask)).save(mask_dir / f"{name}.png")
 
+    outer = ctx.where
     for number, layer in enumerate(layers):
         name = layer["name"]
+        ctx.where = (*outer, name)  # an error says in which layer it happened
         if "rest" in layer:
             rest = apply_rest(result, layer["rest"], ctx, protected)
             save_mask(name, rest)
@@ -2371,6 +2434,9 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
             ctx.share_gain = 2.0 ** ((level - 0.5) / 0.25) if level > 0.0 else 0.0
         alpha = layer_mask(layer, ctx, getattr(ctx, "dirt_soften", True) if story is not None else False)
         maps, decal_alpha, marks = layer_maps(layer, result, alpha, wear, ctx, base, work, size)
+        if "roughness_remap" in layer and "roughness" in maps:
+            low, high = layer["roughness_remap"]
+            maps["roughness"] = low + maps["roughness"] * (high - low)
         relief = layer_relief(layer, maps, result["height"], story, effect, ctx)
         if relief is not None:
             entry["relief"] = relief
@@ -2484,6 +2550,7 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
         ctx.scope, ctx.share_gain = saved_scope, saved_gain
         if until is not None and name == until:
             break
+    ctx.where = outer
     return report
 
 
@@ -2694,18 +2761,45 @@ def main() -> None:
                              "layer's mask and the result after it; pixel radii are scaled to match")
     parser.add_argument("--until", metavar="LAYER", help="stop after this layer (with --preview: iterate on one layer)")
     parser.add_argument("--size", type=int, help="override the recipe size")
+    parser.add_argument("--strict", action="store_true", help="stop on unknown and ignored keys instead of warning")
     args = parser.parse_args()
 
-    recipe = json.loads(args.recipe.read_text(encoding="utf-8"))
+    recipe = vtd_recipe.load(args.recipe)
     base = args.recipe.resolve().parent
+    errors, warnings = vtd_recipe.check(recipe, base)
+    if args.strict:
+        errors += warnings
+    else:
+        for line in warnings:
+            log(f"WARNING {line}")
+    names = [layer.get("name") for layer in recipe.get("layers") or [] if isinstance(layer, dict)] if isinstance(recipe, dict) else []
+    if args.until is not None and args.until not in names:
+        errors.append(f'--until: no layer "{args.until}"{vtd_recipe.nearest(args.until, names)}')
+    if errors:
+        raise SystemExit("\n".join(f"ERROR {line}" for line in errors))
+    if not vtd_fast.AVAILABLE:
+        log("numba is not installed: compositing runs on numpy (all cores, but several times slower); "
+            "pip install numba")
+    contexts: list = []
+    try:
+        print(json.dumps(run(args, recipe, base, contexts), indent=2))
+    except (Exception, SystemExit) as error:  # one line that names the layer; a traceback only when asked for
+        if os.environ.get("VTD_DEBUG"):
+            raise
+        where = f"layer \"{' > '.join(contexts[0].where)}\": " if contexts and contexts[0].where else ""
+        what = str(error) if isinstance(error, SystemExit) else f"{type(error).__name__}: {error} (VTD_DEBUG=1 shows where)"
+        raise SystemExit(f"ERROR {where}{what}") from None
+
+
+def run(args, recipe: dict, base: Path, contexts: list) -> dict:
+    """Composites the recipe, writes the maps and returns the report. contexts: takes the MaskContext, whose
+    "where" tells the caller which layer was at work if it fails."""
     recipe_size = int(recipe.get("size", 2048))
     size = int(args.preview or args.size or recipe_size)
     work = args.out / "work"
     work.mkdir(parents=True, exist_ok=True)
-    if not vtd_fast.AVAILABLE:
-        log("numba is not installed: compositing runs on numpy (all cores, but several times slower); "
-            "pip install numba")
     ctx, story = build_context(recipe, base, work, size, px_scale=size / recipe_size)
+    contexts.append(ctx)
     log(f"object {ctx.extent} m, wear {recipe.get('wear', 'light')}, physical scale "
         f"{'on' if ctx.physical else 'off'}")
 
@@ -2724,16 +2818,12 @@ def main() -> None:
                                       on_layer=keep_frame, until=args.until)
     regions = ctx.regions.report() if ctx.regions is not None else []
     if args.preview:
-        out = args.out
-        Image.fromarray(to_8bit(result["basecolor"])).save(out / "basecolor.png")
-        sheet = preview_sheet(frames, out)
-        print(json.dumps({"out": str(out), "size": size, "preview": str(sheet), "layers": report,
-                          "materials": regions}, indent=2))
-        return
+        Image.fromarray(to_8bit(result["basecolor"])).save(args.out / "basecolor.png")
+        return {"out": str(args.out), "size": size, "preview": str(preview_sheet(frames, args.out)), "layers": report,
+                "materials": regions}
     save_maps(finish(result, recipe, base, ctx, size), args.out, int(recipe.get("normal_bits", 16)))
     trim_cache(work)
-    print(json.dumps({"out": str(args.out), "size": size, "normal": "OpenGL", "layers": report,
-                      "materials": regions}, indent=2))
+    return {"out": str(args.out), "size": size, "normal": "OpenGL", "layers": report, "materials": regions}
 
 
 if __name__ == "__main__":
