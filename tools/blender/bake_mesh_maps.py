@@ -31,24 +31,44 @@ Writes 16-bit PNG maps (8-bit position maps quantize tri-planar projections into
   bevel_normal.png         with --bevel-radius R: tangent normal map (OpenGL) of every hard
                            edge rounded by R meters, the bevels of a high-poly bake
   island.png               with --island: one id per UV island (red + 256 * green, / 255),
-                           used by tools/vtd_reference.py ids to vote regions per island
-  mesh_info.json           bounding box in meters ([x, up, depth]), texel density, objects
+                           used by tools/vtd_reference.py ids to vote regions per island. Not
+                           padded: 0 in the gutter
+  coverage.png             always: 1 on the texels that lie on the mesh, 0 in the gutter. The other
+                           maps are padded 16 texels into the gutter, so measure on these texels
+                           only (vtd_reference.coverage)
+  mesh_info.json           bounding box in meters ([x, up, depth]), texel density, objects, UV
+                           coverage, and the islands whose UVs leave the 0-1 square
 The mesh needs one non-overlapping UV layout (0-1). Several selected objects bake into
 the same maps when they share that layout. Every map is baked without Blender's margin and
-padded afterwards (see baked_pixels): Blender pads per object, so on a texture set shared by
+padded afterwards (vtd_maps.grow): Blender pads per object, so on a texture set shared by
 several objects the padding of one object used to overwrite the islands of the others.
+A new bake deletes the copies and helper maps an older one left behind (see DERIVED).
+Maps baked before 22/12 on a single object have no padding: `vtd_reference.py pad` adds it.
 """
 
 import argparse
 import json
-import struct
 import sys
-import zlib
 from pathlib import Path
 
 import numpy as np
 
 import bpy
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from vtd_maps import grow, write_png16  # noqa: E402  (numpy only: this runs in Blender's Python)
+
+# What other tools derive from a baked map and then read instead of it, or never write twice:
+# baking the map again must delete them, or the old bake comes back.
+DERIVED = {
+    "curvature": ("curvature_mesh.png", "curvature_detail.png"),
+    "ambient_occlusion": ("ambient_occlusion_mesh.png",),
+    "material_id": ("material_id_mesh.png", "material_ids_mesh.json"),
+    "island": ("island_edge.png", "fold_edge.png", "grain_dir.png"),
+    "world_space_normals": ("fold_edge.png", "grain_dir.png"),
+    "position": ("grain_dir.png",),
+}
+THIN_WALL = 0.4  # a curvature map with more of its texels clipped than this shows walls, not edges
 
 
 def parse_args():
@@ -86,7 +106,7 @@ def parse_args():
     parser.add_argument("--island", action="store_true", help="also bake island.png (one id per UV island)")
     parser.add_argument("--only", action="append", default=[],
                         help="bake only these maps (world_space_normals, position, curvature, "
-                             "ambient_occlusion, material_id, island, or an --attribute name)")
+                             "ambient_occlusion, material_id, island, coverage, or an --attribute name)")
     return parser.parse_args(argv)
 
 
@@ -323,9 +343,7 @@ def material_slots(objects, id_attribute=None):
 
 
 def bake_material_ids(objects, entries, out_dir, size):
-    img = bpy.data.images.new("material_id", size, size, alpha=True, float_buffer=True)
-    img.generated_color = (0.0, 0.0, 0.0, 0.0)  # alpha 0 = not baked (see baked_pixels)
-    img.colorspace_settings.name = "Non-Color"
+    img = empty_image("material_id", size)
     by_object = {}
     for entry in entries:
         by_object.setdefault(entry["object"], []).append(entry)
@@ -335,22 +353,18 @@ def bake_material_ids(objects, entries, out_dir, size):
             value = entry["id"] / 255.0
             mat = emission_material(f"M_id_{entry['id']}", lambda nt, target, v=value: setattr(
                 target, "default_value", (v, 0.0, 0.0, 1.0)))
-            node = mat.node_tree.nodes.new("ShaderNodeTexImage")
-            node.image = img
-            mat.node_tree.nodes.active = node
+            bake_into(mat, img)
             obj.data.materials.append(mat)
         obj.data.polygons.foreach_set("material_index", np.asarray(obj["vtd_face_entry"], np.int32))
         obj.data.update()
-    bpy.ops.object.bake(type="EMIT", margin=0)
-    write_png16(out_dir / "material_id.png", baked_pixels(img, size, nearest=True))
-    log("material_id written")
+    return save_map(out_dir, "material_id", *run_bake(img, "EMIT"), nearest=True)
 
 
-def add_island_attribute(objects, name="vtd_island"):
-    """Face-corner color attribute holding one id per UV island (faces joined by edges whose
-    two sides share the same UVs), counted across all baked objects."""
+def face_islands(objects) -> list:
+    """The UV island of every face, one array per object, numbered from 1 across all of them
+    (faces are joined by edges whose two sides share the same UVs)."""
     import bmesh
-    next_id = 0
+    next_id, out = 0, []
     for obj in objects:
         bm = bmesh.new()
         bm.from_mesh(obj.data)
@@ -373,27 +387,57 @@ def add_island_attribute(objects, name="vtd_island"):
             if all((ua[v.index] - ub[v.index]).length < 1e-5 for v in edge.verts):
                 parent[root(a.index)] = root(b.index)
         ids = {}
-        face_id = []
+        faces = np.zeros(len(bm.faces), np.int64)
         for face in bm.faces:
             r = root(face.index)
             if r not in ids:
                 next_id += 1
                 ids[r] = next_id
-            face_id.append(ids[r])
+            faces[face.index] = ids[r]
         bm.free()
-        mesh = obj.data
-        attr = mesh.color_attributes.new(name, "FLOAT_COLOR", "CORNER")
-        colors = np.zeros((len(mesh.loops), 4), np.float32)
-        colors[:, 3] = 1.0
-        for poly in mesh.polygons:
-            i = face_id[poly.index]
-            colors[poly.loop_start:poly.loop_start + poly.loop_total, 0] = (i % 256) / 255.0
-            colors[poly.loop_start:poly.loop_start + poly.loop_total, 1] = (i // 256) / 255.0
-        attr.data.foreach_set("color", colors.ravel())
+        out.append(faces)
     if next_id >= 65536:
         raise SystemExit("more than 65535 UV islands")
     log(f"{next_id} UV islands")
+    return out
+
+
+def add_island_attribute(objects, islands, name="vtd_island"):
+    """Face-corner color attribute holding the id of each face's UV island."""
+    for obj, faces in zip(objects, islands):
+        mesh = obj.data
+        attr = mesh.color_attributes.new(name, "FLOAT_COLOR", "CORNER")
+        total = np.empty(len(mesh.polygons), np.int64)
+        mesh.polygons.foreach_get("loop_total", total)
+        per_loop = np.repeat(faces, total)  # loops follow their faces
+        colors = np.zeros((len(mesh.loops), 4), np.float32)
+        colors[:, 0], colors[:, 1], colors[:, 3] = (per_loop % 256) / 255.0, (per_loop // 256) / 255.0, 1.0
+        attr.data.foreach_set("color", colors.ravel())
     return name
+
+
+def uv_outside(objects, islands) -> dict:
+    """Faces whose UVs leave the 0-1 square: nothing is baked or painted for them on their own,
+    they repeat whatever lies on the texels they wrap to. islands() gives the ids of their islands."""
+    outside, count, area, total = [], 0, 0.0, 0.0
+    for obj in objects:
+        mesh = obj.data
+        mesh.calc_loop_triangles()
+        tris, face = np.empty(len(mesh.loop_triangles) * 3, np.int64), np.empty(len(mesh.loop_triangles), np.int64)
+        mesh.loop_triangles.foreach_get("loops", tris)
+        mesh.loop_triangles.foreach_get("polygon_index", face)
+        uv = np.empty(len(mesh.loops) * 2, np.float64)
+        mesh.uv_layers.active.data.foreach_get("uv", uv)
+        u = uv.reshape(-1, 2)[tris.reshape(-1, 3)]
+        e1, e2 = u[:, 1] - u[:, 0], u[:, 2] - u[:, 0]
+        size = 0.5 * np.abs(e1[:, 0] * e2[:, 1] - e2[:, 0] * e1[:, 1])
+        out = (u.min((1, 2)) < -1e-4) | (u.max((1, 2)) > 1 + 1e-4)
+        outside.append(face[out])
+        count, area, total = count + int(out.sum()), area + float(size[out].sum()), total + float(size.sum())
+    if not count:
+        return {}
+    ids = sorted({int(i) for faces, picked in zip(islands(), outside) for i in faces[picked]})
+    return {"islands": ids, "triangles": count, "share": round(area / max(total, 1e-12), 4)}
 
 
 def attribute_builder(name):
@@ -429,90 +473,87 @@ def curvature_builder(distance, gain):
     return build
 
 
-def saturated_share(path) -> float:
-    """Share of a baked curvature map's texels clipped at full convexity."""
-    img = bpy.data.images.load(str(path))
-    px = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
-    bpy.data.images.remove(img)
-    return float((px[:, 0] > 0.97).mean())
-
-
-MARGIN_PX = 16
-
-
-def baked_pixels(img, size: int, margin: int = MARGIN_PX, nearest: bool = False) -> np.ndarray:
-    """Pixels of a bake made with margin=0, with our own margin added (rows top to bottom).
-
-    Blender applies the bake margin per object: when several objects share one image (a
-    texture set), each object's margin is painted over the islands of the objects baked
-    before it, so on a tightly packed atlas whole islands end up holding another part's
-    occlusion, curvature or position. Baking without margin and growing every island into the
-    empty texels afterwards keeps each island's own values. nearest=True copies one neighbour
-    instead of averaging (material ids must never blend)."""
-    pixels = np.empty(size * size * 4, dtype=np.float32)
-    img.pixels.foreach_get(pixels)
-    pixels = pixels.reshape(size, size, 4)[::-1].copy()
-    filled = pixels[:, :, 3] > 0.5
-    rgb = pixels[:, :, :3]
-    rgb[~filled] = 0.0
-    shifts = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)]
-    for _ in range(margin):
-        if filled.all():
-            break
-        total = np.zeros_like(rgb)
-        count = np.zeros(filled.shape, np.float32)
-        pick = np.zeros_like(rgb)
-        picked = np.zeros(filled.shape, bool)
-        for dy, dx in shifts:
-            src_filled = np.roll(filled, (dy, dx), axis=(0, 1))
-            src_rgb = np.roll(rgb, (dy, dx), axis=(0, 1))
-            total += src_rgb * src_filled[..., None]
-            count += src_filled
-            take = src_filled & ~picked
-            pick[take] = src_rgb[take]
-            picked |= take
-        grow = ~filled & (count > 0)
-        rgb[grow] = pick[grow] if nearest else total[grow] / count[grow][:, None]
-        filled = filled | grow
-    return rgb
-
-
-def write_png16(path: Path, pixels: np.ndarray) -> None:
-    """Write an RGB 16-bit PNG from float pixels (rows top to bottom)."""
-    data = (np.clip(pixels, 0.0, 1.0) * 65535.0 + 0.5).astype(">u2")
-    height, width, _ = data.shape
-    raw = b"".join(b"\x00" + row.tobytes() for row in data)
-
-    def chunk(tag: bytes, body: bytes) -> bytes:
-        return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body) & 0xFFFFFFFF)
-
-    header = struct.pack(">IIBBBBB", width, height, 16, 2, 0, 0, 0)
-    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
-                     + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
-
-
-def bake(objects, out_dir, size, name, bake_type, material=None, nearest=False):
+def empty_image(name, size):
+    """A bake target that is transparent where nothing gets baked."""
     img = bpy.data.images.new(name, size, size, alpha=True, float_buffer=True)
-    img.generated_color = (0.0, 0.0, 0.0, 0.0)  # alpha 0 = not baked (see baked_pixels)
+    img.generated_color = (0.0, 0.0, 0.0, 0.0)
     img.colorspace_settings.name = "Non-Color"
-    mat = material or bpy.data.materials.new(f"M_bake_{name}")
-    mat.use_nodes = True
+    return img
+
+
+def bake_into(mat, img):
     node = mat.node_tree.nodes.new("ShaderNodeTexImage")
     node.image = img
     mat.node_tree.nodes.active = node
-    for obj in objects:
-        obj.data.materials.clear()
-        obj.data.materials.append(mat)
-    bpy.ops.object.bake(type=bake_type, margin=0)
-    pixels = baked_pixels(img, size, nearest=nearest)
-    if bake_type == "NORMAL":
+
+
+def run_bake(img, bake_type):
+    """(pixels, covered) of a bake, rows top to bottom: covered = the texels that lie on the mesh.
+
+    Two of Blender's defaults are off. margin: it is painted per object, so on a texture set shared
+    by several objects one object's margin covers the islands of the others; save_map pads instead.
+    use_clear: before it bakes a single object it fills the image with opaque black, so every texel
+    looked covered and nothing was ever padded."""
+    bpy.ops.object.bake(type=bake_type, margin=0, use_clear=False)
+    size = img.size[0]
+    pixels = np.empty(size * size * 4, dtype=np.float32)
+    img.pixels.foreach_get(pixels)
+    bpy.data.images.remove(img)
+    pixels = pixels.reshape(size, size, 4)[::-1]
+    covered = pixels[:, :, 3] > 0.5
+    return np.where(covered[..., None], pixels[:, :, :3], 0.0).astype(np.float32), covered
+
+
+def save_map(out_dir, name, pixels, covered, nearest=False, pad=True, normal=False):
+    if pad:
+        pixels = grow(pixels, covered, nearest=nearest)
+    if normal:
         # Texels the bake missed (a hole, an inward face) come out black: keep them flat.
         pixels[pixels.max(axis=-1) < 0.05] = (0.5, 0.5, 1.0)
         # A tangent normal facing away from the surface (z < 0.2) is a bevel ray that hit the
         # other side of thin sheet metal (the rack's 1 mm shelves) or overlapping UVs: flat.
         pixels[pixels[..., 2] < 0.6] = (0.5, 0.5, 1.0)
     write_png16(out_dir / f"{name}.png", pixels)
+    write_png16(out_dir / "coverage.png", covered.astype(np.float32))
+    for old in DERIVED.get(name, ()):
+        (out_dir / old).unlink(missing_ok=True)
     log(f"{name} written")
+    return covered
+
+
+def bake(objects, size, name, bake_type, material=None):
+    img = empty_image(name, size)
+    mat = material or bpy.data.materials.new(f"M_bake_{name}")
+    mat.use_nodes = True
+    bake_into(mat, img)
+    for obj in objects:
+        obj.data.materials.clear()
+        obj.data.materials.append(mat)
+    return run_bake(img, bake_type)
+
+
+def clipped_share(pixels, covered) -> float:
+    """Share of the mesh's texels (not of the image: loose UVs hide it) clipped at full convexity or concavity."""
+    values = pixels[..., 0][covered]
+    return float(((values > 0.97) | (values < 0.03)).mean()) if values.size else 0.0
+
+
+def probe_distance(objects, size, distance, gain, tries=5) -> float:
+    """The --curvature-distance that this mesh's walls allow. On thin-walled meshes (sheet metal: a
+    box, a fender, a tank shell) the other side of the wall is inside the convex probe's reach, so
+    every face reads as a sharp edge. Small quick bakes look for a distance shorter than the wall."""
+    for attempt in range(tries):
+        curvature = emission_material(f"M_probe{attempt}", curvature_builder(distance, gain))
+        share = clipped_share(*bake(objects, min(size, 512), "curvature_probe", "EMIT", curvature))
+        if share < THIN_WALL:
+            break
+        text = f"curvature: {share:.0%} of the mesh reads as a full edge or crease at {distance * 1000:.2f} mm"
+        if attempt == tries - 1:
+            log(f"WARNING {text}, whatever the distance (doubled faces?): the edge masks will be useless")
+            break
+        distance /= 4
+        log(f"{text} (thin walls?), trying --curvature-distance {distance:.5f}")
+    return distance
 
 
 def main():
@@ -536,6 +577,18 @@ def main():
     bbox_min, bbox_size = world_bbox(frame_objects)
     entries = material_slots(objects, args.id_attribute)
     surface, uv_area = surface_and_uv_area(objects)
+    numbered = []
+
+    def islands():
+        if not numbered:
+            numbered.extend(face_islands(objects))
+        return numbered
+
+    outside = uv_outside(objects, islands)
+    if outside:
+        log(f"WARNING: the UVs of {outside['triangles']} triangles ({outside['share']:.1%} of the UV area) leave the "
+            f"0-1 square, on island(s) {', '.join(map(str, outside['islands'][:20]))}. They get no texels of their "
+            f"own: they repeat what lies where they wrap to, so do not name these islands in a brief")
     meters_per_px = float(np.sqrt(surface / max(uv_area, 1e-9))) / args.size
     bpy.ops.object.select_all(action="DESELECT")
     for obj in objects:
@@ -549,51 +602,55 @@ def main():
     scene.world.light_settings.distance = args.ao_distance
 
     wanted = lambda name: not args.only or name in args.only
+    covered = None
+
+    def save(name, *baked, **options):
+        nonlocal covered
+        covered = save_map(args.out, name, *baked, **options)
+
     scene.cycles.samples = 8
     if wanted("world_space_normals"):
-        bake(objects, args.out, args.size, "world_space_normals", "EMIT", emission_material("M_wsn", build_normal))
+        save("world_space_normals", *bake(objects, args.size, "world_space_normals", "EMIT",
+                                          emission_material("M_wsn", build_normal)))
     if wanted("position"):
-        bake(objects, args.out, args.size, "position", "EMIT",
-             emission_material("M_pos", position_builder(bbox_min, bbox_size)))
+        save("position", *bake(objects, args.size, "position", "EMIT",
+                               emission_material("M_pos", position_builder(bbox_min, bbox_size))))
     scene.cycles.samples = args.samples
     if wanted("curvature"):
-        distance = args.curvature_distance
-        for attempt in range(3):
-            bake(objects, args.out, args.size, "curvature", "EMIT",
-                 emission_material(f"M_curv{attempt}", curvature_builder(distance, args.curvature_gain)))
-            share = saturated_share(args.out / "curvature.png")
-            if share < 0.4 or attempt == 2:
-                break
-            # Thin-walled meshes (sheet metal: a box, a fender, a tank shell) put the other side
-            # of the wall inside the convex probe's reach, so every face reads as a sharp edge.
-            # Probe shorter than the wall is thick.
-            distance /= 15
-            print(f"[bake_mesh_maps] curvature: {share:.0%} of the texels read as edges (thin walls?), "
-                  f"baking again with --curvature-distance {distance:.5f}")
+        scene.cycles.samples = min(args.samples, 8)
+        distance = probe_distance(objects, args.size, args.curvature_distance, args.curvature_gain)
+        scene.cycles.samples = args.samples
+        save("curvature", *bake(objects, args.size, "curvature", "EMIT",
+                                emission_material("M_curv", curvature_builder(distance, args.curvature_gain))))
     if wanted("ambient_occlusion"):
-        bake(objects, args.out, args.size, "ambient_occlusion", "AO")
+        save("ambient_occlusion", *bake(objects, args.size, "ambient_occlusion", "AO"))
     if args.ao_far and wanted("ambient_occlusion_far"):
         scene.world.light_settings.distance = args.ao_far
-        bake(objects, args.out, args.size, "ambient_occlusion_far", "AO")
+        save("ambient_occlusion_far", *bake(objects, args.size, "ambient_occlusion_far", "AO"))
         scene.world.light_settings.distance = args.ao_distance
     if args.bevel_radius and wanted("bevel_normal"):
         scene.render.bake.normal_space = "TANGENT"
         scene.render.bake.normal_g = "POS_Y"  # OpenGL
-        bake(objects, args.out, args.size, "bevel_normal", "NORMAL",
-             bevel_material("M_bevel", args.bevel_radius))
+        save("bevel_normal", *bake(objects, args.size, "bevel_normal", "NORMAL",
+                                   bevel_material("M_bevel", args.bevel_radius)), normal=True)
     scene.cycles.samples = 1
     for name in args.attribute:
         if wanted(name):
-            # Attributes are usually ids (part_id, island): the margin copies one neighbour, never an average.
-            bake(objects, args.out, args.size, name, "EMIT",
-                 emission_material(f"M_attr_{name}", attribute_builder(name)), nearest=True)
+            # Attributes are usually ids (part_id): the padding copies one neighbour, never an average.
+            save(name, *bake(objects, args.size, name, "EMIT",
+                             emission_material(f"M_attr_{name}", attribute_builder(name))), nearest=True)
     if args.island and wanted("island"):
-        bake(objects, args.out, args.size, "island", "EMIT",
-             emission_material("M_island", attribute_builder(add_island_attribute(objects))), nearest=True)
+        attribute = add_island_attribute(objects, islands())
+        save("island", *bake(objects, args.size, "island", "EMIT",
+                             emission_material("M_island", attribute_builder(attribute))), pad=False)
     if not args.no_material_id and wanted("material_id"):
-        bake_material_ids(objects, entries, args.out, args.size)
+        covered = bake_material_ids(objects, entries, args.out, args.size)
         (args.out / "material_ids.json").write_text(json.dumps(
             {"encoding": "material_id.png red = id / 255", "entries": entries}, indent=1), encoding="utf-8")
+    if covered is None and wanted("coverage"):  # --only coverage: seconds, for maps baked without it
+        covered = bake(objects, args.size, "coverage", "EMIT", emission_material("M_coverage", build_normal))[1]
+        write_png16(args.out / "coverage.png", covered.astype(np.float32))
+        log("coverage written")
     info = {
         "frame": "x, up, depth (Blender X, Z, -Y)",
         "bbox_size_m": [round(float(v), 5) for v in (bbox_size[0], bbox_size[2], bbox_size[1])],
@@ -602,7 +659,8 @@ def main():
         "objects": [o.name for o in objects],
         "bake_size": args.size,
         "surface_m2": round(float(surface), 5),
-        "uv_coverage": round(float(uv_area), 5),
+        "uv_coverage": round(float(uv_area if covered is None else covered.mean()), 5),
+        **({"uv_outside": outside} if outside else {}),
         "meters_per_px": round(meters_per_px, 7),
     }
     (args.out / "mesh_info.json").write_text(json.dumps(info, indent=1), encoding="utf-8")

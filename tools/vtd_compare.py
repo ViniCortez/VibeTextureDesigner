@@ -58,7 +58,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from vtd_reference import find_map, read_image, srgb_to_lab  # noqa: E402
+from vtd_reference import coverage, find_map, read_image, srgb_to_lab  # noqa: E402
 
 SPOT = 6.0       # L* above/below the local average for a fleck
 CLOUD = 4.0      # L* the median-filtered image stays above/below the object's large-scale average
@@ -626,7 +626,9 @@ def cmd_render(args) -> None:
 # ---------------------------------------------------------------- maps mode
 def map_regions(maps: Path, size: int, recipe, out: Path) -> tuple:
     """Regions of the UV layout from the bake. `recipe` (a path or a loaded recipe) adds the creases."""
-    valid = read_image(maps / "position.png", size)[..., :3].sum(-1) > 0
+    valid = coverage(maps, size)
+    if valid is None:
+        raise SystemExit(f"{maps}: no coverage.png, island.png or position.png to tell the mesh from the gutter")
     regions = {}
     taken = np.zeros_like(valid)
     creases = None

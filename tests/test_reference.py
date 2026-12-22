@@ -123,3 +123,87 @@ def test_converter_reads_the_channel_from_the_end_of_the_name():
     assert module.channel_of("metal_toolbox_metal_2k") == "metallic"
     assert module.channel_of("metal_toolbox_nor_gl_2k") == "normal"
     assert module.channel_of("portable_generator_spec_2k") is None
+
+
+def test_file_names_are_read_from_their_end(tmp_path):
+    # An asset's own name often holds a map word: worn_metal_rack's color map was read as metallic.
+    import vtd_maps
+    for name, channel in (("worn_metal_rack_diff_2k", "basecolor"), ("metal_jerrycan_ao_2k", "ao"),
+                          ("worn_metal_rack_disp_2k", "height"), ("rough_wood_diff", "basecolor"),
+                          ("rough_concrete_ao", "ao"), ("Ottoman_01_metallic_2k", "metallic"),
+                          ("fire_alarm_arm_2k", "arm"), ("Wood049_2K-JPG_NormalGL", "normal"),
+                          ("Wood049_2K-JPG_NormalDX", "normal_dx"), ("base_color", "basecolor"),
+                          ("rough_wood", None), ("metal_jerrycan_spec_2k", None), ("material_id", None)):
+        assert vtd_maps.channel_of(name) == channel, name
+    for name in ("worn_metal_rack_diff_2k", "worn_metal_rack_nor_dx_2k", "worn_metal_rack_nor_gl_2k"):
+        save_rgb(tmp_path / f"{name}.png", np.zeros((4, 4, 3)))
+    find = lambda c: getattr(vtd_reference.find_map(tmp_path, c), "stem", None)  # noqa: E731
+    assert find("metallic") is None and find("roughness") is None
+    assert find("basecolor") == "worn_metal_rack_diff_2k" and find("normal") == "worn_metal_rack_nor_gl_2k"
+    packed = np.zeros((4, 4, 3))
+    packed[..., 1], packed[..., 2] = 0.6, 1.0
+    save_rgb(tmp_path / "worn_metal_rack_arm_2k.png", packed)
+    assert abs(vtd_reference.read_map(tmp_path, "roughness").mean() - 0.6) < 0.01
+    assert vtd_reference.read_map(tmp_path, "metallic").mean() == 1.0
+
+
+def test_coverage_is_the_mesh_without_the_gutter(tmp_path):
+    mesh = np.zeros((SIZE, SIZE), np.float32)
+    mesh[10:30, 10:30] = 1
+    grown = np.zeros_like(mesh)
+    grown[4:36, 4:36] = 1
+    assert vtd_reference.coverage(tmp_path, SIZE) is None
+    vtd_reference.write_png16(tmp_path / "position.png", grown)   # padded: the last resort
+    assert vtd_reference.coverage(tmp_path, SIZE).sum() == grown.sum()
+    vtd_reference.write_png16(tmp_path / "island.png", grown / 255)
+    vtd_reference.write_png16(tmp_path / "coverage.png", mesh)    # wins over a padded island.png
+    assert (vtd_reference.coverage(tmp_path, SIZE) == (mesh > 0)).all()
+
+
+def test_measure_covered_leaves_the_gutter_out(tmp_path):
+    ref, maps = reference(tmp_path)
+    vtd_reference.write_png16(maps / "material_id.png", np.full((SIZE, SIZE), 1 / 255, np.float32))
+    (maps / "material_ids.json").write_text(json.dumps({"entries": [{"id": 1, "object": "a", "material": "paint"}]}))
+    island = np.zeros((SIZE, SIZE, 3), np.float32)
+    island[:, : SIZE // 2 - 8, 0] = 1 / 255      # the steel half is gutter
+    vtd_reference.write_png16(maps / "island.png", island)
+    whole = json.loads(run("measure", str(ref), str(maps), "--size", str(SIZE), "--json"))["paint"]
+    mesh = json.loads(run("measure", str(ref), str(maps), "--size", str(SIZE), "--json", "--covered"))["paint"]
+    assert whole["metallic"] > 0.3 and mesh["metallic"] < 0.02
+    assert mesh["share"] < 0.5 and mesh["clean"] == YELLOW
+
+
+def test_parts_that_share_a_material_are_scored_apart():
+    # The console's body and lid share one material: only the lid, 1.8 % of it, was scored.
+    tex = {"basecolor": np.zeros((SIZE, SIZE, 3), np.float32), "metallic": np.zeros((SIZE, SIZE), np.float32),
+           "roughness": np.full((SIZE, SIZE), 0.5, np.float32)}
+    ids = np.ones((SIZE, SIZE), int)
+    ids[:, 40:], ids[40:] = 2, 3
+    entries = [{"id": 1, "object": "body", "material": "shell"}, {"id": 2, "object": "lid", "material": "shell"},
+               {"id": 3, "object": "body", "material": "feet"}]
+    stats = vtd_reference.region_stats(tex, ids, entries, 15.0)
+    assert set(stats) == {"body/shell", "lid/shell", "feet"}
+
+
+def test_an_object_all_of_metal_is_not_a_broken_download(tmp_path):
+    save_rgb(tmp_path / "basecolor.png", np.full((SIZE, SIZE, 3), 0.7))
+    save_gray(tmp_path / "metallic.png", np.ones((SIZE, SIZE)))
+    save_gray(tmp_path / "roughness.png", np.full((SIZE, SIZE), 0.3))
+    assert vtd_reference.load_set(tmp_path, SIZE)["metallic"].min() == 1.0
+    save_gray(tmp_path / "roughness.png", np.ones((SIZE, SIZE)))    # Poly Haven's ammo_box: both white
+    broken = vtd_reference.load_set(tmp_path, SIZE)
+    assert broken["metallic"].max() == 0.0 and broken["roughness"].max() == 0.5
+
+
+def test_fast_box_matches_numpy_and_leaves_no_residue(monkeypatch):
+    rng = np.random.default_rng(2)
+    data, mask = rng.random((90, 70)).astype(np.float32), (rng.random((90, 70)) > 0.99).astype(np.float32)
+    fast = {(name, r): vtd_reference.box(a, r) for name, a in (("data", data), ("mask", mask)) for r in (1, 3, 20, 60)}
+    monkeypatch.setattr(vtd_reference, "njit", None)
+    for (name, r), out in fast.items():
+        assert np.abs(out - vtd_reference.box({"data": data, "mask": mask}[name], r)).max() < 1e-6, (name, r)
+    ys, xs = np.nonzero(mask)
+    far = np.ones(mask.shape, bool)
+    for y, x in zip(ys, xs):
+        far[max(y - 3, 0):y + 4, max(x - 3, 0):x + 4] = False
+    assert (fast["mask", 3][far] == 0).all()    # `box(mask, r) > 0` means "a set texel within r"

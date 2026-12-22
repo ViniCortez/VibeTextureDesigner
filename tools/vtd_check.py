@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from vtd_reference import box, find_map, island_ids, read_image, srgb_to_lab  # noqa: E402
+from vtd_reference import box, coverage, find_map, island_ids, read_image, srgb_to_lab  # noqa: E402
 import vtd_regions  # noqa: E402
 
 SIZE = 2048
@@ -171,13 +171,8 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
     rough_t = load(out, "roughness")
     # Texels a few px from a UV island border carry the bake's padding and seams, and texels
     # under chips and rust carry relief on purpose: the relief checks leave both out.
-    clean = np.ones((SIZE, SIZE), bool)
-    if maps is not None and (maps / "position.png").is_file():
-        clean &= read_image(maps / "position.png", SIZE)[..., :3].sum(-1) > 0  # covered texels only
-    if maps is not None and (maps / "island.png").is_file():
-        # The bake grows position into the gutter, so only the island ids tell the islands from
-        # the padding (rule 49: the brass pot's gutter was 24 % of its texels).
-        clean &= island_ids(maps, SIZE) > 0
+    mesh = coverage(maps, SIZE) if maps is not None else None  # the texels on the mesh, not the gutter (rule 49)
+    clean = np.ones((SIZE, SIZE), bool) if mesh is None else mesh.copy()
     covered = clean.copy()
     if maps is not None and (maps / "island_edge.png").is_file():
         clean &= gray(read_image(maps / "island_edge.png", SIZE)) < 0.94
@@ -583,7 +578,7 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
     if island is not None:
         step = SIZE // 1024
         ids = np.round(island[::step, ::step] * 255).astype(np.int64)
-        ids = ids[..., 0] * 65536 + ids[..., 1] * 256 + ids[..., 2]
+        ids = (ids[..., 0] * 65536 + ids[..., 1] * 256 + ids[..., 2]) * covered[::step, ::step]
         fade_ref = detail_ref = None
         if ref is not None and ref_clean is not None and r.get("basecolor") is not None \
                 and (clean_bc := load(ref_clean, "basecolor")) is not None:
@@ -712,7 +707,7 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
     #     texels or more, at most 1 % of the texels may be such edges. The console's compartment
     #     wall had 2.3 %, its jagged outline from a part split through dirt.
     if ref is not None and maps is not None and (maps / "island.png").is_file():
-        ids = island_ids(maps, SIZE)
+        ids = np.where(covered, island_ids(maps, SIZE), 0)
         inner = ids > 0
         for ax in (0, 1):
             for shift in (1, -1, 2, -2, 3, -3):
@@ -756,7 +751,7 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
     #     part's islands carries that part, not the metal of the part next to it: a brass gutter
     #     round the wooden knob bleeds metal into the knob's edges once the texture is filtered.
     if maps is not None and (maps / "island.png").is_file() and o["metallic"] is not None:
-        isl_in = island_ids(maps, SIZE) > 0
+        isl_in = covered
         met = gray(o["metallic"])
         for name, sel in part_sel.items():
             own = sel & isl_in
