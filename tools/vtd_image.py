@@ -1,4 +1,5 @@
-"""Shared image helpers: precise 16-bit map loading, wrap sampling, 3D noise, anti-tiling.
+"""Shared image helpers: full-precision PNG reading and writing, resizing that respects UV islands
+and tiling, wrap sampling, 3D noise, anti-tiling.
 
 Everything works on float32 numpy arrays in 0-1. Noise is evaluated on the baked position
 map, so it lives in object space: it never repeats and has no UV seams.
@@ -6,9 +7,8 @@ map, so it lives in object space: it never repeats and has no UV seams.
 
 from __future__ import annotations
 
-import os
+import struct
 import zlib
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -17,56 +17,209 @@ from PIL import Image
 import vtd_fast
 
 
-# ---------------------------------------------------------------- loading
-def read_png16_rgb(path: Path) -> np.ndarray | None:
-    """Full-precision read of unfiltered 16-bit RGB PNGs (as bake_mesh_maps writes them).
+# ---------------------------------------------------------------- loading and saving
+def read_png16(path: Path) -> np.ndarray | None:
+    """A 16-bit PNG at full precision: (h, w) for grey, (h, w, 3) for RGB (alpha is dropped).
+    None for anything else.
 
-    PIL drops 16-bit RGB to 8 bits, which quantizes position-based projections."""
+    Pillow keeps only the high byte of 16-bit RGB (position-based projections come out in steps)
+    and turns 16-bit grey into solid white when it is converted to RGB."""
+    path = Path(path)
+    with open(path, "rb") as file:
+        head = file.read(33)
+    if head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR" or head[24] != 16:
+        return None
+    kind = head[25]
+    if kind == 0:
+        return np.asarray(Image.open(path)).astype(np.float32) / 65535.0
+    if kind not in (2, 6):
+        return None
+    if kind == 2 and head[28] == 0:
+        rows = _plain_rows(path)
+        if rows is not None:
+            return rows
+    # Filtered rows (Poly Haven, Substance, Photoshop): Pillow undoes the filters in C, once for
+    # the high bytes and once for the low ones.
+    high = np.asarray(Image.open(path)).astype(np.float32)[..., :3]
+    image = Image.open(path)
+    image.tile = [_low_bytes(tile) for tile in image.tile]
+    low = np.asarray(image).astype(np.float32)[..., :3]
+    return (high * 256.0 + low) / 65535.0
+
+
+def _low_bytes(tile):
+    """The same PNG tile read as little-endian, so that Pillow hands out the low byte."""
+    args = tile[3] if isinstance(tile[3], str) else tile[3][0]
+    args = args.replace(";16B", ";16L")
+    return tile._replace(args=args) if hasattr(tile, "_replace") else (*tile[:3], args)
+
+
+def _plain_rows(path: Path) -> np.ndarray | None:
+    """Fast read of unfiltered 16-bit RGB, as bake_mesh_maps.py and write_png16 store it."""
     data = path.read_bytes()
-    if data[:8] != b"\x89PNG\r\n\x1a\n":
-        return None
-    pos, idat, header = 8, [], None
-    while pos < len(data):
+    pos, idat = 8, []
+    while pos + 8 <= len(data):
         length = int.from_bytes(data[pos:pos + 4], "big")
-        tag = data[pos + 4:pos + 8]
-        body = data[pos + 8:pos + 8 + length]
-        if tag == b"IHDR":
-            header = body
-        elif tag == b"IDAT":
-            idat.append(body)
+        if data[pos + 4:pos + 8] == b"IDAT":
+            idat.append(data[pos + 8:pos + 8 + length])
         pos += 12 + length
-    width, height = int.from_bytes(header[0:4], "big"), int.from_bytes(header[4:8], "big")
-    if header[8] != 16 or header[9] != 2 or header[12] != 0:
-        return None
+    width, height = int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
     raw = np.frombuffer(zlib.decompress(b"".join(idat)), dtype=np.uint8).reshape(height, 1 + width * 6)
-    if np.any(raw[:, 0] != 0):
-        return None  # filtered rows: fall back to PIL
-    pixels = raw[:, 1:].copy().view(">u2").reshape(height, width, 3)
-    return pixels.astype(np.float32) / 65535.0
+    if raw[:, 0].any():
+        return None
+    return raw[:, 1:].copy().view(">u2").reshape(height, width, 3).astype(np.float32) / 65535.0
+
+
+def read_png16_rgb(path: Path) -> np.ndarray | None:
+    """read_png16 for the callers that want RGB only (None for grey and 8-bit files)."""
+    data = read_png16(path)
+    return data if data is not None and data.ndim == 3 else None
+
+
+def write_png16(path: Path, pixels: np.ndarray) -> None:
+    """16-bit RGB PNG with unfiltered rows, the layout the bake writes and every VTD tool reads
+    at full precision."""
+    data = np.ascontiguousarray((np.clip(pixels, 0.0, 1.0) * 65535.0 + 0.5).astype(">u2"))
+    height, width, _ = data.shape
+    rows = np.zeros((height, 1 + width * 6), np.uint8)
+    rows[:, 1:] = data.view(np.uint8).reshape(height, width * 6)
+
+    def chunk(tag: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body) & 0xFFFFFFFF)
+    Path(path).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 16, 2, 0, 0, 0))
+                           + chunk(b"IDAT", zlib.compress(rows.tobytes(), 6)) + chunk(b"IEND", b""))
+
+
+def to_8bit(data: np.ndarray) -> np.ndarray:
+    """0-1 to 0-255, rounded: plain truncation darkened every map by half a level."""
+    return (np.clip(data, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
+
+
+def read_float(path: Path, color: bool) -> np.ndarray:
+    """An image file as float 0-1, (h, w, 3) or (h, w), 16-bit files at full precision."""
+    data = read_png16(path) if Path(path).suffix.lower() == ".png" else None
+    if data is None:
+        image = Image.open(path)
+        if image.mode.startswith("I") or image.mode == "F":  # 16-bit TIFF and the like
+            data = np.asarray(image, dtype=np.float32) / (1.0 if image.mode == "F" else 65535.0)
+        else:
+            data = np.asarray(image.convert("RGB" if color else "L"), dtype=np.float32) / 255.0
+    if color and data.ndim == 2:
+        return np.repeat(data[..., None], 3, axis=2)
+    if not color and data.ndim == 3:
+        return data @ np.array([0.299, 0.587, 0.114], np.float32)  # Pillow's own grey
+    return data
 
 
 def load_rgb(path: Path, size: int) -> np.ndarray:
-    precise = read_png16_rgb(path)
-    if precise is not None:
-        if precise.shape[0] != size:
-            precise = np.stack([np.asarray(Image.fromarray(precise[..., c]).resize((size, size), Image.BILINEAR))
-                                for c in range(3)], axis=2)
-        return precise.astype(np.float32)
-    image = Image.open(path).convert("RGB")
-    if image.size != (size, size):
-        image = image.resize((size, size), Image.BILINEAR)
-    return np.asarray(image, dtype=np.float32) / 255.0
+    """A color image as (size, size, 3) floats. Baked maps of a mesh go through
+    MaskContext.baked instead, which never mixes two UV islands."""
+    return resize_plain(read_float(path, True), size)
+
+
+# ---------------------------------------------------------------- resizing
+def _planes(data: np.ndarray, fn) -> np.ndarray:
+    if data.ndim == 2:
+        return fn(data)
+    return np.stack([fn(data[..., c]) for c in range(data.shape[2])], axis=2)
+
+
+def resize_plain(data: np.ndarray, size: int) -> np.ndarray:
+    """Bilinear resize to size x size."""
+    if data.shape[:2] == (size, size):
+        return data
+    return _planes(data, lambda a: np.asarray(Image.fromarray(a.astype(np.float32)).resize(
+        (size, size), Image.BILINEAR), dtype=np.float32))
+
+
+def resize_tileable(data: np.ndarray, height: int, width: int) -> np.ndarray:
+    """Shrinks a tiling texture and keeps its finest detail: a Lanczos filter (the bilinear one
+    averages about four texels into two) over a wrapped copy (filtering each border from one side
+    only drew a faint line at every repeat). An axis that would grow keeps its size."""
+    h, w = data.shape[:2]
+    height, width = min(height, h), min(width, w)
+    if (height, width) == (h, w):
+        return data
+    pad_y, pad_x = (int(np.ceil(3.0 * a / b)) + 1 for a, b in ((h, height), (w, width)))  # Lanczos reaches 3 texels
+
+    def one(plane):
+        wrapped = Image.fromarray(np.pad(plane.astype(np.float32), ((pad_y, pad_y), (pad_x, pad_x)), mode="wrap"))
+        small = wrapped.resize((width, height), Image.LANCZOS, box=(pad_x, pad_y, pad_x + w, pad_y + h))
+        return np.clip(np.asarray(small, dtype=np.float32), 0.0, 1.0)
+    return _planes(data, one)
+
+
+def pick_index(source: int, size: int) -> np.ndarray:
+    """Nearest source row (or column) for every row of a `size` map: ids are picked, never mixed."""
+    return np.minimum(((np.arange(size) + 0.5) * source / size).astype(np.int64), source - 1)
+
+
+def resize_within(data: np.ndarray, labels: np.ndarray, size: int, own: np.ndarray | None = None) -> np.ndarray:
+    """Resizes a baked map to size x size without mixing UV islands: an output texel averages only
+    the source texels that carry the label found at its centre (or its label in `own`, the labels at
+    the new size). Uncovered texels (label 0) get 0.
+
+    A plain resize of the position map averages a border texel with the empty space or with the
+    island next to it, which sits somewhere else on the mesh: on the ottoman 10 % of the covered
+    texels of a 512 preview landed in the wrong place in 3D."""
+    n = labels.shape[0]
+    if n == size:
+        return data * (labels > 0)[..., None] if data.ndim == 3 else data * (labels > 0)
+    pick = pick_index(n, size)
+    own = labels[pick][:, pick] if own is None else own
+    scale = n / size
+    if scale > 1.0:  # area under the output texel
+        low = np.arange(size) * scale
+        first = np.floor(low).astype(np.int64)
+        taps = [(first + k, np.clip(np.minimum(low + scale, first + k + 1) - np.maximum(low, first + k), 0.0, None))
+                for k in range(int(np.ceil(scale)) + 1)]
+    else:  # bilinear
+        centre = (np.arange(size) + 0.5) * scale - 0.5
+        first = np.floor(centre).astype(np.int64)
+        taps = [(first + k, 1.0 - np.abs(first + k - centre)) for k in (0, 1)]
+    taps = [(np.clip(i, 0, n - 1), w.astype(np.float32)) for i, w in taps if w.any()]
+    total = np.zeros((size, size) + data.shape[2:], np.float32)
+    weight = np.zeros((size, size), np.float32)
+    for rows, wy in taps:
+        for cols, wx in taps:
+            w = np.outer(wy, wx) * (labels[rows][:, cols] == own)
+            weight += w
+            total += data[rows][:, cols] * (w[..., None] if data.ndim == 3 else w)
+    alone = (own > 0) & (weight <= 1e-6)  # no source texel of its island around it: the nearest one
+    if alone.any():
+        weight[alone], total[alone] = 1.0, data[pick][:, pick][alone]
+    weight = np.where(own > 0, weight, np.inf)
+    return (total / (weight[..., None] if data.ndim == 3 else weight)).astype(np.float32)
 
 
 # ---------------------------------------------------------------- sampling
-def sample_wrap(image: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """Bilinear lookup with wrap-around; x, y in pixels. Works for 2D and 3D arrays."""
+def _cubic_weights(t: np.ndarray) -> list:
+    t2 = t * t
+    t3 = t2 * t
+    return [-0.5 * t3 + t2 - 0.5 * t, 1.5 * t3 - 2.5 * t2 + 1.0, -1.5 * t3 + 2.0 * t2 + 0.5 * t, 0.5 * t3 - 0.5 * t2]
+
+
+def sample_wrap(image: np.ndarray, x: np.ndarray, y: np.ndarray, cubic: bool = False) -> np.ndarray:
+    """Lookup with wrap-around; x, y in pixels, whole numbers at texel centres. Works for 2D and
+    3D arrays. Bilinear, or with cubic=True Catmull-Rom, which keeps the finest detail of a scan
+    when the lookup falls between texels (bilinear averages half of it away)."""
     h, w = image.shape[:2]
+    if cubic and vtd_fast.AVAILABLE:
+        planes = np.ascontiguousarray(image if image.ndim == 3 else image[..., None], np.float32)
+        out = vtd_fast.sample_cubic(planes, np.ascontiguousarray(x, np.float64).ravel(), np.ascontiguousarray(y, np.float64).ravel())
+        return out.reshape(np.shape(x) + image.shape[2:])
     x0 = np.floor(x).astype(np.int64)
     y0 = np.floor(y).astype(np.int64)
     tx, ty = (x - x0).astype(np.float32), (y - y0).astype(np.float32)
     if image.ndim == 3:
         tx, ty = tx[..., None], ty[..., None]
+    if cubic:
+        out = 0.0
+        wx = _cubic_weights(tx)
+        for j, wy in enumerate(_cubic_weights(ty)):
+            rows = (y0 + j - 1) % h
+            out = out + wy * sum(image[rows, (x0 + i - 1) % w] * wx[i] for i in range(4))
+        return out.astype(np.float32)
     x0 %= w
     y0 %= h
     x1, y1 = (x0 + 1) % w, (y0 + 1) % h
@@ -109,9 +262,10 @@ def _rotation(ax: float, ay: float, az: float) -> np.ndarray:
 
 OCTAVE_ROTATIONS = [_rotation(0.0, 0.0, 0.0), _rotation(0.6, 0.3, 0.9), _rotation(1.1, 0.8, 0.2),
                     _rotation(0.4, 1.3, 0.7), _rotation(0.9, 0.5, 1.4), _rotation(1.4, 1.0, 0.5)]
-
-
 FAST_ROTATIONS = np.ascontiguousarray(np.stack(OCTAVE_ROTATIONS), dtype=np.float32)
+# The classic list leaves the first octave on the object's own axes: on a box its cells print
+# straight, square edges. The "natural" noise style turns every octave.
+NATURAL_ROTATIONS = np.ascontiguousarray(np.stack([_rotation(0.5, 0.65, 0.35)] + OCTAVE_ROTATIONS[1:]), dtype=np.float32)
 
 
 def _fbm3_points(points: np.ndarray, scale: np.ndarray, octaves: int, gain: float, seed: int) -> np.ndarray:
@@ -148,24 +302,11 @@ def _fbm3_points(points: np.ndarray, scale: np.ndarray, octaves: int, gain: floa
     return (total / norm).astype(np.float32)
 
 
-_THREADS = max(1, min(8, os.cpu_count() or 1))
-_CHUNK = 1 << 16
-
-
 def parallel_points(fn, points: np.ndarray, *args) -> np.ndarray:
-    """Runs fn(points_chunk, *args) -> (n,) over chunks of points in threads. numpy releases
+    """Runs fn(points_chunk, *args) -> (n,) over chunks of points in VTD's threads. numpy releases
     the GIL in its array loops, so chunks run in parallel; small chunks also stay in cache."""
-    n = points.shape[0]
-    if n <= _CHUNK or _THREADS == 1:
-        return fn(points, *args)
-    out = np.empty(n, np.float32)
-    starts = range(0, n, _CHUNK)
-
-    def run(start):
-        out[start:start + _CHUNK] = fn(points[start:start + _CHUNK], *args)
-
-    with ThreadPoolExecutor(_THREADS) as pool:
-        list(pool.map(run, starts))
+    out = np.empty(points.shape[0], np.float32)
+    vtd_fast.run_ranges(points.shape[0], lambda lo, hi: out.__setitem__(slice(lo, hi), fn(points[lo:hi], *args)))
     return out
 
 
@@ -176,21 +317,20 @@ def fbm3(position: np.ndarray, scale, octaves: int = 5, gain: float = 0.5, seed:
     scale: float or [x, up, depth] cells across the object's bounding box (position map
     channel order). A large up value with small x/depth gives vertical streaks.
     """
-    scale = np.broadcast_to(np.asarray(scale, np.float32), (3,))
-    if vtd_fast.AVAILABLE:
-        flat = np.ascontiguousarray(position.reshape(-1, 3), dtype=np.float32)
-        total = vtd_fast.fbm3_raw(flat, np.ascontiguousarray(scale), FAST_ROTATIONS, int(octaves),
-                                  float(gain), int(seed)).reshape(position.shape[:-1])
-    else:
-        # Only texels covered by the mesh are evaluated; the empty ones sit at the origin.
-        flat = np.asarray(position, np.float32).reshape(-1, 3)
-        total = np.empty(flat.shape[0], np.float32)
-        keep = valid.reshape(-1) if valid is not None else np.ones(flat.shape[0], bool)
-        points = np.ascontiguousarray(flat[keep])
-        total[keep] = parallel_points(_fbm3_points, points, scale, octaves, gain, seed)
-        if not keep.all():
-            total[~keep] = _fbm3_points(np.zeros((1, 3), np.float32), scale, octaves, gain, seed)[0]
-        total = total.reshape(position.shape[:-1])
+    scale = np.ascontiguousarray(np.broadcast_to(np.asarray(scale, np.float32), (3,)))
+    flat = np.asarray(position, np.float32).reshape(-1, 3)
+    keep = valid.reshape(-1) if valid is not None else np.ones(flat.shape[0], bool)
+
+    def raw(points):
+        if vtd_fast.AVAILABLE:
+            return vtd_fast.fbm3_raw(np.ascontiguousarray(points), scale, FAST_ROTATIONS, int(octaves), float(gain), int(seed))
+        return parallel_points(_fbm3_points, np.ascontiguousarray(points), scale, octaves, gain, seed)
+    # Only texels covered by the mesh are evaluated; the empty ones sit at the origin.
+    total = np.empty(flat.shape[0], np.float32)
+    total[keep] = raw(flat[keep])
+    if not keep.all():
+        total[~keep] = raw(np.zeros((1, 3), np.float32))[0]
+    total = total.reshape(position.shape[:-1])
     ref = total[valid] if valid is not None and valid.any() else total
     low, high = np.percentile(ref, (1, 99))
     return np.clip((total - low) / max(high - low, 1e-5), 0.0, 1.0).astype(np.float32)
@@ -249,11 +389,13 @@ def hex_detile(texture: np.ndarray, repeat, size: int, seed: int = 0, rotate: bo
         ix, iy = (bx + cx).astype(np.int64), (by + cy).astype(np.int64)
         ox, oy = _hash(ix, iy, np.zeros_like(ix), seed), _hash(ix, iy, np.ones_like(ix), seed)
         sx, sy = px, py
+        if not rotate:  # whole texels: a fraction would blur every cell by a different amount
+            ox, oy = np.round(ox * w) / w, np.round(oy * h) / h
         if rotate:
             angle = _hash(ix, iy, np.full_like(ix, 2), seed) * 2 * np.pi
             c, s = np.cos(angle), np.sin(angle)
             sx, sy = px * c - py * s, px * s + py * c
-        sample = sample_wrap(texture, (sx + ox) * w, (sy + oy) * h)
+        sample = sample_wrap(texture, (sx + ox) * w - 0.5, (sy + oy) * h - 0.5, cubic=True)
         if vector and rotate:
             # Lookup rotated by +angle in row-down image space shows the texture rotated by
             # +angle in the normal map's green-up frame, so the vectors turn the same way.

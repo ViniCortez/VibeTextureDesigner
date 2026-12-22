@@ -138,6 +138,7 @@
   },
   {
    "name": "crevices",
+   "height_edge": "sharp",
    "fill": {
     "height": 0.45
    },
@@ -310,6 +311,7 @@
   },
   {
    "name": "wrinkle_folds",
+   "height_edge": "sharp",
    "fill": {
     "height": 0.46
    },

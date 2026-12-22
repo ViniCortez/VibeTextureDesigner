@@ -43,7 +43,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from vtd_image import load_rgb  # noqa: E402
+from vtd_image import load_rgb, read_png16  # noqa: E402
 
 
 def _unit(v) -> np.ndarray:
@@ -65,8 +65,23 @@ def frame(normal, up=(0.0, 1.0, 0.0), rotate: float = 0.0):
     return r, u, n
 
 
+def load_decal(path: Path) -> Image.Image:
+    """The decal as an RGBA image. A 16-bit grey print is scaled to 8 bits here: Pillow's own
+    conversion clips it to solid white."""
+    if not path.is_file():
+        raise SystemExit(f"decal image missing: {path}")
+    grey = read_png16(path) if path.suffix.lower() == ".png" else None
+    if grey is not None and grey.ndim == 2:
+        return Image.fromarray(np.rint(grey * 255.0).astype(np.uint8)).convert("RGBA")
+    return Image.open(path).convert("RGBA")
+
+
 def _sample(image: np.ndarray, u: np.ndarray, v: np.ndarray) -> np.ndarray:
-    """Bilinear lookup, clamped at the image border; u, v in 0-1 (v up)."""
+    """Bilinear lookup of an RGBA image, clamped at its border; u, v in 0-1 (v up).
+
+    Colors are weighed by their alpha: the pixels around a letter are transparent black, and mixed
+    in as they are they drew a dark fringe round every print (white on white dropped to 0.80)."""
+    image = np.concatenate([image[..., :3] * image[..., 3:], image[..., 3:]], axis=2)
     h, w = image.shape[:2]
     x = np.clip(u * w - 0.5, 0, w - 1)
     y = np.clip((1.0 - v) * h - 0.5, 0, h - 1)
@@ -75,7 +90,8 @@ def _sample(image: np.ndarray, u: np.ndarray, v: np.ndarray) -> np.ndarray:
     tx, ty = (x - x0)[..., None], (y - y0)[..., None]
     top = image[y0, x0] * (1 - tx) + image[y0, x1] * tx
     bottom = image[y1, x0] * (1 - tx) + image[y1, x1] * tx
-    return top * (1 - ty) + bottom * ty
+    out = top * (1 - ty) + bottom * ty
+    return np.concatenate([out[..., :3] / np.maximum(out[..., 3:], 1e-4), out[..., 3:]], axis=-1)
 
 
 def _box(a: np.ndarray, r: int) -> np.ndarray:
@@ -92,8 +108,12 @@ def project(spec: dict, ctx) -> tuple[dict, np.ndarray]:
     position, valid = ctx.position()
     extent = np.asarray(ctx.extent, np.float64)
     meters = position.astype(np.float64) * extent
-    normals = load_rgb(ctx.maps / "world_space_normals.png", ctx.size).astype(np.float64) * 2.0 - 1.0
-    image = Image.open((ctx.base / spec["image"]).resolve()).convert("RGBA")
+    normals = ctx.world_normals()
+    if normals is None:
+        raise SystemExit(f"decals need {ctx.maps / 'world_space_normals.png'} (bake_mesh_maps.py output)")
+    if "image" not in spec or not ("at" in spec or "at_m" in spec):
+        raise SystemExit("a decal needs an \"image\" and its place, \"at\" (0-1 of the bounds) or \"at_m\" (see tools/vtd_decals.py)")
+    image = load_decal((ctx.base / spec["image"]).resolve())
     if spec.get("at_m") is not None:
         center = np.asarray(spec["at_m"], np.float64)
     else:

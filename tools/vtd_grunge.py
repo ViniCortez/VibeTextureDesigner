@@ -6,35 +6,47 @@ Every grunge is a function `fn(meters, valid, rng, scale=1.0, **params) -> float
   rng     numpy Generator seeded from the "seed" param
 Common params: "scale" (multiplies every feature size, default 1.0) and "seed" (default 0).
 Fields are computed in 3D from the position map, so they never tile and never break at UV
-seams. Stroke-like grunges (scratches, fibers, smudges, splatter, cracks, leaks) also use a
-surface normal estimated from the position map, so their lines lie on the surface.
+seams. Stroke-like grunges (scratches, fibers, smudges, splatter, cracks, leaks) also use the
+surface normal (baked, or estimated from the position map), so their lines lie on the surface.
 
 Use from a recipe mask: {"source": "grunge", "name": "spots", "scale": 1.5, "seed": 3}.
 `python tools/vtd_grunge.py --list` prints the library with parameters.
 
-Reusable public helpers (numpy only, on flat point arrays (N, 3) in meters):
+Two noise styles (recipe key "noise_style"): "classic" is value noise whose first octave sits on
+the object's axes, as every recipe before the key had it. "natural" is gradient noise with every
+octave turned, bent to the classic values' distribution, so thresholds keep their coverage:
+no square blotches; cells (leather, cracks) on a turned lattice with sites anywhere in their
+cell, and spots, flecks and splashes with irregular outlines instead of discs.
+
+Reusable public helpers (on flat point arrays (N, 3) in meters):
   noise3, fbm, ridged, warp, voronoi3, smoothstep, smootherstep
 """
 
 from __future__ import annotations
 
-import os
 import sys
-from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
+from math import erf, sqrt
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtd_fast  # noqa: E402
-from vtd_image import OCTAVE_ROTATIONS  # noqa: E402
+from vtd_image import FAST_ROTATIONS, NATURAL_ROTATIONS, fbm3  # noqa: E402
 
 REGISTRY: dict = {}
 _CHUNK = 1 << 16
-_THREADS = max(1, int(os.environ.get("VTD_GRUNGE_THREADS", min(8, (os.cpu_count() or 2) // 2))))
 _M32 = 0xFFFFFFFF
 _INV24 = np.float32(1.0 / 16777216.0)
 _F32 = np.float32
+# What generate() tells the helpers for the length of one call: the noise style and the baked
+# normals. A module value, not a parameter, because every grunge calls noise3 and fbm freely.
+_NOW = {"natural": False, "normals": None}
+
+
+def natural() -> bool:
+    return _NOW["natural"]
 
 
 def grunge(name: str, doc: str):
@@ -83,14 +95,24 @@ def smootherstep(a, b, x):
     return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
 
 
+def _edge_dot(h, x, y, z):
+    """Dot product of (x, y, z) with one of the 12 edge directions, chosen by 4 hash bits."""
+    h = h & 15
+    u = np.where(h < 8, x, y)
+    v = np.where(h < 4, y, np.where((h == 12) | (h == 14), x, z))
+    return np.where(h & 1, -u, u) + np.where(h & 2, -v, v)
+
+
 def noise3(p: np.ndarray, seed: int = 0) -> np.ndarray:
-    """Smooth value noise in 0-1 for points p (N, 3); one lattice cell per unit."""
+    """Smooth noise in 0-1 for points p (N, 3); one lattice cell per unit. Value noise, or in the
+    natural style gradient noise with the same distribution of values."""
     p = np.asarray(p, np.float32)
+    gradient = natural()
     if vtd_fast.AVAILABLE and p.ndim == 2:
-        return vtd_fast.grunge_noise3(np.ascontiguousarray(p), _seedmix(seed))
+        return vtd_fast.grunge_noise3(np.ascontiguousarray(p), _seedmix(seed), gradient)
     fl = np.floor(p)
-    t = p - fl
-    t = t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+    f = p - fl
+    t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0)
     iu = _idx_u32(fl)
     sm = _seedmix(seed)
     a, b, c = 0x8DA6B343, 0xD8163841, 0xCB1AB31F
@@ -99,7 +121,10 @@ def noise3(p: np.ndarray, seed: int = 0) -> np.ndarray:
     mz = (iu[:, 2] * c, (iu[:, 2] + 1) * c)
 
     def corner(i, j, k):
-        return (_fmix(mx[i] ^ my[j] ^ mz[k] ^ sm) >> 8).astype(np.float32) * _INV24
+        h = _fmix(mx[i] ^ my[j] ^ mz[k] ^ sm)
+        if gradient:
+            return _edge_dot(h >> 28, f[:, 0] - _F32(i), f[:, 1] - _F32(j), f[:, 2] - _F32(k))
+        return (h >> 8).astype(np.float32) * _INV24
 
     tx, ty, tz = t[:, 0], t[:, 1], t[:, 2]
     out = []
@@ -109,24 +134,94 @@ def noise3(p: np.ndarray, seed: int = 0) -> np.ndarray:
             c0, c1 = corner(0, j, k), corner(1, j, k)
             row.append(c0 + (c1 - c0) * tx)
         out.append(row[0] + (row[1] - row[0]) * ty)
-    return out[0] + (out[1] - out[0]) * tz
+    n = out[0] + (out[1] - out[0]) * tz
+    if not gradient:
+        return n
+    g = np.clip(n, -vtd_fast.GRADIENT_CLAMP, vtd_fast.GRADIENT_CLAMP)
+    b1, b3, b5 = (_F32(v) for v in vtd_fast.GRADIENT_BEND)
+    g2 = g * g
+    return _F32(0.5) + g * (b1 + g2 * (b3 + g2 * b5))
 
 
-def _octave_point(q, o):
-    return q @ OCTAVE_ROTATIONS[o % len(OCTAVE_ROTATIONS)].T + _F32(o * 17.31)
+def _rotations() -> np.ndarray:
+    return NATURAL_ROTATIONS if natural() else FAST_ROTATIONS
+
+
+def _octave_point(q, o, rotations=None):
+    """Points turned and shifted for octave o, so the lattices of two octaves never line up."""
+    rotations = _rotations() if rotations is None else rotations
+    r = rotations[o % len(rotations)]
+    x, y, z = q[:, 0], q[:, 1], q[:, 2]
+    shift = _F32(o * 17.31)
+    return np.stack([x * r[i, 0] + y * r[i, 1] + z * r[i, 2] + shift for i in range(3)], axis=1)
 
 
 def fbm(p: np.ndarray, freq, octaves: int = 5, seed: int = 0, gain: float = 0.5,
         lacunarity: float = 2.03) -> np.ndarray:
-    """Fractal value noise, roughly 0-1 around 0.5. freq: cells per meter (float or per-axis)."""
-    q = np.asarray(p, np.float32) * np.asarray(freq, np.float32)
-    tot, amp, norm = 0.0, 1.0, 0.0
-    for o in range(int(octaves)):
-        tot = tot + noise3(_octave_point(q, o), seed + o * 101) * amp
-        norm += amp
-        amp *= gain
-        q = q * lacunarity
-    return (tot / norm).astype(np.float32)
+    """Fractal noise, roughly 0-1 around 0.5. freq: cells per meter (float or per-axis)."""
+    amps = [float(gain) ** o for o in range(int(octaves))]
+    return weighted_fbm(p, freq, amps, seed, lacunarity)
+
+
+def weighted_fbm(p: np.ndarray, freq, amps, seed: int = 0, lacunarity: float = 2.0) -> np.ndarray:
+    """fbm with a weight of its own for every octave (0 skips the octave)."""
+    p = np.asarray(p, np.float32)
+    freq = np.ascontiguousarray(np.broadcast_to(np.asarray(freq, np.float32), (3,)))
+    norm = float(sum(amps))
+    if vtd_fast.AVAILABLE:
+        mixes = np.array([_seedmix(seed + o * 101) for o in range(len(amps))], np.uint32)
+        return vtd_fast.grunge_fbm(np.ascontiguousarray(p), freq, _rotations(), mixes,
+                                   np.asarray(amps, np.float32), lacunarity, norm, natural())
+    q = p * freq
+    total = np.zeros(len(p), np.float32)
+    for o, amp in enumerate(amps):
+        if amp:
+            total = total + noise3(_octave_point(q, o), seed + o * 101) * _F32(amp)
+        q = q * _F32(lacunarity)
+    return total / _F32(norm)
+
+
+def styled(style: str, fn, *args):
+    """fn(*args) with the helpers in the given noise style."""
+    before = _NOW["natural"]
+    _NOW["natural"] = style == "natural"
+    try:
+        return fn(*args)
+    finally:
+        _NOW["natural"] = before
+
+
+@lru_cache(maxsize=64)
+def classic_quantiles(octaves: int, gain: float) -> np.ndarray:
+    """The classic noise source's values at 257 even steps of the surface they cover. Every mask in
+    the library was tuned against these values."""
+    points = np.random.default_rng(7).random((1, 120000, 3)).astype(np.float32) * _F32(997.0)
+    return np.quantile(fbm3(points, 1.0, octaves, gain, 0), np.linspace(0.0, 1.0, 257)).astype(np.float32)
+
+
+def match_distribution(field: np.ndarray, target: np.ndarray) -> np.ndarray:
+    """field (n,) with its values moved to the target quantiles, their order kept: the same levels
+    then cover the same share of any object, whatever the noise under them."""
+    have = np.quantile(field[::max(1, len(field) // 200000)], np.linspace(0.0, 1.0, len(target)))
+    have = np.maximum.accumulate(have + np.arange(len(have)) * 1e-9)
+    return np.interp(field, have, target).astype(np.float32)
+
+
+_NORMAL_STEPS = np.linspace(-4.0, 4.0, 161)
+_NORMAL_SHARES = np.array([0.5 * (1.0 + erf(z / sqrt(2.0))) for z in _NORMAL_STEPS])
+
+
+def standard_normal(field: np.ndarray) -> np.ndarray:
+    """field (n,) with its values moved, in order, to a normal distribution of spread 1: a threshold
+    then has a known share whatever the noise, far out in the tail too."""
+    have = np.quantile(field[::max(1, len(field) // 400000)], _NORMAL_SHARES)
+    have = np.maximum.accumulate(have + np.arange(len(have)) * 1e-9)
+    return np.interp(field, have, _NORMAL_STEPS).astype(np.float32)
+
+
+def share_below(z: np.ndarray) -> np.ndarray:
+    """0-1: the share of a standard normal field that lies below each value."""
+    return np.interp(z, _NORMAL_STEPS, _NORMAL_SHARES).astype(np.float32)
 
 
 def ridged(p: np.ndarray, freq, octaves: int = 5, seed: int = 0, gain: float = 2.0,
@@ -167,13 +262,18 @@ def _site(iu, rel, ox, oy, oz, sm):
 def voronoi3(p: np.ndarray, cell: float, seed: int = 0) -> dict:
     """3D cellular noise, one jittered site per cell of size `cell` (meters).
 
-    Only the 8 cells nearest each point are searched (sites are kept in the middle 60% of
-    their cell so this is right for ~98% of F2 values and virtually all F1 values).
+    Classic style: only the 8 cells nearest each point are searched (sites are kept in the middle
+    60% of their cell so this is right for ~98% of F2 values and virtually all F1 values); the
+    cells line up with the object's axes and leather comes out like bricks. Natural style: the
+    lattice is turned and a site may sit anywhere in its cell (27 cells searched), so the cells
+    differ in size and shape.
     Returns f1, f2 (distances to the nearest two sites, meters), edge (exact distance to the
     wall between them, meters), wall_dir (unit normal of that wall, (N, 3)), wall_id and
     site_id (uint32 hashes; wall_id is symmetric for the two sites) and side (+-1, flips
     across the wall so `side * edge` is a signed distance that is continuous over the wall).
     """
+    if natural():
+        return _voronoi_natural(np.asarray(p, np.float32), float(cell), seed)
     p = np.asarray(p, np.float32)
     q = p / _F32(cell)
     i0 = np.floor(q)
@@ -212,6 +312,44 @@ def voronoi3(p: np.ndarray, cell: float, seed: int = 0) -> dict:
     }
 
 
+def _voronoi_natural(p: np.ndarray, cell: float, seed: int, jitter: float = 1.0) -> dict:
+    rotation, sm = NATURAL_ROTATIONS[0], _seedmix(seed)
+    if vtd_fast.AVAILABLE:
+        d1, d2, wall, ids, walls, side = vtd_fast.voronoi(np.ascontiguousarray(p), 1.0 / cell, rotation, sm, jitter)
+    else:
+        q = _octave_point(p, 0) * _F32(1.0 / cell)
+        fl = np.floor(q)
+        iu, rel = _idx_u32(fl), fl - q
+        n = len(p)
+        d1, d2 = np.full(n, 1e9, np.float32), np.full(n, 1e9, np.float32)
+        h1, h2 = np.zeros(n, np.uint32), np.zeros(n, np.uint32)
+        s1, s2 = np.zeros((n, 3), np.float32), np.zeros((n, 3), np.float32)
+        base, step = _F32(0.5) * (_F32(1.0) - _F32(jitter)), _F32(jitter) / _F32(1024.0)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for dz in (-1, 0, 1):
+                    off = np.array([dx, dy, dz])
+                    i = iu + (off & _M32).astype(np.uint32)
+                    h = _fmix((i[:, 0] * 0x8DA6B343) ^ (i[:, 1] * 0xD8163841) ^ (i[:, 2] * 0xCB1AB31F) ^ sm)
+                    s = np.stack([rel[:, c] + _F32(off[c]) + ((h >> (10 * c)) & 1023).astype(np.float32) * step + base
+                                  for c in range(3)], axis=1)
+                    d = (s * s).sum(-1)
+                    first, second = d < d1, (d >= d1) & (d < d2)
+                    s2 = np.where(first[:, None], s1, np.where(second[:, None], s, s2))
+                    h2 = np.where(first, h1, np.where(second, h, h2))
+                    d2 = np.where(first, d1, np.where(second, d, d2))
+                    s1, h1, d1 = np.where(first[:, None], s, s1), np.where(first, h, h1), np.where(first, d, d1)
+        wall, ids, walls = s2 - s1, h1, _fmix(h1 + h2)
+        side = np.where(h1 < h2, _F32(1.0), _F32(-1.0))
+    length = np.sqrt((wall * wall).sum(-1)) + _F32(1e-6)
+    return {
+        "f1": np.sqrt(d1) * _F32(cell), "f2": np.sqrt(d2) * _F32(cell),
+        "edge": (d2 - d1) / (2.0 * length) * _F32(cell),
+        "wall_dir": (wall / length[:, None]) @ rotation,  # back from the turned lattice to the object
+        "wall_id": walls, "site_id": ids, "side": side,
+    }
+
+
 # ---------------------------------------------------------------- feature scattering
 def _features(p, cell, seed, count, prob, reach=None, keep=None, shift=(0.5, 0.5, 0.5)):
     """Scatter jittered feature points on a 3D lattice and yield the ones near each point.
@@ -219,44 +357,57 @@ def _features(p, cell, seed, count, prob, reach=None, keep=None, shift=(0.5, 0.5
     A point can be influenced only by features within half a cell of it, so the 8 lattice
     cells around it are enough (cell >= 2 * reach). Yields (idx, dx, dy, dz, h): indices of
     the points that see a feature, the vectors from point to feature, and a per-feature
-    hash for `_u`. `keep(dx, dy, dz)` replaces the default ball test of radius `reach`.
+    hash for `_u`; valid until the next one is asked for. `keep(dx, dy, dz)` replaces the default
+    ball test of radius `reach`.
     """
-    cell = np.asarray(cell, np.float32)
+    cell = np.broadcast_to(np.asarray(cell, np.float32), (3,)).copy()
     q = p / cell
     i0 = np.floor(q - np.asarray(shift, np.float32))
     iu = _idx_u32(i0)
-    rel = (i0 - q)
+    rel = i0 - q
     iux, iuy, iuz = (np.ascontiguousarray(iu[:, c]) for c in range(3))
     rx, ry, rz = (np.ascontiguousarray(rel[:, c]) for c in range(3))
-    reach2 = None if reach is None else _F32(reach * reach)
-    inv = _F32(1.0 / 1024.0)
-    cellv = np.broadcast_to(cell, (3,))
-    thr = int(np.clip(prob, 0.0, 1.0) * 4096)
+    reach2 = _F32(np.inf) if keep is not None else _F32(reach * reach)
+    threshold = np.uint32(np.clip(prob, 0.0, 1.0) * 4096)
+    n = len(p)
+    if vtd_fast.AVAILABLE:
+        h0, picked, index = np.empty(n, np.uint32), np.empty(n + 1, np.uint32), np.empty(n + 1, np.int64)
+        ex, ey, ez = (np.empty(n + 1, np.float32) for _ in range(3))
     for dz in (0, 1):
         for dy in (0, 1):
             for dx in (0, 1):
-                base = ((iux + np.uint32(dx)) * 0x8DA6B343) ^ ((iuy + np.uint32(dy)) * 0xD8163841) \
-                    ^ ((iuz + np.uint32(dz)) * 0xCB1AB31F)
-                h0 = _fmix(base ^ _seedmix(seed))
-                h0 = h0 ^ (h0 >> 15)
+                if vtd_fast.AVAILABLE:
+                    vtd_fast.corner_hash(iux, iuy, iuz, dx, dy, dz, np.uint32(_seedmix(seed)), h0)
+                else:
+                    h0 = _fmix(((iux + np.uint32(dx)) * 0x8DA6B343) ^ ((iuy + np.uint32(dy)) * 0xD8163841)
+                               ^ ((iuz + np.uint32(dz)) * 0xCB1AB31F) ^ _seedmix(seed))
+                    h0 = h0 ^ (h0 >> 15)
                 for k in range(count):
-                    h = h0 * (((0x9E3779B1 + 0x632BE5AB * k) & _M32) | 1)
-                    h = h ^ (h >> 13)
-                    idx = np.flatnonzero((h >> 20) < thr)
-                    if not idx.size:
-                        continue
-                    h = h[idx]
-                    g = _fmix(h ^ 0x68E31DA4)
-                    ex = (rx[idx] + dx + (g & 1023) * inv) * cellv[0]
-                    ey = (ry[idx] + dy + ((g >> 10) & 1023) * inv) * cellv[1]
-                    ez = (rz[idx] + dz + ((g >> 20) & 1023) * inv) * cellv[2]
-                    if keep is not None:
-                        m = keep(ex, ey, ez)
+                    salt = ((0x9E3779B1 + 0x632BE5AB * k) & _M32) | 1
+                    if vtd_fast.AVAILABLE:
+                        m = vtd_fast.pick_features(h0, rx, ry, rz, dx, dy, dz, np.uint32(salt), threshold, cell, reach2,
+                                                   index, ex, ey, ez, picked)
+                        found = index[:m], ex[:m], ey[:m], ez[:m], picked[:m]
                     else:
-                        m = (ex * ex + ey * ey + ez * ez) < reach2
-                    sel = np.flatnonzero(m)
-                    if sel.size:
-                        yield idx[sel], ex[sel], ey[sel], ez[sel], h[sel]
+                        found = _pick(h0, (rx, ry, rz), (dx, dy, dz), salt, threshold, cell, reach2)
+                    if keep is not None and len(found[0]):
+                        inside = keep(*found[1:4])
+                        found = tuple(a[inside] for a in found)
+                    if len(found[0]):
+                        yield found
+
+
+def _pick(h0, rel, corner, salt, threshold, cell, reach2):
+    """numpy twin of vtd_fast.pick_features."""
+    h = h0 * salt
+    h = h ^ (h >> 13)
+    index = np.flatnonzero((h >> 20) < threshold)
+    h = h[index]
+    g = _fmix(h ^ 0x68E31DA4)
+    vectors = [(((rel[c][index] + _F32(corner[c])).astype(np.float64) + ((g >> (10 * c)) & 1023) / 1024.0) * float(cell[c])).astype(np.float32)
+               for c in range(3)]
+    near = np.flatnonzero(sum(v * v for v in vectors) < reach2)
+    return (index[near], *(v[near] for v in vectors), h[near])
 
 
 # ---------------------------------------------------------------- surface context
@@ -297,8 +448,14 @@ class _Ctx:
 
     @property
     def normals(self) -> np.ndarray:
-        """Unit surface normals (N, 3), pointing away from the object's center."""
+        """Unit surface normals (N, 3), pointing out of the surface: the baked ones when the maps
+        have them. The estimate from the position map can only guess which side is out ("away from
+        the object's centre"): it was wrong on 48 % of the brass pot, so dust settled under its rim."""
         if self._normals is None:
+            baked = _NOW["normals"]
+            if baked is not None and baked.shape[:2] == self.shape:
+                self._normals = np.ascontiguousarray(baked.reshape(-1, 3)[self.idx], np.float32)
+                return self._normals
             n = _estimate_normals(self.meters, self.valid, self.texel).reshape(-1, 3)[self.idx]
             if self.n:
                 center = 0.5 * (self.pts.min(0) + self.pts.max(0))
@@ -320,15 +477,10 @@ class _Ctx:
         return n, e1, np.cross(n, e1).astype(np.float32)
 
     def map(self, fn, *aux):
-        """Evaluate fn on chunks of points (threaded; numpy releases the GIL) and concatenate."""
-        def run(s):
-            return np.asarray(fn(self.pts[s:s + _CHUNK], *[a[s:s + _CHUNK] for a in aux]), np.float32)
-        starts = range(0, self.n, _CHUNK)
-        if _THREADS > 1 and len(starts) > 1:
-            with ThreadPoolExecutor(_THREADS) as pool:
-                parts = list(pool.map(run, starts))
-        else:
-            parts = [run(s) for s in starts]
+        """Evaluate fn on chunks of points in VTD's threads (vtd_fast.run_all) and concatenate."""
+        parts = vtd_fast.run_all([
+            lambda s=s: np.asarray(fn(self.pts[s:s + _CHUNK], *[a[s:s + _CHUNK] for a in aux]), np.float32)
+            for s in range(0, self.n, _CHUNK)])
         return np.concatenate(parts, axis=-1) if parts else np.zeros(0, np.float32)
 
     def image(self, values) -> np.ndarray:
@@ -339,18 +491,13 @@ class _Ctx:
 
 def _estimate_normals(m, valid, texel):
     h = m.shape[0]
-    bands = min(_THREADS * 2, max(1, h // 128))
-    if bands <= 1:
-        return _normals_band(m, valid, texel)
-    edges = np.linspace(0, h, bands + 1).astype(int)
+    edges = np.linspace(0, h, max(1, h // 128) + 1).astype(int)
     margin = 8
 
-    def run(i):
-        lo, hi = max(edges[i] - margin, 0), min(edges[i + 1] + margin, h)
-        out = _normals_band(m[lo:hi], valid[lo:hi], texel)
-        return out[edges[i] - lo:edges[i + 1] - lo]
-    with ThreadPoolExecutor(_THREADS) as pool:
-        return np.concatenate(list(pool.map(run, range(bands))), axis=0)
+    def run(lo, hi):
+        a = max(lo - margin, 0)
+        return _normals_band(m[a:hi + margin], valid[a:hi + margin], texel)[lo - a:hi - a]
+    return np.concatenate(vtd_fast.run_all([lambda a=a, b=b: run(a, b) for a, b in zip(edges[:-1], edges[1:])]), axis=0)
 
 
 def _normals_band(m, valid, texel):
@@ -704,7 +851,8 @@ def pebble(meters, valid, rng, scale=1.0, size=0.004, width=0.3, irregular=0.35,
 @grunge("scratches", "thin random line segments")
 def scratches(meters, valid, rng, scale=1.0, density=0.4, length=0.05, direction="random",
               spread=20.0, width=0.0008, **_):
-    """Thin scratches lying on the surface, a few cm long, slightly curved, partly broken.
+    """Thin scratches lying on the surface, a few cm long, slightly curved, with uneven gaps and pressure.
+    Strokes wider than about 2.5 texels taper to points and split into parallel lines.
 
     density    0-1: 0.15 = a handful, 0.4 = default (~150 per m2), 0.9 = heavily scuffed.
     length     typical scratch length in meters (0.05).
@@ -729,11 +877,24 @@ def scratches(meters, valid, rng, scale=1.0, density=0.4, length=0.05, direction
         t = np.abs(s) / hl
         along = smoothstep(1.0, 0.75, t)
         real = 0.5 * width * scale * (0.6 + 0.8 * _u(h, 9))
-        wd = np.maximum(real, half_min) * (0.5 + 0.5 * along)
+        # A stroke several texels wide with one width and blunt ends reads as a worm, so it tapers
+        # to points and, where the pressure drops, splits into thin parallel lines. "wide" is 0 up
+        # to about 2.5 texels across, where none of this can be drawn: thin scratches stay thin.
+        wide = smoothstep(1.2, 2.6, real / ctx.texel)
+        lean = 0.6 * (_u(h, 15) - 0.5)
+        taper = np.sqrt(np.clip(1.0 - (s / hl - lean * (1.0 - t * t)) ** 2, 0.0, 1.0))
+        wd = np.maximum(real * (1.0 - wide * (1.0 - taper)), half_min) * (0.5 + 0.5 * along)
         cov = np.clip((wd - np.abs(b)) / aa + 0.5, 0.0, 1.0) * _thin_fade(real, half_min, ctx.texel)
-        phase = _u(h, 13) * 6.28
-        dash = 0.5 + 0.5 * np.sin(s * (6.28 / (0.3 * hl + 1e-6)) + phase)
-        gaps = smoothstep(0.1, 0.45, dash + 0.55 * (1.0 - 0.7))
+        across = np.maximum(0.6 * real, 1.8 * ctx.texel)  # never finer than the texels: that draws dots
+        k2 = np.stack([s / (9.0 * across), b / across, _u(h, 16) * 97.0], -1).astype(np.float32)
+        lines = 0.6 * noise3(k2, seed + 73) + 0.4 * noise3(k2 * np.array([2.6, 1.0, 1.0], np.float32), seed + 74)
+        need = 0.30 + 0.16 * np.clip(np.abs(b) / wd, 0.0, 1.0) ** 2 + 0.20 * t * t
+        cov = cov * (1.0 - wide * (1.0 - smoothstep(need - 0.06, need + 0.06, lines)))
+        # Skips and pressure come from noise along the stroke: a sine draws every scratch as an
+        # evenly dashed stitch, and short flecks as tiny barcodes.
+        k1 = np.stack([s / (0.45 * hl + 1e-6), _u(h, 13) * 97.0, _u(h, 14) * 97.0], -1).astype(np.float32)
+        gaps = 1.0 - 0.9 * smoothstep(0.66, 0.8, noise3(k1, seed + 71))
+        gaps = gaps * np.clip(0.45 + 0.88 * noise3(k1 * np.array([2.3, 1.0, 1.0], np.float32), seed + 72), 0.0, 1.0)
         amp = (0.35 + 0.65 * _u(h, 10)) * gaps
         return cov * amp * along * smoothstep(reach, 0.75 * reach, dist)
     return ctx.image(_stroke_field(ctx, seed, cell, reach, 4, float(np.clip(density, 0, 1)),
@@ -1091,13 +1252,21 @@ def splatter(meters, valid, rng, scale=1.0, density=0.4, size=1.0, droplets=0.6,
     return ctx.image(ctx.map(fn, n, e1, e2))
 
 
-def generate(name: str, meters: np.ndarray, valid: np.ndarray, params: dict) -> np.ndarray:
+def generate(name: str, meters: np.ndarray, valid: np.ndarray, params: dict, normals=None,
+             style: str = "classic") -> np.ndarray:
+    """One grunge of the library as an image. normals: baked world normals (H, W, 3), unit length;
+    style: "classic" or "natural" (see the module docstring)."""
     if name not in REGISTRY:
         raise SystemExit(f"Unknown grunge {name!r}; library has: {', '.join(sorted(REGISTRY))}")
     params = dict(params)
     rng = np.random.default_rng(int(params.pop("seed", 0)))
     fn, _ = REGISTRY[name]
-    return np.asarray(fn(np.asarray(meters, np.float32), np.asarray(valid, bool), rng, **params), np.float32)
+    before = dict(_NOW)
+    _NOW.update(natural=style == "natural", normals=normals)
+    try:
+        return np.asarray(fn(np.asarray(meters, np.float32), np.asarray(valid, bool), rng, **params), np.float32)
+    finally:
+        _NOW.update(before)
 
 
 if __name__ == "__main__":
