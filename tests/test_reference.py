@@ -174,6 +174,19 @@ def test_coverage_is_the_mesh_without_the_gutter(tmp_path):
     assert (vtd_reference.coverage(tmp_path, SIZE) == (mesh > 0)).all()
 
 
+def test_an_island_map_without_a_gutter_is_said_to_tell_nothing(tmp_path, capsys):
+    # The console, 22/12: its old bake padded the island ids too, so a third of what every tool measured
+    # as the mesh was padding, and its old score read 6.7 where the mesh alone gives 1.3.
+    vtd_reference.write_png16(tmp_path / "island.png", np.full((SIZE, SIZE), 1 / 255, np.float32))
+    for _ in range(2):
+        assert vtd_reference.coverage(tmp_path, SIZE).all()
+    assert capsys.readouterr().err.count("--only coverage") == 1
+    vtd_reference.write_png16(tmp_path / "coverage.png", np.ones((SIZE, SIZE), np.float32))
+    vtd_reference.WARNED.clear()
+    vtd_reference.coverage(tmp_path, SIZE)
+    assert not capsys.readouterr().err  # said by the bake itself: every texel is on the mesh
+
+
 def test_measure_covered_leaves_the_gutter_out(tmp_path):
     ref, maps = reference(tmp_path)
     vtd_reference.write_png16(maps / "material_id.png", np.full((SIZE, SIZE), 1 / 255, np.float32))

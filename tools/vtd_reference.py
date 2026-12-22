@@ -265,6 +265,9 @@ def box(data: np.ndarray, radius: int) -> np.ndarray:
     return out
 
 
+WARNED = set()
+
+
 def coverage(maps: Path, size: int) -> np.ndarray | None:
     """The texels that lie on the mesh, True, against the gutter between the UV islands, which only
     holds padding: coverage.png, else island.png (0 in the gutter; bakes of several objects before
@@ -272,7 +275,12 @@ def coverage(maps: Path, size: int) -> np.ndarray | None:
     if (maps / "coverage.png").is_file():
         return gray(read_image(maps / "coverage.png", size)) > 0.5
     if (maps / "island.png").is_file():
-        return island_ids(maps, size) > 0
+        mesh = island_ids(maps, size) > 0
+        if mesh.mean() > 0.98 and maps not in WARNED:  # the console, 22/12: a third of what was measured was gutter
+            WARNED.add(maps)
+            print(f"WARNING {maps}: island.png fills the whole texture. If the UVs leave a gutter, it is measured with the mesh: "
+                  "write a coverage.png with bake_mesh_maps.py --only coverage (seconds)", file=sys.stderr)
+        return mesh
     if (maps / "position.png").is_file():
         return read_image(maps / "position.png", size)[..., :3].sum(-1) > 0
     return None
