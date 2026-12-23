@@ -415,7 +415,7 @@ def load(path: Path, color: bool, channel: str | None = None) -> np.ndarray:
     if channel:
         if channel not in ("r", "g", "b"):
             raise SystemExit(f"channel {channel!r}: use r, g or b")
-        return read_float(path, True)[..., "rgb".index(channel)]
+        return read_float(path, True)[..., "rgb".index(channel)].copy()  # a view would keep all three
     return read_float(path, color)
 
 
@@ -1235,25 +1235,31 @@ class MaskContext:
         falloff = float(spec.get("falloff", 1.5))
         flat = np.flatnonzero(valid.ravel())
         coords = meters.reshape(-1, 3)[flat]
-        order = np.argsort(coords[:, 0])
-        flat, coords = flat[order], coords[order]
         out = np.zeros(side * side, np.float32)
-        reach = 3.0 * width * 2.0
-        for point in points:
-            lo, hi = np.searchsorted(coords[:, 0], [point[0] - reach, point[0] + reach])
-            c = coords[lo:hi]
-            down = point[1] - c[:, 1]
-            # Horizontal distance in both x and z: with x alone, a face that faces +-x has
-            # one x everywhere and the run-off fills it as a wide block with a straight top.
-            across = np.hypot(c[:, 0] - point[0], c[:, 2] - point[2])
-            near = (across < max(reach, depth)) & (down > -width) & (down < length)
-            if not near.any():
-                continue
-            across, down, idx = across[near], down[near], flat[lo:hi][near]
-            along = np.clip(down / length, 0.0, 1.0)
-            spread = width * (1.0 + along)
-            value = np.exp(-(across / spread) ** 2) * (1.0 - along) ** falloff
-            np.maximum.at(out, idx, value.astype(np.float32))
+        # The texels in upright shafts as wide as a streak reaches: an emitter only looks into its own and the eight round it.
+        # Those of a whole slab across the object took six minutes for the 46000 nails and bracket edges of a crate.
+        reach = max(6.0 * width, depth)
+        low = coords.min(0) - reach if len(coords) else np.zeros(3)
+        deep = int((np.ptp(coords[:, 2]) if len(coords) else 0) / reach) + 4
+        shaft = lambda p: ((p[:, 0] - low[0]) / reach).astype(np.int64) * deep + ((p[:, 2] - low[2]) / reach).astype(np.int64)  # noqa: E731
+        keys = shaft(coords)
+        order = np.argsort(keys, kind="stable")
+        flat, coords, keys = flat[order], coords[order], keys[order]
+        homes = shaft(points)
+        for home in np.unique(homes):
+            near = np.concatenate([np.arange(*np.searchsorted(keys, [home + row * deep - 1, home + row * deep + 2])) for row in (-1, 0, 1)])
+            spots, texels = coords[near], flat[near]
+            for point in points[homes == home]:
+                down = point[1] - spots[:, 1]
+                # Horizontal distance in both x and z: with x alone, a face that faces +-x has
+                # one x everywhere and the run-off fills it as a wide block with a straight top.
+                across = np.hypot(spots[:, 0] - point[0], spots[:, 2] - point[2])
+                hit = np.flatnonzero((across < reach) & (down > -width) & (down < length))
+                if not len(hit):
+                    continue
+                along = np.clip(down[hit] / length, 0.0, 1.0)
+                value = np.exp(-(across[hit] / (width * (1.0 + along))) ** 2) * (1.0 - along) ** falloff
+                out[texels[hit]] = np.maximum(out[texels[hit]], value.astype(np.float32))  # each texel once
         log(f"streaks: {len(points)} emitter points")
         out = out.reshape(side, side)
         if step > 1:
@@ -2553,6 +2559,15 @@ def layer_relief(layer: dict, maps: dict, below: np.ndarray, story: Story | None
     return relief
 
 
+def strings(data):
+    """Every text inside a JSON value."""
+    if isinstance(data, str):
+        yield data
+    elif isinstance(data, (dict, list)):
+        for value in data.values() if isinstance(data, dict) else data:
+            yield from strings(value)
+
+
 def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, result, report, regions,
                protected) -> list:
     labels = ctx.labels()
@@ -2564,7 +2579,7 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
             mask_dir.mkdir(parents=True, exist_ok=True)
             Image.fromarray(to_8bit(mask)).save(mask_dir / f"{name}.png", compress_level=PNG_LEVEL)
 
-    outer = ctx.where
+    outer, read_later = ctx.where, {word[6:] for word in strings(layers) if word.startswith("layer:")}
     for number, layer in enumerate(layers):
         name = layer["name"]
         ctx.where = (*outer, name)  # an error says in which layer it happened
@@ -2573,7 +2588,7 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
             save_mask(name, rest)
             report.append({"layer": name, "effect": "rest", "coverage": round(share(rest), 4)})
             log(f"{name}: rest zones {share(rest):.3f}")
-            ctx.anchors[name] = np.asarray(rest, np.float32)
+            ctx.anchors[name] = np.asarray(rest, np.float32) if name in read_later else None
             continue
         for warning in lint_spec(layer.get("mask"), name):
             log(f"WARNING {warning}")
@@ -2581,7 +2596,7 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
         if float(layer.get("opacity", 1.0)) <= 0.0:
             # Paints nothing, so its mask is not worked out: a material's features that are switched off cost no time.
             nothing = np.zeros((size, size), np.float32)
-            ctx.anchors[name] = nothing
+            ctx.anchors[name] = nothing if name in read_later else None
             save_mask(name, nothing)
             report.append({"layer": name, **({"effect": effect} if story is not None else {}), "coverage": 0.0})
             if on_layer is not None:
@@ -2687,7 +2702,7 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
         if layer.get("height_edge") == "sharp" or effect in ("chips", "rust"):
             # Chips and rust keep their torn, crisp outline inside rest zones: rest calms noise, never damage.
             protected = alpha if protected is None else np.maximum(protected, alpha)
-        ctx.anchors[name] = alpha
+        ctx.anchors[name] = alpha if name in read_later else None  # a mask of a 4096 map is 64 MB, and most are never read again
         shown = alpha if stain is None else stain
         save_mask(name, shown)
         if marks is not None:

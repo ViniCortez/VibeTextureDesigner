@@ -172,23 +172,15 @@ class Regions:
         where it may only arrive as run-off from a neighbour. None when every class takes it."""
         if not self.available or effect not in EFFECTS:
             return None
-        key = f"allow:{effect}"
-        if key not in self._cache:
-            full = np.zeros((self.size, self.size), np.float32)
-            runoff = np.zeros((self.size, self.size), np.float32)
-            restricted = False
-            for cls in CLASSES:
-                rule = self.rules.get(cls, {}).get(effect, 1.0)
-                region = self.select({"class": cls})
-                if rule == "runoff":
-                    runoff += region
-                    restricted = True
-                else:
-                    full += region * float(rule)
-                    restricted |= float(rule) != 1.0
-            full += (self.ids == 0)  # texels outside the mesh keep the layer (padding)
-            self._cache[key] = (np.clip(full, 0, 1), np.clip(runoff, 0, 1)) if restricted else None
-        return self._cache[key]
+        rules = {e["id"]: self.rules.get(e["class"], {}).get(effect, 1.0) for e in self.entries}
+        if all(rule != "runoff" and float(rule) == 1.0 for rule in rules.values()):
+            return None
+        # One number per id, looked up: a map per class and per effect held 2 GB on a 4096 map.
+        full, runoff = (np.zeros(max(self.ids.max(), *rules) + 1, np.float32) for _ in range(2))
+        full[0] = 1.0  # texels outside the mesh keep the layer (padding)
+        for number, rule in rules.items():
+            (runoff if rule == "runoff" else full)[number] = 1.0 if rule == "runoff" else np.clip(float(rule), 0, 1)
+        return full[self.ids], runoff[self.ids]
 
     def nonmetal(self) -> np.ndarray | None:
         """1 on classes that can never be metallic (rubber, glass, plastic, ...)."""
