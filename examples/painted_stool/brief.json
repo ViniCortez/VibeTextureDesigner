@@ -7,7 +7,7 @@
    "name": "paint",
    "material": "steel_painted",
    "color": "#a5a095",
-   "roughness": 0.48,
+   "roughness": 0.56,
    "class": "paint",
    "params": {"orange_peel": 0, "dull_patches": 0.2},
    "substrate": {"material": "wood_varnished", "color": "#7a5b46", "roughness": 0.82, "varnish": 0, "direction": "grain", "figure": 0.3, "fibers": 0.15, "streaks": 0.45},
