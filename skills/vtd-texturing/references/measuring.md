@@ -1,0 +1,127 @@
+# Look, then measure
+
+Open this when you judge a result, when a check fails, or before you change a material, mask or rule.
+Rules 22, 25, 39, 54, 55, 57, 58 and all the check numbers.
+
+> "you don't seem to analyse the final renders well" (Vini, 18/12)
+
+## The order
+
+1. **The pictures.** `vtd_compare.py review` (skill `vtd-render-compare`): `worst_places.jpg`, `low_light.jpg`, `all_sides.jpg` first, the
+   original beside or above. Without an original: `render_preview.py` with `--hdri neutral --low-light hero` and the same
+   three questions: where does my eye stop, what has no cause, what is missing?
+2. **What the eye sees, in numbers.** `vtd_look.py <ref> <tex> <maps_ref> --board <dir>`.
+3. **The rules.** `vtd_check.py <recipe> <tex> --ref <ref>`.
+4. Change one thing, and look again. A number that gets better while the picture gets worse is wrong (rule 25).
+
+Work at 2048. A smaller texture is enlarged for the measuring and can fail for that alone: check 19 counts the
+fade in pixels of a 2048 map, so `--size 512` fails it without a fault.
+
+## vtd_look: 100 = the original, 0 = every part filled flat
+
+- **character**: is it the same kind of surface, wherever the marks are? Read it in both modes. Below 0 is
+  worse than drawing nothing.
+- **match**: are the marks where the original's are? Only for original textures: a photo cannot tell where
+  every stain sits.
+- `points lost` says which column to work on: `part` (a whole region off), `by place` (shelter, edges, creases, sides, height),
+  `large tone`, `detail` (which scale, or the wrong kind: lines, cells, noise), `busy/calm`.
+- `detail, times the original at 1 2 4 ... 128 texels`: 0.4 on the left is blurred or missing grain, over 1.5 on
+  the left is salt, over 1.5 on the right is clouds.
+- The weighted score of `vtd_reference.py compare` is kept only as the history of older rounds. It weighs
+  medians: noise with the right histogram scores 0 and a flat fill beats a good texture (rule 57). The ottoman
+  scored a near-perfect 3.8 there and kept 22 of 100 here.
+
+## vtd_check: what holds which rule
+
+Composite with `--save-masks`. Missing masks or maps fail. **Read the `--` lines**: they say what was not checked
+and why. `--only 32` runs one check while you fix it, `--all` shows what passed. Run all of them before you report.
+Several checks print two lines (a level and a spread, a recipe and a map).
+
+| check | fails when | rule | try first |
+|---|---|---|---|
+| 0 | a part's base layer covers nothing | 40 | its `where`, a later part that took it all, a layer that picks it by class |
+| 1 | a mask or map is missing, or roughness or metallic is white everywhere | 11 | `--save-masks`; fetch the map again |
+| 2 | a scratch, film or dirt layer has relief, in the recipe, in a library material, or in the normal map (over 1.25 times what is round it) | 1, 59 | remove its `height`; on a clean surface it can be a crease under the film |
+| 3 | relief at 2-8 texels over 1.6 times the reference's (none: over 2.3 times its own finest); color per texel over 2.5 times (none: over 3.0 x100) | 2, 3 | `"relief"` or `"finish"` down; no blur on anything with a height |
+| 4 | a metal part's mean metallic is under 0.5 (only without a reference map) | 7 | dirt that is too opaque; `"class": "metal"` on oxidised steel belongs to check 14 |
+| 5 | an effect set to 0 still shows, or rust over 1.5 times the reference's plus 1 % | 5, 56 | `"wear": {"rust_edges": 0}`, or a smaller number |
+| 6 | rust is not rougher in relief than what is round it, or below the reference's ratio | 6, 28 | `"effect_relief": {"rust": 1.4}`; a stain without rust belongs to `stains` |
+| 7 | glass has one even gloss, or its edge is not duller where the reference's is | 8 | `imperfections`: `edge_dust`, `smudges` |
+| 8 | darkening by height follows the reference less than 0.3 | 9, 36, 44 | `where` of the effect: `up`, `cavity` |
+| 9 | a part's color is over 6 delta E off | 10 | the clean color from the calm area; how much of the part the dirt covers |
+| 10 | roughness median off by over 0.08; its 10-90 % spread under half or over 1.6 times the reference's | 13, 30, 43 | `roughness`; then `exposure`, then patches of the material |
+| 11 | colored print under 60 % of the reference's | 14 | a missing or too small decal |
+| 12 | relief at 2-8 texels under 40 % of the reference's | 15, 58 | `--bevel-radius`, `base_normal`, decal `height`, `creases` and `wrinkles` |
+| 13 | the occlusion layer has grain or lightens | 16, 41 | `"shading": true`, blend `darken`, no `crisp` |
+| 14 | metallic median off by over 0.15, share of metal texels off, or its light end over 8 L* off | 19, 42 | `metallic` on the part; polished and dull metal as two parts |
+| 15 | the calmest places have lost their grain, or the marks are as many everywhere | 22, 55 | `rest` too strong, something blurred; or fewer marks, gathered |
+| 16 | under a quarter of the convex edges is bare, or the wear is even along them | 23 | `gaps` up, `share` down |
+| 17 | the jump from face to edge is over 1.4 times the reference's plus 1 L* (none: over 6 must be broken, never over 20) | 23 | less `edge_wear`, a color nearer the paint |
+| 18 | the rims of faces that look up are lighter than their middle | 24 | `rim_dirt` up, `stains` down |
+| 19 | dirt stops within 10 texels at 2K | 37 | `soften` width up; `"edge": "crisp"` only for dots and marks |
+| 20 | the fade has no detail left (under 0.12) | 37 | a blur on the mask |
+| 21 | the groove floor carries over 0.6 of what its crease carries | 38 | preset `creases` instead of an occlusion band |
+| 22 | creases darken outside 0.4-2.5 times the reference | 38 | opacity of `grime` |
+| 23 | over half of a kind of spot sits where the reference has none | 39, 47 | the place of the marks, not their number |
+| 24 | spots per region outside 0.5-2 times the reference's | 39 | that region: rims, creases, cavities, open panels |
+| 25 | hard one-texel steps the reference lacks, over 1 % of an island or long | 46 | a fill with a hard mask, a part cut through dirt, a mask with levels too close |
+| 26 | the gutter of a non-metal part carries metal | 48 | bake `island`, build again |
+| 27 | inside minus outside lightness off by over 6 L* | 49 | `interior` color or amount; `--ao-far` |
+| 28 | color detail runs another way than the reference's (off by over 0.15) | 50 | direction of streaks, brushing, throwing rings |
+| 29 | color detail under 9 texels below 0.6 of the reference's | 51, 53 | a missing grain, a blur, too large a noise |
+| 30 | sheltered minus open roughness off by over 0.12 | 52, 54 | `exposure` `shelter`, or the material's own |
+| 31 | single texels stand out: over twice the reference's (none: over 0.6 % of a part) | 3, 48 | per-texel noise, crisp dots, "ants" |
+| 32 | slope at 1-2 texels outside 0.5-1.5 times the reference's | 2, 53 | `finish`; the grain's `normal` amount |
+| 33 | without a reference: a part does not change from texel to texel | 53 | a flat fill without grain |
+| 34 | large tone of color or gloss follows height, shelter, edges and sides under half as much as the reference's, or spreads over 1.6 times | 47, 54 | `exposure`; clouds that hide the shape |
+| 35 | lines in the normal map that the reference does not have, over 1 % of a part | 1 | a scratch with height, a broken bevel bake |
+
+- Checks 23 and 24 leave out a kind of spot that covers over 8 % of the original: there it is the pattern and not a mark.
+- Crisp marks inside a library material are saved as `masks/<layer>.marks.png`; check 25 leaves them to the spot checks.
+- Known faults of the checks themselves are in SKILL.md, "Known limits".
+
+## What the numbers cannot see
+
+- Random soft clouds pass on originals that are blotchy themselves (four of seven props), a lost shade per
+  face on most. Both show in `low_light.jpg`.
+- Relief of the right strength and the wrong shape: a cardboard covered in small bumps had the energy of
+  the original's creases and read as felt (rule 58).
+- Without a reference the checks are loose. A blur passed on three of seven props.
+- Neutral light makes bare metal look like clay on both sides. Judge metal in low light.
+
+## What originals measure (13 Poly Haven props, 2K)
+
+- **Detail.** About the same strength at every size from 1 to 100 texels: 0.4-1.7 L* per octave. It
+  changes per texel in color too. It is stored in `library/spectra.json` and `library/microsurface.json`.
+- **Shelter.** Sheltered places are 4-15 L* darker and 0.12-0.35 rougher than open ones; metal hardly rougher.
+  Faces that look up are glossier or equal, never rougher (so dust is color only). The foot: roughness +0.04
+  to +0.22, 2-7 L* darker.
+- **Shape.** The large tone follows height, shelter, edges and sides for 30-66 %.
+- **Color** drifts along its own hue, and hardly across it.
+- **Chips** 0.7-2.8 % of the paint, half of their area in pieces of 3.5-12 mm.
+- **Calm places** keep 53-87 % of the usual grain.
+- An original measured against itself passes every check, with and without a reference.
+
+## Do not break what works
+
+After any change to a material, mask, preset, rule or the compositor:
+`python tools/vtd_regress.py [prop] [--size 2048]`. It builds the 11 briefs of seven trained props and prints what
+moved against the stored numbers. `--accept` stores new ones, once you have looked. Then the related tests.
+
+## Where the trained props stand
+
+RESULTS: filled at the end
+
+| build | character | match | failed checks | still differs |
+|---|---|---|---|---|
+| jerrycan, original textures | | | | |
+| painted stool, original textures | | | | |
+| brass pot, photo | | | | |
+| brass pot, original textures | | | | |
+| ceramic pot, photo | | | | |
+| ceramic pot, original textures | | | | |
+| cardboard box, photo | | | | |
+| cardboard box, original textures | | | | |
+| ottoman, photo | | | | |
+| ottoman, original textures | | | | |
+| gaming console, original textures | | | | |
