@@ -9,6 +9,7 @@
    "color": "#2d2623",
    "roughness": 0.4,
    "params": {
+    "grain": 1.0,
     "grain_size": 0.005,
     "grain_stretch": 2.0,
     "tone": 0.35
@@ -37,8 +38,10 @@
    "color": "#2d2623",
    "roughness": 0.45,
    "params": {
+    "grain": 1.0,
     "grain_size": 0.005,
     "grain_stretch": 2.0,
+    "tone": 0.2,
     "seed": 2
    },
    "where": {

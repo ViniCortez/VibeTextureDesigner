@@ -313,6 +313,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -1674,9 +1675,11 @@ def one_of(options: dict, key: str, choices: tuple) -> str:
 
 
 def substitute(value, params: dict):
-    """Replace "$name" strings anywhere in a library JSON value by params[name]."""
-    if isinstance(value, str) and value.startswith("$") and value[1:] in params:
-        return params[value[1:]]
+    """Replace "$name" strings anywhere in a library JSON value by params[name], and "$a*$b" by their product."""
+    if isinstance(value, str) and value.startswith("$"):
+        names = value[1:].split("*$")
+        if all(name in params for name in names):
+            return params[names[0]] if len(names) == 1 else math.prod(float(params[name]) for name in names)
     if isinstance(value, dict):
         return {k: substitute(v, params) for k, v in value.items()}
     if isinstance(value, list):

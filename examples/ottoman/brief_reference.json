@@ -4,7 +4,7 @@
  "size": 2048,
  "base_normal": {"file": "ref/normal.png", "smooth": 3},
  "parts": [
-  {"name": "leather", "material": "leather", "color": "#2b2420", "roughness": 0.4, "params": {"grain_size": 0.005, "grain_stretch": 2.0, "tone": 0.4}},
+  {"name": "leather", "material": "leather", "color": "#2b2420", "roughness": 0.4, "params": {"grain": 1.0, "grain_size": 0.005, "grain_stretch": 2.0, "tone": 0.4}},
   {
    "name": "bottom",
    "textures": "scan:plywood",
@@ -20,7 +20,7 @@
    "material": "leather",
    "color": "#2b2420",
    "roughness": 0.45,
-   "params": {"grain_size": 0.005, "grain_stretch": 2.0, "seed": 2},
+   "params": {"grain": 1.0, "grain_size": 0.005, "grain_stretch": 2.0, "tone": 0.2, "seed": 2},
    "where": {"islands": [30], "and": {"map": {"name": "island_edge", "above": 0.72}}}
   },
   {

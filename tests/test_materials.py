@@ -42,7 +42,7 @@ MATERIALS = {
     "cast_iron": {"row": "cast_iron", "colors": ("#6a625d", "#2b2928"), "rough": (0.6, 0.12), "tone": (1.5, 4.0)},
     "concrete": {"row": "concrete_new", "colors": ("#a8a59e", "#5a5854"), "rough": (0.82, 0.12), "tone": (2.0, 10.0)},
     "copper": {"row": "copper", "colors": ("#edb89e", "#b27359"), "rough": (0.3, 0.12), "tone": (4.0, 12.0)},
-    "leather": {"row": "leather", "colors": ("#8a5936", "#2b2420"), "rough": (0.4, 0.12), "tone": (1.5, 9.0),
+    "leather": {"row": "leather", "colors": ("#8a5936", "#2b2420"), "rough": (0.4, 0.12), "tone": (1.5, 9.0), "params": {"grain": 1.0},  # the row is of a pebbled hide
                 "until": {"normal": 5}},  # from there on the original's relief is the folds of the cushion, which wear brings
     "iron_rusted": {"row": "rust", "colors": ("#8a5230", "#4a2413"), "rough": (0.82, 0.14), "tone": (5.0, 20.0)},
     "plaster_painted": {"row": "plaster", "colors": ("#e6e0d2", "#4a5d52"), "rough": (0.7, 0.12), "tone": (1.5, 5.0)},
@@ -145,7 +145,7 @@ def test_color_and_gloss_are_the_ones_asked_for(wall, tmp_path, name):
     spec = MATERIALS[name]
     for code in spec["colors"]:
         level, spread = spec["rough"]
-        maps = build(wall, tmp_path, name, color=rgb(code), roughness=level)
+        maps = build(wall, tmp_path, name, color=rgb(code), roughness=level, **spec.get("params", {}))
         light, asked = lightness(maps["basecolor"]), float(lightness(rgb(code)))
         assert abs(light.mean() - asked) < spec["tone"][0], (code, light.mean(), asked)
         assert np.abs(np.percentile(light, (2, 98)) - asked).max() < spec["tone"][1], (code, np.percentile(light, (2, 98)))
@@ -157,7 +157,7 @@ def test_detail_is_what_the_original_has(wall, tmp_path, name):
     spec = MATERIALS[name]
     row = vtd_spectrum.row_of(spec["row"], None)
     row = row.get("whole", row)  # a material that draws a pattern is measured with it
-    maps = build(wall, tmp_path, name, color=rgb(spec["colors"][1]), roughness=spec["rough"][0])
+    maps = build(wall, tmp_path, name, color=rgb(spec["colors"][1]), roughness=spec["rough"][0], **spec.get("params", {}))
     planes = {"color": lightness(maps["basecolor"]), "roughness": maps["roughness"] * 100.0, "normal": maps["normal"][..., 0] * 100.0}
     for channel, image in planes.items():
         # "scale": the clean board is flat; half of the relief of the old box is its folds and dents
@@ -216,6 +216,25 @@ def test_verdigris_fills_a_groove_without_gaps(wall, tmp_path):
     lab = vtd_spectrum.to_lab(green["basecolor"].astype(np.float32))[..., 1]
     assert (lab[251:255].mean(axis=0) < 0).mean() > 0.95  # green nearly all the way along
     assert (lab[:230] < 0).mean() < 0.01  # and nowhere else
+
+
+# ------------------------------------------------------------------ leather
+def test_the_usual_leather_is_a_smooth_hide(close, tmp_path):
+    """The default had the full net of a pebbled ottoman: a dining chair came out with a pale outline round every cell. The grain of its
+    original (dining_chair_02) can hardly be seen: 0.2 to 0.3 L* per octave under 10 texels, where the pebbled hide has 0.4 to 0.8."""
+    for code in ("#31231c", "#8a5936", "#d9d2c4"):
+        usual, pebbled, none = (build(close, tmp_path, "leather", color=rgb(code), **more) for more in ({}, {"grain": 1.0}, {"grain": 0.0}))
+        net = lambda maps, plane: float(np.std(plane(maps) - plane(none)))
+        color, relief = (lambda maps: lightness(maps["basecolor"])), (lambda maps: maps["normal"][..., 0])
+        assert net(usual, color) < 0.25 * net(pebbled, color) and net(usual, color) < 0.6, code
+        assert 0.2 < net(usual, relief) / net(pebbled, relief) < 0.6, f"{code}: one still feels it"
+        assert net(pebbled, color) > 1.2, code
+
+
+def test_the_ottomans_briefs_ask_for_their_own_net():
+    for name in ("brief_photo", "brief_reference"):
+        parts = json.loads((ROOT / f"examples/ottoman/{name}.json").read_text(encoding="utf-8"))["parts"]
+        assert [p["params"]["grain"] for p in parts if p.get("material") == "leather"] == [1.0, 1.0]
 
 
 # ------------------------------------------------------------------ cast iron

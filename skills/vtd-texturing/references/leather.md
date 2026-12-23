@@ -5,21 +5,34 @@ Parameters: `library/materials/README.md`. Worked example: `examples/ottoman`.
 
 ```json
 {"object": "leather ottoman", "condition": "light",
- "parts": [{"name": "leather", "material": "leather", "color": "#2d2623", "roughness": 0.4},
+ "parts": [{"name": "leather", "material": "leather", "color": "#2d2623", "roughness": 0.4, "params": {"grain": 1.0, "grain_size": 0.005}},
            {"name": "bottom", "textures": "scan:plywood", "class": "wood", "tile": 1.8, "where": {"islands": [30]}}],
  "stitches": [{"islands": [2, 3, 4, 5], "inset_mm": 5, "along": ["x", "depth"], "color": "#7a6e68", "width_mm": 1.0, "roughness": 0.42}]}
 ```
 
+## Smooth or pebbled? Look before you choose
+
+Most leather is a finished, nearly smooth hide: chairs, most sofas, bags, belts, shoes. That is the material as it comes (`grain` 0.35): the net of
+crevices can be felt and hardly seen. A pebbled hide is a choice, read it from the photo:
+
+| in the photo | `"params"` |
+|---|---|
+| broad soft highlights, no pattern until you are a hand's width away | nothing, or `"grain": 0.2` for nappa and polished calf |
+| highlights broken into fine sparkle, cells of 2-3 mm on a bag | `"grain": 0.6, "grain_size": 0.0025` |
+| cells of 4-6 mm that show from across the room: tumbled upholstery (Ottoman_01) | `"grain": 1.0, "grain_size": 0.005` |
+
+What makes a smooth hide leather is the rest: soft tone (`tone`), satin where it is used and matte in the gaps, and welts rubbed paler (`edge_wear`). The
+full net on a dining chair whose original is smooth read as crackle glaze (23/12).
+
 ## The grain is a network of crevices
 
 - **The grain is one connected net.** Rounded cells of uneven size, 4-5 mm, with fine crevices between them, longer along the
-  pull of the hide. `pebble` draws it and `leather` uses it: `grain_size`, `grain_stretch`, `grain` (0.5 = smooth calf; also
-  for white leather). The crevices are paler than a dark hide and darker than a light one; the material works that out.
+  pull of the hide. `pebble` draws it and `leather` uses it: `grain_size`, `grain_stretch`, `grain`. The crevices are paler than a dark hide and darker than a light one; the material works that out.
   They are cut with `depth_mm`, because relief made from height is two texels wide and looked like bark.
 - Color detail under 9 texels is 2.4 L* on a hide of L* 15, and the large tone hardly moves (0.4 over 30
   texels). Big clouds of tone are wrong.
 - Keep the crevices faint in color. A strong pale outline round every cell matched the statistics and still
-  rendered as crackle glaze.
+  rendered as crackle glaze. So their color goes with the square of `grain`, the relief with `grain`.
 - The relief is real but small: strongest at one texel, falling after. Too much at 2-8 texels looks like
   stone.
 
