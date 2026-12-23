@@ -1,229 +1,40 @@
 {
  "name": "aluminum",
- "description": "Mill-finish aluminum: bright, soft satin sheen, faint rolling lines, oxidation haze and tiny pits.",
+ "description": "Mill-finish or extruded aluminum, clean: a pale even metal with a soft satin sheen, faint rolling lines that run one way and a thin oxide haze. Pits and dents belong to the wear layers.",
  "params": {
-  "color": {
-   "default": [
-    0.96,
-    0.96,
-    0.965
-   ],
-   "doc": "aluminum reflectance F0, sRGB-encoded (linear ~0.91)"
-  },
-  "roughness": {
-   "default": 0.3,
-   "doc": "base roughness (0.1 polished .. 0.5 satin)"
-  },
-  "oxidation": {
-   "default": 0.3,
-   "doc": "dull oxide haze, 0 = fresh"
-  },
-  "seed": {
-   "default": 0,
-   "doc": "random seed; changes every noise pattern of the material"
-  }
+  "color": {"default": [0.94, 0.94, 0.945], "doc": "aluminum reflectance F0, sRGB-encoded (linear ~0.9)"},
+  "roughness": {"default": 0.34, "doc": "base roughness (0.1 polished .. 0.55 cast or dulled)"},
+  "oxidation": {"default": 0.1, "doc": "dull grey oxide haze in torn patches, 0 = fresh, 1 = left outside for years"},
+  "brushed": {"default": 0.35, "doc": "strength of the rolling lines, level on walls and pipes, along x on top: 0 = cast, 1 = brushed panel"},
+  "scratches": {"default": 0.15, "doc": "hairlines from handling, in the gloss and a little in the color, never relief"},
+  "seed": {"default": 0, "doc": "random seed; changes every noise pattern of the material"}
  },
  "layers": [
-  {
-   "name": "base",
-   "fill": {
-    "basecolor": "$color",
-    "roughness": "$roughness",
-    "metallic": 1.0,
-    "height": 0.5
-   }
-  },
-  {
-   "name": "tone_dark",
-   "fill": {
-    "basecolor": [
-     0,
-     0,
-     0
-    ]
-   },
-   "opacity": 0.07,
-   "mask": {
-    "source": "noise",
-    "scale": 4,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.3,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "tone_cool",
-   "fill": {
-    "basecolor": [
-     0.82,
-     0.88,
-     1.0
-    ]
-   },
-   "opacity": 0.1,
-   "mask": {
-    "source": "noise",
-    "scale": 4,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.6,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "rolling_lines",
-   "fill": {
-    "roughness": 0.65,
-    "height": 0.56
-   },
-   "opacity": 0.45,
-   "mask": {
-    "source": "noise",
-    "scale": [
-     2,
-     1,
-     500
-    ],
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.4,
-     0.95
-    ]
-   }
-  },
-  {
-   "name": "rolling_bright",
-   "fill": {
-    "roughness": 0.0
-   },
-   "opacity": 0.4,
-   "mask": {
-    "source": "noise",
-    "scale": [
-     2,
-     1,
-     500
-    ],
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.75,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "frost",
-   "fill": {
-    "roughness": 0.0
-   },
-   "opacity": 0.28,
-   "mask": {
-    "source": "noise",
-    "scale": 210,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.2,
-     0.9
-    ]
-   }
-  },
-  {
-   "name": "haze",
-   "fill": {
-    "basecolor": [
-     0.72,
-     0.73,
-     0.74
-    ],
-    "roughness": 0.75,
-    "metallic": 0.9
-   },
+  {"name": "base",
+   "fill": {"basecolor": "$color", "roughness": "$roughness", "metallic": 1.0, "height": 0.5},
+   "detail": {"source": "random", "per": "face", "seed": "$seed", "color": 0.012, "roughness": 0.015}},
+  {"name": "brush",
+   "adjust": {"brightness": 0.0, "roughness": 0.0},
+   "opacity": "$brushed",
+   "detail": [
+    {"source": "noise", "size_m": [0.2, 0.002, 0.2], "octaves": 3, "gain": 0.8, "noise_style": "natural", "seed": "$seed", "roughness": 0.12, "color": 0.02,
+     "where": {"source": {"source": "map:world_space_normals", "channel": "g", "levels": [0.1, 0.2]},
+      "ops": [{"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.9, 0.8]}]}},
+    {"source": "noise", "size_m": [0.2, 0.2, 0.002], "octaves": 3, "gain": 0.8, "noise_style": "natural", "seed": "$seed", "roughness": 0.12, "color": 0.02,
+     "where": {"source": {"source": "map:world_space_normals", "channel": "g", "levels": [0.1, 0.2]},
+      "ops": [{"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.9, 0.8]}], "invert": true}}]},
+  {"name": "haze",
+   "adjust": {"tint": [0.8, 0.81, 0.82], "roughness": 0.22, "metallic": -0.1},
    "opacity": "$oxidation",
-   "mask": {
-    "source": "noise",
-    "scale": 4,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.45,
-     0.9
-    ]
-   }
-  },
-  {
-   "name": "pits",
-   "fill": {
-    "basecolor": [
-     0.5,
-     0.5,
-     0.52
-    ],
-    "roughness": 0.85,
-    "height": 0.33
-   },
-   "opacity": 0.15,
-   "mask": {
-    "source": "noise",
-    "scale": 210,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "invert": true,
-    "levels": [
-     0.82,
-     0.9
-    ],
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "noise",
-      "scale": 4,
-      "octaves": 3,
-      "gain": 0.5,
-      "seed": "$seed",
-      "levels": [
-       0.5,
-       0.8
-      ]
-     }
-    ]
-   }
-  },
-  {
-   "name": "scratches",
-   "fill": {
-    "basecolor": [
-     0.97,
-     0.97,
-     0.98
-    ],
-    "roughness": 0.6,
-    "height": 0.42
-   },
-   "opacity": 0.7,
-   "mask": {
-    "source": "grunge",
-    "name": "scratches",
-    "seed": "$seed",
-    "levels": [
-     0.0,
-     0.5
-    ]
-   }
-  }
+   "mask": {"source": "noise", "size_m": 0.09, "octaves": 4, "gain": 0.65, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [0.3, 0.75]}},
+  {"name": "grain",
+   "adjust": {"brightness": 0.0, "roughness": 0.0},
+   "detail": {"source": "spectrum", "of": "aluminum", "seed": "$seed", "amount": {"color": 1, "roughness": 1, "normal": 5, "hue": 1},
+    "color": [0.20, 0.16, 0.15, 0.14, 0.13, 0.14, 0.17, 0.22]}},
+  {"name": "scratches",
+   "adjust": {"brightness": 0.03, "roughness": 0.15},
+   "opacity": "$scratches",
+   "edge": "crisp",
+   "mask": {"source": "grunge", "name": "scratches", "density": 1.0, "length": 0.03, "width": 0.0004, "noise_style": "natural", "seed": "$seed", "levels": [0.0, 0.5]}}
  ]
 }
