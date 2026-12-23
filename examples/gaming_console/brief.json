@@ -37,11 +37,14 @@
     "mask": "mask_satin_grey.png"
    },
    "fill": {
-    "basecolor": "#3f3e3d",
-    "roughness": 0.53,
+    "basecolor": "#383838",
+    "roughness": 0.51,
     "metallic": 0.0
    },
-   "class": "plastic"
+   "class": "plastic",
+   "exposure": {
+    "shelter": 0.6
+   }
   },
   {
    "name": "gloss_shell",
@@ -55,7 +58,10 @@
     "roughness": 0.27,
     "metallic": 0.0
    },
-   "class": "plastic"
+   "class": "plastic",
+   "exposure": {
+    "shelter": 0.3
+   }
   },
   {
    "name": "button_rings",
@@ -149,13 +155,43 @@
   },
   "handling": 0,
   "grime": 0,
-  "dust": 0.3
+  "dust": 0.3,
+  "edge_wear": 0
  },
  "occlusion": 0.25,
  "rest": {
   "share": 0.35
  },
  "layers": [
+  {
+   "name": "gloss_grain",
+   "effect": "wear",
+   "rules": false,
+   "intensity": false,
+   "thin": false,
+   "only": {
+    "name": [
+     "gloss_shell",
+     "satin_grey"
+    ]
+   },
+   "crisp": 0,
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "plastic_gloss",
+    "amount": {
+     "color": 0,
+     "roughness": 1,
+     "normal": 0,
+     "hue": 0
+    },
+    "seed": 4
+   }
+  },
   {
    "name": "lip_grime",
    "effect": "dirt",
@@ -199,23 +235,120 @@
    }
   },
   {
-   "name": "rim_light",
+   "name": "panel_edges",
    "effect": "wear",
+   "rules": false,
+   "intensity": false,
+   "thin": false,
+   "only": {
+    "name": [
+     "gloss_shell",
+     "satin_grey"
+    ]
+   },
+   "crisp": 0,
+   "adjust": {
+    "brightness": 0.045,
+    "saturation": -0.1,
+    "roughness": 0.13
+   },
+   "opacity": 0.9,
+   "mask": {
+    "source": "map:curvature",
+    "blur": 1,
+    "levels": [
+     0.56,
+     0.74
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.02,
+      "octaves": 5,
+      "gain": 0.65,
+      "seed": 3,
+      "levels": [
+       -0.5,
+       0.5
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "side_halo",
+   "effect": "wear",
+   "rules": false,
+   "intensity": false,
+   "thin": false,
    "only": {
     "name": [
      "satin_grey"
     ]
    },
-   "fill": {
-    "basecolor": "#5a5754"
+   "crisp": 0,
+   "adjust": {
+    "brightness": 0.025,
+    "roughness": 0.05
    },
-   "opacity": 0.35,
    "mask": {
-    "source": "preset",
-    "name": "edge_wear",
-    "params": {
-     "seed": 3
-    }
+    "source": "map:curvature_wide",
+    "levels": [
+     0.545,
+     0.72
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.03,
+      "octaves": 6,
+      "gain": 0.7,
+      "seed": 5,
+      "levels": [
+       -0.3,
+       0.7
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "panel_seams",
+   "effect": "wear",
+   "rules": false,
+   "intensity": false,
+   "thin": false,
+   "crisp": 0,
+   "only": {
+    "name": [
+     "satin_grey"
+    ]
+   },
+   "adjust": {
+    "roughness": 0.2
+   },
+   "mask": {
+    "source": {
+     "source": "map:island_edge",
+     "levels": [
+      0.955,
+      0.985
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "map:position",
+      "channel": "g",
+      "wobble": 0,
+      "levels": [
+       0.6,
+       0.64
+      ]
+     }
+    ]
    }
   },
   {
@@ -243,7 +376,13 @@
      0.65
     ]
    },
-   "edge": "crisp"
+   "edge": "crisp",
+   "adjust": {
+    "roughness": 0.07
+   },
+   "thin": false,
+   "rules": false,
+   "intensity": false
   },
   {
    "name": "shell_dust",
@@ -276,31 +415,38 @@
    }
   },
   {
-   "name": "front_dust",
+   "name": "front_film",
    "effect": "dust",
    "only": {
     "name": [
-     "gloss_shell",
-     "satin_grey"
+     "gloss_shell"
     ]
-   },
-   "adjust": {
-    "brightness": 0.09,
-    "saturation": -0.1
    },
    "channels": [
     "basecolor"
    ],
-   "opacity": 0.45,
+   "crisp": 0,
+   "soften": false,
+   "adjust": {
+    "brightness": 0.075,
+    "saturation": -0.1
+   },
+   "opacity": 0.8,
    "mask": {
     "source": {
-     "source": "grunge",
-     "name": "dust",
-     "scale": 0.3,
-     "density": 0.55,
-     "settle": 0.0,
-     "fineness": 0.6,
-     "seed": 73
+     "source": "noise",
+     "size_m": [
+      0.028,
+      0.05,
+      0.028
+     ],
+     "octaves": 7,
+     "gain": 0.72,
+     "seed": 73,
+     "levels": [
+      0.3,
+      1.0
+     ]
     },
     "ops": [
      {
@@ -314,71 +460,9 @@
        ]
       }
      }
-    ],
-    "levels": [
-     0.1,
-     0.75
-    ]
-   }
-  },
-  {
-   "name": "recess_dust",
-   "effect": "dust",
-   "only": {
-    "name": [
-     "gloss_shell",
-     "satin_grey"
     ]
    },
-   "adjust": {
-    "brightness": 0.06,
-    "saturation": -0.1
-   },
-   "channels": [
-    "basecolor"
-   ],
-   "opacity": 0.6,
-   "mask": {
-    "source": {
-     "source": "crease",
-     "width": 8
-    },
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "grunge",
-      "name": "dust",
-      "scale": 0.4,
-      "density": 0.6,
-      "settle": 0.0,
-      "fineness": 0.6,
-      "seed": 75,
-      "levels": [
-       0.05,
-       0.7
-      ]
-     },
-     {
-      "op": "multiply",
-      "source": {
-       "source": "map:world_space_normals",
-       "channel": "b",
-       "levels": [
-        0.8,
-        0.95
-       ]
-      }
-     }
-    ],
-    "levels": [
-     0.0,
-     0.5
-    ]
-   },
-   "soften": {
-    "width": 12,
-    "detail": 0.35
-   }
+   "thin": false
   },
   {
    "name": "shell_hairlines",
