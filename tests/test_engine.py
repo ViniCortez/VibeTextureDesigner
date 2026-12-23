@@ -131,6 +131,42 @@ def test_the_grain_of_a_film_stays_out_of_the_height(flat, tmp_path):
     assert height({**film, "fill": {**film["fill"], "height": 0.5}}, "c") > 0.01, "so does a height"
 
 
+def lean(maps: dict) -> np.ndarray:
+    """How steep the normal map says the surface is, as rise over run."""
+    x, y, z = np.moveaxis(maps["normal"], 2, 0)
+    return np.hypot(x, y) / z
+
+
+def test_a_detail_in_millimeters_is_as_deep_as_it_says_and_as_fine_as_a_texel(tmp_path):
+    line = np.zeros((128, 128, 3), np.float32)
+    line[:, 40] = 1.0  # one texel of 1 mm
+    vtd_image.write_png16(tmp_path / "line.png", line)
+    maps = plate(tmp_path / "maps")
+    cut = lambda **swing: compose(maps, [{**GREY, "detail": {"source": "line.png", **swing}}], tmp_path)[0]
+    deep = cut(depth_mm=0.5)
+    assert lean(deep)[:, 39:41] == pytest.approx(0.5, abs=0.01), "half a millimeter over a millimeter"
+    assert lean(deep)[:, [38, 41, 42]].max() < 0.01, "a line of one texel has two sides, and nothing beside them"
+    assert deep["normal"][64, 39, 0] < 0 < deep["normal"][64, 40, 0], "raised: it leans away on both sides"
+    assert np.ptp(deep["height"]) < 1e-3, "height.png does not carry it"
+    wide = lean(cut(height=0.02))
+    assert wide[64, [39, 41]].min() > 100 * wide[64, 40], "a height looks two texels apart and leaves the line itself flat"
+
+
+def test_a_fine_relief_stops_at_the_border_of_an_island():
+    relief, labels = np.zeros((32, 32), np.float32), np.ones((32, 32), np.int32)
+    relief[:, 16:], labels[:, 16:] = 5.0, 2
+    assert np.abs(lc.fine_normal(relief, labels)[..., :2]).max() == 0.0
+    assert np.abs(lc.fine_normal(relief, None)[..., :2]).max() > 0.9
+    assert np.abs(lc.fine_normal(np.where(labels == 1, relief, 0) + np.eye(32, dtype=np.float32), labels)[:, 15:17, 0]).max() < 0.8
+
+
+def test_the_fine_relief_of_a_film_is_left_out(flat, tmp_path):
+    film = {"name": "dirt", "effect": "dirt", "fill": {"basecolor": [0.2, 0.15, 0.1]},
+            "detail": {"source": "grunge", "name": "texel_grain", "color": 0.3, "depth_mm": 0.5}}
+    assert lean(compose(flat, [GREY, film], tmp_path / "a")[0]).max() < 0.02
+    assert lean(compose(flat, [GREY, {**film, "relief": 1.0}], tmp_path / "b")[0]).mean() > 0.05
+
+
 def test_contrast_turns_around_the_part_not_the_picture(box, tmp_path):
     even = {**GREY, "fill": {**GREY["fill"], "basecolor": [0.1, 0.1, 0.1]}}
     maps, ctx, _ = compose(box, [even, {"name": "calm", "effect": "base", "adjust": {"contrast": -0.5}}], tmp_path, 192)
