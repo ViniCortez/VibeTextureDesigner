@@ -30,6 +30,7 @@ SHIFT = 2  # octaves of the table that a map of 512 is too coarse for
 # 2nd and 98th percentiles may be from it. "tone": how far L* may be from the color asked for, on average and at
 # the 2nd and 98th percentiles. "loose": octaves of a channel that carry a pattern of the material on top.
 MATERIALS = {
+    "plastic": {"row": "plastic_new", "colors": ("#e8e6e0", "#141414"), "rough": (0.35, 0.12), "tone": (1.0, 2.5)},
     "steel_painted": {"row": "paint_new", "colors": ("#e6e2d6", "#1f4a30"), "rough": (0.35, 0.12), "tone": (1.0, 4.0),
                       "loose": {"normal": (3, 4)}},  # orange peel, 6 mm cells
 }
