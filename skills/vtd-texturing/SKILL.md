@@ -256,11 +256,11 @@ day/month of December 2026; "owner" marks what Vini said himself.
 | 45 | Look at the curvature map before any edge mask; thin parts need a shorter distance. | 39 % of the console's texels were clipped (19/12). | by eye | baking.md |
 | 46 | Dirt is never a part, and never has a hard outline the original lacks. | "the dirt mask is still far too hard, I have said it many times" (owner, 20/12, console). | 25 | dirt.md |
 | 47 | Dirt goes where it has a cause; no grunge over a whole face. | "spread at random" (owner, 20/12, console). | 23, 34 | dirt.md |
-| 48 | Bare metal ages by its own material: a fine two-tone mottle and short flecks, no brown clouds, no dots. | Brass pot (20/12). | 26, 31 | bare-metal.md, baking.md |
-| 49 | The inside of a vessel ages apart: one even darker tone, darkest low down. | Brass pot: 15 L* darker (20/12). | 27 | bare-metal.md |
-| 50 | Glaze ages by gravity: fine runs, pools in the steps, stains from above; it has no relief. | Ceramic pot (21/12). | 28 | ceramic.md |
-| 51 | Cardboard is an even board with its detail under a centimeter; tape is a sheet with a hard outline. | Cardboard box (21/12). | 29 | cardboard.md |
-| 52 | Leather is raised cells with paler, rougher crevices; satin where used, matte where nobody reaches. | Ottoman (22/12). | 30 | leather.md |
+| 48 | Bare metal ages by its own material: one metal whose tone drifts, soft crumbs, wiping lines, bright rims; no brown clouds, no dots. | Brass pot (20/12). | 26, 31 | bare-metal.md, baking.md |
+| 49 | The inside of a vessel ages apart: one even darker tone, darkest low down; rims that hands reach stay light. | Brass pot: 15 L* darker (20/12). | 27 | bare-metal.md |
+| 50 | Glaze varies with its thickness: pale on what bulges, dark and matte in hollows, stains from above; it has no relief. | Ceramic pot (21/12). | 28 | ceramic.md |
+| 51 | Cardboard is a calm board with small detail; tape is a sheet with a hard outline; the tears of the photo are drawn. | Cardboard box (21/12). | 29 | cardboard.md |
+| 52 | Leather is one net of fine crevices round uneven cells; satin where used, matte where nobody reaches. | Ottoman (22/12). | 30 | leather.md |
 | 53 | Grain has every size from a texel to a hand, in color, gloss and relief together, and gathers in places. | One size reads as felt or clouds; 13 originals (22/12). | 29, 31, 32, 33 | recipe.md |
 | 54 | Gloss and tone follow the shape: sheltered darker and rougher, touched smoother, the foot duller. | All originals do; ours had one gloss (22/12). | 30, 34 | measuring.md |
 | 55 | Calm means fewer marks, never a blur: the grain stays. | The old rest layer smeared a third of every prop (22/12). | 15 | measuring.md |

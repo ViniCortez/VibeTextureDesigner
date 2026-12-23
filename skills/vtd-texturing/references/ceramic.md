@@ -17,9 +17,15 @@ words double, so "glazed ceramic pot" is pottery and "brass pot" cookware.
 
 ## The glaze: how it flowed
 
-- **Fine vertical runs** of about 4 mm. **Darker, glossier pools** where it collects: creases, the foot of
-  a neck, under a rim (a level ring). **Paler where it breaks** thin over a rim or a handle. Faint
-  throwing rings.
+- **The glaze varies with its thickness, and thickness follows the form.** Convex places: paler, glossier (0.30-0.35), clay
+  showing on the thinnest (`breaks`, `break_color`). Hollows: darker, redder, matte (0.72-0.82; `pool`). A wall clear of hollow
+  and overhang carries a light torn band (`bands`, for the neck of a jar). Under an overhanging lip a dark wet roll
+  (`lip`). `flow` is a few separate runs of unequal width, never even streaks: those read as wood.
+- **A second glaze lies where the surface bulges and looks up** (rim, shoulder, handle tops, knob): `reactive`,
+  `reactive_share`, colors `reactive_a/b/c`, all off by default. Give the handles their own part.
+- **Stains are a two-hue haze (grey, ochre) with crisp crackle and upright streaks inside it** (`stains`, `flakes`), from
+  above, calm glaze below.
+- `drips`: dark runs from the shoulder of a form. `crawl`: black ragged streaks for a pot's bottom.
 - The large bands run **round** the pot even though the fine detail runs down. Wide dark columns down
   the neck were the first try, and wrong. Check 28 compares the direction of the color detail: a plastic
   stand-in had 0.38 against 0.23.
@@ -46,7 +52,7 @@ words double, so "glazed ceramic pot" is pottery and "brass pot" cookware.
 ## Lustre
 
 A lustre glaze is part metal: metallic 0.23-0.57 with a quarter of the texels past 0.5, and those
-lighter. `lustre` 0.7 for the lid (check 14 also compares the light end).
+lighter. `lustre` 1.0 gives a median of only 0.2 on this lid (original 0.4), so go up to 1 (check 14 also compares the light end).
 
 ## Sheltered faces
 
@@ -57,5 +63,4 @@ lighter. `lustre` 0.7 for the lid (check 14 also compares the light end).
 
 ## Still open
 
-A second glaze color in one part (the lid's teal, orange and red speckles, the two-toned neck) has no
-parameter: give it a part, a mask or a decal.
+Single-texel specks (check 31) are 2 to 6 times the original's, the lustre is too weak, and from a photo alone the pot has almost no relief.

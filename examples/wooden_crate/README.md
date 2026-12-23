@@ -16,7 +16,7 @@ the wood. Built from scanned wood (`scan:rough_wood`) and scanned rusty iron
 4. Recipe: `python ../../tools/vtd_prop.py build brief.json maps --out recipe.json`
 5. Composite: `python ../../tools/layer_composite.py recipe.json --out tex --save-masks`
    (the scans download from Poly Haven into the local cache on first use, see `library/scans.json`)
-6. Check: `python ../../tools/vtd_check.py recipe.json tex --maps maps` (13 checks pass; the
+6. Check: `python ../../tools/vtd_check.py recipe.json tex --maps maps` (the
    per-texel noise check skips the two scanned parts, whose grain is the photo's own)
 7. Preview: `blender -b --factory-startup -P ../../tools/blender/render_preview.py -- --mesh crate.blend --textures tex --out render/crate --engine cycles`
 

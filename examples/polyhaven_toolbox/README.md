@@ -9,8 +9,8 @@ The model and textures are not in the repository.
 ## Steps
 
 ```bash
-/tmp/bpyenv/bin/python tools/blender/convert_textures.py -- tb/src/textures tb/ref
-/tmp/bpyenv/bin/python tools/blender/bake_mesh_maps.py -- --mesh tb/src/metal_toolbox_2k.fbx \
+blender -b --factory-startup -P tools/blender/convert_textures.py -- tb/src/textures tb/ref
+blender -b --factory-startup -P tools/blender/bake_mesh_maps.py -- --mesh tb/src/metal_toolbox_2k.fbx \
     --out tb/maps --size 2048 --island --samples 12
 python tools/vtd_reference.py ids tb/ref tb/maps --swatches examples/polyhaven_toolbox/swatches.json \
     --island-share 0.85 --speck 8 --preview tb/regions.png

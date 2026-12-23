@@ -20,9 +20,9 @@ original's color per island, to find which islands the first brief had misread.
 ## Steps (fire alarm)
 
 ```
-/tmp/bpyenv/bin/python tools/blender/bake_mesh_maps.py -- --mesh fire_alarm_2k.fbx --out fa/maps --island --samples 12
+blender -b --factory-startup -P tools/blender/bake_mesh_maps.py -- --mesh fire_alarm_2k.fbx --out fa/maps --island --samples 12
 python tools/vtd_prop.py islands fa/maps --out fa/islands
-/tmp/bpyenv/bin/python tools/blender/render_preview.py -- --mesh fire_alarm_2k.fbx --textures fa/islands \
+blender -b --factory-startup -P tools/blender/render_preview.py -- --mesh fire_alarm_2k.fbx --textures fa/islands \
     --out fa/isl --orbit 270 --views "" --samples 8
 python tools/vtd_prop.py palette ref_photo.png
 python tools/vtd_prop.py build examples/props_from_photo/fire_alarm.json fa/maps --out fa/recipe.json

@@ -15,7 +15,7 @@ The CLEAN surface, new to lightly aged, and nothing else: chips, scratches from 
 belong to the wear layers of a recipe. Params that add age inside a material ("wear", "scuffs", "patina",
 "cracks", ...) exist for old recipes and special cases and start at 0 or close to it.
 
-The materials in the first table were rebuilt against Poly Haven originals and share one build:
+The materials below were rebuilt against Poly Haven originals and share one build:
 
 - one base color, with a hair of tone and gloss per face (`random`), then the features that have a cause or a
   direction (orange peel, finishing lines, growth bands, spangle, pores), sizes in meters (`size_m`), so they
@@ -50,13 +50,8 @@ detail at every size against the row.
 | steel_galvanized | zinc: patches of 1-4 cm with their own gloss and grey, jagged, no line around | color, roughness 0.4, spangle 0.5, aging 0.1 | F0 linear ~0.5, roughness 0.3 (new duct) to 0.55 (bucket) |
 | copper | rose to brown metal, faint lines | color, roughness 0.26, tarnish 0.3, brushed 0.2, scratches 0.15, patina 0 | F0 polished (0.98, 0.82, 0.76) encoded |
 | aluminum | pale satin metal, rolling lines | color, roughness 0.34, brushed 0.35, oxidation 0.1, scratches 0.15 | F0 linear ~0.9 |
-
-Trained in their own rounds, still with the older grain recipe:
-
-| id | look | main params | physical values |
-|---|---|---|---|
-| brass | aged brass: two-tone warm/pale mottle, fine tarnish, short oxidation flecks, faint scratches, optional verdigris in creases (rule 48) | color, roughness 0.24, tarnish 0.3, tone 0.35, flecks 0.5, scratches 0.25, verdigris 0 | F0 linear (0.91, 0.78, 0.42) by default; aged pink-beige brass is about #c59368 |
-| ceramic_glazed | glazed stoneware or earthenware aged by gravity: fine vertical runs, pooling in steps, paler breaks on rims, throwing rings, grey-olive stains from above (per-part height), crazing, iron specks, optional metallic lustre (rule 50) | color, roughness 0.45, flow 0.5, pool 0.4, breaks 0.35, rings 0.25, stains 0.4, stain_low 0.15, stain_high 0.8, lustre 0, unglazed 0, grit 0 | glaze relief 0.1 (glass), rough 0.15-0.75; lustre metallic 0.25-0.55 |
-| leather | finished hide: a network of paler, rougher crevices between slightly raised cells (`pebble` grunge), satin on the open faces and matte in the gaps (`sheltered`, by AO), soft creases a touch darker, welts rubbed paler (rule 52) | color, roughness 0.4, grain 1, grain_size 0.004, crevice_tint 1.5, sheltered 1, wrinkles 0.4, wear 0.25, rubs 0.3 | albedo #2b2420 (L* 15) on the ottoman, rough 0.36-0.44 open, 0.74 in gaps |
-| cardboard | kraft board: fine paper mottle, fibre flecks and texel grain (no big clouds), faded tops, crushed paler edges, darker folds, wrinkles, optional torn liner and water marks (rule 51) | color, roughness 0.6, fiber 0.5, tone 0.3, fade 0.5, scuffs 0.6, creases 0.4, wrinkles 0.5, peel 0, stains 0, corrugation 0.35 | albedo ~#a58d5f (L* 60), rough 0.56-0.62 |
-| packing_tape | brown packing tape on board: a touch darker and glossier, the board's cockle showing through, wrinkles, trapped air; also a plastic strap with wrinkles 0 (rule 51) | color, roughness 0.45, show 0.7, wrinkles 0.5, air 0.25 | #9b8562 at 0.41-0.49 |
+| brass | aged brass: copper to beige drift, soft crumbs, pits, wiping lines, bright rims, verdigris in grooves (rule 48) | color, roughness 0.24, tone 0.5, tarnish 0.3, flecks 0.3, pits 0.25, polish 0.5, lines 0.35, dents 0.4, scratches 0.15, verdigris 0 | F0 linear (0.91, 0.78, 0.42) new; an old pot about #d2a374, roughness 0.19 |
+| ceramic_glazed | glaze that changes with its thickness, haze with crisp flakes from above, optional second glaze, band, lip, drips, crawl, lustre, raw clay (rule 50) | color (the clean, calm tone), roughness 0.45, tone 0.35, rings 0.25, flow 0.3, pool 0.4, breaks 0.35, stains 0.4, flakes 0.25; bands, lip, reactive, drips, crawl, lustre, unglazed, grit 0 | relief 0.1; rough 0.3 on rims to 0.8 in hollows |
+| leather | finished hide: one net of fine crevices round uneven cells, paler than a dark hide and darker than a light one; satin on the open faces, matte in the gaps (`sheltered`, by AO) (rule 52) | color, roughness 0.4, grain 1, grain_size 0.004, grain_stretch 1.8, crevice_tint 1, tone 0.2, sheltered 1; rubs, wrinkles, wear 0 | albedo #2b2420 (L* 15) on the ottoman, rough 0.36-0.44 open, 0.74 in gaps |
+| cardboard | kraft board: calm, warmer here and yellower there, fine fibres, tooth and faint flutes; folds, crushed and torn edges are wear layers (rule 51) | color, roughness 0.6, fiber 0.5, tone 0.4, corrugation 0.35; fade, scuffs, wrinkles, creases, peel, stains 0 | albedo about #a58d5f (L* 60), rough 0.56-0.62 |
+| packing_tape | brown packing tape: a touch darker, warmer and glossier than its board, the paper showing through, folds, trapped air; also a plastic strap with wrinkles 0 (rule 51) | color, roughness 0.45, show 0.7, wrinkles 0.5, air 0.25 | #9b8562 at 0.41-0.49 |

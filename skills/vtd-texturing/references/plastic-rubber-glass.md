@@ -26,12 +26,14 @@ Classes `plastic`, `rubber`, `glass`, `lens`. Rules 8, 13, 15, 34, 43, 44.
 The original's glossy black shell has one roughness of 0.27 (10-90 %: 0.26-0.34). Its color carries a fine film of
 dust and hand smudges: a few L* on top, up to 7 on the front, which faces the user. So:
 
-- layers with `"channels": ["basecolor"]`: a fine `dust` grunge (`fineness` 0.85-0.9, `settle` 0) and a small `adjust`
-  of the brightness, the front one kept to its side by the world normal;
-- a `fill` with `"class": "plastic"` instead of the material when the original's gloss is that even;
-- no large `smudges` patches: they read as pale clouds (twice the original's, in the review).
-- Panels are smooth inside, with one thin rougher, paler line along the panel's edge. A noisy frame
-  round every panel, with a blurred middle, was ours.
+- soft `"channels": ["basecolor"]` layers: a faint fine `dust` on the shell and, on the front that hands and cloths reach, upright
+  wipe marks (`noise`, `size_m` [0.028, 0.05, 0.028], brightness 0.075, opacity 0.6), limited by the world normal. No `smudges`: they
+  read as pale clouds.
+- The gloss of such a shell is even: set the part's `"exposure": {"touch": 0, "ground": 0}`, or the top comes out 0.03 glossier than
+  measured and its highlights too hard in low light. A `fill` with `"class": "plastic"` does when the original is that even.
+- Panels are smooth inside. Their edges carry a thin, paler and rougher line (`map:curvature`, levels [0.56, 0.74], brightness
+  +0.045, roughness +0.13), broken by noise. The edge-wear preset does not belong on a molded indoor console: it left pale
+  stains at the foot of the front.
 - Dirt on satin side panels: only where it has a cause (rule 44, dirt.md).
 - Old plastic goes chalky and pale (`fade`). White plastic shows the grime of every slot: lower `grime` when
   they look dirty.

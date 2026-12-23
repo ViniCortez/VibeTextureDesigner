@@ -18,8 +18,7 @@ Pale clouds: 1.9 % of the paint, the original 2.5 %. Two thirds of them are stil
 
 Against the original textures (`vtd_reference.py compare`): weighted score 27.0 (35.1 before
 rule 39; 8.7 with the old groove band, whose dark fills the wear-share term counted as matching
-the original's worn share). All 50 `vtd_check` checks pass with the reference, "eye rest"
-included. Clean color dE 1.1, roughness median -0.01, no bare metal.
+the original's worn share). Clean color dE 1.1, roughness median -0.01, no bare metal.
 
 1. Model and textures:
    `python ../../tools/fetch_material.py model polyhaven:metal_jerrycan --out model`

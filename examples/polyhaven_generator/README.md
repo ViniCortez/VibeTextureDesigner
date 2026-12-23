@@ -27,11 +27,11 @@ model anyway (a material split, a high-poly bake, the art files).
 
 ```bash
 # 1. maps from the mesh, plus one id per UV island (island.png)
-/tmp/bpyenv/bin/python tools/blender/bake_mesh_maps.py -- --mesh gen/src/portable_generator_2k.fbx \
+blender -b --factory-startup -P tools/blender/bake_mesh_maps.py -- --mesh gen/src/portable_generator_2k.fbx \
     --out gen/maps --size 2048 --island --samples 12
 
 # 2. the original textures as PNG (EXR roughness, metallic and normal)
-/tmp/bpyenv/bin/python tools/blender/convert_textures.py -- gen/src/textures gen/ref
+blender -b --factory-startup -P tools/blender/convert_textures.py -- gen/src/textures gen/ref
 
 # 3. material regions from the original, each UV island taking its majority swatch;
 #    the glass material slot from the bake is kept as it is

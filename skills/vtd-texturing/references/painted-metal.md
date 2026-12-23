@@ -92,17 +92,16 @@ faces (`rust_spots`) are a strong statement: leave them out unless the reference
 - On the original they are rare and crisp: about 0.8 % of the paint in small chalky flecks, 2-3 % in soft pale
   areas, on the rims, the panel borders and the side strips. The open panels vary only in fine grain. None
   on the lowest fifth or on faces that look down.
-- VTD had 6.7 % of large pale clouds, three quarters of them in the panel centers. Two causes added up:
-  a dense low-opacity speckle that averages into blots (without it 4.4 %), and the part's large color
-  mottle (without it 4.0 %; without both 0.6 %). A smaller mottle is no cure: at 0.05 it still made 11 %.
-- Pale areas are scuffs where the can is handled: a few soft `blotches` (scale 0.2, density 0.18, softness 0.3,
-  opacity 0.2) times the rims band (curvature levels [0.53, 0.6], grow 12), faces turned up, away from
-  the ground (up over 0.12-0.32) and out of the occlusion.
-- Pale flecks only inside those patches, and a few on the crests of the stamped ribs (`map:curvature_mesh` levels [0.56, 0.64]), as short faint scuffs:
-  `scratches` (scale 1.2, density 0.7, length 0.015, width 0.0014), `"edge": "crisp"`, opacity 0.5, in a pale tint of
-  the paint (#d8a090 on red), never grey-white.
-  Round near-white `speckle` matched the amount (0.9 against 0.8 %) and read as rows of salt; long white
-  scratches (0.03) read as gouges; a `dust` grunge covered whole rims (17 %).
-- Cavity grime there is a smooth falloff: noise on it leaves clean gaps that read as pale clouds.
+- Aged outdoor paint is glossy, saturated paint under a torn matte film, not an even dull red. Draw the film twice from one
+  noise (patches of 30 cm): a soft layer, and a `dissolve` of crisp flakes (share 0.3, 4-5 mm) that gathers in sheltered
+  places. Gloss follows it: 0.42 clean, 0.9 on the film.
+- Pale marks are scuffs: one patch mask (noise of 11 cm, levels [0.62, 0.8]) times the outer part of the panel
+  (`map:island_edge`, levels [0.15, 0.55]) times walls, away from shelter. Under it a faint haze, in it a `dissolve` of 3-6 mm
+  flecks (share 0.3 %). Never `scratches` for chalk: in the render they are white dashes along the edges. No height on rust or
+  dirt flecks: they become pimples.
+- **A pale cloud is often clean paint between two dark smears.** 5.5 % of the can was pale, most of it because the rib
+  dirt had no narrow `soften` and spread centimeters over the panels. With `"soften": {"style": "torn", "width": 8}` on the ribs
+  1.9 % were left (original 2.5 %). So look at what is dark round a cloud before you turn the pale layer down.
+- Try other seeds for the patch mask and keep the one whose patches lie where the original's do.
 - Checks 23 and 24 count pale, dark, glossy and dull spots per region. They cannot see everything: open the
   review's boards before you call it done.

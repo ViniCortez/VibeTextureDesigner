@@ -12,13 +12,14 @@ Parameters: `library/materials/README.md`. Worked example: `examples/ottoman`.
 
 ## The grain is a network of crevices
 
-- Slightly raised cells with narrow crevices between them. The crevices are **paler** (the finish cracks
-  open there) and rougher: 2-3 texels wide at 2K, about 12 % of the surface. Cells are rounded and uneven
-  in size, never a grid.
+- **The grain is one connected net.** Rounded cells of uneven size, 4-5 mm, with fine crevices between them, longer along the
+  pull of the hide. `pebble` draws it and `leather` uses it: `grain_size`, `grain_stretch`, `grain` (0.5 = smooth calf; also
+  for white leather). The crevices are paler than a dark hide and darker than a light one; the material works that out.
+  They are cut with `depth_mm`, because relief made from height is two texels wide and looked like bark.
 - Color detail under 9 texels is 2.4 L* on a hide of L* 15, and the large tone hardly moves (0.4 over 30
   texels). Big clouds of tone are wrong.
-- Keep the crevices broken and faint in color, so that they stop along their length. A pale outline
-  round every cell matched the statistics and still rendered as crackle glaze.
+- Keep the crevices faint in color. A strong pale outline round every cell matched the statistics and still
+  rendered as crackle glaze.
 - The relief is real but small: strongest at one texel, falling after. Too much at 2-8 texels looks like
   stone.
 
@@ -40,14 +41,17 @@ plastic, rubber or cloth. Highlights of a dark satin surface stay under L* 72, s
 ## Folds and creases (rule 58)
 
 A cushion has wide soft folds and side creases, and calm between them; in low light a hide without them
-looks inflated. The condition draws `folds`. With the original's normal map they are already in the
-base normal and stay off.
+looks inflated. **Folds and rubs are wear**: wide soft folds, pale rubbed streaks and worn welts come from the wear layers
+(`folds`, `edge_wear`). In photo-only mode they are plausible, not in the original's places. With the original's normal map they are
+already in the base normal and stay off.
 
 ## Seams carry thread
 
 - `"stitches"`: rows of dashed thread along island borders (`"islands"`, `"inset_mm"`, `"along"` for the long sides
   only) or across a panel (`"band"`). `"stitch_mm"` 6-7, `"gap_mm"` 3, `"width_mm"` 1.0.
 - The thread is a grey #7a6e68 at roughness 0.42. A white one read as a decorative contrast stitch.
+- Copying the seams of an original from its mask: the stitch is 2 texels wide, so narrow the mask (`"blur": 1.5`, `"levels": [0.72, 0.86]`), color
+  it nearly black and cut it 6 mm deep. A wide one shows as a row of outlined boxes.
 - Welts and piping rub paler (`edge_wear`).
 
 ## What is under the upholstery

@@ -14,15 +14,21 @@ Parameters: `library/materials/README.md`. Worked example: `examples/cardboard_b
 
 ## Kraft: an even board, its detail drawn small
 
-- On the scan it is L* 60 (#a58d5f on the sides) with a spread of 3.6 under 9 texels: paper mottle of 2-15 mm,
-  pale and dark fibre flecks (about 3 % each), grain down to the texel, and only a faint large tone.
+- On the scan it is L* 60 (#a58d5f on the sides): paper mottle, pale and dark fibre flecks, grain down to the texel.
+- **Calm board, small detail.** Judge the typical 5 cm of an open face, not the whole part: dents and folds raise the average,
+  and a material tuned to it looks dirty. On the scan an open face varies by 0.8 L* at the finest size, 0.5-0.7 L* at 5-17
+  texels and 0.2-0.6 L* above. Check 29: the color detail under 9 texels reaches 0.6 of the reference's.
 - Big soft clouds and long fibre streaks read as a smeared, dirty, felt-like board. Dark speckle at strong
-  contrast reads as sandstone, **even when the statistics match**. Check 29: the color detail under 9
-  texels reaches 0.6 of the reference's (the old material 0.54).
-- Satin, not chalk: roughness 0.56-0.62, and even (within 0.01 on one face).
+  contrast reads as sandstone, **even when the statistics match**.
+- **Warm is not dark.** Kraft is warmer here and yellower there at the same lightness. Patches that are darker and more orange
+  at once read as rust.
+- **Kraft color from a photo.** Take about 0.02 (linear) off each channel first: sheen makes kraft paler, greyer and redder.
+- **Satin, not chalk.** Roughness 0.56-0.62; tooth and faint flutes are the material's, creases and wrinkles are wear layers.
 - **Light fades the faces turned up**: chroma 19 on top, 26-29 on the sides, and 1-2 L* paler. Take the clean
   color from the sides, not from the median of the whole box.
-- Each face has a shade of its own (one side 5 L* darker and redder). `exposure` draws a little of it.
+- **Each side has its own tone** (one side 5 L* darker and redder). `exposure` draws a little of it. For the rest one soft
+  `fade` layer per side, by world normal, faded out before the corner with the position map; without that the corner shows a
+  hard line and a dent takes the tone of the next side.
 
 ## Relief is creases, not bumps (rule 58)
 

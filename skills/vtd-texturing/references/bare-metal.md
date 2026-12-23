@@ -56,10 +56,11 @@ undersides of its shelves are dark brown steel. Give them their own part, color 
 
 ## Copper alloys (rule 48, brass pot)
 
-Aged brass is a low-contrast two-tone mottle, warm pink-copper against pale beige, with a fine film of
-tarnish. On it lie short dark grey-olive flecks in loose clusters (never round dots, never a swarm of
-equal dashes), faint wiping lines along the way it was turned, and thin green-grey lines in the
-creases (`verdigris`). The first version drew the tarnish as noise of object size: olive camouflage on every face,
+Real aged brass is one metal whose tone drifts between copper and a greenish beige in torn patches (`tone`), with
+small soft dark crumbs in clusters and level trains (`flecks`), pin-prick pits that spark in a highlight (`pits`), level
+wiping lines in the gloss (`lines`), a slow undulation (`dents`), rims rubbed bright in the metal's own hue (`polish`)
+and, with `verdigris`, unbroken green lines in the grooves. Every tone is a tint of `color`. The crumbs have no
+relief: given depth they made the wall look pock-marked. The first version drew the tarnish as noise of object size: olive camouflage on every face,
 long bright scratches, round dark dots, 151 critical lines in the review. Copper drifts between rose and brown; green (`patina`) is off until the reference shows it. Dents
 bend the highlight a little: a perfectly smooth highlight looks like plastic.
 
@@ -73,6 +74,9 @@ Check 31 finds the swarm: texels that stand out alone, over twice the original's
 - Bake with `--ao-far <object size>` and write `"interior": true`, or
   `"interior": {"color": "#8a5a3c", "amount": 0.8, "floor": 0.5}`. It ages the color of each metal, chrome and ceramic part;
   `color` says what the inside becomes. Check 27: outside minus inside within 6 L* of the original.
+- Covered convex edges are the exception: a lid's edge and a pot's mouth are 17 L* **lighter** than the open wall on both
+  pots, because hands reach them. For bare metal and glaze `interior` and the shelter exposure leave them alone
+  (`map:curvature_wide` above 0.6 to 0.7).
 
 ## Sheet, zinc, aluminum, chrome
 

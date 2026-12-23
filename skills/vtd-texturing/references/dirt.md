@@ -23,8 +23,8 @@ A mark without a cause goes. Then place it by that cause, never by a noise over 
 - With a reference, copy the place: `"wear": {"grime": {"amount": 0.8, "where": {"up": [0.55, 0.8], "cavity": true}}}`. The LPG
   tank's grime sits on its shoulder, not in a low band (15/12). Check 8 compares the profile by height.
 - On the console the lips of the openings are lighter, not darker (+1.3 L* where the occlusion is
-  0.7-0.85): dust the cloth does not reach. It is a crease mask (width 8) times a fine `dust`
-  grunge on the faces that look into the room; the open faces keep a faint even film.
+  0.7-0.85): dust the cloth does not reach. Keep the open faces to one faint, even film and leave the rest calm. Do not add a
+  noisy dust layer on top of what the builder already places in the gaps: two of them made the front look dirty at random.
 - Its grey sides darken only under the lip of the shell: 1-4 L* below, 7-11 L* in the top fifth. A
   height band (`map:position` g, levels [0.8, 0.98]) broken by fine noise matched the profile (r 0.84); `smudges` over the whole side drew
   brown camouflage (r -0.9, rule 44).
@@ -47,14 +47,16 @@ Check 18: the rim is darker than the middle, or at least not lighter.
   the fade. VTD's masks stopped within 2 to 6.
 - Every dirt, dust and stain layer is softened by itself. The build uses the torn style: the edge frays
   into tongues, islands and crumbs, so the amount thins out instead of the strength. Its `width` is in
-  pixels of a 2048 map: 10-12 for grime, drips and stains, 40 for rims, 64 for ground dirt; 96 when a
+  pixels of a 2048 map: 10-12 for grime, drips and stains, 140 for rims, 64 for ground dirt; 96 when a
   layer names none. Wider where the real thing fades over centimeters.
 - The recipe's `crisp` noise is added at 0.3 of its strength inside a fade; at full strength it was salt and pepper.
 - Never soften with `blur` alone: it leaves 0.01-0.08 of the fine detail, where 0.12 is the least and the
   boots have 0.33.
 - Keep a hard outline only where the real thing has one: splash dots, chalk writing, drips with a dried
   rim: `"edge": "crisp"`. Crisp is for dots and marks, not for areas (rule 46).
-- A thin mask needs a narrow fade, or its lines swell into blotches: `"soften": {"style": "torn", "width": 10}`.
+- A thin mask needs a narrow fade, or its lines swell into blotches: `"soften": {"style": "torn", "width": 10}`. The presets of thin
+  lines do it by themselves; a layer of your own on `crease` or `map:curvature` does not. On the jerrycan the ribs' dirt
+  had become dark smears centimeters wide.
 
 ## Creases: a faint thin line, not a filled groove (rules 29, 38)
 
@@ -82,6 +84,8 @@ Check 18: the rim is darker than the middle, or at least not lighter.
 - The console's compartment wall had a jagged dark outline because `ids` split one plastic from another
   through the original's dirt. An island now splits per texel only where the material class changes;
   VTD draws the dirt. A real two-tone part of one class needs its own mask.
+- A small icon on a plate can come out of `ids` as a blob of another material. Cover it with a small part: the wrong
+  region's mask and a `"position"` box (`eject_plate` in the console brief).
 - Check 25: inside a UV island no one-texel step of 6 L* or 0.12 roughness where the original has none
   within 3 texels, at most 1 % of an island, and no long outline. The compartment wall had 3.3 %.
 
