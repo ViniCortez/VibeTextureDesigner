@@ -15,7 +15,7 @@ An honest table: "yes" means that it is there and used on the trained props.
 | Feature | Painter | Designer | VTD |
 |---|---|---|---|
 | A usable material in minutes, by hand or by words | smart materials | (sbsar) | **one sentence** (`{"object": "used green steel jerrycan"}`), or a brief |
-| Library | thousands of materials with Adobe's assets | the same | small: 16 materials, 48 scans, 18 mask presets, 17 grunges |
+| Library | thousands of materials with Adobe's assets | the same | small: 16 materials, 48 scans, 18 mask presets, 18 grunges |
 | Painting by hand | yes | no | no: places are named in words, by part, height, box or mask |
 | Layer stack with masks | yes | (graph) | yes (JSON recipe) |
 | Blend modes per channel, height blend | yes | yes | yes (`blend`, `height_blend`) |
@@ -24,7 +24,7 @@ An honest table: "yes" means that it is there and used on the trained props.
 | Mask generators | yes | yes | yes, by share of the surface (`dissolve`), in 3D, so nothing breaks at a seam |
 | Marks that run down the real surface | no | no | yes (`runs`), across UV islands |
 | Color and gloss that follow the shape | by hand or generators | by hand | yes, on every prop (`exposure`) |
-| Grain measured on real surfaces, one texel to a hand | no | by hand | yes (`library/spectra.json`, 23 surfaces) |
+| Grain measured on real surfaces, one texel to a hand | no | by hand | yes (`library/spectra.json`, 24 surfaces) |
 | Values per part, face or board | (UV or ID masks) | flood fill | yes (`random`) |
 | Filters | many | many | blur, warp, levels, gamma, torn softening, HSL and contrast shifts. No slope blur, sharpen or curves |
 | Tile sampler, shape splatter (rivets, grilles, weave) | alphas and stamps | yes | no |

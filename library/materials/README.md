@@ -23,9 +23,10 @@ The materials in the first table were rebuilt against Poly Haven originals and s
 - last a layer called "grain": a `spectrum` detail with the row of `library/spectra.json` measured on the
   originals. **The fine grain is therefore already inside.** Do not add a mottle, a texel grain or another
   material row on top; a second `{"source": "spectrum"}` with the material's own row adds next to nothing,
-  because it only fills what is missing. To make a surface older, add an older row on top of it:
-  `"detail": {"source": "spectrum", "of": "paint_aged"}` on a steel_painted layer, `"rubber"`, `"concrete"`,
-  `"steel"` on theirs.
+  because it only fills what is missing. To make a surface older, add an older row on top of it, not at full
+  strength (on green paint that reads as moss). A used one:
+  `"detail": {"source": "spectrum", "of": "paint_aged", "amount": {"color": 0.65, "roughness": 0.45, "normal": 0.25, "hue": 0.5}}`
+  on a steel_painted layer, `"rubber"`, `"concrete"`, `"steel"` on theirs. A brief does this by its `condition`.
 - every tone is worked out from `color` (tints and shifts, no fixed greys), so any color works
 - no scratch has relief: they are lines in the gloss, at most 5 L* paler
 - `library/microsurface.json` scales the relief of a whole material (paint 0.25, plastic 0.15, ...). Heights in

@@ -9,7 +9,7 @@ What the tools draw with, and what they know. All of it is plain JSON; the files
 | `scans.json` | 48 scans of real surfaces from Poly Haven (CC0), downloaded on first use into `.cache/scans` | `{"textures": "scan:rough_wood"}` |
 | [`materials/`](materials/README.md) | 16 materials, clean surfaces to age | `{"material": "steel_painted"}` with `params` |
 | [`masks/`](masks/README.md) | 18 mask presets for wear and dirt | `{"source": "preset", "name": "edge_wear"}` |
-| `../tools/vtd_grunge.py` | 17 grunges, evaluated in 3D | `{"source": "grunge", "name": "leaks"}` |
+| `../tools/vtd_grunge.py` | 18 grunges, evaluated in 3D | `{"source": "grunge", "name": "leaks"}` |
 
 `python tools/vtd_scans.py list` shows the scans with their real size in meters; `just fetch-scans` downloads all of them (about
 700 MB at 2k) for offline work. They are CC0 1.0 and not stored in this repository; the tool takes them from Poly Haven's public API.
@@ -19,9 +19,9 @@ What the tools draw with, and what they know. All of it is plain JSON; the files
 
 | File | What it decides | Read by |
 |---|---|---|
-| `object_types.json` | what a sentence means: 29 kinds of object with their parts, materials, colors and condition, in English and Portuguese | `vtd_prop.py defaults`, one-sentence briefs |
+| `object_types.json` | what a sentence means: 31 kinds of object with their parts, materials, colors and condition, in English and Portuguese | `vtd_prop.py defaults`, one-sentence briefs |
 | `conditions.json` | what clean, light, used, worn and heavy look like: every kind of wear once, its share, place and cause per material class, and how color and gloss follow the shape | `tools/vtd_wear.py` |
-| `spectra.json` | how strong the grain of 23 real surfaces is at every size, in color, gloss and relief | the `spectrum` detail |
+| `spectra.json` | how strong the grain of 24 real surfaces is at every size, in color, gloss and relief | the `spectrum` detail |
 | `imperfections.json` | marks that live in the gloss: smudges, fingerprints, dust at the edge of a screen, worn metal grain | a part's `imperfections` |
 | `material_rules.json` | which wear each material class takes (no chips on rubber, no rust on glass) | the compositor |
 | `microsurface.json` | how much fine relief each material and each kind of wear has: scratches, dirt and dust none | the compositor |

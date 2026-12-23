@@ -10,7 +10,7 @@ seams. Stroke-like grunges (scratches, fibers, smudges, splatter, cracks, leaks)
 surface normal (baked, or estimated from the position map), so their lines lie on the surface.
 
 Use from a recipe mask: {"source": "grunge", "name": "spots", "scale": 1.5, "seed": 3}.
-`python tools/vtd_grunge.py --list` prints the library with parameters.
+`python tools/vtd_grunge.py` prints the library with parameters.
 
 Two noise styles (recipe key "noise_style"): "classic" is value noise whose first octave sits on
 the object's axes, as every recipe before the key had it. "natural" is gradient noise with every
