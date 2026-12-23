@@ -637,10 +637,14 @@ def grain_dir_map(maps: Path, size: int, part_ids: np.ndarray | None = None) -> 
         seg = np.where(ids > 0, seg + ax * 2 + sgn, 0)
     if part_ids is not None:  # and by part: a painted panel and a varnished board can share one
         seg = np.where(seg > 0, seg * 64 + part_ids, 0)
-    for i in np.unique(seg):
-        if i <= 0:
+    # The texels of every piece in one sort: a mask of the whole map per piece took 108 s on the gaming console (6400 islands).
+    flat = seg.ravel()
+    order = np.argsort(flat, kind="stable")
+    pieces = np.split(order, np.flatnonzero(np.diff(flat[order])) + 1)
+    for piece in pieces:
+        if flat[piece[0]] <= 0:
             continue
-        sel = seg == i
+        sel = np.unravel_index(piece, seg.shape)
         pts = meters[sel]
         if len(pts) < 64:
             continue
