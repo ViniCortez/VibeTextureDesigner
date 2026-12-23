@@ -6,34 +6,52 @@
   {
    "name": "kraft",
    "material": "cardboard",
-   "color": "#a78a60",
-   "roughness": 0.6
+   "color": "#a78c5f",
+   "roughness": 0.6,
+   "params": {
+    "fade": 0.9
+   },
+   "exposure": {
+    "face": 0.3
+   }
   },
   {
    "name": "tape",
    "material": "packing_tape",
-   "color": "#9d8459",
-   "roughness": 0.45,
+   "color": "#9f835a",
+   "roughness": 0.46,
+   "exposure": {
+    "shelter": 0.6
+   },
    "where": {
     "band": [
      {
       "axis": "x",
-      "at": 0.5,
-      "width_m": 0.05,
+      "at": 0.42,
+      "width_m": 0.178,
       "along": {
        "axis": "up",
-       "min": 0.8,
-       "max": 1.0
+       "min": 0.82
+      }
+     },
+     {
+      "axis": "x",
+      "at": 0.355,
+      "width_m": 0.19,
+      "along": {
+       "axis": "up",
+       "min": 0.48,
+       "torn_m": 0.012
       }
      },
      {
       "axis": "depth",
-      "at": 0.5,
-      "width_m": 0.05,
+      "at": 0.49,
+      "width_m": 0.1,
       "along": {
        "axis": "up",
-       "min": 0.8,
-       "max": 1.0
+       "min": 0.56,
+       "torn_m": 0.012
       }
      }
     ]
@@ -42,13 +60,14 @@
   {
    "name": "strap",
    "material": "packing_tape",
-   "color": "#b2b0a6",
-   "roughness": 0.55,
+   "color": "#b4b3aa",
+   "roughness": 0.54,
    "params": {
-    "show": 0.6,
+    "show": 0.3,
     "wrinkles": 0,
     "air": 0
    },
+   "exposure": 0.4,
    "where": {
     "band": {
      "axis": "up",
@@ -57,43 +76,200 @@
      "ragged_m": 0.0002
     }
    }
+  }
+ ],
+ "layers": [
+  {
+   "name": "side_x",
+   "effect": "fade",
+   "rules": false,
+   "intensity": false,
+   "thin": false,
+   "crisp": 0,
+   "only": {
+    "name": [
+     "kraft",
+     "tape"
+    ]
+   },
+   "adjust": {
+    "tint": [
+     0.98,
+     0.95,
+     0.915
+    ]
+   },
+   "mask": {
+    "source": "map:world_space_normals",
+    "channel": "r",
+    "levels": [
+     0.75,
+     0.95
+    ],
+    "blur": 24
+   }
   },
   {
-   "name": "tear",
-   "material": "cardboard",
-   "color": "#201c16",
-   "roughness": 0.95,
-   "params": {
-    "fiber": 1.0,
-    "fade": 0,
-    "scuffs": 0,
-    "creases": 0,
-    "wrinkles": 0
+   "name": "side_depth",
+   "effect": "fade",
+   "rules": false,
+   "intensity": false,
+   "thin": false,
+   "crisp": 0,
+   "only": {
+    "name": [
+     "kraft",
+     "tape"
+    ]
    },
-   "where": {
-    "band": {
-     "axis": "x",
-     "at": 0.5,
-     "width_m": 0.01,
-     "ragged_m": 0.003,
-     "along": {
-      "axis": "up",
-      "min": 0.75,
-      "max": 1.0
-     }
+   "adjust": {
+    "tint": [
+     1.03,
+     1.08,
+     1.15
+    ]
+   },
+   "mask": {
+    "source": "map:world_space_normals",
+    "channel": "b",
+    "levels": [
+     0.75,
+     0.95
+    ],
+    "blur": 24
+   }
+  },
+  {
+   "name": "tape_top",
+   "effect": "fade",
+   "rules": false,
+   "intensity": false,
+   "thin": false,
+   "crisp": 0,
+   "only": {
+    "name": [
+     "tape"
+    ]
+   },
+   "adjust": {
+    "tint": [
+     1.0,
+     1.045,
+     1.09
+    ],
+    "saturation": -0.33
+   },
+   "mask": {
+    "source": "map:world_space_normals",
+    "channel": "g",
+    "levels": [
+     0.75,
+     0.95
+    ]
+   }
+  },
+  {
+   "name": "slit",
+   "effect": "wear",
+   "rules": false,
+   "intensity": false,
+   "thin": false,
+   "crisp": 0,
+   "soften": false,
+   "fill": {
+    "basecolor": "#1f1b16",
+    "roughness": 0.95
+   },
+   "mask": {
+    "source": {
+     "source": "map:world_space_normals",
+     "channel": "g",
+     "invert": true,
+     "levels": [
+      0.24,
+      0.42
+     ]
     },
-    "and": {
-     "position": {
-      "axis": "depth",
-      "min": 0.2,
-      "max": 0.75
+    "ops": [
+     {
+      "op": "max",
+      "source": {
+       "source": "map:ambient_occlusion",
+       "invert": true,
+       "levels": [
+        0.38,
+        0.55
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "map:position",
+       "channel": "r",
+       "wobble": 0,
+       "levels": [
+        0.44,
+        0.46
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "map:position",
+       "channel": "r",
+       "wobble": 0,
+       "levels": [
+        0.42,
+        0.44
+       ],
+       "invert": true
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "map:position",
+       "channel": "g",
+       "wobble": 0,
+       "levels": [
+        0.78,
+        0.81
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "map:position",
+       "channel": "b",
+       "wobble": 0,
+       "levels": [
+        0.06,
+        0.09
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "map:position",
+       "channel": "b",
+       "wobble": 0,
+       "levels": [
+        0.06,
+        0.09
+       ],
+       "invert": true
+      }
      }
-    }
+    ]
    }
   }
  ],
  "wear": {
-  "fine_scratches": 0,
+  "scratches": 0,
   "grime": 0,
   "dust": 0,
   "handling": 0
