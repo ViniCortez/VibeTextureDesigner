@@ -83,13 +83,13 @@ python tools/vtd_prop.py palette <photo>
 UV islands so you can name the others; `palette` reads colors and a gloss hint from the photo.
 
 ```json
-{"object": "old green steel jerrycan with a brass cap, stood outside", "condition": "worn",
+{"object": "old green steel jerrycan with a bare steel cap, stood outside", "condition": "worn",
  "parts": [
    {"name": "body", "material": "steel_painted", "color": "#3f5a38", "roughness": 0.45},
-   {"name": "cap", "material": "brass", "color": "#b98f5a", "roughness": 0.35, "where": {"islands": [4, 7]}},
-   {"name": "seal", "material": "rubber", "color": "#1d1c1b", "where": {"islands": [9]}, "wear": {"dust": 0.5}}],
+   {"name": "cap", "material": "steel_bare", "color": "#8a8680", "roughness": 0.45, "wear": {"dust": 0.5},
+    "where": {"islands": {"max_share": 1.3, "center": {"x": [0, 0.2], "up": [0.85, 1]}}}}],
  "wear": {"chips": 0.6, "rust_spots": 0, "grime": {"amount": 1.2, "where": {"up": [0.0, 0.5]}}},
- "decals": [{"text": "20 L", "color": "#d9d2bd", "at": [0.5, 0.3, 0.0], "normal": [0, 0, -1], "size_m": 0.06}],
+ "decals": [{"text": "20 L", "color": "#d9d2bd", "at": [0.5, 0.45, 0.0], "normal": [0, 0, -1], "size_m": 0.07, "font": "stencil"}],
  "occlusion": 0.25}
 ```
 

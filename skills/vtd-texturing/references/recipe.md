@@ -29,6 +29,8 @@ checks a recipe written by hand; `--strict` makes the compositor stop at an unkn
 - `only` / `except`: a class (`"rubber"`), a pattern, a list, or `{"name": "chrome"}` for a part that is
   called like a class (rule 40).
 - `material_rules` keep chips, rust and metal off rubber and glass; `"rules": false` ignores them.
+- A layer that follows the form and is not wear (an `adjust` on `map:shelter`) takes `"rules": false, "intensity": false, "thin": false`, or the wear
+  level and the calm places thin it too.
 
 ## Masks
 
@@ -96,8 +98,10 @@ The library materials bring their own grain and the build adds the aged one, so 
 fill or your own material use one `spectrum` detail, never a mottle plus a texel grain:
 
 ```json
-{"source": "spectrum", "of": "paint_aged", "amount": {"color": 1, "roughness": 0.8, "normal": 0.5}, "seed": 3}
+{"source": "spectrum", "of": "paint_aged", "amount": {"color": 0.65, "roughness": 0.45, "normal": 0.25, "hue": 0.5}, "seed": 3}
 ```
+
+These amounts are a used object's. 1 is the measured original itself, a can left outdoors for years: on a green paint it reads as moss.
 
 - One seed drives color, gloss and relief, because on real surfaces a darker fleck is also rougher and
   a little lower. `of` names a row of `library/spectra.json`, measured on originals.
@@ -142,6 +146,8 @@ have none; they are gloss and color. A chip keeps a shallow step, rust some scal
   mask as drawn, and is what the build writes. A dict sets it per effect.
 - Classes: paint, metal, chrome, rubber, glass, lens, plastic, wood, fabric, leather, ceramic, paper, stone,
   unknown. The run prints which part got which; fix one with `"material_classes": {"M_Pipe_02": "metal"}`.
+- A brief names its classes. A recipe written by hand takes them from the mesh's material names: the slot `metal_jerrycan` is read as
+  bare metal, and chips and fade then cover nothing without an error. `"material_classes": {"*": "paint"}` when it is all paint.
 - On a machine lay each base with `"only": "<class>"`, then one wear stack for all: chips stay a few
   centimeters and mud about a meter high, because presets keep their size in meters. Never scale them
   by hand.

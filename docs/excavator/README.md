@@ -11,7 +11,8 @@ A decal ("VTD 09") projected in 3D onto the side, under the wear layers:
 
 ![decal](decal.png)
 
-Coverage of the wear layers (composite log, share of the texture):
+Coverage of the wear layers (composite log, share of the texture), measured on 14/12. The mask presets were redrawn since, so a
+new run gives other numbers:
 
 | layer | before | light | medium | heavy |
 |---|---|---|---|---|
