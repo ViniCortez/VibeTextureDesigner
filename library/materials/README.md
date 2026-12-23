@@ -20,6 +20,7 @@ Preview any of them with `python tools/material_sheet.py <id> [--crop 0.3]`.
 | aluminum | bright mill finish, rolling lines, oxide haze | color, roughness 0.3, oxidation 0.3 | F0 linear 0.91, metallic 1, rough 0.29-0.5 |
 | copper | warm metal, tarnish, verdigris patina | color, roughness 0.26, patina 0.4 | F0 linear (0.95, 0.64, 0.54), rough 0.2-0.62 |
 | brass | aged brass: two-tone warm/pale mottle, fine tarnish, short oxidation flecks, faint scratches, optional verdigris in creases (rule 48) | color, roughness 0.24, tarnish 0.3, tone 0.35, flecks 0.5, scratches 0.25, verdigris 0 | F0 linear (0.91, 0.78, 0.42) by default; aged pink-beige brass is about #c59368 |
+| ceramic_glazed | glazed stoneware or earthenware aged by gravity: fine vertical runs, pooling in steps, paler breaks on rims, throwing rings, grey-olive stains from above (per-part height), crazing, iron specks, optional metallic lustre (rule 50) | color, roughness 0.45, flow 0.5, pool 0.4, breaks 0.35, rings 0.25, stains 0.4, stain_low 0.15, stain_high 0.8, lustre 0, unglazed 0, grit 0 | glaze relief 0.1 (glass), rough 0.15-0.75; lustre metallic 0.25-0.55 |
 | rubber | molded matte black rubber, worn smooth and dusty patches | color, roughness 0.82, wear 0.5 | albedo ~sRGB 33, rough 0.66-0.86 |
 | plastic | molded polymer, gloss variation, scuffs | color, roughness 0.32, scuffs 0.5 | albedo sRGB 51-158, rough 0.19-0.62 |
 | concrete | cast concrete, mottling, aggregate, pores, hairline cracks | color, pores 0.8, cracks 0.5 | albedo ~sRGB 130, rough 0.78-0.97 |

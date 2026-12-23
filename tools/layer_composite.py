@@ -172,6 +172,10 @@ Mask spec (every key optional except the source):
   "height" source: 1 near the ground, fading upward. "range_m": [full, zero] meters above
               the ground, or "full"/"zero" as fractions of the object's height with
               "max_m" capping them in meters (ground dirt reaches ~1 m on a tall machine).
+              "per": "part" (material regions) or "island" measures the band inside each part
+              instead of the whole object: stains running down a pot's body from its rim
+              (rule 50) take {"source": "height", "per": "part", "full": 0.15, "zero": 0.8,
+              "invert": true}.
   "crease" source: thin lines along the creases of the relief (the foot of a stamped panel,
               both feet of a groove, a fold), found in the curvature map by a line test
               that drops dents and paint texture. "side": step (default: both sides of a
@@ -898,8 +902,11 @@ class MaskContext:
         splash band of at most a meter, while small props keep the fraction).
         The ground sits at the bottom of the bounding box unless the recipe sets "ground_m"
         (meters above the box bottom). The band is bent by 3D noise like map:position."""
-        position, _ = self.position()
+        position, valid = self.position()
         g = position[..., 1]
+        per = spec.get("per")
+        if per in ("part", "island"):
+            return self.part_height(spec, g, valid, per)
         wobble = spec.get("wobble", 0.03)
         if wobble:
             bend = (self.noise({"scale": 5, "octaves": 4, "gain": 0.55, "seed": 92}) - 0.5) * 2.0
@@ -914,6 +921,36 @@ class MaskContext:
                 ratio = float(spec["max_m"]) / zero
                 full, zero = full * ratio, zero * ratio
         return np.clip((zero - h) / max(zero - full, 1e-5), 0.0, 1.0).astype(np.float32)
+
+    def part_height(self, spec: dict, g: np.ndarray, valid: np.ndarray, per: str) -> np.ndarray:
+        """{"source": "height", "per": "part" | "island", "full": 0.2, "zero": 0.9}: the height
+        band measured inside each part (material region) or UV island instead of the whole
+        object: 1 up to `full` of the part's own height, 0 from `zero`, bent by the same 3D
+        noise. Wear that comes from above (seepage stains running down a pot's body from its
+        rim and handles, Poly Haven ceramic_pot: body L* 62 and calm low, 46 and stained high)
+        is placed per part; the object's height put the whole neck and lid in the stained top
+        band. Without regions or islands it falls back to the object's height."""
+        labels = None
+        if per == "part" and self.regions is not None and self.regions.available:
+            labels = self.regions.ids
+        if labels is None:
+            labels = self.island_ids()
+        if labels is None:
+            return self.height({k: v for k, v in spec.items() if k != "per"})
+        wobble = spec.get("wobble", 0.03)
+        if wobble:
+            bend = (self.noise({"scale": 5, "octaves": 4, "gain": 0.55, "seed": 92}) - 0.5) * 2.0
+        out = np.zeros(g.shape, np.float32)
+        full, zero = float(spec.get("full", 0.45)), float(spec.get("zero", 1.0))
+        for label in np.unique(labels[valid]):
+            sel = valid & (labels == label)
+            lo, hi = np.percentile(g[sel], [1.0, 99.0])
+            span = max(float(hi - lo), 1e-5)
+            h = (g[sel] - lo) / span
+            if wobble:
+                h = h + bend[sel] * float(wobble) * 0.3 / span
+            out[sel] = np.clip((zero - h) / max(zero - full, 1e-5), 0.0, 1.0)
+        return out
 
     def levels(self, mask: np.ndarray, invert: bool, levels) -> np.ndarray:
         """remap() with anti-aliasing: where the field changes faster per texel than the levels

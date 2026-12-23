@@ -67,6 +67,7 @@ LIMITS = {
     "hard_L": 6.0,           # one-texel L* step that reads as a hard edge (check 25)
     "hard_rough": 0.12,      # the same in roughness
     "inside_dL": 6.0,        # rule 49: inside-vs-outside lightness gap within 6 L* of the reference's
+    "streak_dir": 0.15,      # rule 50: share of a part's color-detail gradient along "up" within this of the ref's
     "hard_drawn": 0.01,      # share of an island's texels with hard edges the reference lacks
     "metal_light": 8.0,      # L*, light end of a metal part vs the reference (console chrome logo 76 vs 94)
     "crease_fill": 0.6,      # groove floor (6-24 px off the line) over the line: jerrycan groove fill 0.99-1.04,
@@ -786,7 +787,52 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None, ref_clean:
             d_ref = float(np.median(lr[outside]) - np.median(lr[inside]))
             rep.add("inside ages apart from the outside", abs(d_res - d_ref) <= LIMITS["inside_dL"],
                     f"{name}: outside minus inside {d_res:+.1f} L* vs ref {d_ref:+.1f} (max off {LIMITS['inside_dL']})")
+    # 28. Marks run the way the reference's run (rule 50, ceramic pot: VTD drew vertical glaze
+    #     drips down the neck as dark columns, where the original's neck carries horizontal
+    #     throwing rings and a dark pooled ring at its foot). For every part on walls (not a flat
+    #     top or bottom), the share of the color detail's gradient that points up the object:
+    #     horizontal rings and bands give a high share, vertical runs and drips a low one.
+    if ref is not None and maps is not None and (maps / "position.png").is_file() \
+            and (maps / "world_space_normals.png").is_file() \
+            and o["basecolor"] is not None and r.get("basecolor") is not None:
+        info = maps / "mesh_info.json"
+        extent = np.asarray(json.loads(info.read_text())["bbox_size_m"], np.float32) if info.is_file() \
+            else np.ones(3, np.float32)
+        pos = read_image(maps / "position.png", SIZE)[..., :3] * extent
+        n_up = read_image(maps / "world_space_normals.png", SIZE)[..., 1] * 2.0 - 1.0
+        inner = covered & (box(covered.astype(np.float32), 4) > 0.999)
+        lo = srgb_to_lab(o["basecolor"][..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)[..., 0]
+        lr = srgb_to_lab(r["basecolor"][..., :3].reshape(-1, 3)).reshape(SIZE, SIZE, 3)[..., 0]
+        for name, sel in part_sel.items():
+            part = sel & inner
+            if part.sum() < 20000 or float(np.mean(np.abs(n_up[part]))) > 0.7:
+                continue
+            v_res, v_ref = streak_direction(lo, pos, part), streak_direction(lr, pos, part)
+            if v_ref is None or v_res is None:
+                continue
+            rep.add("marks run like the reference's", abs(v_res - v_ref) <= LIMITS["streak_dir"],
+                    f"{name}: {v_res:.2f} of the color detail's gradient points up vs ref {v_ref:.2f} "
+                    f"(high = horizontal rings and bands, low = vertical runs; max off {LIMITS['streak_dir']})")
     return rep
+
+
+def streak_direction(lab_l: np.ndarray, pos: np.ndarray, sel: np.ndarray, radius: int = 8) -> float | None:
+    """Share of the color detail's gradient energy that points along the object's up axis, on
+    the texels of sel: the UV gradient of the high-passed L* (8 px), carried into 3D through the
+    position map's UV derivatives. Horizontal rings and bands give a high share, vertical runs
+    and drips a low one. None when the part has too little detail to judge."""
+    hp = lab_l - box(lab_l, radius)
+    gy, gx = np.gradient(hp)
+    py, px = np.gradient(pos, axis=(0, 1))
+    # the UV step along the gradient, in meters: gx * dP/du + gy * dP/dv
+    d3 = px * gx[..., None] + py * gy[..., None]
+    mag = np.sqrt((d3 ** 2).sum(-1)) + 1e-9
+    up = np.abs(d3[..., 1]) / mag
+    w = gx ** 2 + gy ** 2
+    w = np.where(sel, w, 0.0)
+    if float(w.sum()) <= 1e-6 or float(np.sqrt(w[sel].mean())) < 0.05:
+        return None
+    return float((w * up ** 2).sum() / w.sum())
 
 
 def uses_source(spec, names: tuple) -> bool:

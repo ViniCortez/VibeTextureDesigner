@@ -603,6 +603,41 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     smooth field, not a drawn mask), and a whole-face `ambient_occlusion_far` zone skips the
     groove-floor check. `vtd_prop.py defaults` knows `cookware` (brass or copper pot, wooden knob).
 
+50. Glazed ceramic ages by gravity, and its stains come from above (Poly Haven ceramic_pot,
+    21/12, automatic training round). VTD had no ceramic: `defaults` called the pot brass cookware,
+    and a `plastic` stand-in drew white scratches, even mottle and five times the glaze's fine
+    relief (score 41.4 against its own textures, 45.1 photo only). The new `ceramic_glazed`
+    material (class `ceramic`) and what the original showed:
+    - **The glaze varies by how it flowed in the firing.** Fine vertical runs (4 mm, `flow`),
+      darker glossier pooling where it collects (`pool`: creases and the occluded step at the foot
+      of a neck or under a rim, a horizontal ring), paler where it breaks thin over rims (`breaks`),
+      faint throwing rings (`rings`). The large bands run around the pot; wide dark drip columns
+      down the neck were wrong (the first try) even though the fine detail runs vertically.
+      Every tone shift is a relative tint, never an absolute brightness: -0.14 of brightness on a
+      dark brown glaze made one-texel steps (check 25) that a tint of 0.7 does not.
+    - **Stains have a cause above them.** The body is L* 62 and calm in its lower fifth and 46-47
+      and stained (std 8-9) in its upper half: spills from the rim, the lid and the hands at the
+      handles run down and fade out. `stains` now multiply a `height` mask measured per part
+      (`{"source": "height", "per": "part"}`, new in layer_composite), `stain_low`/`stain_high`
+      set where they fade in. Spread over the whole body they read as the "random dirt" of rule 47.
+    - **The clean color is the calm band, not the median.** A stained part's median (#947a51) is
+      half stain; the swatch from its calm lower band (#a79065) matched the photo's main cluster
+      (#a7916e) and lowered the score of the body from 25 to 10.
+    - **A glaze is glass.** Microsurface relief 0.1; only throwing ridges (`ring_relief`, part
+      `"relief"` 6-12) and grit or raw clay (`grit`, `unglazed`) reach the normal map.
+    - **Lustre glazes are part metal.** The lid's lustre is metallic 0.23-0.57 with a quarter past
+      0.5 and its metal texels lighter (L* 51 at the 90th percentile): `lustre` 0.7 (checks 14, 14b).
+    - **Sheltered faces darken.** The underside of the lid's flange is L* 11-18 though the bake sees
+      it open (AO 0.92): brief `"underside"` (down-facing times sheltered by the far occlusion,
+      blurred, darken only). The inside of the handle loops is 20 L* darker than their outside:
+      `"interior"` now covers ceramic parts as well as metal (check 27).
+    Check 28: per part on walls, the share of the color detail's gradient that points up the
+    object (high = rings and bands, low = vertical runs) within 0.15 of the reference's (neck: the
+    plastic stand-in 0.38 against 0.23; now 0.23). `defaults` weighs material words double
+    (`"strong"` in object_types.json): "glazed ceramic pot" is pottery, "brass pot" cookware.
+    Score (`compare --covered`): photo only 45.1 -> 32.8, original textures as the target
+    41.4 -> 26.6; vtd_check 71/71 and 85/85 (the stand-in: 10 failures of 77).
+
 See `docs/texturing_concepts.md` for the research behind 22-27 and the sources.
 
 #### Fine relief: per texel, per part

@@ -76,3 +76,16 @@ def test_metal_f0_skips_reflections_and_highlights():
     lab = vtd_reference.srgb_to_lab(px)
     f0 = vtd_reference.hex_srgb(vtd_prop.metal_f0(px, lab))
     assert np.abs(f0 - np.array([0.80, 0.58, 0.42])).max() < 0.05
+
+
+def test_defaults_weigh_material_words():
+    # Rule 50: "glazed ceramic pot with lid" shares "pot" and "lid" with cookware and was
+    # textured as brass until material words counted double.
+    import subprocess
+    def kind(text):
+        out = subprocess.run([sys.executable, str(TOOLS / "vtd_prop.py"), "defaults", text],
+                             capture_output=True, text=True, check=True).stdout
+        return json.loads(out)["type"]
+    assert kind("glazed ceramic pot with lid") == "pottery"
+    assert kind("brass pot with lid") == "cookware"
+    assert kind("cooking pot") == "cookware"
