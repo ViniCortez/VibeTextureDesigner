@@ -629,15 +629,22 @@ def cmd_clean_normal(args) -> None:
     xy = n[..., :2]
     m = np.linalg.norm(xy, axis=-1, keepdims=True)
     t = args.threshold
-    # Soft knee: below t the tilt goes to 0, above 2t it is kept as is.
-    keep = np.clip((m - t) / t, 0.0, 1.0) ** 2
+    # Soft knee: below t the tilt goes to 0, above 2t it is kept as is. A groove is one shape with two walls: when each
+    # texel went by its own tilt, the gentler wall came and went along the groove and its dirt line broke into dashes
+    # (Poly Haven's brass pot). So a slope goes by the steepest one within 3 texels, at most 3 times its own.
+    near = box(m[..., 0], 1)  # a lone texel of noise is no slope
+    reach = max(1, int(round(3 * near.shape[0] / 2048)))
+    for _ in range(reach):
+        near = np.maximum.reduce([near, *(np.roll(near, step, axis) for axis in (0, 1) for step in (1, -1))])
+    near = np.maximum(np.minimum(box(near, reach)[..., None], 3.0 * m), m)
+    keep = np.clip((near - t) / t, 0.0, 1.0) ** 2
     xy = xy * keep
     z = np.sqrt(np.clip(1.0 - np.sum(xy * xy, axis=-1, keepdims=True), 0.0, 1.0))
     out = np.concatenate([xy, z], axis=-1)
     out = out / np.maximum(np.linalg.norm(out, axis=-1, keepdims=True), 1e-6)
     write_png16(Path(args.out), out * 0.5 + 0.5)
-    print(f"{args.out}: {100 * (m[..., 0] > 2 * t).mean():.1f} % of texels keep their full tilt, "
-          f"{100 * (m[..., 0] < t).mean():.1f} % flattened")
+    print(f"{args.out}: {100 * (near[..., 0] > 2 * t).mean():.1f} % of texels keep their full tilt, "
+          f"{100 * (near[..., 0] < t).mean():.1f} % flattened")
 
 
 # ---------------------------------------------------------------- labels

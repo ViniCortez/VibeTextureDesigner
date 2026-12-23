@@ -126,6 +126,21 @@ def test_clean_normal_flattens_dents_and_keeps_ribs(tmp_path):
     assert out[5, 50, 0] > 0.44  # unchanged (0.5 tilt, normalized)
 
 
+def test_clean_normal_keeps_both_walls_of_a_groove(tmp_path):
+    # Poly Haven's brass pot: one wall of the groove under the rim tilts 0.3, the other 0.14 to 0.24. The second one was
+    # kept in some places and flattened in others, so the groove, and the verdigris in it, came out dashed.
+    n = np.zeros((2048, 64, 3), np.float32)
+    n[20:23, :, 1] = -0.3
+    n[23:26, :, 1] = 0.19 + 0.05 * np.sin(np.arange(64) / 4.0)
+    n[45:48, :, 1] = 0.05  # a faint dent far from it
+    n[..., 2] = np.sqrt(1.0 - n[..., 1] ** 2)
+    vtd_reference.write_png16(tmp_path / "normal.png", n * 0.5 + 0.5)
+    run("clean-normal", str(tmp_path / "normal.png"), str(tmp_path / "clean.png"), "--threshold", "0.12")
+    out = vtd_reference.read_image(tmp_path / "clean.png") * 2 - 1
+    assert (out[23:26, :, 1] > 0.75 * n[23:26, :, 1]).all(), "the gentler wall stays whole along the groove"
+    assert np.abs(out[45:48, :, 1]).max() < 0.01 and np.abs(out[34, :, 1]).max() < 0.01
+
+
 def test_converter_reads_the_channel_from_the_end_of_the_name():
     import importlib.util
     import types
