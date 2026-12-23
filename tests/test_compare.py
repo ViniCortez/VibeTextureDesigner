@@ -6,15 +6,18 @@ Run from the repo root:  python -m pytest tests -q   (numpy and Pillow only)
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools")]
 
+import measured_prop as mp  # noqa: E402
 import vtd_compare as vc  # noqa: E402
 
 S = 400
@@ -108,3 +111,77 @@ def test_round_dots_against_scratches_are_flagged(tmp_path):
     assert any("round dots" in d["what"] for d in rep["differences"]), rep["differences"][:5]
     same = vc.compare_render(ref, ref, tmp_path / "same_scr")
     assert not any("round dots" in d["what"] or "too white" in d["what"] for d in same["differences"])
+
+
+# ---------------------------------------------------------------- review
+@pytest.fixture
+def blender(monkeypatch):
+    """Stands in for Blender: keeps the commands and, unless it is told to fail, draws the pictures."""
+    class Blender:
+        commands, draws = [], True
+
+        def __call__(self, command, **_):
+            self.commands.append([str(c) for c in command])
+            option = dict(zip(command[7:], command[8:]))
+            if self.draws:
+                views = [option["--views"], *(f"orbit_{a}" for a in option["--orbit"].split(","))]
+                for view in views + [f"{v}_low" for v in option["--low-light"].split(",")]:
+                    save(Path(f"{option['--out']}_{view}.png"), painted_object(1, rim_flecks))
+            return subprocess.CompletedProcess(command, 0)  # as Blender does, also when its script failed
+    fake = Blender()
+    fake.commands = []
+    monkeypatch.setattr(vc.subprocess, "run", fake)
+    return fake
+
+
+def review(monkeypatch, out: Path, tex: Path, ref: Path, *more) -> str:
+    monkeypatch.setattr(sys, "argv", ["vtd_compare.py", "review", "--mesh", "pot.glb", "--tex", str(tex), "--ref", str(ref),
+                                      "--out", str(out), *map(str, more)])
+    vc.main()
+    return (out / "summary.md").read_text()
+
+
+@pytest.mark.parametrize("asked, light", [([], ["--hdri", "neutral"]), (["--hdri", "courtyard"], ["--compare"]),
+                                          (["--hdri", "roof.exr"], ["--compare", "--hdri", "roof.exr"])])
+def test_a_review_renders_both_sides_with_one_command(tmp_path, monkeypatch, blender, asked, light):
+    # Another light on one side reads as a difference of the textures. Neutral by default: until 22/12 the
+    # review was lit by the courtyard, where black plastic is brown (rule 18).
+    review(monkeypatch, tmp_path / "out", tmp_path / "mine", tmp_path / "orig", *asked)
+    result, reference = blender.commands
+    differs = [i for i, (a, b) in enumerate(zip(result, reference)) if a != b]
+    assert len(result) == len(reference) and [result[i - 1] for i in differs] == ["--textures", "--out"]
+    assert result[differs[0]] == str(tmp_path / "mine") and reference[differs[0]] == str(tmp_path / "orig")
+    options = result[result.index("--"):]
+    assert [o for o in options if o in ("--hdri", "--compare", "neutral", "roof.exr")] == light
+    assert options[options.index("--low-light") + 1] == "hero,orbit_210"
+
+
+def test_a_failed_render_is_no_pass(tmp_path, monkeypatch, blender):
+    # Blender ends with 0 when its script fails: the review compared nothing and found no difference.
+    renders = tmp_path / "out/renders"
+    renders.mkdir(parents=True)
+    save(renders / "result_hero.png", painted_object(1))  # left by an earlier version
+    blender.draws = False
+    with pytest.raises(SystemExit, match="result.log"):
+        review(monkeypatch, tmp_path / "out", tmp_path, tmp_path)
+    assert not (renders / "result_hero.png").exists() and "--textures" in (renders / "result.log").read_text()
+    with pytest.raises(SystemExit, match="nothing to compare"):
+        review(monkeypatch, tmp_path / "out", tmp_path, tmp_path, "--skip-render")
+
+
+def test_the_summary_starts_with_the_scores_and_the_pictures_to_look_at(tmp_path, monkeypatch, blender, capsys):
+    prop, out = mp.Prop(tmp_path / "prop", 256), tmp_path / "out"
+    text = review(monkeypatch, out, prop.result("flat"), prop.ref, "--maps", prop.maps, "--size", 256)
+    names = ("worst_places.jpg", "low_light.jpg", "all_sides.jpg")
+    assert all(f"[{n}]({n})" in text and (out / n).is_file() for n in names)
+    assert text.index(names[0]) < text.index("character: ") < text.index("| # | severity |")
+    look = json.loads((out / "summary.json").read_text())["look"]
+    assert abs(look["character"]) < 3 and "large tone" in (out / "look.txt").read_text()
+    # Two sides, the original above the result: one title line, two rows of pictures.
+    low, sides = (Image.open(out / n).size for n in names[1:])
+    assert low[0] == 2 * 760 + 8 and sides[0] == 5 * 480 + 4 * 8
+    # Renders made before the low light existed still work, and the summary says what is missing.
+    for picture in (out / "renders").glob("*_low.png"):
+        picture.unlink()
+    text = review(monkeypatch, out, prop.result("flat"), prop.ref, "--skip-render")
+    assert "Not made: low_light.jpg" in text and not (out / "low_light.jpg").exists() and "character: " not in text

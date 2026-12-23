@@ -15,15 +15,23 @@ that from its maps so a VTD recipe can rebuild them procedurally and be measured
       Ids that already exist and match --keep (e.g. "*glass*", a separate material slot)
       keep their texels.
 
-  python tools/vtd_reference.py measure <texture dir> <maps dir>
+  python tools/vtd_reference.py measure <texture dir> <maps dir> [--covered]
       per region: clean color (median), roughness (median and 10-90 % spread), metallic, how
       much of the region is worn (texels far from its clean color) and how much the color
       varies. JSON with --json.
 
-  python tools/vtd_reference.py compare <reference dir> <result dir> <maps dir>
+  python tools/vtd_reference.py compare <reference dir> <result dir> <maps dir> [--covered]
       measure both and print the differences per region: color distance (CIE76 delta E of
       the clean colors), roughness, metallic, worn share and variation. The weighted total
-      at the end is the number to bring down while tuning a recipe.
+      at the end is kept for the history of the training rounds only: it weighs medians and
+      shares, so a noise field with the original's histogram scores 0 and a flat fill can beat
+      a good texture. tools/vtd_look.py decides.
+
+  python tools/vtd_reference.py pad <maps dir> [--out <dir>] [--margin 16]
+      UV padding and coverage.png for maps baked before 22/12, without baking again: the baker
+      left single-object bakes unpadded, so island.png > 0 tells the mesh's texels. Every baked
+      map grows 16 texels into the gutter, as bake_mesh_maps.py does now. With --out the folder
+      is copied first, else its maps are changed in place.
 
   python tools/vtd_reference.py detail-curvature <normal map> <maps dir> [--gain 4]
       curvature (and a little cavity occlusion) from a tangent-space normal map, added to the
@@ -64,24 +72,26 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vtd_image import read_png16_rgb  # noqa: E402
+from vtd_maps import MARGIN_PX, PACKED, find_map, grow, name_match, write_png16  # noqa: E402
 
-NAMES = {
-    "basecolor": ("basecolor", "base_color", "albedo", "diff", "diffuse", "color", "col"),
-    "roughness": ("roughness", "rough"),
-    "metallic": ("metallic", "metalness", "metal"),
-    "normal": ("normal", "nor_gl", "normal_gl", "nor"),
-}
+try:
+    from numba import njit
+except ImportError:  # the numpy versions below give the same result, slower
+    njit = None
+
+CHANNELS = ("basecolor", "roughness", "metallic", "normal")
 
 
 # ---------------------------------------------------------------- io
-def find_map(folder: Path, channel: str) -> Path | None:
-    files = [p for p in folder.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg")]
-    for name in NAMES[channel]:
-        for path in sorted(files):
-            stem = path.stem.lower()
-            if stem == name or stem.endswith("_" + name) or f"_{name}_" in stem:
-                return path
-    return None
+def read_map(folder: Path, channel: str, size: int | None = None) -> np.ndarray | None:
+    """One map of a texture folder (data maps as one channel), also out of a packed
+    occlusion-roughness-metallic image when it has no file of its own."""
+    path = find_map(folder, channel)
+    if path is not None:
+        data = read_image(path, size)
+        return data if channel in ("basecolor", "normal") else gray(data)
+    packed = find_map(folder, "arm") if channel in PACKED else None
+    return None if packed is None else read_image(packed, size)[..., PACKED[channel]]
 
 
 def read_image(path: Path, size: int | None = None) -> np.ndarray:
@@ -108,46 +118,32 @@ def gray(data: np.ndarray) -> np.ndarray:
 IGNORED: set = set()  # (folder, channel) of reference maps left out as broken
 
 
+def flat_white(data: np.ndarray | None) -> bool:
+    return data is not None and float(np.min(data)) > 0.98
+
+
+def broken_maps(maps: dict) -> list:
+    """The maps of a set that are broken or placeholder downloads: white everywhere (Poly Haven's
+    ammo_box: metal and roughness both). A white metallic map alone is an object all of metal."""
+    if not flat_white(maps.get("roughness")):
+        return []
+    return ["roughness"] + (["metallic"] if flat_white(maps.get("metallic")) else [])
+
+
 def load_set(folder: Path, size: int) -> dict:
-    out = {}
-    for channel in NAMES:
-        path = find_map(folder, channel)
-        if path is None:
-            if channel in ("basecolor",):
-                raise SystemExit(f"no basecolor map in {folder}")
-            continue
-        data = read_image(path, size)
-        if channel in ("roughness", "metallic") and float(np.ptp(data)) < 1e-3 and float(np.max(data)) > 0.99:
-            # A map that is white everywhere is a broken or placeholder download (Poly Haven's
-            # ammo_box: metal and roughness both flat white). Scoring against it would charge
-            # every texel; leave it out, as if the map were missing.
-            print(f"WARNING {path}: flat white {channel} map ignored (broken or placeholder file)", file=sys.stderr)
-            IGNORED.add((str(folder), channel))
-            continue
-        out[channel] = data if channel in ("basecolor", "normal") else gray(data)
-        if channel == "basecolor" and data.ndim == 2:
-            out[channel] = np.repeat(data[..., None], 3, axis=2)
+    out = {c: data for c in CHANNELS if (data := read_map(folder, c, size)) is not None}
+    if "basecolor" not in out:
+        raise SystemExit(f"no basecolor map in {folder}")
+    if out["basecolor"].ndim == 2:
+        out["basecolor"] = np.repeat(out["basecolor"][..., None], 3, axis=2)
+    for channel in broken_maps(out):
+        # Scoring against it would charge every texel; leave it out, as if the map were missing.
+        print(f"WARNING {folder}: flat white {channel} map ignored (broken or placeholder file)", file=sys.stderr)
+        IGNORED.add((str(folder), channel))
+        del out[channel]
     out.setdefault("roughness", np.full((size, size), 0.5, np.float32))
     out.setdefault("metallic", np.zeros((size, size), np.float32))
     return out
-
-
-def write_png16(path: Path, pixels: np.ndarray) -> None:
-    """RGB 16-bit PNG (what bake_mesh_maps.py writes; read back at full precision)."""
-    import struct
-    import zlib
-    if pixels.ndim == 2:
-        pixels = np.repeat(pixels[..., None], 3, axis=2)
-    data = (np.clip(pixels, 0.0, 1.0) * 65535.0 + 0.5).astype(">u2")
-    height, width, _ = data.shape
-    raw = b"".join(b"\x00" + row.tobytes() for row in data)
-
-    def chunk(tag: bytes, body: bytes) -> bytes:
-        return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body) & 0xFFFFFFFF)
-
-    header = struct.pack(">IIBBBBB", width, height, 16, 2, 0, 0, 0)
-    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
-                     + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
 
 
 def write_gray8(path: Path, data: np.ndarray) -> None:
@@ -177,9 +173,87 @@ def srgb_to_lab(c: np.ndarray) -> np.ndarray:
 
 
 # ---------------------------------------------------------------- filters
+if njit is not None:
+    @njit(cache=True)
+    def _box(data, radius):
+        """Running sums, clamped at the image border. Summed in double precision from the values
+        themselves (never from rounded differences), so a mask of 0 and 1 comes out exactly 0
+        where it is empty and `box(mask, r) > 0` holds."""
+        h, w = data.shape
+        width = 2 * radius + 1
+        rows, out = np.empty((h, w), np.float32), np.empty((h, w), np.float32)
+        for y in range(h):
+            total = 0.0
+            for i in range(-radius, radius + 1):
+                total += np.float64(data[y, min(max(i, 0), w - 1)])
+            for x in range(w):
+                rows[y, x] = total / width
+                total += np.float64(data[y, min(x + radius + 1, w - 1)])
+                total -= np.float64(data[y, max(x - radius, 0)])
+        totals = np.zeros(w, np.float64)
+        for i in range(-radius, radius + 1):
+            y = min(max(i, 0), h - 1)
+            for x in range(w):
+                totals[x] += np.float64(rows[y, x])
+        for y in range(h):
+            add, drop = min(y + radius + 1, h - 1), max(y - radius, 0)
+            for x in range(w):
+                out[y, x] = totals[x] / width
+                totals[x] += np.float64(rows[add, x])
+                totals[x] -= np.float64(rows[drop, x])
+        return out
+
+
+    @njit(cache=True)
+    def _lines(sx, sy, steps, along):
+        h, w = sx.shape
+        out = np.zeros((h, w), np.float32)
+        count = steps.shape[1]
+        for d in range(steps.shape[0]):
+            tx, ty = along[d, 0], along[d, 1]
+            for y in range(h):
+                for x in range(w):
+                    total = 0.0
+                    for i in range(count):
+                        yy = min(max(y + steps[d, i, 1], 0), h - 1)
+                        xx = min(max(x + steps[d, i, 0], 0), w - 1)
+                        total += tx * sy[yy, xx] - ty * sx[yy, xx]
+                    total = abs(total) / count
+                    if total > out[y, x]:
+                        out[y, x] = total
+        return out
+
+
+def lines(slope: np.ndarray, length: int = 17, directions: int = 12) -> np.ndarray:
+    """How much of a straight groove or ridge runs through every texel of a slope map (size, size, 2;
+    the red and green of a normal map, -1 to 1): the slope across a line, averaged over `length` texels
+    along it, in the direction where that is largest. Grain cancels out along a line, a scratch does not."""
+    slope = slope - box(slope, 6)  # bevels and dents are wider than a scratch
+    sx, sy = np.ascontiguousarray(slope[..., 0]), np.ascontiguousarray(-slope[..., 1])  # image rows run down
+    angle = np.arange(directions) * np.pi / directions
+    along = np.stack([np.cos(angle), np.sin(angle)], -1).astype(np.float32)
+    reach = np.arange(length) - length // 2
+    steps = np.rint(reach[None, :, None] * along[:, None]).astype(np.int64)
+    if njit is not None:
+        return _lines(sx, sy, steps, along)
+    out = np.zeros(sx.shape, np.float32)
+    for (tx, ty), path in zip(along, steps):
+        across, total = tx * sy - ty * sx, np.zeros(sx.shape, np.float32)
+        for dx, dy in path:
+            total += np.roll(across, (-dy, -dx), (0, 1))
+        out = np.maximum(out, np.abs(total) / length)
+    return out
+
+
 def box(data: np.ndarray, radius: int) -> np.ndarray:
+    """Mean over (2 * radius + 1) squared texels, the border texels repeated outside the image."""
     if radius < 1:
         return data
+    if njit is not None:
+        if data.ndim == 3:
+            return np.stack([_box(np.ascontiguousarray(data[..., c], np.float32), int(radius))
+                             for c in range(data.shape[2])], -1)
+        return _box(np.ascontiguousarray(data, np.float32), int(radius))
     out = data.astype(np.float32)
     for axis in (0, 1):
         pad = [(0, 0)] * out.ndim
@@ -189,6 +263,27 @@ def box(data: np.ndarray, radius: int) -> np.ndarray:
         out = ((np.take(c, range(w, c.shape[axis]), axis=axis)
                 - np.take(c, range(0, c.shape[axis] - w), axis=axis)) / w).astype(np.float32)
     return out
+
+
+WARNED = set()
+
+
+def coverage(maps: Path, size: int) -> np.ndarray | None:
+    """The texels that lie on the mesh, True, against the gutter between the UV islands, which only
+    holds padding: coverage.png, else island.png (0 in the gutter; bakes of several objects before
+    22/12 padded it too), else position.png, which includes the padding. Measure on these only."""
+    if (maps / "coverage.png").is_file():
+        return gray(read_image(maps / "coverage.png", size)) > 0.5
+    if (maps / "island.png").is_file():
+        mesh = island_ids(maps, size) > 0
+        if mesh.mean() > 0.98 and maps not in WARNED:  # the console, 22/12: a third of what was measured was gutter
+            WARNED.add(maps)
+            print(f"WARNING {maps}: island.png fills the whole texture. If the UVs leave a gutter, it is measured with the mesh: "
+                  "write a coverage.png with bake_mesh_maps.py --only coverage (seconds)", file=sys.stderr)
+        return mesh
+    if (maps / "position.png").is_file():
+        return read_image(maps / "position.png", size)[..., :3].sum(-1) > 0
+    return None
 
 
 def island_ids(maps: Path, size: int) -> np.ndarray:
@@ -318,10 +413,29 @@ def cmd_ids(args) -> None:
 
 
 # ---------------------------------------------------------------- measure / compare
+def region_names(entries: list) -> dict:
+    """id -> name of every region: the material's, with its object when two parts share a material
+    (a console's body and its lid)."""
+    names = [e["material"] for e in entries]
+    return {e["id"]: e["material"] if names.count(e["material"]) == 1 else f"{e.get('object', '')}/{e['material']}"
+            for e in entries}
+
+
+def covered_ids(ids: np.ndarray, maps: Path, size: int) -> np.ndarray:
+    """Region ids with -1 in the gutter (rule 49): it holds padding, smeared or grown from the
+    nearest island, and it was 24 % of the brass pot's texture. Its smeared pale rays in the
+    original pulled the brass region's median toward the outside's color while VTD's padding grew
+    the inside's, so a result with every face within 3 L* of the original scored a 13 delta E gap."""
+    mesh = coverage(maps, size)
+    if mesh is None:
+        raise SystemExit(f"{maps}: no coverage.png, island.png or position.png to tell the mesh from the gutter")
+    return np.where(mesh, ids, -1)
+
+
 def region_stats(tex: dict, ids: np.ndarray, entries: list, worn_delta: float) -> dict:
     lab = srgb_to_lab(tex["basecolor"])
     bump = microsurface(tex.get("normal"))
-    stats = {}
+    stats, names = {}, region_names(entries)
     for e in entries:
         sel = ids == e["id"]
         if sel.sum() < 64:
@@ -333,7 +447,7 @@ def region_stats(tex: dict, ids: np.ndarray, entries: list, worn_delta: float) -
         metal = tex["metallic"][sel]
         worn = (dist > worn_delta) | (np.abs(metal - np.median(metal)) > 0.35)
         rough = tex["roughness"][sel]
-        stats[e["material"]] = {
+        stats[names[e["id"]]] = {
             "class": e.get("class", ""), "share": float(sel.mean()),
             "clean": to_hex(clean_rgb), "clean_lab": [round(float(v), 2) for v in clean_lab],
             "roughness": [round(float(np.percentile(rough, p)), 3) for p in (10, 50, 90)],
@@ -342,7 +456,7 @@ def region_stats(tex: dict, ids: np.ndarray, entries: list, worn_delta: float) -
             "variation": round(float(np.percentile(dist, 75)), 2),
         }
         if bump is not None:
-            stats[e["material"]]["bump"] = round(float(np.median(bump[sel])), 2)
+            stats[names[e["id"]]]["bump"] = round(float(np.median(bump[sel])), 2)
     return stats
 
 
@@ -360,6 +474,8 @@ def microsurface(normal: np.ndarray | None) -> np.ndarray | None:
 def cmd_measure(args) -> None:
     tex = load_set(Path(args.textures), args.size)
     ids, entries = material_ids(Path(args.maps), args.size)
+    if args.covered:
+        ids = covered_ids(ids, Path(args.maps), args.size)
     stats = region_stats(tex, ids, entries, args.worn_delta)
     if args.json:
         print(json.dumps(stats, indent=1))
@@ -373,13 +489,8 @@ def cmd_measure(args) -> None:
 def cmd_compare(args) -> None:
     size = args.size
     ids, entries = material_ids(Path(args.maps), size)
-    if getattr(args, "covered", False):
-        # Only texels inside the UV islands (rule 49): the gutter is padding, smeared or grown
-        # from the nearest island, and it was 24 % of the brass pot's texture. Its smeared pale
-        # rays in the original pulled the brass region's median toward the outside's color while
-        # VTD's padding grew the inside's, so a result with every face within 3 L* of the
-        # original scored a 13 delta E "clean color" gap.
-        ids = np.where(island_ids(Path(args.maps), size) > 0, ids, -1)
+    if args.covered:
+        ids = covered_ids(ids, Path(args.maps), size)
     ref = region_stats(load_set(Path(args.reference), size), ids, entries, args.worn_delta)
     res = region_stats(load_set(Path(args.result), size), ids, entries, args.worn_delta)
     rows, total, weight, bump_gap = [], 0.0, 0.0, 0.0
@@ -414,12 +525,55 @@ def cmd_compare(args) -> None:
         print(f"{name:<22} {100 * a['share']:5.1f}% {a['clean']:>8} {b['clean']:>8} {de:5.1f} {dr:+6.2f} {dm:+6.2f} "
               f"{a['worn']:6.2f}/{b['worn']:.2f} {a['variation']:5.1f}/{b['variation']:<5.1f} "
               f"{a.get('bump', 0):6.2f}/{b.get('bump', 0):<6.2f} {score:6.1f}")
-    print(f"weighted score {total / max(weight, 1e-9):.1f} (0 = same clean colors, roughness, metallic and wear share)")
+    print(f"weighted score {total / max(weight, 1e-9):.1f} (0 = same clean colors, roughness, metallic and wear share; "
+          f"kept for the history, blind to structure: vtd_look.py decides)")
     skipped = sorted(c for f, c in IGNORED if f == str(Path(args.reference)))
     if skipped:
         print(f"left out of the score (flat white in the reference, broken file): {', '.join(skipped)}")
     if bump_gap:
         print(f"microsurface gap {bump_gap / max(weight, 1e-9):.2f} (fine normal relief, x100; 0 = as smooth or as rough as the reference)")
+
+
+# ---------------------------------------------------------------- padding
+AVERAGED = ("position", "world_space_normals", "curvature", "ambient_occlusion", "ambient_occlusion_far", "bevel_normal")
+
+
+def cmd_pad(args) -> None:
+    maps = Path(args.maps)
+    if args.out:
+        out = Path(args.out)
+        if out.resolve() != maps.resolve():
+            shutil.copytree(maps, out, dirs_exist_ok=True)
+        maps = out
+    if not (maps / "island.png").is_file():
+        raise SystemExit(f"{maps / 'island.png'} missing: bake it with bake_mesh_maps.py --island")
+    size = read_image(maps / "island.png").shape[0]
+    ids = read_image(maps / "island.png")
+    known = (maps / "coverage.png").is_file()
+    mesh = coverage(maps, size)
+    share = float(mesh.mean())
+    info = json.loads((maps / "mesh_info.json").read_text(encoding="utf-8")) if (maps / "mesh_info.json").is_file() else {}
+    expected = info.get("uv_coverage")
+    if not known and expected is not None and share > 1.02 * expected + 0.005:
+        raise SystemExit(f"{maps}: island.png covers {share:.1%} of the texture but the UVs only {expected:.1%}, so it is "
+                         f"padded already and does not tell the mesh from the gutter. Bake the coverage alone "
+                         f"(seconds): bake_mesh_maps.py --mesh <mesh> --out {maps} --size {size} --only coverage, then pad again")
+    changed = []
+    for path in sorted(maps.glob("*.png")):
+        data = read_png16_rgb(path) if path.stem not in ("island", "coverage") else None
+        if data is None or data.shape[0] != size:
+            continue  # what the baker wrote is 16-bit RGB; 8-bit files are masks other tools derived
+        write_png16(path, grow(data, mesh, args.margin, nearest=path.stem.removesuffix("_mesh") not in AVERAGED))
+        changed.append(path.stem)
+    if (ids[..., :2].sum(-1) > 0)[~mesh].any():  # an older bake padded the ids too: back to the mesh's own texels
+        write_png16(maps / "island.png", ids * mesh[..., None])
+        for name in ("island_edge.png", "fold_edge.png", "grain_dir.png"):  # derived from them; the build writes them again
+            (maps / name).unlink(missing_ok=True)
+        changed.append("island (cut back to the mesh)")
+    write_png16(maps / "coverage.png", mesh.astype(np.float32))
+    if info:
+        (maps / "mesh_info.json").write_text(json.dumps({**info, "uv_coverage": round(share, 5)}, indent=1), encoding="utf-8")
+    print(f"{maps}: coverage.png written, {share:.1%} of the texels lie on the mesh; padded by {args.margin} texels: {', '.join(changed)}")
 
 
 # ---------------------------------------------------------------- detail curvature
@@ -555,9 +709,15 @@ def main() -> None:
         p.add_argument("--size", type=int, default=1024)
         p.add_argument("--worn-delta", type=float, default=15.0, help="delta E from the clean color that counts as worn")
         p.add_argument("--covered", action="store_true",
-                       help="score only texels inside the UV islands (needs island.png); the gutter is padding")
+                       help="only the texels on the mesh (coverage.png or island.png); the gutter is padding")
         p.add_argument("--json", action="store_true")
         p.set_defaults(func=func)
+
+    p = sub.add_parser("pad", help="UV padding and coverage.png for maps baked without them")
+    p.add_argument("maps")
+    p.add_argument("--out", help="write a padded copy of the folder here (default: change it in place)")
+    p.add_argument("--margin", type=int, default=MARGIN_PX, help="texels to grow every island by")
+    p.set_defaults(func=cmd_pad)
 
     p = sub.add_parser("detail-curvature")
     p.add_argument("normal")

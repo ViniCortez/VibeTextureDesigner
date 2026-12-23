@@ -3,17 +3,20 @@
 Sources: ambientCG (ambientcg.com) and Poly Haven (polyhaven.com), both CC0.
 
   python tools/fetch_material.py search "weathered wood" [--source ambientcg|polyhaven|all] [--limit 12]
-  python tools/fetch_material.py get polyhaven:weathered_planks --out <dir> [--res 2k]
-  python tools/fetch_material.py get ambientcg:Wood049 --out <dir> [--res 2K]
+  python tools/fetch_material.py get polyhaven:weathered_planks --out <dir> [--res 2k] [--format png]
+  python tools/fetch_material.py get ambientcg:Wood049 --out <dir> [--res 2K] [--format png]
+         also the original maps of a Poly Haven model, to measure against: take them as png
   python tools/fetch_material.py model polyhaven:<model_id> --out <dir>
          downloads a CC0 model's geometry only (glTF + bin, its textures dropped):
          a mesh with UVs ready to be textured
   python tools/fetch_material.py normalize <folder of a downloaded texture
          set> --out <dir>     copies the maps under the normalized names
 
-`get` writes normalized names into <dir>: basecolor, roughness, normal (OpenGL),
-height, ao (whichever exist), plus source.json (id, source, license, real size in meters
-when known, original file names). The recipe can then use {"textures": "<dir>"} as a layer.
+`get` writes normalized names into <dir>: basecolor, roughness, metallic, normal (OpenGL),
+height, ao, opacity (whichever exist; a packed arm map only when one of its three has no file
+of its own), plus source.json (id, source, license, real size in meters when known, original
+file names). The recipe can then use {"textures": "<dir>"} as a layer. JPG by default, five
+times smaller, except the height; a map that something is measured against needs --format png.
 Only image files are kept; archives are read in memory and never extracted as-is.
 """
 
@@ -28,17 +31,11 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vtd_maps import IMAGE_EXT, NAMES, PACKED, channel_of  # noqa: E402
+
 UA = {"User-Agent": "VibeTextureDesigner-fetch/1.0"}
-IMAGE_EXT = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".exr")
-# Keyword -> normalized map name. Order matters: first match wins.
-MAP_KEYS = [
-    ("normalgl", "normal"), ("nor_gl", "normal"), ("normaldx", "normal_dx"), ("nor_dx", "normal_dx"),
-    ("normal", "normal"),
-    ("roughness", "roughness"), ("rough", "roughness"),
-    ("displacement", "height"), ("disp", "height"), ("height", "height"),
-    ("ambientocclusion", "ao"), ("_ao", "ao"),
-    ("color", "basecolor"), ("diff", "basecolor"), ("albedo", "basecolor"), ("col_01", "basecolor"),
-]
+SCAN_MAPS = ("basecolor", "roughness", "normal", "normal_dx", "height", "ao")  # what a scanned surface layer uses
 
 
 def log(message: str) -> None:
@@ -55,12 +52,18 @@ def get_bytes(url: str) -> bytes:
         return response.read()
 
 
-def classify(name: str) -> str | None:
-    lower = name.lower().replace("-", "").replace(" ", "")
-    for key, target in MAP_KEYS:
-        if key in lower:
-            return target
-    return None
+def wanted(names: list, channels: tuple = tuple(NAMES)) -> dict:
+    """{channel: name} of the maps worth taking out of a list of file or map names: a DirectX normal
+    map only without an OpenGL one, a packed map only when it holds one that has no file."""
+    found = {}
+    for name in names:
+        if (channel := channel_of(name)) in channels:
+            found.setdefault(channel, name)
+    if "normal" in found:
+        found.pop("normal_dx", None)
+    if all(channel in found for channel in PACKED):
+        found.pop("arm", None)
+    return found
 
 
 # ---------------------------------------------------------------- search
@@ -108,38 +111,38 @@ def save_map(out: Path, target: str, name: str, data: bytes, written: dict) -> N
     written[target] = {"file": path.name, "original": name}
 
 
-def get_ambientcg(asset_id: str, res: str, out: Path) -> dict:
-    url = f"https://ambientcg.com/get?file={asset_id}_{res.upper()}-JPG.zip"
+def get_ambientcg(asset_id: str, res: str, out: Path, fmt: str | None = None) -> dict:
+    url = f"https://ambientcg.com/get?file={asset_id}_{res.upper()}-{(fmt or 'jpg').upper()}.zip"
     log(f"downloading {url}")
     archive = zipfile.ZipFile(io.BytesIO(get_bytes(url)))
     written: dict = {}
-    for info in archive.infolist():
-        name = Path(info.filename).name  # never trust archive paths
-        if info.is_dir() or Path(name).suffix.lower() not in IMAGE_EXT:
-            continue
-        target = classify(name)
-        if target:
-            save_map(out, target, name, archive.read(info), written)
+    files = {Path(info.filename).name: info for info in archive.infolist()  # never trust archive paths
+             if not info.is_dir() and Path(info.filename).suffix.lower() in IMAGE_EXT}
+    for target, name in wanted([Path(n).stem for n in files]).items():
+        name = next(n for n in files if Path(n).stem == name)
+        save_map(out, target, name, archive.read(files[name]), written)
     meta = get_json(f"https://ambientcg.com/api/v2/full_json?type=Material&id={asset_id}&include=dimensionsData")
     asset = (meta.get("foundAssets") or [{}])[0]
     return {"maps": written, "size_m": dimensions_ambientcg(asset), "license": "CC0 1.0",
             "page": f"https://ambientcg.com/view?id={asset_id}"}
 
 
-def get_polyhaven(asset_id: str, res: str, out: Path) -> dict:
+def closest(variants: dict, res: str) -> dict:
+    """The asked resolution ("2k"), else the next smaller one, else the smallest there is."""
+    size = lambda name: int("".join(c for c in name if c.isdigit()) or 0)  # noqa: E731
+    names = sorted(variants, key=size)
+    return variants[max((n for n in names if size(n) <= size(res)), key=size, default=names[0])]
+
+
+def get_polyhaven(asset_id: str, res: str, out: Path, channels: tuple = SCAN_MAPS, fmt: str | None = None) -> dict:
     files = get_json(f"https://api.polyhaven.com/files/{asset_id}")
     info = get_json(f"https://api.polyhaven.com/info/{asset_id}")
     written: dict = {}
-    has_gl = any(classify(key) == "normal" for key in files)
-    for key, variants in files.items():
-        target = classify(key if key != "Diffuse" else "diff")
-        if not target or not isinstance(variants, dict) or (target == "normal_dx" and has_gl):
-            continue
-        chosen = variants.get(res.lower()) or variants.get(sorted(variants)[0])
+    for target, key in wanted([k for k, v in files.items() if isinstance(v, dict)], channels).items():
+        chosen = closest(files[key], res)
         # height keeps its precision as PNG; the other maps are fine (and ~5x smaller) as JPG
-        order = ("png", "jpg") if target == "height" else ("jpg", "png")
-        fmt = chosen.get(order[0]) or chosen.get(order[1]) or next(iter(chosen.values()))
-        url = fmt["url"]
+        order = (fmt, "png", "jpg") if fmt else ("png", "jpg") if target == "height" else ("jpg", "png")
+        url = next((chosen[f] for f in order if chosen.get(f)), next(iter(chosen.values())))["url"]
         log(f"downloading {url}")
         save_map(out, target, Path(urllib.parse.urlparse(url).path).name, get_bytes(url), written)
     dims = info.get("dimensions")
@@ -186,6 +189,7 @@ def main() -> None:
     g.add_argument("asset", help="ambientcg:<AssetId> or polyhaven:<asset_id>")
     g.add_argument("--out", type=Path, required=True)
     g.add_argument("--res", default="2k")
+    g.add_argument("--format", choices=("png", "jpg"), help="every map in this format (default: jpg, the height png)")
     m = sub.add_parser("model")
     m.add_argument("asset", help="polyhaven:<model_id>")
     m.add_argument("--out", type=Path, required=True)
@@ -197,9 +201,9 @@ def main() -> None:
     if args.command == "normalize":
         args.out.mkdir(parents=True, exist_ok=True)
         written: dict = {}
-        for path in sorted(args.folder.iterdir()):
-            if path.suffix.lower() in IMAGE_EXT and (target := classify(path.name)):
-                save_map(args.out, target, path.name, path.read_bytes(), written)
+        files = {path.stem: path for path in sorted(args.folder.iterdir()) if path.suffix.lower() in IMAGE_EXT}
+        for target, name in wanted(list(files)).items():
+            save_map(args.out, target, files[name].name, files[name].read_bytes(), written)
         (args.out / "source.json").write_text(json.dumps({"maps": written, "from": str(args.folder)}, indent=2),
                                               encoding="utf-8")
         print(json.dumps(written, indent=2))
@@ -228,9 +232,9 @@ def main() -> None:
     source, _, asset_id = args.asset.partition(":")
     args.out.mkdir(parents=True, exist_ok=True)
     if source == "ambientcg":
-        result = get_ambientcg(asset_id, args.res, args.out)
+        result = get_ambientcg(asset_id, args.res, args.out, args.format)
     elif source == "polyhaven":
-        result = get_polyhaven(asset_id, args.res, args.out)
+        result = get_polyhaven(asset_id, args.res, args.out, tuple(NAMES), args.format)
     else:
         raise SystemExit("asset must start with ambientcg: or polyhaven:")
     result.update(id=args.asset, resolution=args.res)

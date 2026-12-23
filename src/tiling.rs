@@ -205,7 +205,9 @@ mod tests {
             *value = (state >> 8) as f32 / (1u32 << 24) as f32;
         }
         match period {
-            Some(p) => (0..n * n).map(|i| base[(i / n % p) * n + i % n % p]).collect(),
+            Some(p) => (0..n * n)
+                .map(|i| base[(i / n % p) * n + i % n % p])
+                .collect(),
             None => base,
         }
     }

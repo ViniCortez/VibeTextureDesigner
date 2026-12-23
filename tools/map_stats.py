@@ -10,18 +10,14 @@ object of the same kind: aged objects show low colour contrast, almost no metall
 high, widely varying roughness, with most detail at fine scale.
 """
 import argparse
+import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-
-def load(folder: Path, name: str, mode: str, size: int):
-    for ext in ("png", "jpg", "jpeg"):
-        path = folder / f"{name}.{ext}"
-        if path.exists():
-            return np.asarray(Image.open(path).convert(mode).resize((size, size)), np.float32) / 255
-    return None
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vtd_reference import read_map  # noqa: E402  (8 and 16-bit maps, under any of their usual names)
 
 
 def detail(lum, valid, scale, size):
@@ -31,19 +27,17 @@ def detail(lum, valid, scale, size):
 
 
 def stats(folder: Path, size: int) -> dict:
-    color = load(folder, "basecolor", "RGB", size)
-    rough = load(folder, "roughness", "L", size)
-    metal = load(folder, "metallic", "L", size)
+    color, rough, metal = (read_map(folder, channel, size) for channel in ("basecolor", "roughness", "metallic"))
     if color is None or rough is None:
         raise SystemExit(f"{folder}: basecolor and roughness are required")
-    lum = color @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    lum = color[..., :3] @ np.array([0.2126, 0.7152, 0.0722], np.float32)
     valid = lum > 0.02
     out = {
         "lum_mean": lum[valid].mean(), "lum_std": lum[valid].std(),
         "rough_mean": rough[valid].mean(), "rough_std": rough[valid].std(),
         "rough_p5": np.percentile(rough[valid], 5), "rough_p95": np.percentile(rough[valid], 95),
         "metal_frac": float((metal[valid] > 0.5).mean()) if metal is not None else 0.0,
-        "corr_lum_rough": np.corrcoef(lum[valid], rough[valid])[0, 1],
+        "corr_lum_rough": np.corrcoef(lum[valid], rough[valid])[0, 1] if min(lum[valid].std(), rough[valid].std()) > 1e-6 else 0.0,
     }
     for scale, label in ((4, "fine"), (16, "medium"), (64, "large")):
         out[f"detail_{label}"] = detail(lum, valid, scale, size)

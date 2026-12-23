@@ -1,16 +1,278 @@
-"""vtd_check.py helpers."""
+"""vtd_check.py: its helpers, and the whole run on a small made-up prop (measured_prop.py)."""
 from __future__ import annotations
 
+import json
+import shutil
 import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
-TOOLS = Path(__file__).resolve().parent.parent / "tools"
-sys.path.insert(0, str(TOOLS))
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "tools")]
+import measured_prop as mp  # noqa: E402
 import vtd_check  # noqa: E402
 
 
+@pytest.fixture(scope="module")
+def prop(tmp_path_factory):
+    return mp.Prop(tmp_path_factory.mktemp("prop"))
+
+
+def check(prop, out: Path, ref: bool = True, recipe: dict | None = None, maps: Path | None = None):
+    return vtd_check.run(recipe or prop.recipe, out, maps or prop.maps, prop.ref if ref else None, size=mp.N)
+
+
+REPORTS = {}
+
+
+def judged(prop, kind: str, ref: bool = True):
+    """The report on one version of the prop, made once: several tests read the same one."""
+    if (kind, ref) not in REPORTS:
+        REPORTS[kind, ref] = check(prop, prop.result(kind), ref)
+    return REPORTS[kind, ref]
+
+
+def failed(rep) -> list:
+    return [r["rule"] for r in rep.rows if r["status"] == "FAIL"]
+
+
+def why_skipped(rep) -> dict:
+    return {(r["rule"], r["part"]): r["why"] for r in rep.rows if r["status"] == "skip"}
+
+
+# ---------------------------------------------------------------- nothing passes in silence
+def test_missing_masks_fail(prop):
+    # Finding 6 of the 22/12 review: without --save-masks the check printed "0 failed", for a good
+    # texture and for a flat fill.
+    out = prop.result("same", masks=False)
+    shutil.rmtree(out / "masks", ignore_errors=True)
+    rep = check(prop, out)
+    assert failed(rep) == ["every layer's mask is saved"]
+    assert "--save-masks" in rep.text()
+    skipped = why_skipped(rep)
+    assert skipped["dirt fades out, not cut", ""] == "no saved masks"
+    # The parts are still judged, by the regions of the bake that carry their names.
+    assert any(r["rule"] == "part color like the reference" and r["detail"].startswith("shell") for r in rep.rows)
+
+
+def test_a_layer_without_a_mask_is_named(prop):
+    out = prop.result("same")
+    recipe = json.loads(json.dumps(prop.recipe))
+    recipe["layers"].append({"name": "late_dirt", "effect": "dirt", "mask": "noise"})
+    rep = check(prop, out, recipe=recipe)
+    assert failed(rep) == ["every layer's mask is saved"]
+    assert "late_dirt" in rep.text()
+
+
+def test_missing_maps_fail(prop, tmp_path):
+    out = prop.result("same")
+    assert "the baked maps are there" in failed(check(prop, out, maps=tmp_path / "nowhere"))
+    bare = tmp_path / "bare"
+    shutil.copytree(prop.maps, bare)
+    (bare / "curvature.png").unlink()
+    rep = check(prop, out, maps=bare)
+    assert failed(rep) == ["the baked maps are there"] and "curvature.png" in rep.text()
+    assert why_skipped(rep)["edge contrast is subtle", ""] == "no curvature.png in the baked maps"
+    (tmp_path / "empty").mkdir()
+    shutil.copytree(out / "masks", tmp_path / "empty/masks")
+    assert "the result's maps are there" in failed(check(prop, tmp_path / "empty"))
+
+
+def test_skipped_checks_are_listed_and_counted(prop):
+    out = prop.result("same")
+    rep = check(prop, out, ref=False)
+    skipped = why_skipped(rep)
+    assert skipped["part color like the reference", ""] == "needs --ref"
+    text = rep.text()
+    assert f"{rep.count('skip')} not checked" in text.splitlines()[-1]
+    assert f"of {len(rep.rows) - rep.count('skip')}" in text.splitlines()[-1]
+    # A part too small to measure is named with its size, not dropped.
+    recipe = json.loads(json.dumps(prop.recipe))
+    recipe["layers"].insert(0, {"name": "screw", "effect": "base", "class": "metal"})
+    tiny = np.zeros((mp.N, mp.N), np.uint8)
+    tiny[40:80, 40:80] = 255
+    mp.Image.fromarray(tiny).save(out / "masks/screw.png")
+    rep = check(prop, out, recipe=recipe)
+    assert why_skipped(rep)["part color like the reference", "screw (1600)"] == "under 4000 texels"
+    (out / "masks/screw.png").unlink()
+
+
+def test_a_smaller_result_is_said_to_be_enlarged(prop, tmp_path):
+    small = {k: np.asarray(v[::2, ::2]) for k, v in prop.good.items()}
+    out = mp.save(tmp_path / "small", small)
+    shutil.copytree(prop.result("same") / "masks", out / "masks")
+    rep = check(prop, out)
+    assert "256 px" in why_skipped(rep)["result and original at one size", ""]
+
+
+def test_the_recipes_maps_are_found_from_its_own_folder(prop, tmp_path, monkeypatch, capsys):
+    # As the compositor finds them, whatever folder the check is run from.
+    out = prop.result("same")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["vtd_check.py", str(prop.path), str(out), "--ref", str(prop.ref), "--size", str(mp.N)])
+    with pytest.raises(SystemExit) as end:
+        vtd_check.main()
+    assert end.value.code == 0
+    assert "0 failed of" in capsys.readouterr().out
+
+
+def test_a_raw_recipe_is_judged_by_the_regions_of_the_bake(prop):
+    out = prop.result("same")
+    rep = check(prop, out, recipe={"maps": "maps", "layers": [{"name": "dust", "mask": "noise"}]})
+    assert not failed(rep)
+    assert "material_id.png" in why_skipped(rep)["the recipe marks its parts", ""]
+    parts = {r["detail"].split(":")[0] for r in rep.rows if r["rule"] == "part color like the reference"}
+    assert parts == {"shell", "grip"}
+
+
+def test_an_object_all_of_metal_is_not_a_broken_map(prop, tmp_path):
+    # Metallic 1 everywhere is a brass pot; roughness 1 everywhere is a broken download.
+    metal = {**prop.good, "metallic": np.ones((mp.N, mp.N), np.float32)}
+    ref, out = mp.save(tmp_path / "ref", metal), mp.save(tmp_path / "out", metal)
+    shutil.copytree(prop.result("same") / "masks", out / "masks")
+    rep = vtd_check.run(prop.recipe, out, prop.maps, ref, size=mp.N)
+    assert not failed(rep)
+    assert any(r["rule"] == "metallic like the reference" for r in rep.rows)
+    mp.save(ref, {"roughness": np.ones((mp.N, mp.N), np.float32)})
+    rep = vtd_check.run(prop.recipe, out, prop.maps, ref, size=mp.N)
+    assert failed(rep) == ["no flat-white maps"]
+    assert "white everywhere" in why_skipped(rep)["roughness level like the reference", ""]
+
+
+def test_the_report_is_grouped_by_topic(prop):
+    rep = judged(prop, "flat")
+    lines = rep.text().splitlines()
+    gloss = next(line.split() for line in lines if line.startswith("gloss"))
+    assert int(gloss[1]) == sum(r["topic"] == "gloss" and r["status"] == "FAIL" for r in rep.rows) > 0
+    fails = [line for line in lines if line.startswith("FAIL")]
+    assert len(fails) == rep.failed() and all("(check " in line for line in fails)
+    assert not any(line.startswith("ok") for line in lines)
+    assert sum(line.startswith("ok") for line in rep.text(everything=True).splitlines()) == rep.count("ok")
+
+
+# ---------------------------------------------------------------- a wrong texture fails, the original never does
+def test_the_original_passes_with_and_without_a_reference(prop):
+    # A limit the original fails is a wrong limit: until 22/12 the originals of Poly Haven failed 4-9
+    # checks without --ref, and a flat fill none.
+    assert failed(judged(prop, "same")) == [] == failed(judged(prop, "same", ref=False))
+
+
+@pytest.mark.parametrize("kind, rule", [
+    ("recolor", "part color like the reference"),
+    ("even gloss", "roughness spread like the reference"),
+    ("even gloss", "large tone follows the shape"),
+    ("gloss clouds", "as many spots as the reference"),
+    ("no relief", "fine relief like the reference"),
+    ("double relief", "fine relief like the reference"),
+    ("scratched relief", "fine relief like the reference"),
+    ("scratched relief", "no scratches in the normal map"),
+    ("blur", "fine detail drawn, not blurred"),
+    ("salt", "no salt and pepper"),
+    ("calm blurred", "calm places keep their grain"),
+    ("even marks", "marks leave calm areas"),
+    ("even marks", "large tone follows the shape"),
+    ("noise", "marks leave calm areas"),
+    ("clouds", "no more large tone than the reference"),
+    ("clouds", "spots where the reference has them"),
+    ("hard dirt", "no hard edge where the reference is soft"),
+    ("hard dirt", "as many spots as the reference"),
+    ("even edge line", "edge contrast like the reference"),
+    ("flat", "roughness spread like the reference"),
+    ("flat", "fine relief like the reference"),
+])
+def test_a_wrong_texture_fails_the_check_it_is_for(prop, kind, rule):
+    assert rule in failed(judged(prop, kind))
+
+
+@pytest.mark.parametrize("kind, rule", [
+    ("flat", "every part has texel detail"),
+    ("blur", "every part has texel detail"),
+    ("noise", "no per-texel color noise"),
+    ("even marks", "marks leave calm areas"),
+    ("even edge line", "edge contrast is subtle"),
+])
+def test_a_wrong_texture_fails_without_a_reference_too(prop, kind, rule):
+    assert rule in failed(judged(prop, kind, ref=False))
+
+
+def test_calm_grain_without_a_reference_is_judged_on_large_parts_only(prop, tmp_path, monkeypatch):
+    # The brass pot's knob, small, is one flat coat of paint in the original.
+    rule, small = "calm places keep their grain", f"under {vtd_check.LIMITS['calm_blocks']} blocks of 32 texels"
+    assert small in {why for (name, _), why in why_skipped(judged(prop, "same", ref=False)).items() if name == rule}
+    monkeypatch.setitem(vtd_check.LIMITS, "calm_blocks", 60)
+    filled = {**prop.good, "basecolor": prop.good["basecolor"].copy()}
+    shell = prop.plan["ids"] == 1
+    shell[mp.N // 5:] = False  # its upper end filled with one color
+    filled["basecolor"][shell] = np.median(prop.good["basecolor"][shell], 0)
+    out = mp.save(tmp_path / "filled", filled)
+    shutil.copytree(prop.result("same") / "masks", out / "masks")
+    fails = [failed(vtd_check.run(prop.recipe, folder, prop.maps, size=mp.N, only=(15,))) for folder in (prop.result("same"), out)]
+    assert fails[0] == [] and rule in fails[1]
+
+
+def test_a_hard_outline_counts_by_its_length_on_a_large_island(prop, tmp_path):
+    # A few brown blobs with a cut edge are under 1 % of a large island's texels and still an outline.
+    maps = {k: v.copy() for k, v in prop.good.items()}
+    rows, cols = np.mgrid[0:mp.N, 0:mp.N]
+    ring = (rows - 120) ** 2 + (cols - 120) ** 2 < 24 ** 2
+    maps["basecolor"][ring] *= 0.35
+    out = mp.save(tmp_path / "blob", maps)
+    shutil.copytree(prop.result("same") / "masks", out / "masks")
+    row = next(r for r in check(prop, out).rows if r["rule"] == "no hard edge where the reference is soft")
+    assert row["status"] == "FAIL" and "island 1: 0." in row["detail"]
+
+
+def test_scratches_show_on_rough_leather_too(prop):
+    # The leather's own grain is as strong as the scratches: the amount of relief says nothing there.
+    rows = {(r["rule"], r["part"]): r["status"] for r in judged(prop, "scratched relief").rows}
+    assert rows["fine relief like the reference", "grip"] == "ok"
+    assert rows["no scratches in the normal map", "grip"] == "FAIL"
+    rows = {(r["rule"], r["part"]): r["status"] for r in judged(prop, "double relief").rows}
+    assert rows["no scratches in the normal map", "grip"] == "ok"  # more of the same grain is no scratch
+
+
+def test_one_check_can_be_run_alone(prop):
+    rep = vtd_check.run(prop.recipe, prop.result("salt"), prop.maps, prop.ref, size=mp.N, only=(31,))
+    assert {r["rule"] for r in rep.rows} == {"no salt and pepper"} and rep.failed() == 2
+
+
+def test_clouds_are_measured_against_their_own_part():
+    # Finding 4 of the 22/12 review: a dark part beside a light one counted as a cloud, so a fill without
+    # a single mark had as many as the original.
+    import vtd_compare as vc
+    n = 256
+    parts = np.ones((n, n), int)
+    parts[:, n // 2:] = 2
+    color = np.where(parts[..., None] == 1, 0.6, 0.15).astype(np.float32) * np.ones(3, np.float32)
+    rough = np.where(parts == 1, 0.3, 0.8).astype(np.float32)
+    mask = np.ones((n, n), bool)
+    beside, own = vc.analyse(color, mask, n, rough), vc.analyse(color, mask, n, rough, parts)
+    for kind in vc.SPOT_KINDS + vc.ROUGH_KINDS:
+        assert beside[kind].mean() > 0.005 and not own[kind].any(), kind
+    color[60:80, 60:80] += 0.2  # a real mark on the light part is still found
+    assert vc.analyse(color, mask, n, rough, parts)["pale_fleck"][60:80, 60:80].any()
+
+
+def test_scratches_in_a_material_file_must_not_have_a_height():
+    # Rule 1: scratches live in color and roughness. vtd_check read the recipe's layers only.
+    import layer_composite as lc
+    layers = [{"name": "base", "material": "steel_bare"}]
+    entry = {"params": {"scratches": {"default": 0.5}}, "layers": [
+        {"name": "scratches", "fill": {"roughness": 0.3, "height": 0.4}, "opacity": "$scratches", "mask": "noise"}]}
+    keep = lc.library_entry
+    try:
+        lc.library_entry = lambda kind, name, params: (entry, {"scratches": 0.5, **(params or {})})
+        assert vtd_check.scratched_materials(layers) == ["steel_bare: scratches height 0.4"]
+        assert not vtd_check.scratched_materials([{**layers[0], "params": {"scratches": 0}}])
+        entry["layers"][0]["fill"].pop("height")
+        assert not vtd_check.scratched_materials(layers)
+    finally:
+        lc.library_entry = keep
+
+
+# ---------------------------------------------------------------- measures
 def test_streak_direction_tells_rings_from_runs():
     # Check 28 (rule 50): horizontal rings and bands send the color detail's gradient up the
     # object, vertical runs and drips across it.
@@ -40,7 +302,6 @@ def test_fine_detail_tells_drawn_detail_from_blur():
     clouds = vtd_reference.box(vtd_reference.box(sharp, 6), 6) * 4.0 - 180.0  # same amplitude, blurred
     assert vtd_check.fine_detail(sharp, sel) > 2.5
     assert vtd_check.fine_detail(clouds, sel) < 0.6 * vtd_check.fine_detail(sharp, sel)
-
 
 
 def test_sheltered_gloss_reads_satin_faces_and_matte_gaps():
