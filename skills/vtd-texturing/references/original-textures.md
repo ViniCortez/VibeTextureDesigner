@@ -34,7 +34,7 @@ python tools/vtd_reference.py measure <job>/ref <job>/maps_ref --covered
 `swatches.json` names each material you see: `{"<region>": {"class": "paint", "basecolor": "#833725", "metallic": 0.0, "roughness": 0.66}}`.
 
 - Every UV island takes the material most of its texels are nearest to. It splits per texel only where
-  the material **class** changes, so worn specks and dirt never become a region (rule 46). `--split any` splits
+  the material **class** changes, so worn specks and dirt never become a region (rule 46); islands under 2000 texels keep their tones. `--split any` splits
   between any two swatches: only for a real two-tone part without dirt.
 - One island over the whole object (a box) cannot be voted: read the regions per texel, as
   `examples/cardboard_box/ref_masks.py` does.
@@ -56,9 +56,8 @@ islands one of the original's maps often is that image; this picks everything th
 python -c "import numpy as np; from PIL import Image; a = np.asarray(Image.open('<job>/ref/metallic.png')); Image.fromarray(((a > a.max() / 2) * 255).astype('uint8')).save('<job>/metal.png')"
 ```
 
-- Save masks in 8 bits, as this does. A 16-bit grey image (Poly Haven's roughness and metallic maps) is read wrong at the moment and paints stripes over
-  both parts. Read
-  the shares that the build prints: they show it at once.
+- Save masks in 8 bits, as this does. A 16-bit grey image (Poly Haven's roughness and metallic maps) is read wrong at the moment and paints
+  stripes over both parts. The shares that the build prints show it at once.
 - Give images in a brief their full path: `mask` is read from the folder you run in, all others from the recipe's folder.
 - For several regions write one mask each, as `examples/gaming_console/make_masks.py` does.
 

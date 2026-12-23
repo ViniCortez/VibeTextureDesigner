@@ -145,6 +145,7 @@ python tools/vtd_look.py <job>/ref <job>/tex <job>/maps_ref --board <job>/review
 python tools/vtd_check.py <job>/recipe.json <job>/tex --ref <job>/ref
 ```
 
+(`<job>/ref` holds the original as PNG, `<job>/maps_ref` a copy of the maps with the original's own regions: original-textures.md, 1 and 2.)
 Without one, the same light, and `vtd_check.py` without `--ref`:
 
 ```

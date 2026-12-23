@@ -70,7 +70,7 @@ from cardboard.
 | `ambient_occlusion`, `ambient_occlusion_far` | 1 open, 0 sheltered; the far one is 0 inside vessels, boxes and lids |
 | `bevel_normal` | the rounded edges, with `--bevel-radius` |
 | `coverage` | the texels on the mesh |
-| `island` | one id per UV island, 0 in the gutter |
+| `island` | one id per UV island (red plus 256 times green), 0 in the gutter |
 | `material_id` + `material_ids.json` | the mesh's materials; `vtd_prop.py build` writes the brief's parts over it and keeps the baked one as `material_id_mesh.png` |
 | `mesh_info.json` | box in meters, texel size, UV coverage |
 | `island_edge`, `fold_edge`, `grain_dir` | written by the build: distance to island borders, folds inside an island, direction of the wood grain |

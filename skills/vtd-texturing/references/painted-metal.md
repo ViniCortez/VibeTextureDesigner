@@ -98,7 +98,7 @@ faces (`rust_spots`) are a strong statement: leave them out unless the reference
 - Pale areas are scuffs where the can is handled: a few soft `blotches` (scale 0.2, density 0.18, softness 0.3,
   opacity 0.2) times the rims band (curvature levels [0.53, 0.6], grow 12), faces turned up, away from
   the ground (up over 0.12-0.32) and out of the occlusion.
-- Pale flecks only inside those patches, and a few on the crests of the stamped ribs, as short faint scuffs:
+- Pale flecks only inside those patches, and a few on the crests of the stamped ribs (curvature levels [0.56, 0.64]), as short faint scuffs:
   `scratches` (scale 1.2, density 0.7, length 0.015, width 0.0014), `"edge": "crisp"`, opacity 0.5, in a pale tint of
   the paint (#d8a090 on red), never grey-white.
   Round near-white `speckle` matched the amount (0.9 against 0.8 %) and read as rows of salt; long white

@@ -142,7 +142,7 @@ its hand holes, lid edges and bottom corners; a drum on its top rim and round th
 | fade | up and sun side | uneven, with soft borders; the paint shifts, no new color is painted |
 | standing water | trays, lids, recessed tops | puddles hug the rim on the low side, never islands in the middle; broken faint rings at older levels; small rust pits inside; the inner wall of the rim rusts too |
 
-A puddle mask: `noise` averaged with an `edge_falloff` of the occlusion inside `ops`, then tight levels; the same field with `border` 4-8 at two
+A puddle mask: `noise` averaged with an `edge_falloff` (100-150 px) of the occlusion inside `ops`, then tight levels; the same field with `border` 4-8 at two
 or three levels gives the rings (`examples/oil_drum/recipe.json`).
 
 **Damage spreads and breaks; it never follows an edge as a band.** It runs into the face in some stretches, is missing in others, and

@@ -13,7 +13,7 @@ Under paint see painted-metal.md. Parameters: `library/materials/README.md`.
 ## Its color is not the photo's main color (rule 48)
 
 A polished pot mirrors the dark room: its main clusters were #773c08 and #552907. `vtd_prop.py palette photo.jpg --metal`
-reads the light but not white band instead: #d4976c, against #c59368 on the original (delta E 5.4).
+reads the light but not white band instead (70-92 % of the lightness): #d4976c, against #c59368 on the original (delta E 5.4).
 Clean iron and steel reflect 0.5-0.6 (sRGB 190 and up), gold and copper have strong color. Dark metal is
 oxide, dirt or age, so make it with those.
 
