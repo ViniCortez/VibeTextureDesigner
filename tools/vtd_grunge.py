@@ -996,6 +996,34 @@ def fibers(meters, valid, rng, scale=1.0, density=0.5, length=0.012, direction="
 
 
 
+def board_directions(grain: np.ndarray, other: np.ndarray, apart: float = 5.0, most: int = 24) -> np.ndarray:
+    """The grain of every texel, taken from the few directions that most of the wood follows (at least `apart`
+    degrees from each other); `other` where there is no grain.
+
+    A noise squashed along the grain moves by the distance to the origin times any change of direction: the
+    8-bit grain map turns a little from texel to texel, which moved it by 1 to 2 mm, and streaks finer than that
+    came out as scales on the legs of painted_wooden_stool. One direction per board keeps them whole."""
+    length = np.sqrt((grain * grain).sum(-1, keepdims=True))
+    known = length[:, 0] > 0.5
+    unit = grain / np.maximum(length, 1e-8)
+    lead = np.abs(unit).argmax(1)
+    unit = unit * np.sign(np.take_along_axis(unit, lead[:, None], 1))  # a grain has no front end
+    sample = unit[known][::max(1, int(known.sum()) // 200000)]
+    if not len(sample):
+        return other
+    bins, index, count = np.unique(np.round(sample * 32.0).astype(np.int16), axis=0, return_inverse=True, return_counts=True)
+    mean = np.stack([np.bincount(np.ravel(index), sample[:, c], len(bins)) for c in range(3)], 1)
+    mean /= np.maximum(np.linalg.norm(mean, axis=1, keepdims=True), 1e-9)
+    kept, near = [], np.cos(np.radians(apart))
+    for b in np.argsort(-count, kind="stable"):
+        if count[b] < 0.002 * len(sample) and kept or len(kept) >= most:
+            break
+        if not kept or np.abs(np.array(kept) @ mean[b]).max() < near:
+            kept.append(mean[b])
+    kept = np.array(kept, np.float32)
+    return np.where(known[:, None], kept[np.abs(unit @ kept.T).argmax(1)], other).astype(np.float32)
+
+
 # ---------------------------------------------------------------- peel
 @grunge("peel", "paint peeling off wood: torn flakes stretched along the grain")
 def peel(meters, valid, rng, scale=1.0, size=0.04, stretch=5.0, gain=0.62, octaves=6, bend=0.35,
@@ -1016,6 +1044,8 @@ def peel(meters, valid, rng, scale=1.0, size=0.04, stretch=5.0, gain=0.62, octav
     ctx = _Ctx(meters, valid, grain)
     seed = _seed(rng)
     n, e1, _e2 = ctx.frame(direction)
+    if direction == "grain" and ctx.grain is not None:
+        e1 = board_directions(ctx.grain, e1)
     p = ctx.pts
     # Squash space along the grain: coordinates across the grain stay in world space, so the
     # flakes run continuously round a board's edge (front face to side face).

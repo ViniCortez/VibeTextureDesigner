@@ -826,3 +826,31 @@ def test_irregular_marks_keep_their_amount(name):
     normals, whole = np.broadcast_to(np.float32(UP), meters.shape), np.ones((size, size), bool)
     draw = lambda **keys: np.mean([vtd_grunge.generate(name, meters, whole, {"seed": s, **keys}, normals=normals).mean() for s in range(4)])
     assert draw(irregular=0.8) == pytest.approx(draw(), rel=0.3)
+
+
+def test_streaks_along_the_grain_stay_whole_with_an_8_bit_map():
+    """Fine streaks on a slanted board far from the origin, whose grain map wavers from texel to texel."""
+    size, texel = 128, 0.0005
+    grain = np.array((0.1, 0.99, 0.05)) / np.linalg.norm((0.1, 0.99, 0.05))
+    side = np.cross(grain, (0.0, 0.0, 1.0))
+    side /= np.linalg.norm(side)
+    rows, cols = np.mgrid[0:size, 0:size]
+    meters = (np.array((0.4, 0.3, 0.2)) + rows[..., None] * texel * grain + cols[..., None] * texel * side).astype(np.float32)
+    wavers = grain + np.random.default_rng(1).normal(0.0, 0.004, (size, size, 3))
+    wavers = np.round((wavers / np.linalg.norm(wavers, axis=2, keepdims=True) * 0.5 + 0.5) * 255) / 255 * 2 - 1
+    face = np.broadcast_to(np.cross(grain, side), (size, size, 3))
+    field = vtd_grunge.generate("peel", meters, np.ones((size, size), bool), {
+        "direction": "grain", "size": 0.12, "stretch": 45, "octaves": 2, "bend": 0, "seed": 3,
+        "grain": wavers.astype(np.float32)}, normals=face.astype(np.float32), style="natural")
+    along, across = np.abs(np.diff(field, axis=0)).mean(), np.abs(np.diff(field, axis=1)).mean()
+    assert along < 0.1 * across
+
+
+def test_boards_keep_their_own_direction():
+    a, b = np.array((0.02, 0.999, 0.01)), np.array((0.95, 0.0, 0.31))
+    grain = np.repeat(np.float32([a / np.linalg.norm(a), -b / np.linalg.norm(b)]), 500, 0)
+    grain = np.concatenate([grain, np.zeros((5, 3), np.float32)])
+    other = np.broadcast_to(np.float32((0.0, 0.0, 1.0)), grain.shape)
+    out = vtd_grunge.board_directions(grain, other)
+    assert np.abs((out[:1000] * grain[:1000]).sum(1)).min() > 0.9999
+    assert (out[1000:] == other[1000:]).all()
