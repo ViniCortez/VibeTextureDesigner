@@ -1,0 +1,17 @@
+{
+ "name": "edges",
+ "description": "Convex edges and rounded corners of every size, where hands and knocks reach: a smooth field without any wear in it. Use it to drive a \"dissolve\" ({\"weight\": 3, \"mask\": {\"source\": \"preset\", \"name\": \"edges\"}}) or multiply it by a noise; painted as it is, it is the even line round every edge that gives a generated texture away.",
+ "params": {
+  "low": {"default": 0.55, "min": 0.5, "max": 1, "doc": "Curvature (0.5 = flat) where an edge starts to count."},
+  "high": {"default": 0.85, "min": 0.5, "max": 1, "doc": "Curvature where it counts fully."},
+  "wide_low": {"default": 0.56, "min": 0.5, "max": 1, "doc": "The same for the wide curvature, which sees rounded and crushed edges of 4 to 30 mm."},
+  "wide_high": {"default": 0.74, "min": 0.5, "max": 1, "doc": "Wide curvature where an edge counts fully."}
+ },
+ "spec": {
+  "source": {"source": "map:curvature", "blur": 1, "levels": ["$low", "$high"]},
+  "ops": [
+   {"op": "max", "source": "map:curvature_wide", "levels": ["$wide_low", "$wide_high"]},
+   {"op": "multiply", "source": "map:shelter", "levels": [0.6, 0.1]}
+  ]
+ }
+}

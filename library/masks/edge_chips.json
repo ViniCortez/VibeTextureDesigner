@@ -1,67 +1,27 @@
 {
  "name": "edge_chips",
- "description": "Chipped paint: irregular broken flakes that start on edges and reach a little onto the faces, with hard outlines.",
+ "description": "Chipped paint: flakes and crumbs from 1 to 30 mm with torn outlines, gathered in clusters on edges, corners and the foot of the object, some strung along scratches, a few loose ones on the faces, none in sheltered places. The amount is a share of the surface, measured on real painted metal (0.7 to 2.8 %, half of it in flakes under 12 mm), so it is the same on any object.",
  "params": {
-  "levels_low": {
-   "default": 0.3,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask starts here: raise for less coverage."
-  },
-  "levels_high": {
-   "default": 0.4,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask is fully on here: keep close to levels_low for hard-edged chips."
-  },
-  "density": {
-   "default": 0.9,
-   "min": 0.1,
-   "max": 1.0,
-   "doc": "Chip density."
-  },
-  "seed": {
-   "default": 0,
-   "doc": "Random seed."
-  }
+  "share": {"default": 0.012, "min": 0, "max": 0.5, "doc": "Share of the surface that is chipped (0.012 used, 0.025 worn, 0.06 heavy)."},
+  "size": {"default": 0.016, "min": 0.002, "max": 0.2, "doc": "Size of the largest flakes in meters."},
+  "crumbs": {"default": 0.8, "min": 0.3, "max": 1, "doc": "0.6 whole flakes with smooth outlines .. 0.95 everything crumbles."},
+  "density": {"default": 0.9, "min": 0, "max": 3, "doc": "How closely the flakes crowd in their clusters (0 = spread out)."},
+  "scrapes": {"default": 2.0, "min": 0, "max": 5, "doc": "How often a chip follows a scratch: dotted, broken lines beside the flakes (0 = none)."},
+  "soft": {"default": 0.15, "min": 0.02, "max": 3, "doc": "Width of the outline: 0.15 a cut edge, 1 a fade (a stain round the chips)."},
+  "levels_low": {"default": 0, "min": 0, "max": 1, "doc": "Raise for less coverage."},
+  "levels_high": {"default": 1, "min": 0, "max": 1, "doc": "Lower for harder edges."},
+  "seed": {"default": 0, "doc": "Random seed. Two layers with the same seed and size and other shares lie inside each other: primer round bare steel, rust inside it."}
  },
  "spec": {
-  "source": {
-   "source": "map:curvature",
-   "levels": [
-    0.5,
-    0.7
-   ],
-   "blur": 10
-  },
-  "ops": [
-   {
-    "source": "grunge",
-    "name": "spots",
-    "density": "$density",
-    "size": 1.5,
-    "seed": "$seed",
-    "levels": [
-     0.0,
-     0.2
-    ],
-    "op": "multiply"
-   }
+  "source": "dissolve", "share": "$share", "size_m": "$size", "keep": "$crumbs", "uneven": 0.5, "soft": "$soft", "seed": "$seed",
+  "drivers": [
+   {"weight": 1.9, "mask": {"source": "preset", "name": "edges"}},
+   {"weight": "$density", "mask": {"source": "noise", "size_m": 0.09, "octaves": 2, "seed": "$seed", "levels": [0.45, 0.75]}},
+   {"weight": 1.3, "mask": {"source": "noise", "size_m": 0.05, "octaves": 3, "seed": "$seed", "levels": [0.5, 1.0]}},
+   {"weight": "$scrapes", "mask": {"source": "grunge", "name": "scratches", "density": 0.35, "length": 0.07, "width": 0.0016, "seed": "$seed"}},
+   {"weight": 0.7, "mask": {"source": "height", "full": 0.02, "zero": 0.2}},
+   {"weight": -3.0, "mask": {"source": "map:shelter", "levels": [0.2, 0.7]}}
   ],
-  "warp": {
-   "amount": 5,
-   "scale": 45,
-   "seed": 5
-  },
-  "levels": [
-   "$levels_low",
-   "$levels_high"
-  ],
-  "breakup": {
-   "amount": 0.6,
-   "spread": 8,
-   "scale": 30,
-   "seed": "$seed"
-  }
+  "levels": ["$levels_low", "$levels_high"]
  }
 }

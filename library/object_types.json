@@ -1,72 +1,276 @@
 {
- "doc": "Starting points for a prop with no reference image (tools/vtd_prop.py defaults \"<description>\"). Each type lists the parts it usually has, their library material, a typical sRGB color and roughness, and the condition it is usually shown in. They are defaults, not rules: a color or condition the request names wins, and the island sheet (vtd_prop.py islands) decides which UV islands each part gets. Colors were read from Poly Haven props and catalog photos, then corrected for warm lighting.",
+ "doc": "What a sentence about an object means, in English and Portuguese (tools/vtd_brief.py; `vtd_prop.py defaults \"<description>\"` prints it, and a brief that names no parts is filled from its \"object\"). types: the parts an object usually has, their library material, a typical sRGB color and roughness, and the condition it is usually shown in. They are defaults, not rules: a color, material or condition the request names wins, and the island sheet (vtd_prop.py islands) decides which UV islands each part gets. A type is chosen by its keywords (what the thing is; several words match as a phrase and count more); \"strong\" words (what it is made of) only decide between types that share a keyword, so \"wooden chair\" is not a leather sofa. The first type wins a tie. materials and colors: the words for them; write words without accents. Colors were read from Poly Haven props and catalog photos, then corrected for warm lighting.",
  "types": {
-  "fire_alarm": {"keywords": ["fire", "alarm", "call", "point", "pull", "station", "manual"],
-   "condition": "light", "parts": [
-    {"name": "body", "material": "plastic", "color": "#b01e1c", "roughness": 0.22},
-    {"name": "panel", "material": "plastic", "color": "#e4e1d8", "roughness": 0.3},
-    {"name": "metal", "material": "steel_bare", "color": "#b8b8b4", "roughness": 0.35}],
-   "decals": "white raised letters on the body: FIRE ALARM, PULL DOWN; red arrow on the panel"},
-  "gas_cylinder": {"keywords": ["gas", "cylinder", "bottle", "lpg", "propane", "oxygen", "acetylene", "tank"],
-   "condition": "worn", "parts": [
+  "jerrycan": {
+   "keywords": ["jerrycan", "jerry can", "jerry", "fuel can", "gas can", "petrol can", "gasoline can", "galao", "galao de gasolina", "galao de combustivel"],
+   "condition": "used",
+   "parts": [
+    {"name": "body", "material": "steel_painted", "color": "#4b5a3a", "roughness": 0.45}],
+   "notes": "Pressed steel, painted all over, welded seam round the middle: knocked on the corners and the foot, the handles rubbed bright, dust and rust in the pressed ribs once it is old. A plastic one is plastic_container."
+  },
+  "barrel": {
+   "keywords": ["barrel", "drum", "oil drum", "keg", "tambor", "barril", "tonel", "latao de oleo"],
+   "condition": "worn",
+   "parts": [
+    {"name": "body", "material": "steel_painted", "color": "#2a4f7a", "roughness": 0.45}]
+  },
+  "toolbox": {
+   "keywords": ["toolbox", "tool box", "tool chest", "chest", "case", "box", "caixa de ferramentas", "ferramentas", "maleta", "bau"],
+   "condition": "used",
+   "parts": [
+    {"name": "body", "material": "steel_painted", "color": "#6c7265", "roughness": 0.4},
+    {"name": "hardware", "material": "steel_bare", "color": "#9a9a94", "roughness": 0.5},
+    {"name": "handle", "material": "brass", "color": "#c8b88c", "roughness": 0.5}]
+  },
+  "ammo_box": {
+   "keywords": ["ammo", "ammunition", "ammo box", "ammo can", "ammo crate", "military", "army", "municao", "caixa de municao", "militar"],
+   "condition": "worn",
+   "parts": [
+    {"name": "body", "material": "steel_painted", "color": "#4a4d36", "roughness": 0.55},
+    {"name": "hardware", "material": "steel_bare", "color": "#5c5a52", "roughness": 0.55}],
+   "decals": "yellow stencil (#c7b25a): contents, caliber, lot"
+  },
+  "wooden_furniture": {
+   "keywords": ["chair", "table", "stool", "bench", "desk", "shelf", "bookshelf", "bookcase", "cabinet", "cupboard", "drawer", "dresser", "nightstand", "wardrobe", "door", "bed", "frame", "ladder", "cadeira", "mesa", "banco", "banqueta", "banquinho", "escrivaninha", "prateleira", "estante", "armario", "gaveta", "gaveteiro", "comoda", "criado mudo", "guarda roupa", "porta", "cama", "moldura", "escada"],
+   "strong": ["wood", "wooden", "oak", "pine", "walnut", "mahogany", "teak", "plywood", "madeira", "carvalho", "pinho", "mogno", "nogueira", "compensado"],
+   "condition": "used",
+   "parts": [
+    {"name": "wood", "material": "wood_varnished", "color": "#7d5a38", "roughness": 0.5}],
+   "notes": "Every board has its own grain direction and shade. Legs and stretchers are scuffed low down, the top is rubbed where people sit or eat, edges are paler and drier. Painted furniture: say \"painted\" or name a color, and chips show the wood (\"substrate\")."
+  },
+  "plastic_furniture": {
+   "keywords": ["chair", "table", "stool", "bench", "monobloc", "garden chair", "cadeira", "mesa", "banco", "banqueta"],
+   "strong": ["plastic", "plastico", "plastica", "pvc"],
+   "condition": "used",
+   "parts": [
+    {"name": "body", "material": "plastic", "color": "#d8d5ca", "roughness": 0.45}],
+   "notes": "Molded in one piece (Poly Haven plastic_monobloc_chair_01): chalky and grey where the sun reaches, glossy where people sit, dirt in the corners and under the arms; no chips, no rust."
+  },
+  "metal_furniture": {
+   "keywords": ["chair", "table", "stool", "bench", "desk", "shelf", "rack", "shelving", "cabinet", "locker", "filing cabinet", "bed", "ladder", "cadeira", "mesa", "banco", "prateleira", "estante", "armario", "arquivo", "cama", "escada"],
+   "strong": ["metal", "steel", "iron", "metalico", "metalica", "aco", "ferro"],
+   "condition": "used",
+   "parts": [
+    {"name": "body", "material": "steel_painted", "color": "#6d7470", "roughness": 0.5}]
+  },
+  "leather_furniture": {
+   "keywords": ["leather", "ottoman", "pouf", "pouffe", "footstool", "sofa", "couch", "armchair", "chair", "seat", "upholstery", "upholstered", "cushion", "couro", "puff", "puf", "poltrona", "estofado", "sofa de couro", "pufe"],
+   "strong": ["leather", "couro", "ottoman", "pouf", "pouffe", "upholstered", "upholstery", "estofado"],
+   "condition": "light",
+   "parts": [
+    {"name": "leather", "material": "leather", "color": "#2b2420", "roughness": 0.4, "params": {"grain_size": 0.004, "wrinkles": 0.4, "wear": 0.15}},
+    {"name": "feet", "material": "plastic", "color": "#1c1c1c", "roughness": 0.31, "params": {"scuffs": 0, "dull": 0, "smudge": 0}}],
+   "notes": "Leather upholstery (Poly Haven Ottoman_01, 22/12): dyed hide, satin (0.36-0.44) on the faces that are seen and sat on, matte (0.74) in the gaps between cushions and under overhangs (the leather material's sheltered layer, check 30); the grain is a network of paler, rougher crevices between raised cells (pebble grunge), most of its look up close. Seams carry thread: brief \"stitches\" along island borders or across a panel. A dark leather's photo color is lifted by the sheen: use palette's albedo column. Wooden boards underneath take a wood scan; leather wrapped round a board's edge is a part of its own (where island_edge). No dirt unless the photo shows it (rule 52)."
+  },
+  "appliance": {
+   "keywords": ["fridge", "refrigerator", "freezer", "washing machine", "washer", "dryer", "dishwasher", "oven", "stove", "cooker", "microwave", "water heater", "geladeira", "refrigerador", "frigobar", "congelador", "maquina de lavar", "lavadora", "fogao", "forno", "micro ondas", "microondas", "aquecedor"],
+   "condition": "used",
+   "parts": [
+    {"name": "body", "material": "steel_painted", "color": "#dcdad2", "roughness": 0.3},
+    {"name": "gasket", "material": "rubber", "color": "#5a5852", "roughness": 0.7},
+    {"name": "handle", "fill": {"basecolor": "#c9cbcc", "roughness": 0.15, "metallic": 1.0}, "class": "chrome"}],
+   "notes": "Baked enamel: glossy, hardly any scratches, chips only at the foot and round the handle; grease and dust stay along the gasket and the seams. Old ones yellow."
+  },
+  "tire": {
+   "keywords": ["tire", "tyre", "tires", "tyres", "wheel", "pneu", "pneus", "roda"],
+   "condition": "used",
+   "parts": [
+    {"name": "rubber", "material": "rubber", "color": "#2a2a2b", "roughness": 0.75}],
+   "notes": "Rubber is matte and grey with dust in the tread; the tread that touches the road is cleaner and smoother (Poly Haven old_tyre)."
+  },
+  "barrier": {
+   "keywords": ["barrier", "road barrier", "jersey barrier", "bollard", "block", "kerb", "curb", "pillar", "column", "planter", "barreira", "mureta", "bloco", "guia", "meio fio", "pilar", "coluna"],
+   "condition": "used",
+   "parts": [
+    {"name": "body", "material": "concrete", "color": "#9a968c", "roughness": 0.9}],
+   "notes": "Cast concrete: pale worn edges, grime running down from the top, darker and rougher near the ground."
+  },
+  "gate": {
+   "keywords": ["gate", "fence", "railing", "grate", "grille", "bars", "handrail", "portao", "grade", "cerca", "corrimao", "alambrado"],
+   "condition": "worn",
+   "parts": [
+    {"name": "body", "material": "steel_painted", "color": "#262a29", "roughness": 0.5}],
+   "notes": "Painted bars: paint fails at the welds, the foot and where hands and latches touch; rust runs down from there."
+  },
+  "hand_tool": {
+   "keywords": ["wrench", "spanner", "hammer", "pliers", "screwdriver", "saw", "axe", "crowbar", "chisel", "clamp", "shovel", "tool", "chave inglesa", "chave de fenda", "chave", "martelo", "alicate", "serra", "serrote", "machado", "pe de cabra", "formao", "pa", "ferramenta"],
+   "condition": "used",
+   "parts": [
+    {"name": "metal", "material": "steel_bare", "color": "#a3a29d", "roughness": 0.35},
+    {"name": "handle", "material": "wood_varnished", "color": "#8a6240", "roughness": 0.5}],
+   "notes": "Bright where the hand and the work rub it, dark and dull in the recesses and stamped letters."
+  },
+  "trash_can": {
+   "keywords": ["trash", "trash can", "garbage can", "garbage", "dustbin", "bin", "dumpster", "lixeira", "lixo", "lata de lixo", "cesto de lixo"],
+   "condition": "worn",
+   "parts": [
+    {"name": "body", "material": "steel_galvanized", "color": "#a5a8a6", "roughness": 0.5}]
+  },
+  "tin_can": {
+   "keywords": ["tin", "tin can", "can", "paint can", "food can", "lata", "lata de tinta", "latinha"],
+   "condition": "used",
+   "parts": [
+    {"name": "body", "material": "steel_galvanized", "color": "#b5b5b0", "roughness": 0.35}]
+  },
+  "plastic_container": {
+   "keywords": ["bucket", "bottle", "container", "canister", "crate", "jug", "basket", "jerrycan", "jerry can", "bin", "box", "balde", "garrafa", "galao", "bombona", "cesto", "caixa", "engradado", "pote"],
+   "strong": ["plastic", "plastico", "plastica", "pvc"],
+   "condition": "used",
+   "parts": [
+    {"name": "body", "material": "plastic", "color": "#2d5f93", "roughness": 0.45}],
+   "notes": "Blow- or injection-molded (Poly Haven plastic_jerrycan): scuffed pale on edges and the foot, dust in the ribs, no chips."
+  },
+  "cardboard_box": {
+   "keywords": ["cardboard", "carton", "kraft", "corrugated", "box", "parcel", "package", "shipping", "moving", "tape", "papelao", "caixa", "caixa de papelao", "encomenda", "pacote"],
+   "strong": ["cardboard", "carton", "kraft", "corrugated", "papelao"],
+   "condition": "light",
+   "parts": [
+    {"name": "board", "material": "cardboard", "color": "#a58d5f", "roughness": 0.6, "params": {"fiber": 0.5, "fade": 0.5, "scuffs": 0.6, "creases": 0.4}}],
+   "notes": "Kraft cardboard box (Poly Haven cardboard_box_01, 21/12): an even warm tan board, L* about 60, roughness 0.56-0.62 (satin, not chalk); its look is fine paper mottle and fibre flecks under 1 cm, never big brown clouds or long streaks. Faces turned up fade toward grey-beige (fade), edges are crushed and paler (scuffs), folds darker (creases). Packing tape is a part of its own with packing_tape (#9b8562 at 0.45, glossier than the board) placed with \"where\": {\"band\": ...} along the seams; a strap is a narrow band across \"up\"; a torn seam is a dark narrow band. No dirt layers unless the photo shows them (rule 51)."
+  },
+  "crate": {
+   "keywords": ["crate", "pallet", "wooden crate", "caixote", "palete", "engradado"],
+   "strong": ["wood", "wooden", "madeira"],
+   "condition": "used",
+   "parts": [
+    {"name": "wood", "material": "wood_varnished", "color": "#8a6a45", "roughness": 0.7, "params": {"varnish": 0.0}}]
+  },
+  "cookware": {
+   "keywords": ["pot", "pan", "saucepan", "kettle", "cookware", "cooking", "kitchen", "lid", "knob", "brass", "copper", "cauldron", "casserole", "panela", "frigideira", "chaleira", "caldeirao", "cacarola", "bule", "latao", "cobre", "tampa"],
+   "strong": ["brass", "copper", "latao", "cobre"],
+   "condition": "light",
+   "parts": [
+    {"name": "body", "material": "brass", "color": "#cc9469", "roughness": 0.22, "params": {"tarnish": 0.3, "tone": 0.5, "flecks": 0.5, "scratches": 0.2, "verdigris": 0.5}},
+    {"name": "knob", "material": "wood_varnished", "color": "#3a1210", "roughness": 0.42}],
+   "notes": "Aged brass or copper kitchenware (Poly Haven brass_pot_01, 20/12): base color pink-beige #c59368 at roughness 0.2 (not yellow), a low-contrast warm mottle, short dark grey-olive oxidation flecks, green-grey verdigris only as thin lines in the grooves and rings, rims and edges polished paler. The inside and the lid underside are unpolished, about 15 L* darker and darkest low down: bake --ao-far and set \"interior\": true (rule 49). Knobs and handles dark red-brown wood, roughness about 0.4. No dirt clouds, no ground dirt: it is washed."
+  },
+  "pottery": {
+   "keywords": ["ceramic", "ceramics", "glazed", "glaze", "stoneware", "earthenware", "porcelain", "pottery", "clay", "terracotta", "crock", "jug", "vase", "urn", "jar", "pot", "lid", "bowl", "ceramica", "porcelana", "barro", "louca", "terracota", "vaso", "jarro", "jarra", "pote", "tigela", "tampa", "moringa"],
+   "strong": ["ceramic", "ceramics", "glazed", "glaze", "stoneware", "earthenware", "porcelain", "pottery", "clay", "terracotta", "ceramica", "porcelana", "barro", "terracota"],
+   "condition": "light",
+   "parts": [
+    {"name": "body", "material": "ceramic_glazed", "color": "#a79065", "roughness": 0.5, "params": {"flow": 0.3, "stains": 0.8, "pool": 0.6, "breaks": 0.35, "rings": 0.3}}],
+   "notes": "Aged glazed ceramic (Poly Haven ceramic_pot, 21/12): the glaze varies by gravity and thickness, fine vertical runs, darker glossier pooling where it collects (the foot of a neck, under a rim), paler where it breaks over edges, faint throwing rings; use adds grey-olive seepage stains that come from above (rim, lid, handles) and fade out down the part (stain_low, stain_high), with the lower body calm and pale. Take the clean glaze color from a calm band, not the median of a stained part. A glaze is glass: no relief except throwing ridges (ring_relief with the part's relief 6-12) and raw clay (grit, unglazed). Lustre glazes: lustre 0.7. Sheltered undersides (a lid's flange) dark: \"underside\"; inside of handles: \"interior\" (rule 50)."
+  },
+  "gas_cylinder": {
+   "keywords": ["gas", "cylinder", "bottle", "lpg", "propane", "oxygen", "acetylene", "tank", "gas cylinder", "gas bottle", "botijao", "botijao de gas", "cilindro", "bujao", "oxigenio", "acetileno"],
+   "condition": "worn",
+   "parts": [
     {"name": "body", "material": "steel_painted", "color": "#8c2a22", "roughness": 0.45},
     {"name": "valve", "material": "brass", "color": "#c2a066", "roughness": 0.45},
     {"name": "collar", "material": "steel_painted", "color": "#8c2a22", "roughness": 0.5}],
-   "decals": "stencilled text in a lighter or darker shade of the paint; oxygen green, acetylene maroon, LPG red"},
-  "ammo_box": {"keywords": ["ammo", "ammunition", "military", "army", "crate", "can"],
-   "condition": "worn", "parts": [
-    {"name": "body", "material": "steel_painted", "color": "#4a4d36", "roughness": 0.55},
-    {"name": "hardware", "material": "steel_bare", "color": "#5c5a52", "roughness": 0.55}],
-   "decals": "yellow stencil (#c7b25a): contents, caliber, lot"},
-  "leather_furniture": {"keywords": ["leather", "ottoman", "pouf", "pouffe", "footstool", "sofa", "couch", "armchair", "chair", "seat", "upholstery", "upholstered", "cushion", "couro", "puff", "puf", "poltrona", "estofado"], "strong": ["leather", "couro", "ottoman", "pouf", "pouffe", "upholstered", "upholstery", "estofado"], "condition": "light", "parts": [{"name": "leather", "material": "leather", "color": "#2b2420", "roughness": 0.4, "params": {"grain_size": 0.004, "wrinkles": 0.4, "wear": 0.15}}, {"name": "feet", "material": "plastic", "color": "#1c1c1c", "roughness": 0.31, "params": {"scuffs": 0, "dull": 0, "smudge": 0}}], "notes": "Leather upholstery (Poly Haven Ottoman_01, 22/12): dyed hide, satin (0.36-0.44) on the faces that are seen and sat on, matte (0.74) in the gaps between cushions and under overhangs (the leather material's sheltered layer, check 30); the grain is a network of paler, rougher crevices between raised cells (pebble grunge), most of its look up close. Seams carry thread: brief \"stitches\" along island borders or across a panel. A dark leather's photo color is lifted by the sheen: use palette's albedo column. Wooden boards underneath take a wood scan; leather wrapped round a board's edge is a part of its own (where island_edge). No dirt unless the photo shows it (rule 52)."},
-  "cardboard_box": {"keywords": ["cardboard", "carton", "kraft", "corrugated", "box", "parcel", "package", "shipping", "moving", "tape", "papelao", "caixa"], "strong": ["cardboard", "carton", "kraft", "corrugated", "papelao"], "condition": "light", "parts": [{"name": "board", "material": "cardboard", "color": "#a58d5f", "roughness": 0.6, "params": {"fiber": 0.5, "fade": 0.5, "scuffs": 0.6, "creases": 0.4}}], "notes": "Kraft cardboard box (Poly Haven cardboard_box_01, 21/12): an even warm tan board, L* about 60, roughness 0.56-0.62 (satin, not chalk); its look is fine paper mottle and fibre flecks under 1 cm, never big brown clouds or long streaks. Faces turned up fade toward grey-beige (fade), edges are crushed and paler (scuffs), folds darker (creases). Packing tape is a part of its own with packing_tape (#9b8562 at 0.45, glossier than the board) placed with \"where\": {\"band\": ...} along the seams; a strap is a narrow band across \"up\"; a torn seam is a dark narrow band. No dirt layers unless the photo shows them (rule 51)."},
-  "toolbox": {"keywords": ["toolbox", "tool", "box", "chest", "case"],
-   "condition": "used", "parts": [
-    {"name": "body", "material": "steel_painted", "color": "#6c7265", "roughness": 0.4},
-    {"name": "hardware", "material": "steel_bare", "color": "#9a9a94", "roughness": 0.5},
-    {"name": "handle", "material": "brass", "color": "#c8b88c", "roughness": 0.5}]},
-  "generator": {"keywords": ["generator", "engine", "compressor", "pump", "motor"],
-   "condition": "used", "parts": [
+   "decals": "stencilled text in a lighter or darker shade of the paint; oxygen green, acetylene maroon, LPG red"
+  },
+  "fire_extinguisher": {
+   "keywords": ["extinguisher", "fire extinguisher", "extintor", "extintor de incendio"],
+   "condition": "light",
+   "parts": [
+    {"name": "body", "material": "steel_painted", "color": "#b3211b", "roughness": 0.25},
+    {"name": "head", "material": "steel_bare", "color": "#b5b5b0", "roughness": 0.3},
+    {"name": "hose", "material": "rubber", "color": "#161616", "roughness": 0.6}]
+  },
+  "fire_alarm": {
+   "keywords": ["fire", "alarm", "call", "point", "pull", "station", "manual", "fire alarm", "alarme", "alarme de incendio", "acionador", "botoeira"],
+   "condition": "light",
+   "parts": [
+    {"name": "body", "material": "plastic", "color": "#b01e1c", "roughness": 0.22},
+    {"name": "panel", "material": "plastic", "color": "#e4e1d8", "roughness": 0.3},
+    {"name": "metal", "material": "steel_bare", "color": "#b8b8b4", "roughness": 0.35}],
+   "decals": "white raised letters on the body: FIRE ALARM, PULL DOWN; red arrow on the panel"
+  },
+  "generator": {
+   "keywords": ["generator", "engine", "compressor", "pump", "motor", "gerador", "compressor de ar", "bomba"],
+   "condition": "used",
+   "parts": [
     {"name": "tank", "material": "steel_painted", "color": "#b2261e", "roughness": 0.35},
     {"name": "frame", "material": "steel_painted", "color": "#1d1d1d", "roughness": 0.5},
     {"name": "engine", "material": "aluminum", "color": "#9b9b96", "roughness": 0.5},
-    {"name": "rubber", "material": "rubber", "color": "#1b1b1b", "roughness": 0.85}]},
-  "welding_cart": {"keywords": ["welding", "cart", "trolley", "hand", "truck", "dolly"],
-   "condition": "used", "parts": [
+    {"name": "rubber", "material": "rubber", "color": "#1b1b1b", "roughness": 0.85}]
+  },
+  "welding_cart": {
+   "keywords": ["welding", "cart", "trolley", "hand", "truck", "dolly", "carrinho", "carrinho de solda", "solda"],
+   "condition": "used",
+   "parts": [
     {"name": "frame", "material": "steel_painted", "color": "#2e5a37", "roughness": 0.45},
     {"name": "oxygen", "material": "steel_painted", "color": "#2f8a48", "roughness": 0.3},
     {"name": "acetylene", "material": "steel_painted", "color": "#9a2a25", "roughness": 0.3},
     {"name": "brass", "material": "brass", "color": "#c9a865", "roughness": 0.35},
     {"name": "hoses", "material": "rubber", "color": "#2d3a2d", "roughness": 0.7},
-    {"name": "tyres", "material": "rubber", "color": "#1c1c1c", "roughness": 0.85}]},
-  "television": {"keywords": ["television", "tv", "crt", "monitor", "radio", "retro", "vintage"],
-   "condition": "used", "parts": [
+    {"name": "tyres", "material": "rubber", "color": "#1c1c1c", "roughness": 0.85}]
+  },
+  "television": {
+   "keywords": ["television", "tv", "crt", "monitor", "radio", "retro", "vintage", "televisao", "televisor", "tela"],
+   "condition": "used",
+   "parts": [
     {"name": "case", "material": "steel_painted", "color": "#55524c", "roughness": 0.45},
     {"name": "bezel", "material": "aluminum", "color": "#a3a39e", "roughness": 0.4},
     {"name": "screen", "fill": {"basecolor": "#1b1f1c", "roughness": 0.08, "metallic": 0}, "class": "glass"},
-    {"name": "knobs", "material": "plastic", "color": "#2a2a2a", "roughness": 0.35}]},
-  "barrel": {"keywords": ["barrel", "drum", "oil"],
-   "condition": "worn", "parts": [
-    {"name": "body", "material": "steel_painted", "color": "#2a4f7a", "roughness": 0.45}]},
-  "fire_extinguisher": {"keywords": ["extinguisher"],
-   "condition": "light", "parts": [
-    {"name": "body", "material": "steel_painted", "color": "#b3211b", "roughness": 0.25},
-    {"name": "head", "material": "steel_bare", "color": "#b5b5b0", "roughness": 0.3},
-    {"name": "hose", "material": "rubber", "color": "#161616", "roughness": 0.6}]},
-  "electrical_box": {"keywords": ["electrical", "junction", "fuse", "panel", "breaker", "meter", "switch"],
-   "condition": "used", "parts": [
+    {"name": "knobs", "material": "plastic", "color": "#2a2a2a", "roughness": 0.35}]
+  },
+  "electrical_box": {
+   "keywords": ["electrical", "junction", "fuse", "panel", "breaker", "meter", "switch", "electrical box", "quadro eletrico", "eletrico", "disjuntor", "medidor", "tomada"],
+   "condition": "used",
+   "parts": [
     {"name": "body", "material": "steel_painted", "color": "#8e9289", "roughness": 0.45},
-    {"name": "hardware", "material": "steel_galvanized", "color": "#a8aaa6", "roughness": 0.5}]},
-  "crate": {"keywords": ["crate", "pallet", "wooden", "wood"],
-   "condition": "used", "parts": [
-    {"name": "wood", "material": "wood_varnished", "color": "#8a6a45", "roughness": 0.7, "params": {"varnish": 0.0}}]},
-  "pottery": {"keywords": ["ceramic", "ceramics", "glazed", "glaze", "stoneware", "earthenware", "porcelain", "pottery", "clay", "terracotta", "crock", "jug", "vase", "urn", "jar", "pot", "lid", "bowl"], "strong": ["ceramic", "ceramics", "glazed", "glaze", "stoneware", "earthenware", "porcelain", "pottery", "clay", "terracotta"], "condition": "light", "parts": [{"name": "body", "material": "ceramic_glazed", "color": "#a79065", "roughness": 0.5, "params": {"flow": 0.3, "stains": 0.8, "pool": 0.6, "breaks": 0.35, "rings": 0.3}}], "notes": "Aged glazed ceramic (Poly Haven ceramic_pot, 21/12): the glaze varies by gravity and thickness, fine vertical runs, darker glossier pooling where it collects (the foot of a neck, under a rim), paler where it breaks over edges, faint throwing rings; use adds grey-olive seepage stains that come from above (rim, lid, handles) and fade out down the part (stain_low, stain_high), with the lower body calm and pale. Take the clean glaze color from a calm band, not the median of a stained part. A glaze is glass: no relief except throwing ridges (ring_relief with the part's relief 6-12) and raw clay (grit, unglazed). Lustre glazes: lustre 0.7. Sheltered undersides (a lid's flange) dark: \"underside\"; inside of handles: \"interior\" (rule 50)."},
-  "cookware": {"keywords": ["pot", "pan", "saucepan", "kettle", "cookware", "cooking", "kitchen", "lid", "knob", "brass", "copper", "cauldron", "casserole"], "strong": ["brass", "copper"], "condition": "light", "parts": [{"name": "body", "material": "brass", "color": "#cc9469", "roughness": 0.22, "params": {"tarnish": 0.3, "tone": 0.5, "flecks": 0.5, "scratches": 0.2, "verdigris": 0.5}}, {"name": "knob", "material": "wood_varnished", "color": "#3a1210", "roughness": 0.42}], "notes": "Aged brass or copper kitchenware (Poly Haven brass_pot_01, 20/12): base color pink-beige #c59368 at roughness 0.2 (not yellow), a low-contrast warm mottle, short dark grey-olive oxidation flecks, green-grey verdigris only as thin lines in the grooves and rings, rims and edges polished paler. The inside and the lid underside are unpolished, about 15 L* darker and darkest low down: bake --ao-far and set \"interior\": true (rule 49). Knobs and handles dark red-brown wood, roughness about 0.4. No dirt clouds, no ground dirt: it is washed."},
-  "generic_metal": {"keywords": ["metal", "steel", "machine", "industrial"],
-   "condition": "used", "parts": [
-    {"name": "body", "material": "steel_painted", "color": "#5f6660", "roughness": 0.45}]},
-  "generic_plastic": {"keywords": ["plastic", "appliance", "device", "household"],
-   "condition": "light", "parts": [
-    {"name": "body", "material": "plastic", "color": "#d8d6d0", "roughness": 0.35}]}
+    {"name": "hardware", "material": "steel_galvanized", "color": "#a8aaa6", "roughness": 0.5}]
+  },
+  "generic_metal": {
+   "keywords": ["metal", "steel", "machine", "industrial", "aco", "ferro", "maquina"],
+   "condition": "used",
+   "parts": [
+    {"name": "body", "material": "steel_painted", "color": "#5f6660", "roughness": 0.45}]
+  },
+  "generic_plastic": {
+   "keywords": ["plastic", "appliance", "device", "household", "plastico", "aparelho", "eletronico"],
+   "condition": "light",
+   "parts": [
+    {"name": "body", "material": "plastic", "color": "#d8d6d0", "roughness": 0.35}]
+  }
+ },
+ "materials": {
+  "steel_bare": {"words": ["bare steel", "bare metal", "raw steel", "raw metal", "unpainted", "stainless", "stainless steel", "polished steel", "aco inox", "inox", "aco escovado", "metal cru", "aco cru", "sem pintura"], "color": "#a3a29d", "roughness": 0.35},
+  "steel_painted": {"words": ["painted steel", "painted metal", "enamel", "enameled", "enamelled", "powder coated", "aco pintado", "metal pintado", "ferro pintado", "esmaltado", "esmaltada"], "color": "#5f6660", "roughness": 0.45},
+  "steel_galvanized": {"words": ["galvanized", "galvanised", "zinc", "galvanizado", "galvanizada", "zincado", "zincada", "zinco"], "color": "#a8aaa6", "roughness": 0.45},
+  "aluminum": {"words": ["aluminum", "aluminium", "aluminio"], "color": "#b4b4b1", "roughness": 0.4},
+  "brass": {"words": ["brass", "bronze", "latao"], "color": "#c59a5c", "roughness": 0.3},
+  "copper": {"words": ["copper", "cobre"], "color": "#b8734f", "roughness": 0.3},
+  "plastic": {"words": ["plastic", "pvc", "polymer", "nylon", "acrylic", "bakelite", "plastico", "plastica", "polimero", "acrilico", "baquelite"], "color": "#8f918e", "roughness": 0.4},
+  "rubber": {"words": ["rubber", "silicone", "borracha"], "color": "#2a2a2b", "roughness": 0.75},
+  "wood_varnished": {"words": ["wood", "wooden", "oak", "pine", "walnut", "mahogany", "teak", "bamboo", "plywood", "timber", "madeira", "carvalho", "pinho", "mogno", "nogueira", "bambu", "compensado"], "color": "#7d5a38", "roughness": 0.5},
+  "cardboard": {"words": ["cardboard", "carton", "kraft", "papelao"], "color": "#a58d5f", "roughness": 0.6},
+  "leather": {"words": ["leather", "suede", "couro", "camurca"], "color": "#4a2e20", "roughness": 0.42},
+  "ceramic_glazed": {"words": ["ceramic", "ceramics", "porcelain", "stoneware", "earthenware", "glazed", "terracotta", "ceramica", "porcelana", "barro", "terracota", "faianca"], "color": "#a79065", "roughness": 0.4},
+  "concrete": {"words": ["concrete", "cement", "stone", "brick", "concreto", "cimento", "pedra", "tijolo"], "color": "#9a968c", "roughness": 0.9},
+  "plaster_painted": {"words": ["plaster", "stucco", "drywall", "gesso", "reboco"], "color": "#c9c4b6", "roughness": 0.75},
+  "chrome": {"words": ["chrome", "chromed", "cromado", "cromada", "cromo"], "color": "#c9cbcc", "roughness": 0.08},
+  "glass": {"words": ["glass", "vidro"], "color": "#20262a", "roughness": 0.05}
+ },
+ "colors": {
+  "white": {"words": ["white", "branco", "branca"], "hex": "#d9d6cc"},
+  "cream": {"words": ["cream", "ivory", "off white", "creme", "marfim"], "hex": "#cfc3a4"},
+  "beige": {"words": ["beige", "sand", "bege", "areia"], "hex": "#b9a581"},
+  "yellow": {"words": ["yellow", "amarelo", "amarela"], "hex": "#c99a26", "plastic": "#d9a91c"},
+  "orange": {"words": ["orange", "laranja"], "hex": "#c4602a", "plastic": "#d4621e"},
+  "red": {"words": ["red", "vermelho", "vermelha"], "hex": "#9a2a1e", "plastic": "#b0231c"},
+  "maroon": {"words": ["maroon", "burgundy", "wine", "vinho", "bordo"], "hex": "#5c1f1d"},
+  "pink": {"words": ["pink", "rosa", "cor de rosa"], "hex": "#c48f97"},
+  "purple": {"words": ["purple", "violet", "roxo", "roxa", "lilas", "violeta"], "hex": "#54406b"},
+  "blue": {"words": ["blue", "azul"], "hex": "#2c5078", "plastic": "#1f5a9e"},
+  "navy": {"words": ["navy", "navy blue", "azul marinho"], "hex": "#1f2d45"},
+  "teal": {"words": ["teal", "turquoise", "cyan", "turquesa", "ciano"], "hex": "#2e6b6c"},
+  "green": {"words": ["green", "verde"], "hex": "#3f5a38", "plastic": "#2f7340"},
+  "olive": {"words": ["olive", "olive green", "olive drab", "army green", "military green", "khaki", "verde oliva", "verde militar", "oliva", "caqui"], "hex": "#4d4f33"},
+  "brown": {"words": ["brown", "marrom", "castanho"], "hex": "#5a3f2a"},
+  "tan": {"words": ["tan", "camel", "caramel", "caramelo"], "hex": "#8f6a44"},
+  "grey": {"words": ["grey", "gray", "cinza", "cinzento"], "hex": "#777a77"},
+  "charcoal": {"words": ["charcoal", "anthracite", "grafite", "chumbo"], "hex": "#363838"},
+  "black": {"words": ["black", "preto", "preta", "negro"], "hex": "#1e1e1f"},
+  "silver": {"words": ["silver", "prata", "prateado", "prateada"], "hex": "#b0b2b1"},
+  "gold": {"words": ["gold", "golden", "dourado", "dourada"], "hex": "#b8934c"}
+ },
+ "finishes": {
+  "0.15": ["glossy", "shiny", "gloss", "polished", "lacquered", "brilhante", "brilhoso", "brilhosa", "polido", "polida", "laqueado", "laqueada"],
+  "0.4": ["satin", "semi gloss", "acetinado", "acetinada", "semi brilho"],
+  "0.7": ["matte", "matt", "flat", "chalky", "dull", "fosco", "fosca", "opaco", "opaca"]
  }
 }

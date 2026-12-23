@@ -253,6 +253,9 @@ class Check:
             if key not in given and not key.startswith("_"):
                 self.errors.append(f'{where}: {one} "{name}" has no parameter "{key}"{nearest(key, given)}; '
                                    f'it takes {", ".join(sorted(given)) or "none"}')
+            elif isinstance(given.get(key), dict) and given[key].get("retired"):
+                self.warnings.append(f'{where}: {one} "{name}" no longer reads "{key}"; '
+                                     f'it takes {", ".join(k for k in sorted(given) if not given[k].get("retired"))}')
 
     # -------------------------------------------------------- layers
     def layer(self, layer, where: str, above=()) -> None:
@@ -392,7 +395,7 @@ def check(recipe, base: Path | None = None) -> tuple[list, list]:
 
 
 def check_library() -> tuple[list, list]:
-    """The same for every material and preset of the library, and the layers of library/conditions.json."""
+    """The same for every material and preset of the library, and the wear layers of library/conditions.json."""
     errors, warnings = [], []
     for path in sorted((LIBRARY / "materials").glob("*.json")) + sorted((LIBRARY / "masks").glob("*.json")):
         entry = json.loads(path.read_text(encoding="utf-8"))
@@ -400,15 +403,16 @@ def check_library() -> tuple[list, list]:
         where = f"library/{path.parent.name}/{path.name}: "
         walk.stack(entry.get("layers"), where) if path.parent.name == "materials" else walk.spec(entry.get("spec"), where + "spec")
         text = json.dumps(entry)
-        walk.warnings += [f'{where}parameter "{p}" is never used' for p in entry.get("params", {}) if f'"${p}"' not in text]
+        walk.warnings += [f'{where}parameter "{p}" is never used' for p, about in entry.get("params", {}).items()
+                          if f'"${p}"' not in text and not about.get("retired")]
         errors, warnings = errors + walk.errors, warnings + walk.warnings
     conditions = LIBRARY / "conditions.json"
     if conditions.is_file():
-        for name, layers in json.loads(conditions.read_text(encoding="utf-8")).get("conditions", {}).items():
+        own = ("classes", "over", "rusts", "feature", "amount", "why", "name")  # what vtd_wear.py reads itself
+        for effect, rows in json.loads(conditions.read_text(encoding="utf-8"))["effects"].items():
             walk = Check()
-            for layer in layers:
-                walk.layer({k: v for k, v in layer.items() if k != "classes"},
-                           f'library/conditions.json, {name}, layer "{layer.get("name")}"', [one.get("name") for one in layers])
+            for i, row in enumerate(rows):
+                walk.layer({"name": row.get("name", effect), **{k: v for k, v in row.items() if k not in own}}, f"library/conditions.json, {effect} {i + 1}")
             errors, warnings = errors + walk.errors, warnings + walk.warnings
     return errors, warnings
 

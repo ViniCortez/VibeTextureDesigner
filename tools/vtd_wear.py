@@ -1,0 +1,321 @@
+"""What a prop's life has done to it, for props built from a brief: grain, exposure, relief and wear as recipe layers.
+
+The numbers are in library/conditions.json, the brief's keys in vtd_prop.py. From the bottom up:
+
+  grain       the measured grain of the part's material (detail source "spectrum") and a tone of its own for every face
+  interior    the inside of a vessel or a box: the part's own color, aged (rule 49)
+  exposure    color and gloss follow the form: what is sheltered is darker and rough, what looks up or sticks out is
+              rubbed smooth, the foot is dull. Without it one gloss covers the whole prop and it looks airbrushed
+  relief      dents, creases, wrinkles and folds, unless the object's own normal map brings them
+  wear        edges, chips, rust, scratches, stains, dirt and dust: how much of each comes from the condition
+
+Every layer is an ordinary recipe layer: read the recipe, copy a layer into the brief's "layers" and change it.
+"""
+from __future__ import annotations
+
+import copy
+import json
+
+from vtd_brief import FINISH, library, material, part_class, part_only, resolve, rusts, shift_seeds, substrate_class, where_ops
+from vtd_reference import hex_srgb
+
+PLAIN = {"rules": False, "intensity": False, "thin": False}  # not wear: the form decides, nothing else
+META = ("classes", "over", "rusts", "feature", "amount", "why")  # keys of conditions.json that are not a layer's
+# Rows of library/spectra.json: what a surface of this class looks like once it is old. The library material brings the
+# grain it has when new; the condition says how far a part has gone from there.
+GRAIN_OF = {"paint": "paint_aged", "metal": "steel", "rubber": "rubber", "wood": "wood_varnished", "ceramic": "glaze", "leather": "leather",
+            "paper": "cardboard", "stone": "concrete", "unknown": "plastic_matte"}
+
+
+def number(value, default=1.0) -> float:
+    """An amount given as a number, true or {"amount": ...}."""
+    if isinstance(value, dict):
+        value = value.get("amount", default)
+    return float(default if value is None or value is True else value)
+
+
+def roughness_of(part: dict) -> float:
+    base = part.get("roughness", (part.get("fill") or {}).get("roughness"))
+    if base is None:
+        base = material(part.get("material", "plastic")).get("params", {}).get("roughness", {}).get("default", 0.5)
+    return float(base)
+
+
+def color_of(part: dict) -> str:
+    color = part.get("color") or (part.get("fill") or {}).get("basecolor")
+    if isinstance(color, str) and color.startswith("#"):
+        return color
+    default = color or material(part.get("material", "plastic")).get("params", {}).get("color", {}).get("default", [0.5, 0.5, 0.5])
+    return "#" + "".join(f"{int(round(255 * min(max(float(v), 0.0), 1.0))):02x}" for v in default)
+
+
+# ---------------------------------------------------------------- grain and faces
+def grain_row(part: dict) -> str | None:
+    """The row of library/spectra.json that fits a part (None: a surface without grain, like glass)."""
+    cls = part_class(part)
+    if cls in ("glass", "lens", "chrome"):
+        return None
+    if part.get("material") == "plaster_painted" or (cls == "paint" and substrate_class(part) == "wood"):
+        return "paint_wood"
+    if cls == "plastic" and part.get("material", "plastic") != "packing_tape":
+        light = sum(hex_srgb(color_of(part))) / 3.0
+        return "plastic_white" if light > 0.72 else "plastic_gloss" if roughness_of(part) < 0.45 else "plastic_matte"
+    return "paint_aged" if cls == "paint" else library("spectra")["materials"].get(part.get("material")) or GRAIN_OF.get(cls)
+
+
+def grain(part: dict, brief: dict, condition: str, seed: int, faces: float = 1.0) -> list:
+    """The "detail" of a part's base layer in look 2: grain at every size from one seed, and each face's own tone."""
+    lib, cls = library("conditions"), part_class(part)
+    out, row = [], grain_row(part)
+    own_maps = "textures" in part and not str(part["textures"]).startswith("scan:")
+    # The object's own texture set already carries its fine detail (rule 34).
+    k = 0.0 if own_maps and "grain" not in part else number(part.get("grain")) * number(brief.get("grain"))
+    if row and k > 0:
+        ages = lib["ages"].get(cls, 0.7)
+        amount = {c: k * (1.0 - ages * (1.0 - v)) for c, v in lib["conditions"][condition]["grain"].items()}
+        finish = part.get("finish", brief.get("finish", "satin"))
+        amount["normal"] *= FINISH[finish] if isinstance(finish, str) else float(finish)
+        if "textures" in part:
+            amount["normal"] = 0.0  # a scan has the relief it was scanned with
+        spec = {"source": "spectrum", "of": row, "amount": {c: round(v, 3) for c, v in amount.items()}, "seed": seed}
+        mottle = number(part.get("mottle"))
+        if mottle != 1.0:  # the patches over about 5 texels; the fine grain stays
+            fine = library("spectra")["rows"][row]["color"]
+            spec["color"] = [round(v if i < 3 else v * mottle if i < 6 else 0.0, 3) for i, v in enumerate(fine)]
+        out.append(spec)
+    face = lib["exposure"].get(cls, {}).get("face")
+    if face and faces > 0:
+        out.append({"source": "random", "per": "face", "seed": seed, **{c: round(v * faces, 4) for c, v in face.items()}})
+    return out
+
+
+# ---------------------------------------------------------------- exposure
+def strengths(part: dict, brief: dict, condition: str) -> dict:
+    """How strongly each term of the exposure works on a part: the condition's, times the brief's, times the part's."""
+    out = dict.fromkeys(("shelter", "touch", "ground", "face"), 1.0)
+    for value in (library("conditions")["conditions"][condition]["exposure"], brief.get("exposure", 1.0), part.get("exposure", 1.0)):
+        for term in out:
+            out[term] *= number(value.get(term)) if isinstance(value, dict) else number(value)
+    return out
+
+
+def inside_parts(brief: dict, parts: list) -> list:
+    """The parts whose inside "interior" ages: the ones it names, else every vessel (metal, chrome, ceramic)."""
+    spec = brief.get("interior")
+    if not spec:
+        return []
+    only = spec.get("only") if isinstance(spec, dict) else None
+    only = [only] if isinstance(only, str) else only
+    return [p["name"] for p in parts if (p["name"] in only if only else part_class(p) in ("metal", "chrome", "ceramic"))]
+
+
+def has_own_shelter(part: dict) -> bool:
+    """Leather brings its own matte gaps (a layer "sheltered" in the material): its gloss is not added twice."""
+    made_of = material(part.get("material", "")) if "fill" not in part and "textures" not in part else {}
+    wanted = part.get("params", {}).get("sheltered", made_of.get("params", {}).get("sheltered", {}).get("default", 0))
+    return any(layer.get("name") == "sheltered" for layer in made_of.get("layers", [])) and number(wanted, 0) > 0
+
+
+def masks(seed: int) -> dict:
+    """Where each term of the exposure works. Soft fields of the form, broken by a noise so that no line follows a bake."""
+    return {
+        "shelter": {"source": "map:shelter",
+                    "ops": [{"op": "multiply", "source": "noise", "size_m": 0.05, "octaves": 5, "seed": seed + 51, "levels": [-0.5, 0.65]}]},
+        "touch": {"source": {"source": "map:sky", "levels": [0.35, 0.95]},
+                  "ops": [{"op": "max", "source": {"source": "map:curvature_wide", "levels": [0.53, 0.68],
+                                                   "ops": [{"op": "multiply", "source": "map:position", "channel": "g", "levels": [0.0, 0.7]}]}},
+                          {"op": "multiply", "source": "map:shelter", "levels": [0.5, 0.05]},
+                          {"op": "multiply", "source": "noise", "size_m": 0.12, "octaves": 4, "noise_detail": 0.5, "seed": seed + 52, "levels": [-0.3, 0.7]}]},
+        "ground": {"source": {"source": "height", "full": 0.0, "zero": 0.35, "max_m": 0.5},
+                   "ops": [{"op": "multiply", "source": "noise", "size_m": 0.07, "octaves": 5, "seed": seed + 53, "levels": [-0.5, 0.65]}]},
+    }
+
+
+def exposure(brief: dict, parts: list, condition: str, seed: int) -> list:
+    """Color and gloss that follow the form, per class of material (finding of the December 2026 review: the form
+    explains 30 to 66 % of the large gloss changes of an original and explained almost nothing of ours)."""
+    table, inside = library("conditions")["exposure"], inside_parts(brief, parts)
+    # A brief that darkens its recesses by hand has that part of it already.
+    by_hand = min(1.0, number(brief.get("occlusion"), 0.0) / 0.5)
+    groups: dict = {}
+    for part in parts:
+        entry, power, rough = table.get(part_class(part), {}), strengths(part, brief, condition), roughness_of(part)
+        for term in ("shelter", "touch", "ground"):
+            values = entry.get(term)
+            k = power[term]
+            if not values or k <= 0:
+                continue
+            gloss, dark = float(values.get("gloss", 0.0)), 1.0
+            if term == "shelter":
+                dark = 1.0 - by_hand
+                gloss *= not has_own_shelter(part)
+            change = {"tint": round(1.0 - (1.0 - float(values.get("tint", 1.0))) * k * dark, 3), "saturation": round(float(values.get("saturation", 0.0)) * k * dark, 3),
+                      "roughness": round(round(gloss * k * ((1.0 - rough) if gloss > 0 else rough) / 0.02) * 0.02, 2)}
+            change = {c: v for c, v in change.items() if v != (1.0 if c == "tint" else 0.0)}
+            if change:
+                key = json.dumps([term, change, term == "shelter" and part["name"] in inside], sort_keys=True)
+                groups.setdefault(key, []).append(part["name"])
+    layers, where = [], masks(seed)
+    for term in ("shelter", "touch", "ground"):
+        found = [(json.loads(key), names) for key, names in groups.items() if json.loads(key)[0] == term]
+        for (_, change, interior), names in found:
+            mask = copy.deepcopy(where[term])
+            if interior:  # the far occlusion is 0 inside: "interior" ages those faces
+                mask["ops"].append({"op": "multiply", "source": "map:ambient_occlusion_far", "levels": [0.15, 0.6]})
+            if "tint" in change:
+                change["tint"] = [change["tint"]] * 3
+            layers.append({"name": term if len(found) == 1 else f"{term} {'+'.join(names)}"[:60], "effect": "fade", **PLAIN, "crisp": 0.15,
+                           "only": part_only(names), "adjust": change, "mask": mask})
+            if len(names) == len(parts):
+                layers[-1].pop("only")
+    return layers
+
+
+def interior(brief: dict, parts: list) -> list:
+    """Inside faces age apart from the outside (rule 49). On Poly Haven's brass pot the outside, which gets polished and handled,
+    is a light pink-beige, while the inside and the lid's underside, which nobody polishes and the heat tarnishes, are one even
+    darker brown (15 L* less). The far occlusion (bake --ao-far, about the object's size) is 0 on those faces and 1 outside.
+    It ages the part's own color: a coat of one color hid three quarters of the detail inside the ceramic pot."""
+    names, layers = inside_parts(brief, parts), []
+    spec = brief["interior"] if isinstance(brief.get("interior"), dict) else {}
+    levels = spec.get("levels", [0.15, 0.6])
+    for part in (p for p in parts if p["name"] in names):
+        own, cls = hex_srgb(color_of(part)), part_class(part)
+        tint = [0.76] * 3 if cls in ("metal", "chrome") else [0.84] * 3
+        if "color" in spec:
+            tint = [round(min(max(float(a) / max(float(b), 0.02), 0.05), 2.0), 3) for a, b in zip(hex_srgb(spec["color"]), own)]
+        rough = float(spec["roughness"]) - roughness_of(part) if "roughness" in spec else 0.3 * (cls == "ceramic") + 0.02
+        inside = {"source": "map:ambient_occlusion_far", "invert": True, "levels": levels}
+        label = "" if len(names) == 1 else f" {part['name']}"
+        layers.append({"name": "interior" + label, "effect": "fade", **PLAIN, "crisp": 0.15, "only": part_only(part["name"]),
+                       "adjust": {"tint": tint, "roughness": round(rough, 3)}, "opacity": float(spec.get("amount", 0.85)), "mask": inside})
+        floor = float(spec.get("floor", 0.6 if cls == "metal" else 0.0))
+        if floor > 0:
+            # Darkest low down, where heat, food and standing water act longest: 8 L* in the lowest fifth of the brass pot.
+            deep = [0.75, 0.69, 0.68]
+            if "floor_color" in spec:
+                deep = [round(min(float(a) / max(float(b) * t, 0.02), 1.0), 3) for a, b, t in zip(hex_srgb(spec["floor_color"]), own, tint)]
+            layers.append({"name": "interior_floor" + label, "effect": "fade", **PLAIN, "crisp": 0.15, "only": part_only(part["name"]),
+                           "adjust": {"tint": deep}, "opacity": floor,
+                           "mask": {"source": inside, "ops": [{"op": "multiply", "source": "map:position", "channel": "g", "invert": True, "levels": [0.35, 0.95]}]}})
+    return layers
+
+
+# ---------------------------------------------------------------- wear
+def amounts(brief: dict, parts: list, condition: str, effect: str) -> dict:
+    """{part name: amount} of an effect: the condition's number, times the brief's "wear", times the part's own."""
+    lib = library("conditions")
+    named = lambda wear: {lib["names"].get(k, k): v for k, v in (wear or {}).items()}
+    base, asked = lib["conditions"][condition]["wear"].get(effect), named(brief.get("wear")).get(effect)
+    spec = asked if isinstance(asked, dict) else {}
+    on, off = ([v] if isinstance(v, str) else v for v in (spec.get("on"), spec.get("off", [])))
+    skipped = {lib["names"].get(k, k) for k in brief.get("skip", [])}
+    out = {}
+    for part in parts:
+        own = named(part.get("wear")).get(effect)
+        if effect in skipped or part["name"] in off or (on is not None and part["name"] not in on) or (base is None and asked is None and own is None):
+            continue
+        amount = (1.0 if base is None else float(base)) * number(asked) * number(own)
+        if amount > 0:
+            out[part["name"]] = round(amount, 4)
+    return out
+
+
+def fits(row: dict, part: dict) -> bool:
+    if "classes" in row and part_class(part) not in row["classes"]:
+        return False
+    if row.get("rusts") and not rusts(part):
+        return False
+    under = substrate_class(part)
+    if row.get("over") == "metal":
+        return under in (None, "metal") and part.get("material") != "plaster_painted"
+    if "over" in row:  # "wood", or "rest": everything else under a paint
+        return (under == "wood") == (row["over"] == "wood")
+    return True
+
+
+def scale(layer: dict, what: str, amount: float) -> None:
+    """The amount on the number it stands for: a parameter of the mask (share, count, area), else the opacity."""
+    mask = layer.get("mask") if isinstance(layer.get("mask"), dict) else {}
+    home = mask.get("params", {}) if what in mask.get("params", {}) else mask if what in mask else None
+    if what == "opacity" or home is None:
+        layer["opacity"] = round(min(float(layer.get("opacity", 1.0)) * amount, 1.0), 4)
+    elif what == "count":
+        home[what] = int(round(home[what] * amount))
+    else:
+        home[what] = round(min(float(home[what]) * amount, 0.6), 5)
+
+
+def opened(layer: dict, part: dict) -> dict:
+    """What a chip shows: the steel under a paint, or the part's "substrate" (wood, plastic, plaster) as that material."""
+    sub = part.get("substrate")
+    if sub and substrate_class(part) != "metal":
+        layer = {**layer, "material": sub["material"], "params": {k: v for k, v in sub.items() if k not in ("material", "class")}}
+        layer.pop("halo", None)  # a dark, greasy rim belongs to steel
+    elif sub:
+        layer = {**layer, "material": sub["material"], "params": {**layer.get("params", {}), **{k: v for k, v in sub.items() if k not in ("material", "class")}}}
+    elif part.get("material") == "plaster_painted":
+        layer = {k: v for k, v in layer.items() if k not in ("material", "params", "halo")}
+        layer["fill"] = {"basecolor": "#b3a999", "roughness": 0.92, "metallic": 0.0}
+    return layer
+
+
+def wear(brief: dict, parts: list, condition: str, seed: int, protect: list, features: bool = True) -> tuple[list, list]:
+    """(layers, lines to print): the effects of library/conditions.json that this brief's condition, "wear", "skip" and "tweak" ask
+    for, one layer per kind of material and distinct amount. features: false leaves out the relief a normal map already has."""
+    lib, layers, notes = library("conditions"), [], []
+    canonical = lambda wear: {lib["names"].get(k, k): v for k, v in (wear or {}).items()}
+    tweak, asked = canonical(brief.get("tweak")), canonical(brief.get("wear"))
+    for effect, rows in lib["effects"].items():
+        amount, made = amounts(brief, parts, condition, effect), []
+        spec = asked.get(effect) if isinstance(asked.get(effect), dict) else {}
+        for row in rows:
+            if row.get("feature") and not features:
+                continue
+            name, groups = row.get("name", effect), {}
+            for part in parts:
+                if part["name"] not in amount or not fits(row, part):
+                    continue
+                layer = {"name": name, **{k: copy.deepcopy(v) for k, v in row.items() if k not in (*META, "name")}}
+                change = tweak.get(name, {})
+                layer.update(copy.deepcopy(change))
+                if layer.get("effect") == "chips" and "material" in layer and "material" not in change:
+                    layer = opened(layer, part)
+                scale(layer, row.get("amount", "opacity"), amount[part["name"]])
+                groups.setdefault(json.dumps(layer, sort_keys=True), (layer, []))[1].append(part["name"])
+            made += groups.values()
+        for layer, names in made:
+            if "color" in spec and layer["name"] == effect:
+                home, key = (layer.setdefault("params", {}), "color") if "material" in layer else (layer.setdefault("fill", {}), "basecolor")
+                home[key] = spec["color"]
+            for home in ("fill", "params"):
+                if home in layer:
+                    layer[home] = {k: resolve(v, None) for k, v in layer[home].items()}
+            ops = (where_ops(spec["where"]) if spec.get("where") else []) + protect
+            if ops and "mask" in layer:
+                layer["mask_ops"] = layer.get("mask_ops", []) + ops
+            if len(names) < len(parts):
+                layer["only"] = part_only(names)
+            if sum(other["name"].split(" ")[0] == layer["name"] for other, _ in made) > 1:
+                layer["name"] = f"{layer['name']} {'+'.join(names)}"[:60]
+            layers.append(shift_seeds(layer, seed))
+        if not made and features and (number(asked.get(effect), 0.0) > 0 or any(number(canonical(p.get("wear")).get(effect), 0.0) > 0 for p in parts)):
+            why = "only steel and iron rust" if all(r.get("rusts") for r in rows) else "it is for " + ", ".join(sorted({c for r in rows for c in r.get("classes", [])}))
+            notes.append(f'"{effect}" does nothing here: {why}')
+    return layers, notes
+
+
+def imperfections(parts: list, seeds: dict) -> list:
+    """Marks that live mostly in the roughness (fingerprints, smudges, dust along a screen's edges, hairline scratches), part
+    by part, from library/imperfections.json. Glass, glossy plastic and polished metal show them first."""
+    layers = []
+    for part in parts:
+        wanted = part.get("imperfections") or {}
+        wanted = {name: 1.0 for name in wanted} if isinstance(wanted, list) else wanted
+        for name, amount in wanted.items():
+            layer = copy.deepcopy(library("imperfections")["kinds"][name]["layer"])
+            layer = {"name": f"{name} {part['name']}", "only": part_only(part["name"]), **layer}
+            layer["opacity"] = round(min(float(layer.get("opacity", 1.0)) * number(amount), 1.0), 4)
+            layers.append(shift_seeds(layer, seeds.get(part["name"], 0)))
+    return layers
+

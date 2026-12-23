@@ -12,13 +12,15 @@ sys.path.insert(0, str(TOOLS))
 import vtd_prop  # noqa: E402
 
 
-def test_every_condition_layer_names_a_known_effect():
-    sys.path.insert(0, str(TOOLS))
+def test_every_wear_layer_names_a_known_effect_and_class():
     import vtd_regions
     lib = json.loads((TOOLS.parent / "library" / "conditions.json").read_text())
-    for name, layers in lib["conditions"].items():
-        for layer in layers:
-            assert layer["effect"] in vtd_regions.EFFECTS, (name, layer["name"])
+    for name, rows in lib["effects"].items():
+        for row in rows:
+            assert row["effect"] in vtd_regions.EFFECTS and set(row.get("classes", [])) <= set(vtd_regions.CLASSES), name
+    for name, condition in lib["conditions"].items():
+        assert set(condition["wear"]) <= set(lib["effects"]), name
+    assert set(lib["exposure"]) == set(lib["ages"]) | {"glass", "lens"} == set(vtd_regions.CLASSES)
     assert set(lib["aliases"].values()) <= set(lib["conditions"])
 
 
@@ -125,7 +127,7 @@ def test_defaults_know_cardboard_boxes():
         return json.loads(out)["type"]
     assert kind("old cardboard box with packing tape") == "cardboard_box"
     assert kind("metal toolbox") == "toolbox"
-    assert kind("ammo box") == "toolbox"
+    assert kind("ammo box") == "ammo_box"
 
 
 def test_cardboard_is_paper():

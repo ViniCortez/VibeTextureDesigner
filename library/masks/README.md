@@ -1,20 +1,35 @@
 # Mask presets
 
-Use from a recipe layer: `"mask": {"source": "preset", "name": "edge_wear", "params": {"levels_low": 0.6}}`.
+Use from a recipe layer: `"mask": {"source": "preset", "name": "edge_wear", "params": {"share": 0.03, "seed": 4}}`.
 Keys such as `levels`, `invert`, `ops`, `blur` placed next to it apply on top of the preset.
-Every preset ends in a `levels_low` / `levels_high` pair that thresholds its internal field: raise `levels_low` for less coverage, bring `levels_high` close to it for harder edges. `seed` varies the breakup. Edge, cavity and handling presets shape their outline with `breakup` (3D noise that shifts the threshold, see `tools/layer_composite.py`), so the wear spreads and retreats instead of following the edge as a band; build custom wear masks the same way. Noise `scale` values are cells across a 1.6 m object (the size the presets were tuned on): with the recipe's default `physical_scale`, a 9 m machine gets features of the same size in meters, not patches 6x bigger. Grunge sizes are in meters. The global `wear` level (`light` by default) scales every preset's coverage, and material rules keep each effect off the materials it makes no sense on (no chips or rust on rubber); see `tools/layer_composite.py`. The edge/cavity/height presets read baked maps (curvature, ambient_occlusion, world_space_normals, position); `drips` also needs the recipe `bbox_size`.
+
+Where an eye counts marks (worn edges, chips, flakes, rust) the amount is `share`: the part of the surface that is covered, the same on
+any object (`dissolve` in `tools/layer_composite.py`). The recipe's `wear` level scales it. The other presets are soft fields of the form, ended by
+`levels_low` / `levels_high`: raise `levels_low` for less coverage, bring `levels_high` close to it for harder edges. `size` values are in meters.
+`edges` and `creases` are drivers, not wear: painted as they are they draw an even line. Two layers with the same preset, `seed` and `size` and another
+`share` lie inside each other (rust in the heart of a chip, a stain round it). The sum of a `dissolve`'s weights should stay under 7: above that its field clips.
+
+The presets read baked maps (curvature, ambient_occlusion, world_space_normals, position) and the maps of the form that the compositor makes on demand
+(shelter, sky, curvature_wide). They were redrawn in December 2026; `library/look1.json` holds the versions before that, for briefs with `"look": 1`.
+Dirt, dust and stains get the recipe's `dirt_soften` on top. A thin mask such as `cavity_dirt` needs a narrow one (`"soften": {"style": "torn", "width": 10}`), or its lines swell into blotches.
 
 | id | what it does | main params (default) |
 |---|---|---|
-| `cavity_dirt` | Dirt and grime packed into crevices and corners, thicker in the deepest parts, uneven along its length. | `levels_low` 0.5, `levels_high` 0.65, `scale` 8 |
-| `drips` | Dirt or rust run-off streaking down from convex edges, ledges and random points; long soft streaks, heaviest near the source. | `levels_low` 0.08, `levels_high` 0.7, `length` 0.12, `width` 0.006 |
-| `edge_chips` | Chipped paint: irregular broken flakes that start on edges and reach a little onto the faces, with hard outlines. | `levels_low` 0.3, `levels_high` 0.4, `density` 0.9 |
-| `edge_wear` | Paint worn off convex edges and corners: spreads into the face in some stretches, leaves others intact, with a broken, jagged border (never a band that follows the edge). | `levels_low` 0.65, `levels_high` 0.75, `scale` 6 |
-| `ground_dirt` | Grime and splashed mud rising from the ground, with a ragged upper boundary. Covers the lower part of small objects as before, but never reaches higher than `reach_m` on big ones (mud splashes about a meter up a machine, not over its roof). | `levels_low` 0.58, `levels_high` 0.82, `scale` [12, 4, 12], `reach_m` 1.0 |
-| `handling_wear` | Polished and worn spots where hands touch: upper edges and high points, in palm-sized rubbed patches. | `levels_low` 0.55, `levels_high` 0.68, `scale` 5 |
-| `rust_edges` | Rust starting on edges and in cavities and creeping outward in broken patches. | `levels_low` 0.7, `levels_high` 0.8, `creep` 6, `scale` 7 |
-| `rust_spots` | Scattered rust blooms on flat areas: round clusters with a rough rim and a pitted halo, away from sharp edges. | `levels_low` 0.74, `levels_high` 0.8, `scale` 7 |
-| `sun_fade` | Sun bleaching of up-facing and high surfaces: broad, soft, uneven. | `levels_low` 0.05, `levels_high` 0.75, `scale` 3 |
-| `surface_scratches` | Fine scratches scattered on flat faces, clustered in worn areas and absent from deep recesses. | `levels_low` 0.02, `levels_high` 0.2, `density` 1.0, `length` 0.08 |
-| `top_dust` | Dust settled on up-facing surfaces, a soft uneven veil that thickens in corners. | `levels_low` 0.5, `levels_high` 0.95, `settle` 0.4 |
-| `water_stains` | Dried water marks on flat surfaces: puddle-shaped patches with a darker tide line at the rim and a softly stained interior. | `levels_low` 0.62, `levels_high` 0.66, `line_width` 8, `scale` 5 |
+| `edge_wear` | Rubbed edges | `share` 0.035, `gaps` 0.5, `size` 0.02, `soft` 0.5 |
+| `edge_chips` | Chipped paint | `share` 0.012, `size` 0.016, `crumbs` 0.8, `scrapes` 2.0, `soft` 0.15 |
+| `wood_flakes` | Paint coming off wood | `share` 0.05, `size` 0.12, `stretch` 3.0 |
+| `handling_wear` | Where hands, sleeves and cloths rub | `size` 0.11, `levels_low` 0.0 |
+| `surface_scratches` | Thin use scratches, crossing in a few rubbed places and nearly absent elsewhere | `area` 0.3, `length` 0.07, `width` 0.0005, `density` 0.9 |
+| `cavity_dirt` | Grime where a cloth does not reach | `levels_low` 0.05, `levels_high` 0.7, `width` 5 |
+| `rim_dirt` | Dirt that stays along the rims and in the corners of upward faces (shelves, table tops, lids), where nothing rubs it off, while the middle, where things are put down and slid, stays cleaner and lighter. | `reach` 0.45 |
+| `ground_dirt` | Dirt splashed and rubbed up from the ground | `reach` 0.3, `reach_m` 0.35 |
+| `top_dust` | Dust that has settled | `settle` 0.4, `levels_low` 0.05 |
+| `water_stains` | Marks of dried water | `share` 0.05, `size` 0.07, `runs` 16, `length` 0.14 |
+| `drips` | Dried runs of dirty or rusty water | `count` 40, `length` 0.16, `width` 0.005 |
+| `rust_edges` | Rust that starts where the paint is thin or broken and water stays | `share` 0.008, `size` 0.02, `soft` 0.3, `creep` 0 |
+| `rust_spots` | Rust that breaks through on open faces | `share` 0.012, `size` 0.025, `soft` 0.3 |
+| `sun_fade` | Years of sun and rain | `size` 0.3, `levels_high` 0.8 |
+| `peel_wood` | Paint peeling off wood (measured on Poly Haven's painted_wooden_cabinet) | `low` 0.7, `size` 0.08, `stretch` 4.0 |
+| `peel_wood_patches` | Old paint flaking off wooden furniture in large torn patches (measured on Poly Haven's painted_wooden_stool) | `low` 0.5, `size` 0.12, `stretch` 3.0 |
+| `edges` | Convex edges and rounded corners of every size, where hands and knocks reach | `low` 0.55, `high` 0.85 |
+| `creases` | Creases, seams and both feet of a groove as thin lines, only where the surface really turns inward or something stands over it. | `width` 5 |

@@ -16,13 +16,17 @@ This tool covers that path in four commands.
       text, a grey part) and correct the hex by eye before using it.
 
   python tools/vtd_prop.py defaults "<object type or description>"
-      What library/object_types.json suggests for an object with no reference: parts,
-      materials, colors and condition.
+      What library/object_types.json suggests for an object with no reference: type, parts, materials,
+      colors and condition, from a sentence in English or Portuguese ("used green steel jerrycan",
+      "geladeira velha").
 
   python tools/vtd_prop.py build <brief.json> <maps dir> --out <recipe.json>
       Writes material_id.png + material_ids.json (the parts) into the maps folder and a
-      recipe for layer_composite.py: one base layer per part, the wear stack of the
-      brief's condition (library/conditions.json) and text decals.
+      recipe for layer_composite.py: one base layer per part, its exposure and the wear of the
+      brief's condition (library/conditions.json) and text decals. Every misspelt or unusable key is
+      named in one line, with the nearest valid one.
+
+A brief can be one sentence: {"object": "used green steel jerrycan"}. The whole object is then one part.
 
 The brief (sRGB hex colors; "where" is checked in order, later parts win):
 
@@ -47,7 +51,17 @@ no procedural grain unless the part sets "grain". "substrate" names what lies un
 paint ({"material": "wood_varnished", "color": "#7a5b46", ...}): chips show that material
 instead of bare steel, and rust skips the part. The class of a
 part (paint, metal, plastic, rubber, glass, wood, ...) decides which wear it takes
-(library/material_rules.json); it follows the material unless "class" says otherwise.
+(library/conditions.json); it follows the material unless "class" says otherwise. On a scan "color"
+and "roughness" shift its average; "metallic" works on any part, and a fill of class metal is metallic 1.
+
+Look: "look": 2 is the default since December 2026: grain at every size (library/spectra.json), wear by share of the
+surface, color and gloss that follow the form. "look": 1 gives the recipe older briefs always gave.
+Condition: clean, light, used, worn, heavy, or a usual word for one ("new", "old", "rusty", "usado", "velho").
+Seed: "seed" is a number of its own for each "object" by default, so no two props share their stains; 0 keeps the
+library's own seeds. A part can have a "seed" too.
+Exposure: "exposure": 1 (default; 0 off; also per part, and per term {"shelter": 1, "touch": 0.5, "ground": 0, "face": 1}):
+sheltered places darker and rougher, faces that look up and rounded places smoother, the foot duller, each side
+a little apart in tone. Use {"ground": 0} for what hangs on a wall. "occlusion" and "interior" are taken into account.
 
 Where: {"islands": [..]} or {"islands": {"max_share", "center": {"x": [lo, hi] or a list of
 ranges, "up", "depth"}, "except": [..]}}, {"position": ...}, {"mask": file}, {"map":
@@ -59,8 +73,10 @@ and "and": [where, ...] to intersect (the TV's speaker grille is island 6 inside
 Wear (copy it from the reference, effect by effect; the condition is only the start):
   "wear": {"chips": 0.6, "rust_spots": 0, "fine_scratches": {"amount": 0.6, "off": ["screen"]},
            "grime": {"amount": 0.8, "where": {"up": [0.3, 0.85], "cavity": true}, "color": "#3a3a2e"}}
-  0 drops the effect, 1 is as the condition draws it, 2 heavy; "on"/"off" name parts. A part
-  opts out with its own "wear": {"grime": 0}. "effect_relief": {"rust": 1.4} gives an effect
+  The numbers multiply what the condition draws: 0 drops an effect, 2 doubles it (chips, rust, edge wear, scratches: the share of the
+  surface; the rest: the strength), and an effect the condition lacks starts from that of a used object. "on"/"off" name parts,
+  a part's own "wear": {"grime": 0.3} multiplies on top. Effects: dents, creases, wrinkles, folds, fade, handling, edge_wear, chips,
+  rust_edges, rust_spots, scratches, stains, drips, rim_dirt, grime, ground_dirt, dust. Only steel and iron rust. "effect_relief": {"rust": 1.4} gives an effect
   more microsurface (pitted rust). "crisp" (default 0.6) breaks soft transitions with crisp
   noise so nothing reads blurred.
 Imperfections (roughness-only marks, library/imperfections.json), per part:
@@ -68,7 +84,7 @@ Imperfections (roughness-only marks, library/imperfections.json), per part:
 Finish: "smooth" | "satin" | "textured" | "rough" or a number (scales the grain's height).
 Extra "layers": raw recipe layers appended last (e.g. grime placed from the reference).
 Sheltered faces: "interior" (inside a vessel, box, lid or handle loop: far occlusion; metal,
-chrome and ceramic parts by default) and "underside" (faces turned down under an overhang, like a
+chrome and ceramic parts by default; true ages the part's own color, "color" says what it becomes) and "underside" (faces turned down under an overhang, like a
 lid's flange: world normal times the far occlusion, darken only), each {"color", "amount", "only"}.
 """
 from __future__ import annotations
@@ -84,40 +100,17 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vtd_brief  # noqa: E402
+import vtd_look1  # noqa: E402
+import vtd_recipe  # noqa: E402
+import vtd_wear  # noqa: E402
+from vtd_brief import FINISH, LIBRARY, MATERIAL_CLASS, SCAN_KEYS, part_class, part_only, resolve, shade, srgb  # noqa: E402, F401
 from vtd_reference import box, hex_srgb, island_ids, read_image, srgb_to_lab, srgb_to_linear, to_hex, write_png16  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
-LIBRARY = ROOT / "library"
-MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic": "plastic",
-                  "rubber": "rubber", "steel_bare": "metal", "steel_galvanized": "metal",
-                  "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal",
-                  "chrome": "chrome", "wood_varnished": "wood", "cardboard": "paper", "packing_tape": "plastic", "concrete": "unknown",
-                  "ceramic_glazed": "ceramic", "leather": "leather"}
-# Keys of a scanned-texture part ("textures": "scan:<id>") that pass through to its layer.
-SCAN_KEYS = ("textures", "tile", "uv_rotate", "part_offset", "part_variation", "tint", "saturation",
-             "brightness", "roughness_remap", "detile", "scan_res", "strips", "height_from_color")
 FONTS = {"bold": "DejaVuSans-Bold.ttf", "condensed": "DejaVuSans-Bold.ttf", "stencil": "DejaVuSans-Bold.ttf",
          "regular": "DejaVuSans.ttf", "serif": "DejaVuSerif-Bold.ttf", "mono": "DejaVuSansMono-Bold.ttf"}
 FONT_DIRS = [Path("/usr/share/fonts/truetype/dejavu"), Path("/usr/share/fonts/TTF"),
              Path("/Library/Fonts"), Path("C:/Windows/Fonts")]
-
-
-def part_only(names) -> dict:
-    """A layer's "only" for brief parts, always by name. A bare string that happens to be a class
-    name ("chrome", "metal", "rubber", "glass", "plastic") selects the class instead: the gaming
-    console's chrome logo, a part named "chrome" of class metal, came out with no texel at all."""
-    return {"name": names}
-
-
-def srgb(h: str) -> list:
-    return [round(float(v), 4) for v in hex_srgb(h)]
-
-
-def shade(h: str, value: float, sat: float) -> str:
-    """The same hue, value and saturation scaled (dark scratches, light worn edges)."""
-    r, g, b = hex_srgb(h)
-    hh, ss, vv = colorsys.rgb_to_hsv(r, g, b)
-    return to_hex(colorsys.hsv_to_rgb(hh, min(1.0, ss * sat), min(1.0, vv * value)))
 
 
 # ---------------------------------------------------------------- islands
@@ -264,26 +257,15 @@ def box_any(mask: np.ndarray, radius: int) -> np.ndarray:
 
 # ---------------------------------------------------------------- defaults
 def cmd_defaults(args) -> None:
-    types = json.loads((LIBRARY / "object_types.json").read_text(encoding="utf-8"))["types"]
-    words = set(args.description.lower().replace("-", " ").split())
-    # Material words count twice: "glazed ceramic pot with lid" shares "pot" and "lid" with
-    # cookware, and was textured as brass until the material decided (rule 50).
-    scored = sorted(((len(words & set(t["keywords"])) + len(words & set(t.get("strong", []))), name)
-                     for name, t in types.items()), reverse=True)
-    if not scored or scored[0][0] == 0:
-        print("no match; closest generic: " + ", ".join(n for n in types if n.startswith("generic")))
+    found = vtd_brief.describe(args.description)
+    if not found:
+        types = vtd_brief.library("object_types")["types"]
+        print("no match; say what it is and what it is made of. Known: " + ", ".join(types))
         return
-    best = types[scored[0][1]]
-    print(json.dumps({"type": scored[0][1], **{k: v for k, v in best.items() if k not in ("keywords", "strong")}}, indent=1))
+    print(json.dumps(found, indent=1, ensure_ascii=False))
 
 
-# ---------------------------------------------------------------- build
-def part_class(part: dict) -> str:
-    if "class" in part:
-        return part["class"]
-    return MATERIAL_CLASS.get(part.get("material", ""), "unknown")
-
-
+# ---------------------------------------------------------------- parts, straps, stitches, decals
 def pad_part_ids(ids: np.ndarray, maps: Path, size: int, ids_cache: dict, max_steps: int = 4096) -> float:
     """UV padding for the parts (rule 48). The default part ("rest", no "where") also takes the
     gutter between the UV islands, so a small part kept the material of the big one all round
@@ -563,12 +545,6 @@ def find_font(kind: str) -> str:
     raise SystemExit(f"font {kind!r} not found; install DejaVu fonts or pass a .ttf path")
 
 
-# Fine relief of a surface, read from the reference (or the photo's highlights): Poly Haven's
-# ammo can and TV paint are smooth (fine relief 0.1-0.3), the welding cart's tubes satin (1.0),
-# the fire alarm and the LPG tank textured (1.8-3.3). Scales the grain's height only.
-FINISH = {"smooth": 0.1, "satin": 1.0, "textured": 2.0, "rough": 3.5}
-
-
 def texel_mm(maps: Path, size: int) -> float | None:
     info = maps / "mesh_info.json"
     if not info.is_file():
@@ -577,36 +553,6 @@ def texel_mm(maps: Path, size: int) -> float | None:
     if "meters_per_px" not in data:
         return None
     return float(data["meters_per_px"]) * 1000.0 * data.get("bake_size", size) / size
-
-
-def substrate_class(part: dict) -> str | None:
-    """Class of what lies under a part's paint ("substrate": {"material": "wood_varnished", ...})."""
-    sub = part.get("substrate")
-    if not sub:
-        return None
-    return sub.get("class") or MATERIAL_CLASS.get(sub["material"], "other")
-
-
-def where_ops(where: dict) -> list:
-    """Mask ops that keep a wear effect inside a band of the object: {"up": [0.55, 0.8]} (0-1 of
-    the bounding box, also "x" and "depth"), soft over "fade" (default 0.04) and wobbly, so the
-    grime of the LPG tank's shoulder sits where the reference has it instead of everywhere."""
-    ops, fade = [], float(where.get("fade", 0.04))
-    for axis, channel in (("x", "r"), ("up", "g"), ("depth", "b")):
-        if axis not in where:
-            continue
-        lo, hi = where[axis]
-        if lo > 0:
-            ops.append({"op": "multiply", "source": {"source": "map:position", "channel": channel,
-                                                     "levels": [lo - fade, lo + fade]}})
-        if hi < 1:
-            ops.append({"op": "multiply", "source": {"source": "map:position", "channel": channel,
-                                                     "levels": [1 - hi - fade, 1 - hi + fade], "invert": True}})
-            # invert runs before the levels: 1 below hi, 0 above
-    if where.get("cavity"):
-        ops.append({"op": "multiply", "source": {"source": "map:ambient_occlusion", "invert": True,
-                                                 "levels": [0.2, 0.7]}})
-    return ops
 
 
 def island_edge_map(maps: Path, size: int, reach: int = 96) -> None:
@@ -748,24 +694,38 @@ def grain_dir_map(maps: Path, size: int, part_ids: np.ndarray | None = None) -> 
     Image.fromarray(((grain + 1) * 127.5).clip(0, 255).astype(np.uint8)).save(out)
 
 
-def resolve(value, part_color: str | None):
-    if isinstance(value, str) and value.startswith("{"):
-        base = part_color or "#808080"
-        return srgb(shade(base, 0.55, 0.6) if value == "{dark}" else shade(base, 1.25, 0.8))
-    if isinstance(value, str) and value.startswith("#"):
-        return srgb(value)
-    return value
+# ---------------------------------------------------------------- the pieces of a recipe
+def read_brief(path: str) -> dict:
+    """The brief, completed from its "object" when it names no parts, with one line for everything in it that is wrong."""
+    brief = vtd_recipe.load(Path(path))
+    if not isinstance(brief, dict):
+        raise SystemExit(f"{path}: a brief is a JSON object")
+    brief, filled = vtd_brief.complete(brief)
+    for line in filled:
+        print(f"  {line}")
+    errors, warnings = vtd_brief.check(brief)
+    for line in warnings:
+        print(f"WARNING {line}", file=sys.stderr)
+    if errors:
+        raise SystemExit("\n".join(f"ERROR {line}" for line in errors))
+    return brief
 
 
-def cmd_build(args) -> None:
-    brief = json.loads(Path(args.brief).read_text(encoding="utf-8"))
-    maps = Path(args.maps).resolve()
-    out = Path(args.out).resolve()
-    out.parent.mkdir(parents=True, exist_ok=True)
-    size = int(brief.get("size", 2048))
+def missing_islands(where, ids: np.ndarray) -> list:
+    """Island numbers a "where" names that the mesh does not have."""
+    if isinstance(where, list):
+        return [i for w in where for i in missing_islands(w, ids)]
+    if not isinstance(where, dict):
+        return []
+    named = where.get("islands")
+    out = [int(i) for i in named if not (ids == int(i)).any()] if isinstance(named, list) else []
+    return out + missing_islands(where.get("and"), ids)
+
+
+def paint_parts(brief: dict, maps: Path, size: int, source: str, class_of) -> dict:
+    """material_id.png and material_ids.json from the parts (later parts win), with the baked ids backed up once.
+    Returns the cache of island ids for the masks that need them."""
     parts = brief["parts"]
-
-    # Parts -> material ids (later parts win), backing up the baked ids once.
     for name, backup in (("material_id.png", "material_id_mesh.png"), ("material_ids.json", "material_ids_mesh.json")):
         if (maps / name).is_file() and not (maps / backup).exists():
             shutil.copy(maps / name, maps / backup)
@@ -776,12 +736,18 @@ def cmd_build(args) -> None:
     cache, entries = {}, []
     for i, part in enumerate(parts):
         ids[part_mask(part.get("where"), maps, size, cache)] = i + 1
-        color = part.get("color") or part.get("fill", {}).get("basecolor", "#808080")
+        color, cls = vtd_wear.color_of(part), class_of(part)
+        fill = part.get("fill") or {}
         entries.append({"id": i + 1, "object": "brief", "slot": 0, "material": part["name"],
-                        "class": part_class(part), "color": [round(float(v), 4) for v in srgb_to_linear(hex_srgb(color))],
-                        "metallic": float(part.get("metallic", 1.0 if part_class(part) in ("metal", "chrome") else 0.0)),
-                        "roughness": float(part.get("roughness", 0.5)), "alpha": 1.0, "transmission": 0.0,
+                        "class": cls, "color": [round(float(v), 4) for v in srgb_to_linear(hex_srgb(color))],
+                        "metallic": float(part.get("metallic", fill.get("metallic", 1.0 if cls in ("metal", "chrome") else 0.0))),
+                        "roughness": vtd_wear.roughness_of(part), "alpha": 1.0, "transmission": 0.0,
                         "swatch": color})
+        if "ids" in cache:
+            lost = missing_islands(part.get("where"), cache["ids"])
+            if lost:
+                print(f"WARNING part \"{part['name']}\": the mesh has no island {', '.join(map(str, lost[:12]))}{'...' if len(lost) > 12 else ''} "
+                      f"(they go from 1 to {int(cache['ids'].max())}; vtd_prop.py islands shows them)", file=sys.stderr)
     padded = pad_part_ids(ids, maps, size, cache)
     if padded:
         print(f"  UV padding: {100.0 * padded:.1f} % of the texels (gutter) take the part of the nearest island")
@@ -789,78 +755,102 @@ def cmd_build(args) -> None:
     pixels[..., 0] = ids / 255.0
     write_png16(maps / "material_id.png", pixels)
     (maps / "material_ids.json").write_text(json.dumps(
-        {"encoding": "material_id.png red = id / 255", "source": f"vtd_prop.py build {args.brief}",
+        {"encoding": "material_id.png red = id / 255", "source": f"vtd_prop.py build {source}",
          "entries": entries}, indent=1), encoding="utf-8")
     for e in entries:
-        print(f"  {e['id']:3d} {e['material']:<16} {e['class']:<8} {100.0 * (ids == e['id']).mean():5.1f} %")
-
-    island_edge_map(maps, size)
+        share = 100.0 * (ids == e["id"]).mean()
+        print(f"  {e['id']:3d} {e['material']:<16} {e['class']:<8} {share:5.1f} %")
+        if share == 0.0:
+            print(f"WARNING part \"{e['material']}\" covers nothing: its \"where\" finds no texel, or later parts took them all", file=sys.stderr)
     fold_edge_map(maps, size)
     if (maps / "position.png").is_file():
         grain_dir_map(maps, size, ids)
+    return cache
 
-    # Base layers.
-    grains = {m: e["grain"] for m, e in json.loads((LIBRARY / "microsurface.json").read_text(
-        encoding="utf-8"))["materials"].items() if isinstance(e, dict) and "grain" in e}
+
+def match_scan(part: dict, layer: dict, base: Path) -> None:
+    """"color" and "roughness" on a scanned part: a tint and a shift that bring the scan's average to them. They were ignored."""
+    want_color, want_rough = "color" in part and "tint" not in part, "roughness" in part and "roughness_remap" not in part
+    if not (want_color or want_rough):
+        return
+    source = str(part["textures"])
+    try:
+        import vtd_scans
+        folder = vtd_scans.ensure(source[5:], part.get("scan_res")) if source.startswith("scan:") else base / source
+        mean = {}
+        for channel in ("basecolor", "roughness"):
+            files = sorted(folder.glob(f"{channel}.*"))
+            if files:
+                mean[channel] = np.asarray(Image.open(files[0]).convert("RGB").resize((64, 64), Image.BOX), np.float64).mean((0, 1)) / 255.0
+    except (Exception, SystemExit) as error:  # noqa: BLE001  offline: the compositor will say more
+        print(f"WARNING part \"{part['name']}\": {source} could not be read ({str(error)[:80]}), it keeps its own color and roughness", file=sys.stderr)
+        return
+    if want_color and "basecolor" in mean:
+        layer["tint"] = [round(float(np.clip(a / max(b, 0.02), 0.1, 4.0)), 3) for a, b in zip(hex_srgb(part["color"]), mean["basecolor"])]
+    if want_rough and "roughness" in mean:
+        low = round(float(part["roughness"]) - float(mean["roughness"].mean()), 3)
+        layer["roughness_remap"] = [low, round(low + 1.0, 3)]
+
+
+def base_layers(brief: dict, look: int, condition: str, seeds: dict, base: Path) -> list:
+    """One layer per part: its material, scan or fill, with the grain a real surface has."""
     layers = []
-    for part in parts:
+    for number, part in enumerate(brief["parts"]):
         layer = {"name": part["name"], "only": part_only(part["name"]), "effect": "base"}
+        name = part.get("material", "plastic")
         if "fill" in part:
             layer["fill"] = {k: resolve(v, None) for k, v in part["fill"].items()}
+            if look > 1:
+                layer["fill"].setdefault("basecolor", srgb(vtd_wear.color_of(part)))
+                layer["fill"].setdefault("roughness", vtd_wear.roughness_of(part))
+                layer["fill"].setdefault("metallic", float(part.get("metallic", 1.0 if part_class(part) in ("metal", "chrome") else 0.0)))
         elif "textures" in part:
             # A scanned texture set (library/scans.json, e.g. "scan:rough_wood") as the part's
             # base: raw wood and cast iron read real from a scan, and the brief's wear stack still
             # goes on top. The scan keys (tile, uv_rotate, part_offset, part_variation, tint,
             # saturation, roughness_remap, detile, scan_res) pass through to layer_composite.
             layer.update({k: v for k, v in part.items() if k in SCAN_KEYS})
+            if look > 1:
+                match_scan(part, layer, base)
         else:
             params = dict(part.get("params", {}))
             if "color" in part:
                 params["color"] = srgb(part["color"])
             if "roughness" in part:
                 params["roughness"] = part["roughness"]
-            if part.get("material") == "steel_painted" and float(part.get("roughness", 0)) >= 0.65:
-                # Matte old paint is even: Poly Haven's rack paint has a 10-90 % roughness spread of
-                # 0.06-0.09; the material's gloss and dull patches made it 0.27 (16/12).
-                params.setdefault("gloss_patches", 0.08)
-                params.setdefault("dull_patches", 0.08)
-            layer.update(material=part.get("material", "plastic"), params=params)
+            if look == 1:
+                if name == "steel_painted" and float(part.get("roughness", 0)) >= 0.65:
+                    # Matte old paint is even: Poly Haven's rack paint has a 10-90 % roughness spread of 0.06-0.09
+                    params.setdefault("gloss_patches", 0.08)
+                    params.setdefault("dull_patches", 0.08)
+            else:
+                takes = vtd_brief.material(name).get("params", {})
+                for key, value in {**vtd_brief.library("conditions")["calm"].get(name, {}), "seed": seeds[part["name"]]}.items():
+                    if key in takes and value:
+                        params.setdefault(key, value)
+                    elif key in takes and key != "seed":
+                        params.setdefault(key, 0)
+            layer.update(material=name, params=params)
         if "relief" in part:  # per part multiplier on the material's relief (0 = flat, like a smooth tyre)
             layer["_relief"] = float(part["relief"])
-        # Grain: Poly Haven paint, plastic and metal carry 2-4x the fine color and roughness
-        # variation of a clean procedural fill, and a fine relief (normal slope ~0.04 on flat
-        # paint at 1 mm texels). Without it the surface reads as low-res and plastic-smooth.
-        grain = grains.get(part.get("material", "plastic"))
-        if "textures" in part and not str(part["textures"]).startswith("scan:") and "grain" not in part:
-            # The object's own texture set (a folder painted in its UV space, like a Poly Haven
-            # prop's clean maps under a dirt pass) already carries its fine detail; a procedural
-            # grain on top read as a green stipple over the smooth rubber boots (training, rule 34).
-            grain = None
-        if grain and part.get("grain", 1.0):
-            k = float(part.get("grain", 1.0)) * float(brief.get("grain", 1.0))
-            finish = part.get("finish", brief.get("finish", "satin"))
-            if not isinstance(finish, (int, float)) and finish not in FINISH:
-                raise SystemExit(f"part {part['name']}: finish must be a number or one of {', '.join(FINISH)}")
-            grain = dict(grain, height=grain["height"] * (float(finish) if isinstance(finish, (int, float)) else FINISH[finish]))
-            seed = 40 + len(layers)
-            k_grain = {key: round(v * k, 4) for key, v in grain.items()}
-            # Measured per band on the Poly Haven references (median per-texel change x100):
-            # roughness and normal carry their fine detail at 1 texel (crisp: 0.7-1.3 and 3-4 on
-            # paint), color hardly any (0.1-0.3) and its variation sits at 1-2 cm and larger.
-            # A blurred speckle moved relief to 2-8 texels (orange peel, "low res"); a per-texel
-            # speckle in color reads as salt-and-pepper noise. So: color from a soft mottle,
-            # roughness and height from per-texel grain (texel_grain).
-            layer["detail"] = [
-                {"source": "grunge", "name": "mottle", "scale": float(part.get("mottle_scale", 0.25)), "grain": 0.8, "seed": seed + 1,
-                 "color": round(k_grain.get("color", 0) * float(part.get("mottle", 1.0)), 4)},
-                {"source": "grunge", "name": "texel_grain", "seed": seed,
-                 "roughness": k_grain.get("roughness", 0)},
-                {"source": "grunge", "name": "texel_grain", "seed": seed + 2,
-                 "height": k_grain.get("height", 0)}]
+        # Grain: a surface without it reads as low-res and plastic-smooth. Poly Haven's originals carry about as much
+        # detail in every size from one texel to a hundred, in color, gloss and relief together.
+        if look == 1:
+            detail = vtd_look1.grain(part, brief, 40 + number)
+        else:
+            detail = vtd_wear.grain(part, brief, condition, seeds[part["name"]] + 40, vtd_wear.strengths(part, brief, condition)["face"])
+        if detail:
+            layer["detail"] = detail
         layers.append(layer)
+        if look > 1 and "metallic" in part and "fill" not in part:
+            layers.append({"name": f"{part['name']} metallic", "only": part_only(part["name"]), "effect": "base", "fill": {"metallic": float(part["metallic"])}})
+    return layers
 
-    # Stitches: thread along the seams (rule 52). Part of the object, under the wear: a crisp
-    # raised thread over a faint pulled groove in the hide on each side.
+
+def stitch_layers(brief: dict, maps: Path, size: int, cache: dict) -> list:
+    """Thread along the seams (rule 52). Part of the object, under the wear: a crisp raised thread over a
+    faint pulled groove in the hide on each side."""
+    layers = []
     for k, spec in enumerate(brief.get("stitches", [])):
         img = stitch_mask(spec, maps, size, cache)
         path = maps / f"stitch_{k}.png"
@@ -872,9 +862,12 @@ def cmd_build(args) -> None:
                        "fill": {"basecolor": srgb(spec.get("color", "#cfc8bb")), "roughness": float(spec.get("roughness", 0.55)),
                                 "metallic": 0.0, "height": 0.56},
                        "opacity": float(spec.get("opacity", 1.0)), "mask": {"source": str(path)}})
+    return layers
 
-    decal_dir = out.parent / "decals"
-    protect = []
+
+def decal_layers(brief: dict, decal_dir: Path) -> tuple[list, list]:
+    """(layers of the printed words and signs, mask ops that keep the wear off those with "under_wear": false)."""
+    layers, protect = [], []
     for d in brief.get("decals", []):
         decal_dir.mkdir(exist_ok=True)
         spec = {k: v for k, v in d.items()
@@ -901,199 +894,61 @@ def cmd_build(args) -> None:
                        "opacity": d.get("opacity", 0.95)})
         if not d.get("under_wear", True):
             protect.append({"op": "subtract", "source": {"source": "decal", **spec}})
+    return layers, protect
 
-    # Wear: what the reference shows, effect by effect. The condition only gives the starting
-    # stack; the brief's "wear" turns each effect off (0), scales it, moves it ("where") or keeps
-    # it off some parts ("off"), and a part's own "wear" can do the same for that part. An
-    # effect the reference does not show must be 0: the TV had chips and rust it never had.
-    lib = json.loads((LIBRARY / "conditions.json").read_text(encoding="utf-8"))
-    condition = lib["aliases"].get(brief.get("condition", "used"), brief.get("condition", "used"))
-    skip, tweak = set(brief.get("skip", [])), brief.get("tweak", {})
-    wear = brief.get("wear", {})
-    unknown = set(wear) - {t["name"] for t in lib["conditions"][condition]}
-    if unknown:
-        raise SystemExit(f"\"wear\" names {', '.join(sorted(unknown))}, not in condition {condition}: "
-                         f"{', '.join(t['name'] for t in lib['conditions'][condition])}")
-    levels = {}
-    classes = {part_class(p) for p in parts}
-    for template in lib["conditions"][condition]:
-        if template["name"] in skip:
-            continue
-        spec = wear.get(template["name"], 1.0)
-        spec = {"amount": spec} if isinstance(spec, (int, float)) else dict(spec)
-        amount = float(spec.get("amount", 1.0))
-        if amount <= 0:
-            continue
-        layer = json.loads(json.dumps(template))
-        layer.update(tweak.get(layer["name"], {}))
-        allowed = layer.pop("classes", None)
-        off = set(spec.get("off", []))
-        on = spec.get("on")
-        targets = [p for p in parts if (allowed is None or part_class(p) in allowed)
-                   and p["name"] not in off and (on is None or p["name"] in on)
-                   and float(p.get("wear", {}).get(layer["name"], 1.0)) > 0]
-        # Paint over wood (or plastic, plaster...): a part's "substrate" names what is under its
-        # paint. Chips then open onto that material and no rust forms. The condition stack
-        # assumed steel under every paint: the painted stool peeled to bare steel with rust
-        # edges (17/12).
-        if layer.get("effect") == "rust" or layer.get("material") == "iron_rusted":
-            targets = [p for p in targets if substrate_class(p) in (None, "metal")]
-        groups = [(layer, targets)]
-        if layer.get("effect") == "chips" and "material" in layer:
-            under = {}
-            for p in targets:
-                if substrate_class(p) not in (None, "metal"):
-                    under.setdefault(json.dumps(p["substrate"], sort_keys=True), []).append(p)
-            if under:
-                groups = [(layer, [p for p in targets if substrate_class(p) in (None, "metal")])]
-                for key, group in under.items():
-                    sub = json.loads(key)
-                    copy = json.loads(json.dumps(layer))
-                    copy["name"] = f"{layer['name']} {'+'.join(q['name'] for q in group)}"
-                    copy["material"] = sub["material"]
-                    copy["params"] = {k: v for k, v in sub.items() if k not in ("material", "class")}
-                    copy.pop("halo", None)  # a rust and primer halo belongs to steel
-                    groups.append((copy, group))
-        for layer, targets in groups:
-            if not targets:
-                continue
-            restricted = allowed is not None or off or on is not None or len(targets) < len(parts)
-            effect = layer.get("effect", "")
-            if effect in ("chips", "rust"):
-                # Hard-edged effects: fewer, smaller patches (story intensity), never translucent.
-                levels[effect] = round(0.5 * min(amount, 2.0), 3)  # 1 = as drawn, 2 = heavy
-            else:
-                layer["opacity"] = round(float(layer.get("opacity", 1.0)) * amount, 4)
-            if "color" in spec:
-                if "fill" in layer:
-                    layer.setdefault("fill", {})["basecolor"] = spec["color"]
-                else:
-                    layer.setdefault("params", {})["color"] = spec["color"]
-            if "where" in spec:
-                layer["mask_ops"] = layer.get("mask_ops", []) + where_ops(spec["where"])
-            fill = layer.get("fill", {})
-            per_part = any(isinstance(v, str) and v.startswith("{") for v in fill.values())
-            if protect:
-                layer["mask_ops"] = layer.get("mask_ops", []) + protect
-            if "params" in layer and "color" in layer["params"]:
-                layer["params"]["color"] = resolve(layer["params"]["color"], None)
-            if per_part:
-                for p in targets:
-                    copy = json.loads(json.dumps(layer))
-                    copy["name"] = f"{layer['name']} {p['name']}"
-                    copy["only"] = part_only(p["name"])
-                    color = p.get("color") or p.get("fill", {}).get("basecolor")
-                    copy["fill"] = {k: resolve(v, color) for k, v in fill.items()}
-                    if "textures" in p and effect == "fade":
-                        # A scanned base has its own colors: sun bleaching greys and lightens them.
-                        # A fill of the part's nominal color washed the crate's grey boards tan.
-                        copy.pop("fill")
-                        copy["adjust"] = {"saturation": -0.5, "brightness": 0.06}
-                    layers.append(copy)
-            else:
-                if restricted:
-                    layer["only"] = part_only([p["name"] for p in targets])
-                layer["fill"] = {k: resolve(v, None) for k, v in fill.items()} if fill else layer.get("fill")
-                if layer["fill"] is None:
-                    layer.pop("fill")
-                layers.append(layer)
 
-    # Imperfections: marks that live mostly in roughness (fingerprints, smudges, dust along a
-    # screen's edges, fine hairline scratches, water spots), per part, from
-    # library/imperfections.json. Glass, glossy plastic and polished metal show them first.
-    imperfections = json.loads((LIBRARY / "imperfections.json").read_text(encoding="utf-8"))["kinds"]
-    for p in parts:
-        wanted = p.get("imperfections", {})
-        if isinstance(wanted, list):
-            wanted = {name: 1.0 for name in wanted}
-        for name, amount in wanted.items():
-            if name not in imperfections:
-                raise SystemExit(f"part {p['name']}: unknown imperfection {name!r}: {', '.join(imperfections)}")
-            layer = json.loads(json.dumps(imperfections[name]["layer"]))
-            layer.update(name=f"{name} {p['name']}", only=part_only(p["name"]),
-                         opacity=round(float(layer.get("opacity", 1.0)) * float(amount), 4))
-            layers.append(layer)
-    # Rest zones ("eye rest"): calm areas where the fine detail of everything above fades to
-    # the local average, so detail gathers at edges, cavities and contact zones instead of the
-    # same noise everywhere (Vini, 16/12; on all six Poly Haven props the originals' detail
-    # density varies two to four times more across a part than VTD's did). "rest": false
-    # turns it off; a dict sets share, amount, size_m.
-    rest = brief.get("rest", {})
-    if rest is not False:
-        layers.append({"name": "rest", "rest": {"share": 0.35, **(rest if isinstance(rest, dict) else {})}})
-    if brief.get("occlusion"):
-        # Deep recesses (inner walls, the inside of a box) read darker in most texture sets.
-        # It is shading, not a stain: no crisp grain on its edge, which turned the fire alarm's
-        # recess around the lever into dark red blotches (round 4). The AO bake's own noise is
-        # the fine variation; bake it with --samples 64 or more so it is not speckle. The AO is
-        # already a smooth field, so the dirt softening (rule 37) stays off.
-        # Blended with "darken": recess shading never lightens a part. A plain fill of #2b2724
-        # turned the gaming console's black plastic (#161616) lighter and warmer in every recess
-        # (dE 2.2 on the black parts, 19/12). On parts lighter than #2b2724 nothing changes.
-        layers.append({"name": "occlusion", "effect": "dirt", "shading": True, "crisp": 0, "soften": False, "fill": {"basecolor": srgb("#2b2724")},
-                       "blend": {"basecolor": "darken"},
-                       "opacity": float(brief["occlusion"]),
-                       "mask": {"source": "map:ambient_occlusion", "invert": True, "levels": [0.35, 0.8]}})
-    interior = brief.get("interior")
-    if interior:
-        # Inside faces age apart from the outside (rule 49). On Poly Haven's brass pot the outside,
-        # which gets polished and handled, is a light pink-beige (L* 65-77), while the inside walls,
-        # the inside floor and the lid's underside, which nobody polishes and the heat tarnishes, are
-        # one even darker brown (L* 46-61); inside each face the tone varies only +-6 L*. VTD drew
-        # the same random tarnish clouds on every face. The far occlusion (bake --ao-far, about the
-        # object's size) is 0 on those faces and 1 outside, so it finds them on any closed vessel,
-        # box or case. A dict sets "color" (sRGB hex), "amount" (opacity, default 0.85), "levels"
-        # and "only" (part names; default every part of class metal).
-        if not (maps / "ambient_occlusion_far.png").is_file():
-            raise SystemExit("\"interior\" needs ambient_occlusion_far.png: bake with --ao-far <object size in m>")
-        spec = interior if isinstance(interior, dict) else {}
-        only = spec.get("only") or [p["name"] for p in parts if part_class(p) in ("metal", "chrome", "ceramic")]
-        layers.append({"name": "interior", "effect": "stains", "crisp": 0,
-                       "only": part_only(only),
-                       "fill": {"basecolor": srgb(spec.get("color", "#a57652")),
-                                "roughness": float(spec.get("roughness", 0.24))},
-                       "opacity": float(spec.get("amount", 0.85)),
-                       "mask": {"source": "map:ambient_occlusion_far", "invert": True,
-                                "levels": spec.get("levels", [0.15, 0.6])}})
-        # The inside is darkest low down, where heat, food and standing water act longest: on the
-        # brass pot the inside darkens by 8 L* in the lowest fifth and not at all near the rim.
-        if float(spec.get("floor", 0.6)) > 0:
-            layers.append({"name": "interior_floor", "effect": "stains", "crisp": 0,
-                           "only": part_only(only),
-                           "fill": {"basecolor": srgb(spec.get("floor_color", "#7c5238"))},
-                           "opacity": float(spec.get("floor", 0.6)),
-                           "mask": {"source": {"source": "map:ambient_occlusion_far", "invert": True,
-                                               "levels": spec.get("levels", [0.15, 0.6])},
-                                    "ops": [{"op": "multiply", "source": "map:position", "channel": "g",
-                                             "invert": True, "levels": [0.35, 0.95]}]}})
+def occlusion_layers(brief: dict) -> list:
+    if not brief.get("occlusion"):
+        return []
+    # Deep recesses (inner walls, the inside of a box) read darker in most texture sets.
+    # It is shading, not a stain: no crisp grain on its edge, which turned the fire alarm's
+    # recess around the lever into dark red blotches (round 4). The AO bake's own noise is
+    # the fine variation; bake it with --samples 64 or more so it is not speckle. The AO is
+    # already a smooth field, so the dirt softening (rule 37) stays off.
+    # Blended with "darken": recess shading never lightens a part. A plain fill of #2b2724
+    # turned the gaming console's black plastic (#161616) lighter and warmer in every recess
+    # (dE 2.2 on the black parts, 19/12). On parts lighter than #2b2724 nothing changes.
+    return [{"name": "occlusion", "effect": "dirt", "shading": True, "crisp": 0, "soften": False, "fill": {"basecolor": srgb("#2b2724")},
+             "blend": {"basecolor": "darken"},
+             "opacity": float(brief["occlusion"]),
+             "mask": {"source": "map:ambient_occlusion", "invert": True, "levels": [0.35, 0.8]}}]
+
+
+def underside_layers(brief: dict, maps: Path) -> list:
     underside = brief.get("underside")
-    if underside:
-        # Faces turned to the ground under an overhang age dark (rule 50). On Poly Haven's
-        # ceramic_pot the underside of the lid's flange is L* 11-18 against 38-42 on the neck right
-        # below it, though the bake sees it as open (AO 0.92): no light, no cloth and no hand reaches
-        # it, and grime, soot and the scan's own shadow stay. The baked occlusion cannot find it; the
-        # world normal can. Darken-only shading like the occlusion layer. A dict sets "color" (sRGB
-        # hex), "amount" (opacity, default 0.8), "levels" (on 1 - up-facing, default [0.62, 0.8]),
-        # "shelter" (levels on 1 - the far occlusion, blurred, default [0.08, 0.22]: the handles' undersides,
-        # open to the room, stay pale as in the original) and "only" (part names; default every part).
-        spec = underside if isinstance(underside, dict) else {}
-        layer = {"name": "underside", "effect": "dirt", "shading": True, "crisp": 0, "soften": False,
-                 "fill": {"basecolor": srgb(spec.get("color", "#211911"))},
-                 "blend": {"basecolor": "darken"},
-                 "opacity": float(spec.get("amount", 0.8)),
-                 "mask": {"source": "map:world_space_normals", "channel": "g", "invert": True, "blur": 8,
-                          "levels": spec.get("levels", [0.62, 0.8])}}
-        if (maps / "ambient_occlusion_far.png").is_file():
-            # only where something shelters the face (the flange over the neck), not the open
-            # undersides of handles or the foot standing on the table (both stay their own color)
-            # blurred: a far-occlusion bake is grainy, and tight levels on it turned the grain into
-            # one-texel steps under the flange (check 25, 1.3 % of the neck's island)
-            layer["mask_ops"] = [{"op": "multiply", "source": "map:ambient_occlusion_far", "invert": True, "blur": 8,
-                                  "levels": spec.get("shelter", [0.08, 0.22])}]
-        if spec.get("only"):
-            layer["only"] = part_only(spec["only"])
-        layers.append(layer)
-    for extra in brief.get("layers", []):  # raw recipe layers; hex colors in a fill read as sRGB
+    if not underside:
+        return []
+    # Faces turned to the ground under an overhang age dark (rule 50). On Poly Haven's
+    # ceramic_pot the underside of the lid's flange is L* 11-18 against 38-42 on the neck right
+    # below it, though the bake sees it as open (AO 0.92): no light, no cloth and no hand reaches
+    # it, and grime, soot and the scan's own shadow stay. The baked occlusion cannot find it; the
+    # world normal can. Darken-only shading like the occlusion layer. A dict sets "color" (sRGB
+    # hex), "amount" (opacity, default 0.8), "levels" (on 1 - up-facing, default [0.62, 0.8]),
+    # "shelter" (levels on 1 - the far occlusion, blurred, default [0.08, 0.22]: the handles' undersides,
+    # open to the room, stay pale as in the original) and "only" (part names; default every part).
+    spec = underside if isinstance(underside, dict) else {}
+    layer = {"name": "underside", "effect": "dirt", "shading": True, "crisp": 0, "soften": False,
+             "fill": {"basecolor": srgb(spec.get("color", "#211911"))},
+             "blend": {"basecolor": "darken"},
+             "opacity": float(spec.get("amount", 0.8)),
+             "mask": {"source": "map:world_space_normals", "channel": "g", "invert": True, "blur": 8,
+                      "levels": spec.get("levels", [0.62, 0.8])}}
+    if (maps / "ambient_occlusion_far.png").is_file():
+        # only where something shelters the face (the flange over the neck), not the open
+        # undersides of handles or the foot standing on the table (both stay their own color)
+        # blurred: a far-occlusion bake is grainy, and tight levels on it turned the grain into
+        # one-texel steps under the flange (check 25, 1.3 % of the neck's island)
+        layer["mask_ops"] = [{"op": "multiply", "source": "map:ambient_occlusion_far", "invert": True, "blur": 8,
+                              "levels": spec.get("shelter", [0.08, 0.22])}]
+    if spec.get("only"):
+        layer["only"] = part_only(spec["only"])
+    return [layer]
+
+
+def own_layers(brief: dict) -> list:
+    """The brief's raw recipe layers; hex colors read as sRGB."""
+    layers = []
+    for extra in brief.get("layers", []):
         extra = json.loads(json.dumps(extra))
         if "fill" in extra:
             extra["fill"] = {k: resolve(v, None) for k, v in extra["fill"].items()}
@@ -1103,10 +958,62 @@ def cmd_build(args) -> None:
             # a linear value made the drum's bare hoops read as dark iron (16/12)
             extra["params"]["color"] = [round(int(color[i:i + 2], 16) / 255.0, 4) for i in (1, 3, 5)]
         layers.append(extra)
+    return layers
+
+
+def rest_layers(brief: dict, look: int, seed: int) -> list:
+    """Rest zones ("eye rest"): calm areas between the busy ones, so detail gathers at edges, cavities and contact zones instead of
+    the same noise everywhere (Vini, 16/12; on all six Poly Haven props the originals' detail density varies two to four times
+    more across a part than VTD's did). Look 1 fades everything to its local average there; the originals keep their grain and
+    have fewer marks, which is what look 2 does. "rest": false turns it off; a dict sets share, size_m, fine, mid, thin."""
+    rest = brief.get("rest", {})
+    if rest is False:
+        return []
+    calm = {"share": 0.35} if look == 1 else {"share": 0.35, "fine": 0.15, "mid": 0.45, "thin": 0.6, **({"seed": seed} if seed else {})}
+    return [{"name": "rest", "rest": {**calm, **(rest if isinstance(rest, dict) else {})}}]
+
+
+# ---------------------------------------------------------------- build
+def cmd_build(args) -> None:
+    brief = read_brief(args.brief)
+    maps = Path(args.maps).resolve()
+    out = Path(args.out).resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    size, look = int(brief.get("size", 2048)), int(brief.get("look", 2))
+    if look not in (1, 2):
+        raise SystemExit(f"brief: \"look\" is 2 (the default) or 1 (props built before the review of December 2026), got {look}")
+    parts, condition, seed = brief["parts"], vtd_brief.condition(brief), vtd_brief.seed_of(brief)
+    cache = paint_parts(brief, maps, size, args.brief, part_class if look > 1 else vtd_look1.part_class)
+    seeds = {p["name"]: int(p["seed"]) if p.get("seed") is not None else vtd_brief.part_seed(seed, p["name"]) for p in parts}
+
+    layers = base_layers(brief, look, condition, seeds, out.parent) + stitch_layers(brief, maps, size, cache)
+    printed, protect = decal_layers(brief, out.parent / "decals")
+    layers += printed
+    inside = brief.get("interior")
+    if inside and not (maps / "ambient_occlusion_far.png").is_file():
+        raise SystemExit("\"interior\" needs ambient_occlusion_far.png: bake with --ao-far <object size in m>")
+    if look == 1:
+        wear, levels = vtd_look1.wear(brief, parts, condition, protect)
+        layers += wear + vtd_look1.imperfections(parts) + rest_layers(brief, 1, 0) + occlusion_layers(brief)
+        if inside:
+            layers += vtd_look1.interior(inside if isinstance(inside, dict) else {}, parts)
+    else:
+        levels = {}
+        # The object's own normal map has its dents, creases and folds already.
+        wear, notes = vtd_wear.wear(brief, parts, condition, seed, protect, features="base_normal" not in brief)
+        for line in notes:
+            print(f"WARNING wear, {line}", file=sys.stderr)
+        layers += vtd_wear.interior(brief, parts) + vtd_wear.exposure(brief, parts, condition, seed) + wear
+        layers += vtd_wear.imperfections(parts, seeds) + rest_layers(brief, 2, seed) + occlusion_layers(brief)
+    layers += underside_layers(brief, maps) + own_layers(brief)
+    if look == 1:
+        vtd_look1.pin(layers)
 
     recipe = {"size": size, "maps": str(maps), "physical_scale": True,
               "wear": {"default": "medium", **levels}, "crisp": float(brief.get("crisp", 0.6)),
               "story": brief.get("object", ""), "layers": layers}
+    if look > 1:  # noise with every size in it, the same on every side of the object, and torn dirt edges
+        recipe.update(noise_style="natural", noise_detail=0.9, noise_space="isotropic", dirt_soften={"style": "torn"})
     if (maps / "ambient_occlusion.png").is_file():
         recipe["ambient_occlusion"] = str(maps / "ambient_occlusion.png")
     for key in ("base_normal", "material_rules"):
@@ -1122,10 +1029,11 @@ def cmd_build(args) -> None:
     # asset's author, so tune it against compare's bump column when there is a reference.
     relief = float(brief.get("relief", 1.0))
     mm = texel_mm(maps, size)
-    micro = json.loads((LIBRARY / "microsurface.json").read_text(encoding="utf-8"))
+    micro = {m: e["relief"] for m, e in vtd_brief.library("microsurface")["materials"].items()}
+    if look == 1:
+        micro.update({m: e["relief"] for m, e in vtd_look1.load()["materials"].items()})
     mats = {p.get("material") for p in parts if p.get("material")} | {"steel_bare", "iron_rusted"}
-    recipe["microsurface"] = {"materials": {m: round(micro["materials"][m]["relief"] * relief, 3)
-                                            for m in mats if m in micro.get("materials", {})}}
+    recipe["microsurface"] = {"materials": {m: round(micro[m] * relief, 3) for m in sorted(mats) if m in micro}}
     for layer in recipe["layers"]:
         if "_relief" in layer:  # part "relief" scales the table value the part would get anyway
             k = layer.pop("_relief")
@@ -1136,7 +1044,10 @@ def cmd_build(args) -> None:
         # scale you could feel: "effect_relief": {"rust": 1.2}). Not scaled by "relief".
         recipe["microsurface"]["effects"] = {k: float(v) for k, v in brief["effect_relief"].items()}
     out.write_text(json.dumps(recipe, indent=1), encoding="utf-8")
-    print(f"recipe {out}: {len(layers)} layers, condition {condition}"
+    for kind, lines in zip(("ERROR", "WARNING"), vtd_recipe.check(recipe, out.parent)):
+        for line in lines:
+            print(f"{kind} recipe, {line}", file=sys.stderr)
+    print(f"recipe {out}: {len(layers)} layers, condition {condition}, look {look}" + (f", seed {seed}" if look > 1 else "")
           + (f", relief x{relief:.2f} ({mm:.2f} mm texels)" if mm else ""))
 
 

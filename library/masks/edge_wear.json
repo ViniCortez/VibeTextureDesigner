@@ -1,90 +1,24 @@
 {
  "name": "edge_wear",
- "description": "Worn convex edges, thin and broken: a narrow line on the edge that comes and goes along its length (gaps, wider and narrower stretches), absent where the edge is protected (ambient occlusion). Artists never ship the raw curvature generator: a uniform line along every edge is the tell of a procedural texture (Vini 16/12; kit_art, 80.lv breakdowns).",
+ "description": "Rubbed edges: convex edges and rounded corners worn in stretches, wide and dense where the edge stands out, thinning into crumbs beside it, with whole lengths left alone and nothing where the edge is protected. Never the even line along every edge that gives a generated texture away (Vini 16/12, rule 23).",
  "params": {
-  "levels_low": {
-   "default": 0.65,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask starts here: raise for less coverage."
-  },
-  "levels_high": {
-   "default": 0.75,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask is fully on here: lower for harder edges."
-  },
-  "scale": {
-   "default": 6,
-   "min": 2,
-   "max": 60,
-   "doc": "Noise cells across the object: size of the worn stretches."
-  },
-  "seed": {
-   "default": 0,
-   "doc": "Random seed."
-  },
-  "gaps": {
-   "default": 0.5,
-   "min": 0,
-   "max": 1,
-   "doc": "Share of the edge length with no wear at all."
-  }
+  "share": {"default": 0.035, "min": 0, "max": 0.5, "doc": "Share of the surface that is worn (0.035 used, 0.06 worn)."},
+  "gaps": {"default": 0.5, "min": 0, "max": 1, "doc": "Share of the edges left with hardly any wear."},
+  "size": {"default": 0.02, "min": 0.002, "max": 0.2, "doc": "Size of the worn clumps in meters."},
+  "soft": {"default": 0.5, "min": 0.05, "max": 4, "doc": "How gently the wear thins out: 0.15 a torn cut, 0.5 crumbs and flecks, 1.6 a rubbed fade."},
+  "scuffs": {"default": 1.6, "min": 0, "max": 5, "doc": "How much of it is short crossing scuff lines (0 = rubbed by cloth or skin only)."},
+  "levels_low": {"default": 0, "min": 0, "max": 1, "doc": "Raise for less coverage: the faint wear goes first."},
+  "levels_high": {"default": 1, "min": 0, "max": 1, "doc": "Lower for harder edges."},
+  "scale": {"default": null, "retired": true, "doc": "No longer read: sizes and amounts are set by the parameters above."},
+  "seed": {"default": 0, "doc": "Random seed."}
  },
  "spec": {
-  "source": {
-   "source": "map:curvature",
-   "levels": [
-    0.56,
-    0.82
-   ],
-   "blur": 1
-  },
-  "ops": [
-   {
-    "op": "multiply",
-    "source": "noise",
-    "size_m": 0.09,
-    "octaves": 4,
-    "gain": 0.55,
-    "seed": "$seed",
-    "levels": [
-     0.42,
-     0.66
-    ]
-   },
-   {
-    "op": "multiply",
-    "source": "noise",
-    "size_m": 0.03,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.15,
-     0.95
-    ]
-   },
-   {
-    "op": "multiply",
-    "source": {
-     "source": "map:ambient_occlusion",
-     "levels": [
-      0.55,
-      0.9
-     ]
-    }
-   }
+  "source": "dissolve", "share": "$share", "size_m": "$size", "keep": 0.9, "uneven": 0.6, "soft": "$soft", "seed": "$seed",
+  "drivers": [
+   {"weight": 3.6, "mask": {"source": "preset", "name": "edges"}},
+   {"weight": "$scuffs", "mask": {"source": "grunge", "name": "scratches", "density": 1.0, "length": 0.025, "width": 0.0007, "seed": "$seed"}},
+   {"weight": -2.6, "mask": {"source": "dissolve", "share": "$gaps", "size_m": 0.09, "keep": 0.6, "uneven": 0, "soft": 1.0, "seed": "$seed"}}
   ],
-  "breakup": {
-   "amount": 0.8,
-   "spread": 6,
-   "scale": "$scale",
-   "seed": "$seed"
-  },
-  "levels": [
-   "$levels_low",
-   "$levels_high"
-  ]
+  "levels": ["$levels_low", "$levels_high"]
  }
 }

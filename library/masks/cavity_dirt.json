@@ -1,76 +1,19 @@
 {
  "name": "cavity_dirt",
- "description": "Dirt and grime packed into crevices and corners, thicker in the deepest parts, uneven along its length.",
+ "description": "Grime where a cloth does not reach: a thin line along the creases (the foot of a stamped panel, a seam, both feet of a groove) and a film in the deep corners, broken along their length. It traces the crease and leaves the floor of the groove cleaner (rule 38).",
  "params": {
-  "levels_low": {
-   "default": 0.5,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask starts here: raise for less coverage."
-  },
-  "levels_high": {
-   "default": 0.65,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask is fully on here: lower for harder edges."
-  },
-  "scale": {
-   "default": 8,
-   "min": 2,
-   "max": 60,
-   "doc": "Noise cells across the object for the patchiness."
-  },
-  "seed": {
-   "default": 0,
-   "doc": "Random seed."
-  }
+  "levels_low": {"default": 0.05, "min": 0, "max": 1, "doc": "Raise for less coverage."},
+  "levels_high": {"default": 0.7, "min": 0, "max": 1, "doc": "Lower for harder edges."},
+  "width": {"default": 5, "min": 1, "max": 30, "doc": "Width of the crease line in px of a 2048 map."},
+  "scale": {"default": 24, "min": 2, "max": 60, "doc": "Noise cells across the object: length of the clean and dirty stretches."},
+  "seed": {"default": 0, "doc": "Random seed."}
  },
  "spec": {
-  "source": {
-   "source": "map:ambient_occlusion",
-   "invert": true,
-   "levels": [
-    0.3,
-    0.95
-   ],
-   "blur": 3
-  },
+  "source": {"source": "preset", "name": "creases", "params": {"width": "$width"}},
   "ops": [
-   {
-    "source": {
-     "source": "map:ambient_occlusion",
-     "invert": true,
-     "levels": [
-      0.75,
-      1.0
-     ]
-    },
-    "ops": [
-     {
-      "source": "grunge",
-      "name": "mottle",
-      "scale": 0.8,
-      "seed": "$seed",
-      "levels": [
-       0.3,
-       0.8
-      ],
-      "op": "multiply"
-     }
-    ],
-    "op": "max"
-   }
+   {"op": "max", "source": {"source": "map:ambient_occlusion", "blur": 2, "levels": [0.4, 0.08]}},
+   {"op": "multiply", "source": "noise", "scale": "$scale", "octaves": 4, "gain": 0.6, "seed": "$seed", "levels": [0.2, 0.62]}
   ],
-  "levels": [
-   "$levels_low",
-   "$levels_high"
-  ],
-  "breakup": {
-   "amount": 0.8,
-   "spread": 20,
-   "scale": "$scale",
-   "seed": "$seed",
-   "detail": 0.8
-  }
+  "levels": ["$levels_low", "$levels_high"]
  }
 }

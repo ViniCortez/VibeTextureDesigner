@@ -108,9 +108,14 @@ def test_names_of_a_recipe_are_checked():
     assert lines({**GREY, "_note": 1, "notes": "why"}, notes=["free text"], story={"any": 1}) == ([], [])
 
 
+def test_a_retired_parameter_still_runs_with_a_warning():
+    errors, warnings = lines(with_mask(source="preset", name="edge_wear", params={"scale": 6}))
+    assert errors == [] and len(warnings) == 1 and 'no longer reads "scale"' in warnings[0] and "share" in warnings[0]
+
+
 def test_the_library_and_the_examples_use_known_keys():
     errors, warnings = vtd_recipe.check_library()
-    assert errors == [] and [w for w in warnings if "never used" not in w] == []
+    assert errors == [] and warnings == []
     recipes = sorted((ROOT / "examples").glob("*/recipe*.json"))
     assert recipes
     for path in recipes:

@@ -1,75 +1,28 @@
 {
  "name": "top_dust",
- "description": "Dust settled on up-facing surfaces, a soft uneven veil that thickens in corners.",
+ "description": "Dust that has settled: a thin even film on what lies open to the sky above, thicker along the rims, in corners and in front of a wall where nobody wipes, thinner where hands and things rub it off. It stops under an overhang and hardly holds on a slope.",
  "params": {
-  "levels_low": {
-   "default": 0.5,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask starts here: raise for less coverage."
-  },
-  "levels_high": {
-   "default": 0.95,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask is fully on here: lower for harder edges."
-  },
-  "settle": {
-   "default": 0.4,
-   "min": 0,
-   "max": 1,
-   "doc": "Dust clumping (grunge settle)."
-  },
-  "seed": {
-   "default": 0,
-   "doc": "Random seed."
-  }
+  "levels_low": {"default": 0.05, "min": 0, "max": 1, "doc": "Raise for less coverage."},
+  "levels_high": {"default": 1.0, "min": 0, "max": 1, "doc": "Lower for a heavier film."},
+  "settle": {"default": 0.4, "min": 0, "max": 1, "doc": "Clumping of the dust (grunge settle)."},
+  "seed": {"default": 0, "doc": "Random seed."}
  },
  "spec": {
   "source": {
-   "source": "map:world_space_normals",
-   "channel": "g",
-   "levels": [
-    0.55,
-    0.92
-   ],
-   "blur": 14
+   "source": "map:sky", "levels": [0.35, 1.0],
+   "ops": [
+    {"op": "multiply", "source": "grunge", "name": "dust", "settle": "$settle", "seed": "$seed", "levels": [-0.5, 0.7]},
+    {"op": "multiply", "source": "noise", "size_m": 0.2, "octaves": 3, "gain": 0.55, "noise_detail": 0.6, "seed": "$seed", "levels": [-0.5, 0.8]}
+   ]
   },
   "ops": [
-   {
-    "source": "grunge",
-    "name": "dust",
-    "settle": "$settle",
-    "seed": "$seed",
-    "op": "average"
-   },
-   {
-    "source": {
-     "source": "map:ambient_occlusion",
-     "invert": true,
-     "levels": [
-      0.5,
-      1.0
-     ]
-    },
-    "ops": [
-     {
-      "source": "map:world_space_normals",
-      "channel": "g",
-      "levels": [
-       0.45,
-       0.8
-      ],
-      "op": "multiply",
-      "blur": 14
-     }
-    ],
-    "op": "max"
-   }
+   {"op": "max", "source": {
+     "source": {"source": "map:shelter", "levels": [0.03, 0.5]},
+     "ops": [
+      {"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.62, 0.9], "blur": 4},
+      {"op": "multiply", "source": "noise", "size_m": 0.06, "octaves": 4, "gain": 0.6, "seed": "$seed", "levels": [0.1, 0.7]}
+     ]}}
   ],
-  "levels": [
-   "$levels_low",
-   "$levels_high"
-  ]
+  "levels": ["$levels_low", "$levels_high"]
  }
 }

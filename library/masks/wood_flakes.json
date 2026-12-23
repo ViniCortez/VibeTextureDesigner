@@ -1,0 +1,20 @@
+{
+ "name": "wood_flakes",
+ "description": "Paint coming off wood: torn flakes several times longer along the grain than across, crisp outlines, some regions bare and others whole, more at board edges and at the foot. The amount is a share of the surface (Poly Haven's painted stool has lost 28 %). Needs maps/grain_dir.png (vtd_prop.py build writes it).",
+ "params": {
+  "share": {"default": 0.05, "min": 0, "max": 0.7, "doc": "Share of the surface where the paint is gone (0.04 used, 0.09 worn, 0.2 heavy)."},
+  "size": {"default": 0.12, "min": 0.02, "max": 0.5, "doc": "Flake length along the grain, meters."},
+  "stretch": {"default": 3.0, "min": 1, "max": 10, "doc": "How much longer than wide the flakes are."},
+  "region": {"default": 0.2, "min": 0.05, "max": 1.0, "doc": "Size in meters of the zones that peel or stay whole."},
+  "seed": {"default": 0, "doc": "Random seed."}
+ },
+ "spec": {
+  "source": "dissolve", "share": "$share", "size_m": 0.05, "keep": 0.35, "uneven": 0, "soft": 0.12, "seed": "$seed",
+  "drivers": [
+   {"weight": 6, "mask": {"source": "grunge", "name": "peel", "direction": "grain", "size": "$size", "stretch": "$stretch", "gain": 0.42, "bend": 0.35, "seed": "$seed", "blur": 1.5}},
+   {"weight": 1.4, "mask": {"source": "noise", "size_m": "$region", "octaves": 3, "seed": "$seed", "levels": [0.35, 0.65]}},
+   {"weight": 1.0, "mask": {"source": "preset", "name": "edges"}},
+   {"weight": 0.6, "mask": {"source": "height", "full": 0.02, "zero": 0.2}}
+  ]
+ }
+}

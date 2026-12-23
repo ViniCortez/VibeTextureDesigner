@@ -1,64 +1,21 @@
 {
  "name": "handling_wear",
- "description": "Polished and worn spots where hands touch: upper edges and high points, in palm-sized rubbed patches.",
+ "description": "Where hands, sleeves and cloths rub: the rounded, raised and upper places of an object, in palm-sized patches that fade out. For gloss (rubbed smooth) more than for color.",
  "params": {
-  "levels_low": {
-   "default": 0.55,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask starts here: raise for less coverage."
-  },
-  "levels_high": {
-   "default": 0.68,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask is fully on here: lower for harder edges."
-  },
-  "scale": {
-   "default": 5,
-   "min": 1,
-   "max": 20,
-   "doc": "Noise cells across the object: size of the touched patches."
-  },
-  "seed": {
-   "default": 0,
-   "doc": "Random seed."
-  }
+  "levels_low": {"default": 0.0, "min": 0, "max": 1, "doc": "Raise for less coverage."},
+  "levels_high": {"default": 1.0, "min": 0, "max": 1, "doc": "Lower for harder edges."},
+  "size": {"default": 0.11, "min": 0.02, "max": 1, "doc": "Size of a rubbed patch in meters."},
+  "scale": {"default": null, "retired": true, "doc": "No longer read: sizes and amounts are set by the parameters above."},
+  "seed": {"default": 0, "doc": "Random seed."}
  },
  "spec": {
-  "source": {
-   "source": "map:curvature",
-   "levels": [
-    0.5,
-    0.75
-   ],
-   "blur": 8
-  },
+  "source": {"source": "map:curvature_wide", "levels": [0.52, 0.68]},
   "ops": [
-   {
-    "source": "map:position",
-    "channel": "g",
-    "levels": [
-     0.35,
-     0.85
-    ],
-    "op": "multiply"
-   }
+   {"op": "max", "source": {"source": "map:sky", "levels": [0.3, 1.0]}},
+   {"op": "multiply", "source": "map:position", "channel": "g", "levels": [0.15, 0.75]},
+   {"op": "multiply", "source": "map:shelter", "levels": [0.6, 0.05]},
+   {"op": "multiply", "source": "noise", "size_m": "$size", "octaves": 3, "gain": 0.6, "noise_detail": 0.6, "seed": "$seed", "levels": [0.1, 0.8]}
   ],
-  "levels": [
-   "$levels_low",
-   "$levels_high"
-  ],
-  "warp": {
-   "amount": 5,
-   "scale": 20,
-   "seed": 3
-  },
-  "breakup": {
-   "amount": 0.9,
-   "spread": 20,
-   "scale": "$scale",
-   "seed": "$seed"
-  }
+  "levels": ["$levels_low", "$levels_high"]
  }
 }
