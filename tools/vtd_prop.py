@@ -107,6 +107,7 @@ import vtd_look1  # noqa: E402
 import vtd_recipe  # noqa: E402
 import vtd_wear  # noqa: E402
 from vtd_brief import FINISH, LIBRARY, MATERIAL_CLASS, SCAN_KEYS, part_class, part_only, resolve, shade, srgb  # noqa: E402, F401
+from vtd_image import mesh_info  # noqa: E402
 from vtd_reference import box, gray, hex_srgb, island_ids, read_image, srgb_to_lab, srgb_to_linear, to_hex, write_png16  # noqa: E402
 
 FONTS = {"bold": "DejaVuSans-Bold.ttf", "condensed": "DejaVuSans-Bold.ttf", "stencil": "DejaVuSans-Bold.ttf",
@@ -323,7 +324,7 @@ def band_mask(spec: dict, maps: Path, size: int) -> np.ndarray:
     cardboard_box_01, rule 51). A strap around a box is one band across "up" at its height."""
     import vtd_grunge
     pos = read_image(maps / "position.png", size)[..., :3]
-    info = json.loads((maps / "mesh_info.json").read_text(encoding="utf-8")) if (maps / "mesh_info.json").is_file() else {}
+    info = mesh_info(maps)
     dims = np.asarray(info.get("bbox_size_m", [1.0, 1.0, 1.0]), np.float64)
     valid = pos.max(-1) > 0
     out = np.zeros((size, size), bool)
@@ -373,7 +374,7 @@ def stitch_mask(spec: dict, maps: Path, size: int, ids_cache: dict) -> np.ndarra
     ottoman: 6-7 mm stitches, 3 mm gaps, 4-6 mm inside the piping seam. Returns 0-1 per texel."""
     import vtd_morph as ndi
     pos = read_image(maps / "position.png", size)[..., :3].astype(np.float64)
-    info = json.loads((maps / "mesh_info.json").read_text(encoding="utf-8")) if (maps / "mesh_info.json").is_file() else {}
+    info = mesh_info(maps)
     dims = np.asarray(info.get("bbox_size_m", [1.0, 1.0, 1.0]), np.float64)
     valid = pos.max(-1) > 0
     m = pos * dims
@@ -438,7 +439,7 @@ def part_mask(where, maps: Path, size: int, ids_cache: dict) -> np.ndarray:
             mask |= np.isin(ids_cache["ids"], value)
         elif key == "position":
             pos = read_image(maps / "position.png", size)
-            axis = {"x": 0, "up": 1, "depth": 2}[value.get("axis", "up")]
+            axis = AXES[value.get("axis", "up")]
             band = (pos[..., axis] >= value.get("min", 0.0)) & (pos[..., axis] <= value.get("max", 1.0))
             mask |= band
         elif key == "band":  # straps and packing tape: a strip across the object (rule 51)
@@ -480,7 +481,7 @@ def pick_islands(rule: dict, cache: dict, maps: Path, size: int) -> list:
     share, centers = cache["stats"]
     ok = (share >= rule.get("min_share", 0.0)) & (share <= rule.get("max_share", 100.0))
     for axis, span in rule.get("center", {}).items():
-        a = {"x": 0, "up": 1, "depth": 2}[axis]
+        a = AXES[axis]
         spans = span if isinstance(span[0], (list, tuple)) else [span]  # [[0, 0.14], [0.86, 1]]: both wheels
         inside = np.zeros_like(ok)
         for lo, hi in spans:
@@ -555,10 +556,7 @@ def find_font(kind: str) -> str:
 
 
 def texel_mm(maps: Path, size: int) -> float | None:
-    info = maps / "mesh_info.json"
-    if not info.is_file():
-        return None
-    data = json.loads(info.read_text(encoding="utf-8"))
+    data = mesh_info(maps)
     if "meters_per_px" not in data:
         return None
     return float(data["meters_per_px"]) * 1000.0 * data.get("bake_size", size) / size
@@ -608,7 +606,7 @@ def fold_edge_map(maps: Path, size: int, band_m: float = 0.04) -> None:
         same = (np.roll(ids, 1, axis) == ids) & (np.roll(ids, -1, axis) == ids) & (ids > 0)
         turn = np.maximum(turn, np.where(same, np.linalg.norm(a - b, axis=-1), 0))
     fold = (turn > 0.25).astype(np.float32)
-    info = json.loads((maps / "mesh_info.json").read_text(encoding="utf-8")) if (maps / "mesh_info.json").is_file() else {}
+    info = mesh_info(maps)
     r = max(2, int(round(band_m / float(info.get("meters_per_px", 0.002)) * 2048 / size)))
     near = (box(fold, r) > 1e-3).astype(np.float32)  # within r texels of a fold
     band = np.clip(box(near, max(1, r // 2)), 0, 1) * (ids > 0)
@@ -625,7 +623,7 @@ def grain_dir_map(maps: Path, size: int, part_ids: np.ndarray) -> None:
     vertical on stiles, horizontal on rails. The parts of the brief split it, so every build draws it anew."""
     ids = island_ids(maps, size)
     pos = read_image(maps / "position.png", size)[..., :3].astype(np.float64)
-    info = json.loads((maps / "mesh_info.json").read_text(encoding="utf-8")) if (maps / "mesh_info.json").is_file() else {}
+    info = mesh_info(maps)
     extent = np.asarray(info.get("bbox_size_m", [1.0, 1.0, 1.0]), np.float64)
     meters = pos * extent
     wn = read_image(maps / "world_space_normals.png", size)[..., :3] * 2 - 1 \

@@ -5,8 +5,7 @@
   condition(brief)                        clean, light, used, worn or heavy, from any usual word in English or Portuguese
   check(brief)                            one line for each key, name or value that would change nothing, with the nearest valid one
 
-A misspelt key used to be ignored in silence ("roughnes": 0.2 left the default), and an unknown condition ended
-in a KeyError. Keys that start with "_" or "notes" are notes.
+Keys that start with "_" or "notes" are notes.
 """
 from __future__ import annotations
 
@@ -19,7 +18,7 @@ import unicodedata
 import zlib
 from pathlib import Path
 
-from vtd_recipe import PLACES, nearest
+from vtd_recipe import PLACES, _words, nearest
 from vtd_reference import hex_srgb, to_hex
 from vtd_regions import CLASSES
 
@@ -41,10 +40,6 @@ SCAN_KEYS = ("textures", "tile", "uv_rotate", "part_offset", "part_variation", "
 # the fire alarm and the LPG tank textured (1.8-3.3). Scales the grain's height only.
 FINISH = {"smooth": 0.1, "satin": 1.0, "textured": 2.0, "rough": 3.5}
 RUSTS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted")
-
-
-def _words(text: str) -> tuple:
-    return tuple(text.split())
 
 
 KEYS = {  # where a key may stand -> the keys known there

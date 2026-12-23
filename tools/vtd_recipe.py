@@ -1,7 +1,6 @@
 """Reads a recipe before it is composited: misspelt keys, names that do not exist, keys that nothing reads.
 
-A misspelt key used to change nothing without a word ("octave": 7 kept the five octaves), and a layer
-with both a "material" and a "fill" painted only one of them. check() gives one line for each such
+A misspelt key ("octave": 7) or a layer with both a "material" and a "fill" would change nothing without a word. check() gives one line for each such
 place, with the nearest valid name. layer_composite.py prints them as warnings before it starts, or stops
 on them with --strict. What could never run (no "layers", an unknown material) always stops it.
 

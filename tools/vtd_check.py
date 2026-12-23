@@ -45,8 +45,8 @@ SOFT_EFFECTS = ("dirt", "dust", "stains")
 METALS = ("steel_bare", "aluminum", "brass", "copper", "chrome")
 
 LIMITS = {
-    "color_texel": 3.0,      # basecolor 1-texel band x100 without a reference: 13 Poly Haven props reach 2.8 (0.6
-                             # until 22/12, which 11 of the 13 failed: it pushed photo-only work to soft, even color)
+    "color_texel": 3.0,      # basecolor 1-texel band x100 without a reference: 13 Poly Haven props reach 2.8 (at
+                             # 0.6 eleven of the 13 fail, and photo-only work gets soft, even color)
     "color_texel_ref": 2.5,  # with one: this many times the reference's,
     "color_texel_min": 0.6,  # and always allowed up to this
     "salt_step": 12.0,       # a texel this far off the median of its 3x3 (L*), and 6 times what is usual around it
@@ -69,7 +69,7 @@ LIMITS = {
     "metal_min": 0.5,        # metal parts keep metallic after dirt
     "damage_ref": 1.5,       # damage share of a part at most this times the reference's (+1 %)
     "grime_corr": 0.3,       # height profile of darkening against the reference
-    "part_de": 6.0,          # mean color difference per part (CIELAB dE); 12 until 22/12, which let a 10 dE recolor pass
+    "part_de": 6.0,          # mean color difference per part (CIELAB dE); at 12 a recolor of 10 dE passes
     "rough_median": 0.08,    # part roughness median against the reference's
     "rough_spread": 1.6,     # part roughness 10-90 % spread at most this times the reference's (+0.08)
     "rough_spread_low": 0.5,  # and at least this times it, where the reference spreads over rough_spread_min
@@ -406,8 +406,7 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None = None, ref
 # ---------------------------------------------------------------- files
 @check(1, "files", "every layer's mask is saved")
 def files_are_there(job: Job) -> None:
-    """Missing files used to pass in silence: a composite without --save-masks printed "0 failed", for a good
-    texture and for a flat fill."""
+    """Without this a composite made without --save-masks ends with "0 failed", a good texture and a flat fill alike."""
     rep, names = job.rep, [layer["name"] for layer in job.layers]
     if not (job.out / "masks").is_dir():
         rep.add("every layer's mask is saved", False, f"no masks/ in {job.out}: composite with --save-masks, or most layers go unchecked")
@@ -767,9 +766,9 @@ def salt_and_pepper(job: Job) -> None:
 @check(15, "detail", "calm places keep their grain", needs=("basecolor",))
 def calm_places_keep_their_grain(job: Job) -> None:
     """Eye rest (16/12), first half. In real textures the marks leave calm areas and the grain stays there:
-    the grain at 1-2 texels in the calmest tenth of a part is 0.3-0.9 of its usual. The check used to ask
-    for the opposite, less of everything in the calm places, and got it: VTD's leather kept 0.43 of its grain
-    there against 0.90, which is the blurry, low-res look (22/12). Color, roughness and relief."""
+    the grain at 1-2 texels in the calmest tenth of a part is 0.3-0.9 of its usual. Less of
+    everything there is the blurry, low-res look (22/12: leather with 0.43 of its grain in the calm places,
+    the original 0.90). Color, roughness and relief."""
     names = {"basecolor": "color", "roughness": "gloss", "normal": "relief"}
     with_ref = job.get("r", "basecolor") is not None
     channels = [c for c in names if job.get("o", c) is not None and job.get("r", c) is not None] if with_ref else ["basecolor"]

@@ -7,6 +7,7 @@ map, so it lives in object space: it never repeats and has no UV seams.
 
 from __future__ import annotations
 
+import json
 import struct
 import zlib
 from pathlib import Path
@@ -18,6 +19,12 @@ import vtd_fast
 
 
 # ---------------------------------------------------------------- loading and saving
+def mesh_info(maps: Path) -> dict:
+    """What the bake wrote about the mesh (size in meters, meters per texel), {} when it wrote nothing."""
+    path = maps / "mesh_info.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
 def read_png16(path: Path) -> np.ndarray | None:
     """A 16-bit PNG at full precision: (h, w) for grey, (h, w, 3) for RGB (alpha is dropped).
     None for anything else.

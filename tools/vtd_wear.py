@@ -211,17 +211,22 @@ def interior(brief: dict, parts: list) -> list:
 
 
 # ---------------------------------------------------------------- wear
+def canonical(wear: dict | None) -> dict:
+    """The effects of a "wear" or "tweak", each under its own name, not an older one."""
+    names = library("conditions")["names"]
+    return {names.get(k, k): v for k, v in (wear or {}).items()}
+
+
 def amounts(brief: dict, parts: list, condition: str, effect: str) -> dict:
     """{part name: amount} of an effect: the condition's number, times the brief's "wear", times the part's own."""
     lib = library("conditions")
-    named = lambda wear: {lib["names"].get(k, k): v for k, v in (wear or {}).items()}
-    base, asked = lib["conditions"][condition]["wear"].get(effect), named(brief.get("wear")).get(effect)
+    base, asked = lib["conditions"][condition]["wear"].get(effect), canonical(brief.get("wear")).get(effect)
     spec = asked if isinstance(asked, dict) else {}
     on, off = ([v] if isinstance(v, str) else v for v in (spec.get("on"), spec.get("off", [])))
     skipped = {lib["names"].get(k, k) for k in brief.get("skip", [])}
     out = {}
     for part in parts:
-        own = named(part.get("wear")).get(effect)
+        own = canonical(part.get("wear")).get(effect)
         if effect in skipped or part["name"] in off or (on is not None and part["name"] not in on) or (base is None and asked is None and own is None):
             continue
         amount = (1.0 if base is None else float(base)) * number(asked) * number(own)
@@ -274,7 +279,6 @@ def wear(brief: dict, parts: list, condition: str, seed: int, protect: list, fea
     """(layers, lines to print): the effects of library/conditions.json that this brief's condition, "wear", "skip" and "tweak" ask
     for, one layer per kind of material and distinct amount. features: false leaves out the relief a normal map already has."""
     lib, layers, notes = library("conditions"), [], []
-    canonical = lambda wear: {lib["names"].get(k, k): v for k, v in (wear or {}).items()}
     tweak, asked = canonical(brief.get("tweak")), canonical(brief.get("wear"))
     for effect, rows in lib["effects"].items():
         amount, made = amounts(brief, parts, condition, effect), []

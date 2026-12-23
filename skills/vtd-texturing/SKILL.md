@@ -273,8 +273,6 @@ The research behind 22-27 and its sources: `docs/texturing_concepts.md`.
 
 ## Known limits
 
-- Check 19 fails the default `grime`, `rim_dirt` and sometimes `dust` of a used prop by a few texels: it does not know that these
-  presets are thin on purpose. Look at the fade; if it is soft and has crumbs, go on.
 - Without a reference the checks are loose, and nothing replaces your eyes.
 - A photo-only prop has no dents, folds or panel lines that the mesh lacks, beyond what `dents`, `creases`, `wrinkles` and `folds` draw.
 - No fabric material, no knots or cathedral grain in the procedural wood, no crystals with straight borders on zinc, no

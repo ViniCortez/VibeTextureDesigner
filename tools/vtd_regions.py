@@ -33,8 +33,8 @@ LIBRARY = Path(__file__).resolve().parent.parent / "library"
 CLASSES = ("paint", "metal", "chrome", "rubber", "glass", "lens", "plastic", "wood", "fabric", "leather", "ceramic", "paper", "stone", "unknown")
 EFFECTS = ("chips", "wear", "rust", "dirt", "dust", "fade", "scratches", "stains")
 
-# Whole words in object or material names (English and Portuguese, a plural "s" or "es" allowed), checked in this order. They
-# used to match by the start of a word: "armchair" was painted metal (arm), "light_grey_plastic" a lamp, "pintura" bare metal (pin).
+# Whole words in object or material names (English and Portuguese, a plural "s" or "es" allowed), checked in this order. By
+# the start of a word "armchair" would be painted metal (arm), "light_grey_plastic" a lamp, "pintura" bare metal (pin).
 SHADES = r"gr[ae]y|blue|green|brown|red|yellow|orange|beige|wood|metal|steel|plastic|leather|fabric|paint|oak|pine|colou?r|tan|pink"
 KEYWORDS = [
     ("lens", rf"lamp|light(?![_ ]?(?:{SHADES}))|lantern|lanterna|farol|farois|headlight|taillight|taillamp|lens|lense|lente|reflector|refletor|beacon|giroflex|pisca|indicator|blinker"),

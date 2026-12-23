@@ -334,7 +334,7 @@ import vtd_spectrum  # noqa: E402
 
 LIBRARY = Path(__file__).resolve().parent.parent / "library"
 MATERIAL_CRISP = 0.5  # grain on the soft mask edges inside library materials (crisp_transition)
-from vtd_image import (PNG_LEVEL, fbm3_values, hex_detile, pick_index, read_float, resize_plain, resize_tileable,  # noqa: E402
+from vtd_image import (PNG_LEVEL, fbm3_values, hex_detile, mesh_info, pick_index, read_float, resize_plain, resize_tileable,  # noqa: E402
                        resize_within, sample_wrap, to_8bit, uv_grid, write_png16)
 
 CHANNELS = ("basecolor", "roughness", "metallic", "height", "normal")
@@ -1946,7 +1946,7 @@ def render_textures(layer: dict, base: Path, work: Path, size: int, ctx: MaskCon
         raw["normal"] = normal_from_height(height, float(layer.get("height_normal", 4.0)) * tex_h / 1024.0)
     raw.pop("ao", None)
     # Shrink the scan to one of its texels per output texel, so sampling does not alias; each axis
-    # on its own ("tile": [4, 1] used to shrink both by 4 and left one of them blurred).
+    # on its own, or "tile": [4, 1] leaves one of them blurred.
     wide, high = (max(8, min(tex, int(round(size / max(r, 1e-3))))) for tex, r in ((tex_w, repeat[0]), (tex_h, repeat[1])))
     raw = {c: (decode_normal(resize_tileable(encode_normal(d), high, wide)) if c == "normal" else resize_tileable(d, high, wide))
            for c, d in raw.items()}
@@ -2162,10 +2162,8 @@ def crisp_field(ctx: MaskContext) -> np.ndarray:
     """Signed field in -1..1 with crumbs of every size from one texel to about 40, mean 0 and
     spread 0.42 over the texels on the mesh.
 
-    It used to be a quarter white noise and three quarters "1.5 mm noise", which the position map
-    cannot show above 0.375 mm per texel: 11 of 13 props kept only the white noise, lifted by 0.16
-    to 0.36 because the empty space counted in its mean. Soft edges stayed airbrushed, and wider
-    than drawn. In texels it works at every scale."""
+    Its sizes are texels: a crumb given in millimeters is lost where a texel is larger, and a soft edge
+    then looks airbrushed."""
     cached = getattr(ctx, "_crisp_field", None)
     if cached is not None:
         return cached
@@ -2511,7 +2509,7 @@ def layer_maps(layer: dict, result: dict, mask: np.ndarray, film: bool, ctx: Mas
     # flat normal at 0.5 opacity took half of a scan's relief away under every dirty place.
     maps = {} if "adjust" not in layer else adjust_maps(result, layer["adjust"], ctx, mask)
     # Next to an "adjust" the fill keeps its own channels: tint what is below and carve at the
-    # same time (leather crevices, cardboard wrinkles). It used to be dropped without a word.
+    # same time (leather crevices, cardboard wrinkles).
     maps.update(fill_maps(fill, size, flat="adjust" not in layer and ("height" in fill or not film)))
     return maps, None, None
 
@@ -2746,7 +2744,6 @@ def blend_in(result: np.ndarray, data: np.ndarray, alpha: np.ndarray) -> None:
 
 BLEND_MODES = ("normal", "multiply", "screen", "overlay", "soft_light", "add", "subtract", "darken",
                "lighten", "replace", "none")
-CHANNELS = ("basecolor", "roughness", "metallic", "height", "normal")
 
 
 def blend_modes(layer: dict) -> dict:
@@ -2862,11 +2859,6 @@ def save_maps(maps: dict, out: Path, normal_bits: int = 16) -> None:
         write_png16(out / "normal.png", normal)
     ao = maps["ao"] if "ao" in maps else np.ones_like(maps["roughness"])
     Image.fromarray(to_8bit(np.stack([ao, maps["roughness"], maps["metallic"]], axis=2))).save(out / "orm.png", compress_level=PNG_LEVEL)
-
-
-def mesh_info(maps: Path) -> dict:
-    path = maps / "mesh_info.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
 def build_context(recipe: dict, base: Path, work: Path, size: int, px_scale: float = 1.0):

@@ -163,7 +163,6 @@ def test_detail_is_what_the_original_has(wall, tmp_path, name):
         want = np.array(row[channel])[SHIFT:] * spec.get("scale", {}).get(channel, 1.0)
         got = octaves(image, 5)
         for k in range(1, 4):  # the first octave of a small map is cut short, the last ones have few patches
-            limit = 3.0 if k + SHIFT in spec.get("loose", {}).get(channel, ()) else 2.0
             if want[k] >= 0.04 and k + SHIFT < spec.get("until", {}).get(channel, 99):
                 assert want[k] / 2.0 <= got[k] <= want[k] * 2.0, (channel, k + SHIFT, got.round(2), want)
 

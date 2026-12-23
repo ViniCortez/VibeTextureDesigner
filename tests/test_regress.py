@@ -14,7 +14,6 @@ sys.path[:0] = [str(HERE), str(ROOT / "tools")]
 import measured_prop as mp  # noqa: E402
 import vtd_regress  # noqa: E402
 
-VTD = [ROOT / "target" / kind / name for kind in ("release", "debug") for name in ("vtd", "vtd.exe")]
 
 
 def numbers(color: float = 50.0, failed: tuple = (), ran: tuple = ("a: x", "b", "c")) -> dict:
@@ -46,7 +45,6 @@ def test_the_manifest_names_what_exists():
         assert set(spec) <= {"asset", "bake", "ruler", "swatches", "parts", "detail", "after", "copy", "size"}, prop
 
 
-@pytest.mark.skipif(not any(p.is_file() for p in VTD), reason="the vtd binary is not built")
 def test_a_whole_run_stores_a_baseline_and_sees_a_regression(tmp_path, capsys):
     prop = mp.Prop(tmp_path / "baked/toy", 256)
     shutil.rmtree(tmp_path / "baked/toy/same", ignore_errors=True)
