@@ -109,14 +109,26 @@ Check 18: the rim is darker than the middle, or at least not lighter.
 
 ## A dirt pass over finished textures
 
-The textures are fine and only have to get dirty (`examples/dirty_stove`): keep them as the base and add
-nothing but the dirt.
+The textures are fine and only have to get dirty: keep them as the base and add nothing but the dirt. In a brief:
 
-- Base: `{"name": "original", "textures": "ref", "effect": "base"}`, the converted folder in the mesh's own UVs (no `tile`, no
-  `uv_rotate`). It gets no procedural grain (rule 34).
-- Find the source of the dirt in the original itself: its `basecolor.png` inverted and levelled, times an
-  up-facing mask at the right height, finds a stove's hot plates. Nest the levelled image as the
-  source, because ops run before invert and levels.
+```json
+{"object": "old wooden bucket with iron hoops, muddy", "condition": "worn", "exposure": 0, "rest": false, "bevel": false,
+ "parts": [{"name": "boards", "textures": "ref", "class": "wood"},
+           {"name": "hoops", "textures": "ref", "class": "metal", "where": {"mask": "metal.png"}}],
+ "wear": {"tarnish": 0, "fade": 0, "handling": 0, "edge_wear": 0, "chips": 0, "rust_edges": 0, "scratches": 0,
+          "ground_dirt": 2, "grime": 1.5, "dust": 1.5}}
+```
+
+- `ref` is the folder with the finished maps (PNG, full path), in the mesh's own UVs: no `tile`, no `uv_rotate`. It gets no grain (rule 34).
+- Those three switches leave it whole. With them every texel without dirt is the original's; `rest` smooths 11 % of its color and 19 % of
+  its gloss, `exposure` tints it, and a `bevel` or `base_normal` adds relief to a normal map that has it already.
+- **Metal is a part of its own.** One part of class `wood` or `plastic` over everything takes the metal away: the hoops became grey clay.
+- Set all ageing to 0 and turn up what makes it dirty. Rubber boots need more than that: see the mud above.
+
+For dirt with a source of its own write layers (`examples/dirty_stove`):
+
+- Find the source in the original itself: its `basecolor.png` inverted and levelled, times an up-facing mask at the right height, finds a
+  stove's hot plates. Nest the levelled image as the source, because ops run before invert and levels.
 - Rings and crust round the heat, splatter thrown from it, grease run over the edges, a film where
   steam and fingers reach, grime where hands close, dust only a few centimeters above a mopped floor.
 - Subtract the source from every layer round it, or the film paints over the plates.
@@ -124,4 +136,5 @@ nothing but the dirt.
   white surface read as camouflage, never as grease.
 - `rim_dirt` on a cooktop: `"reach": 0.8` for a thin band (its highest useful value); 0.45 is for shelves. Glass gets its own film with
   `"rules": false`.
+- In a recipe written by hand the base is `{"name": "original", "textures": "ref", "effect": "base"}`.
 - With the clean and the dirty original, `vtd_check.py --ref <dirty> --ref-clean <clean>` compares the fade itself.
