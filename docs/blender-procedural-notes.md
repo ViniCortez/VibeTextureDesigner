@@ -1,30 +1,33 @@
 # Blender procedural texturing: what to reuse, and as a backend
 
+Written 2026-12-12; the "Have" column was brought up to date on 2026-12-23. Recommendations 1 to 3 at the end are done but for the
+hybrid modes (`tools/vtd_grunge.py`); the Blender backend was never needed.
+
 Scope: ideas to reimplement in numpy (algorithms described from public literature, no Blender source copied; the project stays permissive) and a test of Blender as a headless procedural bake backend. Blender 5.3.
 
 ## 1. Techniques
 
-Effort: S under half a day, M about a day, L several days. "Have" = existing equivalent in the numpy compositor (`fbm3` value noise, streaks, masks from curvature/AO/position/normals).
+Effort: S under half a day, M about a day, L several days. "Have" = existing equivalent in the numpy compositor.
 
 | Technique (node) | Good for | Have? | Effort |
 |---|---|---|---|
-| fBm (Noise, default) | Dirt clouds, mottling, base variation | Yes (`fbm3`; no per-octave roughness/lacunarity controls) | S to expose params |
-| Ridged multifractal (Musgrave 1994, Ebert "Texturing and Modeling") | Scratches, cracks, veins, rust ridges: `1 - abs(n)`, squared, each octave weighted by the previous one | No | S (reuses value noise) |
+| fBm (Noise, default) | Dirt clouds, mottling, base variation | Yes (`octaves`, `gain`, `noise_detail`; measured energy per octave with `spectrum`) | done |
+| Ridged multifractal (Musgrave 1994, Ebert "Texturing and Modeling") | Scratches, cracks, veins, rust ridges: `1 - abs(n)`, squared, each octave weighted by the previous one | Yes (`ridged`) | done |
 | Multifractal / hybrid / hetero-terrain (Musgrave) | Weathered rock, concrete pitting; amplitude depends on altitude, so valleys stay smooth | No | S each |
-| Domain warp (Noise "Distortion", Quilez warping) | Organic, non-grid look; breaks up every pattern below | No | S |
-| Voronoi F1, F2, F2-F1 (Worley 1996) | Cells: stone, pitting, scales, blotchy rust spots | No | M (3x3x3 neighbor search in numpy) |
-| Voronoi distance-to-edge (Quilez exact border distance) | Cracks, tile grout, dried mud, concrete expansion joints | No | M (extra pass over neighbors) |
-| Smooth F1, N-sphere radius | Soft blobs, bubbles, rounded pebble edges | No | S once Voronoi exists |
-| Wave bands/rings + distortion + noise | Wood: rings = `sin(k * dist_to_axis + warp)`, saw-tooth profile, plus fine noise along the grain | Partial (streaks only; scanned wood via textures) | S to M |
+| Domain warp (Noise "Distortion", Quilez warping) | Organic, non-grid look; breaks up every pattern below | Yes (`warp`) | done |
+| Voronoi F1, F2, F2-F1 (Worley 1996) | Cells: stone, pitting, scales, blotchy rust spots | Yes (`voronoi3`, irregular cells) | done |
+| Voronoi distance-to-edge (Quilez exact border distance) | Cracks, tile grout, dried mud, concrete expansion joints | Yes (`cracks`, `pebble`) | done |
+| Smooth F1, N-sphere radius | Soft blobs, bubbles, rounded pebble edges | No | S |
+| Wave bands/rings + distortion + noise | Wood: rings = `sin(k * dist_to_axis + warp)`, saw-tooth profile, plus fine noise along the grain | Partial (growth bands and streaks in `wood_varnished`; no rings, no knots) | S to M |
 | Gabor noise (Lagae 2009) | Oriented brushed metal, fine scratch fields, fabric | Partial (streaks) | L (sparse convolution) |
 | Gradient (linear/radial/spherical) | Top-down dirt, height fade, vignette masks | Mostly (position masks) | S |
 | Brick | Masonry, tiles, planking with per-brick id | No | S to M |
 | Magic | Psychedelic only; skip | No | skip |
-| Map Range (linear/stepped/smoothstep/smootherstep) | Contrast and threshold on any mask; the main "shape this noise" tool | Probably partial (levels) | S |
+| Map Range (linear/stepped/smoothstep/smootherstep) | Contrast and threshold on any mask; the main "shape this noise" tool | Yes (`levels`, `gamma`; `dissolve` thresholds at a share) | done |
 | Color Ramp (constant/linear/ease/B-spline/cardinal) | Scalar to color gradients (rust, patina, wood tones) | Partial | S |
 | Bump (height to normal, strength, distance) | Normal from height by finite differences | Yes (height normal with RNM) | done |
-| Pointiness / Bevel (geometry-aware) | Edge wear, convex edge highlights | Yes via baked curvature | done |
-| Ambient Occlusion node | Cavity dirt | Yes, baked AO | done |
+| Pointiness / Bevel (geometry-aware) | Edge wear, convex edge highlights | Yes, baked curvature, baked bevels and `curvature_wide` | done |
+| Ambient Occlusion node | Cavity dirt | Yes, baked near and far, and `shelter` | done |
 | Geometry/Attribute | Per-part random, position, normal masks | Yes (`part_id`, position, WSN) | done |
 
 Practical notes:
@@ -60,4 +63,4 @@ Comparison vs numpy:
 2. **Domain warp + Map Range (smoothstep/smootherstep/stepped) helpers**: breaks up every mask, cheap contrast control. Effort S.
 3. **Voronoi (F1, F2-F1, exact distance-to-edge) in numpy**: pits, cracks, tiles, stones. Effort M. Use a 2D tileable version for swatches.
 4. **Wave rings + warp wood preset**: procedural wood without scans. Effort S to M.
-5. **Optional Blender procedural backend** (`tools/blender/bake_procedural.py`: JSON node-tree spec to baked maps on mesh UVs): best when a material needs geometry-aware inputs or Gabor/Brick; keep numpy as the default for flat swatches, and treat the backend as an opt-in layer feeding `layer_composite` with baked maps. Effort M (spec whitelist, validation, docs).
+5. **Optional Blender procedural backend** (JSON node-tree spec to baked maps on mesh UVs; not built): best when a material needs geometry-aware inputs or Gabor/Brick; keep numpy as the default for flat swatches, and treat the backend as an opt-in layer feeding `layer_composite` with baked maps. Effort M (spec whitelist, validation, docs).
