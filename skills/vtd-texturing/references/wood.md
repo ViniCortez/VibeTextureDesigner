@@ -45,8 +45,15 @@ stool got steel chips and orange rust (score 51.8, then 8.6 with this one key). 
 - It comes off in large patches with whole zones untouched, not as a thin bare line along every edge.
   Board edges, hardware, plinth and feet go first; panel centers keep their paint.
 - The condition draws it: with wood under the paint, `chips` uses the preset `wood_flakes` (4 % of the
-  surface when used, 8 % worn, 20 % heavy). The original stool has lost 28 %, so raise the number in
-  `"wear"`. The presets `peel_wood` (hugs board edges, cabinets) and `peel_wood_patches` (furniture) are for layers of
+  surface when used, 8 % worn, 20 % heavy; raise or lower the number in `"wear"`). Measured on the original
+  stool, which has lost 15 %: the flakes start at the edges and ends of the boards (36 % bare within 2 mm of an
+  edge, 13 % at 12 mm, 6 % at 20 mm), a few are wide and most are small, and between them whole
+  stretches of edge keep their paint. A flake in the middle of a wide face is rare.
+- The paint's edge is a step of about 0.7 mm (`"step_mm": -0.7` on the layer of bare wood: millimeters, so it is right at
+  every texture size; `height_offset` is not), and the paint round a flake is dirtier than the open face: L* 57 beside it,
+  62 at 15-20 mm (the row's `halo`).
+- Another `"seed"` in the brief is another take of the same wear: look at a few before you turn the numbers.
+- The presets `peel_wood` (hugs board edges, cabinets) and `peel_wood_patches` (furniture) are for layers of
   your own; then set `chips` and `edge_wear` to 0.
 
 ## Wear follows use (rule 36, the stool)

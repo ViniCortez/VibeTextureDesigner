@@ -48,7 +48,7 @@ SOURCES = {  # mask sources and the keys only they read
     "crease": _words("from side scale length texture pre_blur width threshold"),
     "material": _words("select class"),
     "streaks": _words("from length width depth falloff grid erode"),
-    "dissolve": _words("share size_m uneven keep soft seed drivers"),
+    "dissolve": _words("share size_m uneven keep soft seed drivers stretch direction facet_m"),
     "random": _words("per seed map"),
     "sky": _words("spread"),
     "rest": _words("share size_m seed interior flat"),
@@ -62,7 +62,7 @@ PLACES = {
                      "noise_style noise_detail noise_space"),
     "layer": _words("name material params textures fill decal adjust detail rest mask mask_ops mask_invert mask_levels mask_blur "
                     "mask_channel opacity only except effect rules intensity thin shading soften edge crisp halo blend channels "
-                    "height_blend height_offset height_edge normal_strength relief uv_rotate part_offset part_variation "
+                    "height_blend height_offset step_mm height_edge normal_strength relief uv_rotate part_offset part_variation "
                     "height_from_color height_normal strips tile detile scan_res roughness_remap tint saturation brightness"),
     "mask": _words("source mask name channel ops op warp wobble blur invert levels gamma grow breakup edge_falloff border soften"),
     "fill": CHANNELS[:4],
@@ -261,7 +261,7 @@ class Check:
     def layer(self, layer, where: str, above=()) -> None:
         if not self.keys(layer, PLACES["layer"], where):
             return
-        self.number(layer, _words("opacity crisp height_offset mask_blur height_normal"), where)
+        self.number(layer, _words("opacity crisp height_offset step_mm mask_blur height_normal"), where)
         if "rest" in layer:
             if isinstance(layer["rest"], dict):
                 self.keys(layer["rest"], PLACES["rest"], f"{where}, rest")
@@ -275,7 +275,7 @@ class Check:
         first = paints[0] if paints else None
         if "adjust" in layer and first not in (None, "fill"):
             self.warnings.append(f'{where}: "adjust" is ignored beside "{first}" (put it in a layer above)')
-        if first is None and not any(layer.get(k) for k in ("adjust", "detail", "height_offset")):
+        if first is None and not any(layer.get(k) for k in ("adjust", "detail", "height_offset", "step_mm")):
             self.warnings.append(f'{where}: paints nothing (no material, textures, fill, decal, adjust or detail)')
         for keys, needs in ((OF_TEXTURES, ("textures",)), (OF_SURFACES, ("textures", "material")), (("params",), ("material",))):
             for key in keys:

@@ -138,6 +138,18 @@ def test_relief_of_a_fill_is_its_step(flat, tmp_path):
     assert step() == pytest.approx(0.7, abs=1e-3) and step(relief=0.25) == pytest.approx(0.55, abs=1e-3)
 
 
+@pytest.mark.parametrize("size", (128, 256))
+def test_a_step_in_millimeters_is_as_deep_at_every_size(tmp_path, size):
+    maps = plate(tmp_path / "maps", size, 0.128)
+    half = np.zeros((size, size, 3), np.float32)
+    half[:, size // 2:] = 1.0
+    vtd_image.write_png16(tmp_path / "half.png", half)
+    bare = {"name": "bare", "effect": "chips", "fill": {"height": 0.9}, "relief": 1, "step_mm": -0.6, "height_edge": "sharp", "mask": str(tmp_path / "half.png"), "crisp": 0}
+    x = compose(maps, [GREY, bare], tmp_path, size)[0]["normal"][size // 2]
+    drop = np.abs(x[size // 2 - 6:size // 2 + 6, 0] / x[size // 2 - 6:size // 2 + 6, 2]).sum() * 128 / size
+    assert drop == pytest.approx(0.6, rel=0.1), "the slopes across the step add up to its height, whatever the fill's own height"
+
+
 def test_the_grain_of_a_film_stays_out_of_the_height(flat, tmp_path):
     film = {"name": "dirt", "effect": "dirt", "fill": {"basecolor": [0.2, 0.15, 0.1]},
             "detail": {"source": "grunge", "name": "texel_grain", "color": 0.3, "height": 0.05}}
@@ -827,6 +839,21 @@ def test_dissolve_takes_drivers_of_any_weight(box, tmp_path, weight):
     assert (mask[here] > 0.5).mean() == pytest.approx(0.1, rel=0.1)
     marked = up[here & (mask > 0.5)].mean()
     assert marked > 0.7 if weight > 0 else marked < 0.3
+
+
+def test_flakes_lie_along_a_direction_and_have_straight_walls(tmp_path):
+    ctx = masks(plate(tmp_path / "maps", 256, 0.256), tmp_path, 256)
+    flakes = {"source": "dissolve", "share": 0.2, "size_m": 0.05, "keep": 0.5, "uneven": 0, "seed": 2}
+    walls = lambda m: (float(np.abs(np.diff(m, axis=1)).mean()), float(np.abs(np.diff(m, axis=0)).mean()))  # across x, across depth
+    plain, long = (ctx.evaluate({**flakes, **keys}) for keys in ({}, {"stretch": 4, "direction": "x"}))
+    assert 0.75 < walls(plain)[0] / walls(plain)[1] < 1.33 and walls(long)[1] > 1.8 * walls(long)[0]
+    faceted = ctx.evaluate({**flakes, "stretch": 4, "direction": "x", "facet_m": 0.012})
+    assert (faceted > 0.5).mean() == pytest.approx(0.2, abs=0.01)
+    field = np.random.default_rng(1).normal(size=256 * 256).astype(np.float32)
+    flat = ctx.faceted(field, 0.012, 3, (4, "x"))
+    assert flat.mean() == pytest.approx(field.mean(), abs=1e-3) and 300 < len(np.unique(flat)) < 700, "one value per cell of 12 mm, 455 of them"
+    with pytest.raises(SystemExit, match="grain_dir.png"):
+        ctx.evaluate({**flakes, "stretch": 4})
 
 
 def test_dissolve_counts_its_share_on_the_layers_own_part(box, tmp_path):

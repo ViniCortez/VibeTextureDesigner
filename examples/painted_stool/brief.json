@@ -2,6 +2,7 @@
  "object": "small wooden stool painted off-white, the matte paint peeling in chunky flakes along the board edges so the orange-brown wood shows, faces mostly whole, soft dark grime in the joints",
  "condition": "worn",
  "size": 2048,
+ "seed": 4,
  "parts": [
   {
    "name": "paint",
@@ -10,11 +11,20 @@
    "roughness": 0.56,
    "class": "paint",
    "params": {"orange_peel": 0, "dull_patches": 0.2},
-   "substrate": {"material": "wood_varnished", "color": "#7a5b46", "roughness": 0.82, "varnish": 0, "direction": "grain", "figure": 0.3, "fibers": 0.15, "streaks": 0.45},
+   "substrate": {
+    "material": "wood_varnished",
+    "color": "#85634b",
+    "roughness": 0.79,
+    "varnish": 0,
+    "direction": "grain",
+    "figure": 0.4,
+    "fibers": 0.15,
+    "streaks": 0.55
+   },
    "grain": 0.5
   }
  ],
- "wear": {"fade": 0, "edge_wear": 0, "chips": 0, "scratches": 0.2, "stains": 0, "rim_dirt": 0, "grime": 0, "ground_dirt": 0.4, "dust": 0.1},
+ "wear": {"fade": 0, "edge_wear": 0, "chips": 1.85, "scratches": 0.2, "stains": 0, "rim_dirt": 0, "grime": 0, "ground_dirt": 0.3, "dust": 0.1},
  "occlusion": 0,
  "layers": [
   {
@@ -23,38 +33,90 @@
    "intensity": false,
    "rules": false,
    "only": ["paint"],
-   "fill": {"basecolor": "#59544b", "roughness": 0.76},
-   "opacity": 0.8,
+   "fill": {"basecolor": "#4b463e", "roughness": 0.71},
+   "opacity": 0.85,
+   "soften": false,
+   "crisp": 0.15,
    "mask": {
-    "source": {"source": "map:shelter", "levels": [0.1, 1.0]},
-    "ops": [{"op": "multiply", "source": "noise", "size_m": 0.08, "octaves": 5, "gain": 0.55, "noise_detail": 0.4, "seed": 41, "levels": [-0.7, 0.7]}]
+    "source": {"source": "map:shelter", "levels": [0.05, 1.0]},
+    "ops": [{"op": "multiply", "source": "noise", "size_m": 0.06, "octaves": 4, "noise_detail": 0.3, "seed": 41, "levels": [-0.9, 0.6]}]
    }
   },
   {
-   "name": "peel",
+   "name": "edge soil",
+   "effect": "fade",
+   "rules": false,
+   "intensity": false,
+   "crisp": 0.1,
+   "only": ["paint"],
+   "adjust": {"tint": [0.83, 0.83, 0.835], "roughness": 0.05},
+   "opacity": 0.9,
+   "mask": {
+    "source": {"source": "map:curvature_wide", "levels": [0.52, 0.72]},
+    "ops": [{"op": "multiply", "source": "noise", "size_m": 0.05, "octaves": 5, "seed": 43, "levels": [0.1, 0.65]}]
+   }
+  },
+  {
+   "name": "seat joint wood",
    "effect": "chips",
    "rules": false,
    "intensity": false,
    "edge": "crisp",
    "only": ["paint"],
    "material": "wood_varnished",
-   "params": {"color": "#806047", "roughness": 0.8, "varnish": 0, "direction": "grain", "seed": 5, "figure": 0.45, "fibers": 0.1, "streaks": 0.35, "tone": 0.15},
-   "height_offset": -0.004,
+   "params": {"color": "#765a49", "roughness": 0.79, "varnish": 0, "direction": "grain", "seed": 5, "figure": 0.4, "streaks": 0.5},
+   "relief": 0.4,
+   "step_mm": -0.6,
+   "height_edge": "sharp",
    "mask": {
-    "source": {"source": "map:curvature", "levels": [0.56, 0.75], "grow": 3, "blur": 30},
-    "ops": [{"op": "average", "source": {"source": "noise", "size_m": 0.15, "octaves": 5, "gain": 0.72, "noise_detail": 0, "seed": 11, "levels": [0.33, 0.72]}}],
-    "levels": [0.75, 0.775]
+    "source": "dissolve",
+    "share": 0.0035,
+    "size_m": 0.07,
+    "stretch": 4,
+    "facet_m": 0.008,
+    "keep": 0.5,
+    "uneven": 0,
+    "soft": 0.1,
+    "seed": 12,
+    "drivers": [
+     {
+      "weight": 9,
+      "mask": {
+       "source": "map:position",
+       "channel": "r",
+       "wobble": 0.0015,
+       "levels": [0.4672, 0.4972],
+       "ops": [
+        {"op": "multiply", "source": "map:position", "channel": "r", "wobble": 0.0015, "invert": true, "levels": [0.4728, 0.5028]},
+        {"op": "multiply", "source": "map:position", "channel": "g", "wobble": 0, "levels": [0.915, 0.92]}
+       ]
+      }
+     }
+    ]
    }
   },
   {
-   "name": "peel grime",
-   "effect": "dirt",
-   "intensity": false,
+   "name": "seat joint",
+   "effect": "chips",
    "rules": false,
+   "intensity": false,
+   "edge": "crisp",
    "only": ["paint"],
-   "adjust": {"tint": [0.62, 0.6, 0.6]},
-   "opacity": 0.8,
-   "mask": {"source": "layer:peel", "ops": [{"op": "multiply", "source": {"source": "map:shelter", "levels": [0.05, 0.8]}}]}
+   "fill": {"basecolor": "#2c2620", "roughness": 0.9},
+   "step_mm": -1.0,
+   "height_edge": "sharp",
+   "mask": {
+    "source": "map:position",
+    "channel": "r",
+    "wobble": 0.0015,
+    "levels": [0.4948, 0.4964],
+    "ops": [
+     {"op": "multiply", "source": "map:position", "channel": "r", "wobble": 0.0015, "invert": true, "levels": [0.5004, 0.502]},
+     {"op": "multiply", "source": "map:position", "channel": "g", "wobble": 0, "levels": [0.915, 0.92]}
+    ]
+   }
   }
- ]
+ ],
+ "base_normal": {"file": "clean_normal.png", "smooth": 14},
+ "exposure": {"touch": 0.5, "ground": 0.5}
 }

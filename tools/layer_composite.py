@@ -113,6 +113,8 @@ Recipe keys:
                               for top-level layers: wear effects such as scratches, dirt and stains
                               get none, smooth materials (paint, plastic, machined metal) a little
     height_offset             added to the layer height (negative = chipped below paint)
+    step_mm                   how far the layer lies over the surface below it in millimeters, whatever the size of a
+                              texel and the material's own height (-0.5: old paint stands that much over bare wood)
     height_edge               "soft" (default): height blends through a softened mask, so a
                               dirt or stain edge never draws a ridge in the normal map;
                               "sharp" for real steps (paint chips, cuts, scratches)
@@ -1039,37 +1041,64 @@ class MaskContext:
 
         size_m: size of the clumps; keep: strength of each finer octave (0.95 crumbly, 0.6 smooth outlines);
         uneven: how much the marks gather in places (0.5; 0 scatters the crumbs like salt); soft: width of
-        the outline (0.15; wider is softer); seed."""
+        the outline (0.15; wider is softer); seed.
+        stretch: how many times longer than wide the clumps are along "direction" (the "grain" of the boards,
+        maps/grain_dir.png of vtd_prop.py, or "up", "x", "depth"); size_m is then their length. facet_m: a coat
+        breaks into flakes, so half of the field is evened out over cells of this size, and the outline runs along
+        their walls, straight for a stretch and with sharp corners."""
         share = float(spec.get("share", 0.01)) * self.share_gain
         valid, scope = self.position()[1], self.area()
         out = np.zeros(valid.shape, np.float32)
         if share <= 0.0 or not scope.any():
             return out
-        out = self.crumbs(spec.get("size_m", 0.012), float(spec.get("keep", 0.95)), int(spec.get("seed", 0)),
-                          float(spec.get("uneven", 0.5)))
+        seed, along = int(spec.get("seed", 0)), (float(spec.get("stretch", 1.0)), spec.get("direction", "grain"))
+        out = self.crumbs(spec.get("size_m", 0.012), float(spec.get("keep", 0.95)), seed, float(spec.get("uneven", 0.5)), along)
         for driver in spec.get("drivers") or []:
             out += float(driver.get("weight", 1.0)) * self.evaluate(
                 driver.get("mask") or {k: v for k, v in driver.items() if k != "weight"})
+        if spec.get("facet_m"):
+            out[valid] = 0.5 * (out[valid] + self.faceted(out[valid], float(spec["facet_m"]), seed + 1, along))
         cut = float(np.quantile(out[scope], 1.0 - min(share, 1.0)))
         half = 0.5 * max(float(spec.get("soft", 0.15)), 1e-3)
         wide = max(16.0, 2.0 * float(np.abs(out[scope]).max()) + 2.0 * half)  # into the 0-1 that levels() works in
         out = np.clip(out / wide + 0.5, 0.0, 1.0)
         return np.where(valid, self.levels(out, False, [(cut - half) / wide + 0.5, (cut + half) / wide + 0.5]), 0.0).astype(np.float32)
 
-    def crumbs(self, size_m, keep: float, seed: int, uneven: float = 0.5) -> np.ndarray:
+    def crumbs(self, size_m, keep: float, seed: int, uneven: float = 0.5, along: tuple = (1.0, "grain")) -> np.ndarray:
         """Noise with every size from size_m down to two texels, each octave at `keep` of the one before,
-        with its values in a normal distribution (mean 0, spread 1): any cut has a known share."""
+        with its values in a normal distribution (mean 0, spread 1): any cut has a known share.
+        along: (how many times longer the marks are, in which direction)."""
+        stretch, direction = along
+
         def make():
             points = self.points()
-            size = np.broadcast_to(np.asarray(size_m, np.float64), (3,))
+            size = np.broadcast_to(np.asarray(size_m, np.float64), (3,)) / stretch
             octaves = 1 + int(np.floor(np.log2(max(float(size.min()) / (2.0 * max(self.texel_m(), 1e-9)), 1.0)) + 1e-6))
             if not len(points):
                 return points[:, 0]
-            field = vtd_spectrum.finer(points * np.asarray(np.asarray(self.extent) / size, np.float32), 0,
-                                       [max(keep, 0.01) ** k for k in range(octaves)], seed, uneven)
+            points = points * np.asarray(np.asarray(self.extent) / size, np.float32)
+            if stretch != 1.0:
+                points = vtd_spectrum.squashed(points, stretch, direction, self, np.flatnonzero(self.position()[1].ravel()), True)
+            field = vtd_spectrum.finer(points, 0, [max(keep, 0.01) ** k for k in range(octaves)], seed, uneven)
             return vtd_grunge.standard_normal(field) / 16.0 + 0.5
-        stored = self.cached("crumbs", [np.asarray(size_m, np.float64).tolist(), keep, seed, uneven], ("position",), make)
+        stored = self.cached("crumbs", [np.asarray(size_m, np.float64).tolist(), keep, seed, uneven, stretch, direction],
+                             ("position",) + ("grain_dir",) * (stretch != 1.0), make)
         return (stored - 0.5) * 16.0
+
+    def faceted(self, values: np.ndarray, cell: float, seed: int, along: tuple) -> np.ndarray:
+        """The mean of the values (one per texel of the mesh) over cells about `cell` meters wide that lie in the
+        surface, longer in the direction of `along`. A cell ends at an edge of the object."""
+        normals, valid = self.world_normals(), self.position()[1]
+        if normals is None:
+            raise SystemExit(f"\"facet_m\" needs {self.maps / 'world_space_normals.png'}")
+        normals, pulls = normals[valid], ()
+        if along[0] != 1.0:
+            pulls = (vtd_spectrum.directions(along[1], self, np.flatnonzero(valid.ravel()), True),)
+        site = vtd_grunge.surface_cells(self.meters()[valid], normals, cell, seed, pulls=pulls, stretch=2.0)["site_id"].astype(np.int64)
+        side = np.abs(normals).argmax(1)
+        side = side * 2 + (np.take_along_axis(normals, side[:, None], 1)[:, 0] > 0)
+        _, group = np.unique(site * 8 + side, return_inverse=True)
+        return (np.bincount(group, values) / np.bincount(group))[group].astype(np.float32)
 
     def random(self, spec: dict) -> np.ndarray:
         """{"source": "random", "per": "face" | "island" | "part", "seed": 0}: one value for each, 0-1.
@@ -2547,6 +2576,10 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
             entry["relief"] = relief
         own_height, material = "height" in maps, layer.get("material")
         add, offset = maps.pop("height_add", None), float(layer.get("height_offset", 0.0))
+        if layer.get("step_mm"):  # in texels, over what one unit of height makes of them in normal_from_height
+            offset += float(layer["step_mm"]) / 1000.0 / max(ctx.texel_m(), 1e-9) / (2.0 * ctx.height_strength * size / 1024.0)
+            if own_height and (inside := alpha > 0.5).any():
+                offset += float((result["height"][inside] - np.broadcast_to(maps["height"], alpha.shape)[inside]).mean())
         details = layer.get("detail") or []
         details = details if isinstance(details, list) else [details]
         if wear and story is not None and "height" not in (layer.get("fill") or {}):

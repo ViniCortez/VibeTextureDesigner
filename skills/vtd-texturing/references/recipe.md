@@ -70,14 +70,18 @@ border, soften. What goes wrong with it:
 
 `dissolve` cuts a noise with crumbs of every size where it leaves `share` of the surface; where a driver's
 mask is 1 the marks come `weight` standard deviations easier (from 1 %: +1 gives 9 %, +2 gives 37 %).
-Keep the sum of the weights under 7: above it the mask can come out empty without a word. Used about
-0.012, worn 0.025, heavy 0.06.
+Used about 0.012, worn 0.025, heavy 0.06.
 
 ```json
 {"source": "dissolve", "share": 0.012, "size_m": 0.012, "seed": 3,
  "drivers": [{"weight": 1.6, "mask": {"source": "preset", "name": "edges"}},
              {"weight": -2, "mask": {"source": "map:shelter"}}]}
 ```
+
+A coat that breaks off brittle (paint on wood, enamel, plaster) comes off in flakes, not in crumbs: `"stretch": 3.5`
+makes the marks that much longer than wide along the grain (`"direction"`: `grain`, `up`, `x` or `depth`; `size_m` is then
+their length), and `"facet_m": 0.011` runs the outline along the walls of cells of that size, straight for a
+stretch and with sharp corners. The preset `wood_flakes` has both.
 
 `breakup` (spreads a mask, then shifts it with noise before the levels) is the older way to tear a curvature
 band; a grunge multiplied on top only cuts holes in a strip that still follows the edge.

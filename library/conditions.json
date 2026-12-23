@@ -149,8 +149,9 @@
     "mask": {"source": "preset", "name": "edge_wear", "params": {"share": 0.02, "seed": 3}}}
   ],
   "chips": [
-   {"classes": ["paint"], "over": "wood", "effect": "chips", "amount": "share", "why": "paint on wood peels in long flakes along the grain, from the edges and the foot; the cut is crisp and the wood lies a step lower",
-    "material": "wood_varnished", "params": {}, "height_offset": -0.004, "height_edge": "sharp",
+   {"classes": ["paint"], "over": "wood", "effect": "chips", "amount": "share", "why": "paint on wood comes off in whole flakes along the grain, from the edges and ends of the boards; the coats stand half a millimeter over the wood, and dirt darkens the paint round a flake",
+    "material": "wood_varnished", "params": {}, "relief": 0.4, "step_mm": -0.7, "height_edge": "sharp",
+    "halo": {"width_mm": 18, "gain": 2.2, "adjust": {"tint": [0.86, 0.855, 0.845], "roughness": 0.05}, "noise": 0.5, "noise_mm": 40},
     "mask": {"source": "preset", "name": "wood_flakes", "params": {"share": 0.04, "seed": 5}}},
    {"classes": ["paint"], "over": "rest", "effect": "wear", "name": "chips_rim", "amount": "share", "why": "along stretches of a chip the paint is broken thin: paler, greyer, a few crumbs further out",
     "adjust": {"brightness": 0.07, "saturation": -0.3, "roughness": 0.06}, "opacity": 0.85, "thin": false,

@@ -260,7 +260,8 @@ def opened(layer: dict, part: dict) -> dict:
     sub = part.get("substrate")
     if sub and substrate_class(part) != "metal":
         layer = {**layer, "material": sub["material"], "params": {k: v for k, v in sub.items() if k not in ("material", "class")}}
-        layer.pop("halo", None)  # a dark, greasy rim belongs to steel
+        if substrate_class(part) != "wood":
+            layer.pop("halo", None)  # the greasy rim of the row for steel
     elif sub:
         layer = {**layer, "material": sub["material"], "params": {**layer.get("params", {}), **{k: v for k, v in sub.items() if k not in ("material", "class")}}}
     elif part.get("material") == "plaster_painted":

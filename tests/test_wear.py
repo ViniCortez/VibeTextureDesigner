@@ -142,6 +142,7 @@ def test_a_chip_shows_what_is_under_the_paint():
     assert stack("used", STEEL)[0]["chips"]["material"] == "steel_bare"
     wood = stack("used", {**STEEL, "substrate": {"material": "wood_varnished", "color": "#7a5b46"}})[0]["chips"]
     assert wood["material"] == "wood_varnished" and wood["mask"]["name"] == "wood_flakes" and wood["params"]["color"][0] > wood["params"]["color"][2]
+    assert wood["step_mm"] < 0 and wood["halo"]["adjust"]["tint"][0] < 1, "the paint stands over the wood and is dirty beside a flake"
     plaster = stack("used", {"name": "wall", "material": "plaster_painted"})[0]["chips"]
     assert "material" not in plaster and plaster["fill"]["metallic"] == 0
 

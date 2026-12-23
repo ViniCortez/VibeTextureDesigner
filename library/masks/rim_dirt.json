@@ -1,6 +1,7 @@
 {
  "name": "rim_dirt",
  "description": "Dirt that stays along the rims and in the corners of upward faces (shelves, table tops, lids), where nothing rubs it off, while the middle, where things are put down and slid, stays cleaner and lighter. In stretches of uneven width. Measured on Poly Haven's worn metal rack: shelf rims 8-9 L* darker than the middle (rule 24).",
+ "soften": {"style": "torn", "width": 140},
  "params": {
   "reach": {"default": 0.45, "min": 0, "max": 0.95, "doc": "How far from the rim the dirt reaches (lower = further)."},
   "levels_low": {"default": 0.1, "min": 0, "max": 1, "doc": "Raise for less coverage."},

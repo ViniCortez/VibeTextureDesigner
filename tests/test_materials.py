@@ -130,7 +130,7 @@ def test_no_scratch_has_relief(name):
         for detail in details if isinstance(details, list) else [details]:
             assert not (any("scratch" in n for n in sources(detail)) and (detail.get("height") or detail.get("depth_mm"))), layer["name"]
         if any("scratch" in str(n) for n in [layer["name"], *sources(layer.get("mask"))]):
-            assert "height" not in (layer.get("fill") or {}) and not layer.get("height_offset"), layer["name"]
+            assert "height" not in (layer.get("fill") or {}) and not (layer.get("height_offset") or layer.get("step_mm")), layer["name"]
 
 
 def test_every_material_loads_and_uses_known_keys():

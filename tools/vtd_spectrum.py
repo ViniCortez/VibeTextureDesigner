@@ -349,22 +349,32 @@ def shares(link) -> np.ndarray:
     return np.linalg.cholesky(correlation)
 
 
+def directions(direction: str, ctx, index: np.ndarray, asked: bool) -> np.ndarray | None:
+    """Unit vectors (N, 3) along an axis of the object or the grain of its boards; None when the direction is the
+    grain and there is no map of it (an error when asked for)."""
+    if direction in AXES:
+        return np.broadcast_to(np.eye(3, dtype=np.float32)[AXES[direction]], (len(index), 3))
+    if direction != "grain":
+        raise SystemExit(f"\"direction\": {direction!r}: use grain, {', '.join(AXES)}")
+    path = ctx.maps / "grain_dir.png"
+    if not path.is_file():
+        if asked:
+            raise SystemExit(f"\"stretch\" along the grain needs {path} (vtd_prop.py build writes it); or set \"direction\"")
+        return None
+    along = (ctx._fit(read_float(path, True)) * 2.0 - 1.0).reshape(-1, 3)[index]
+    return along / np.maximum(np.linalg.norm(along, axis=1, keepdims=True), 1e-6)
+
+
 def squashed(points: np.ndarray, stretch: float, direction: str, ctx, index: np.ndarray, asked: bool) -> np.ndarray | None:
     """The points with their distances along the direction divided by `stretch`, so that the noise comes out
-    that much longer; None when the direction is the grain and there is no map of it (an error when asked for)."""
+    that much longer; None when there is no such direction (directions())."""
     if direction in AXES:
         points = points.copy()
         points[:, AXES[direction]] /= _F32(stretch)
         return points
-    if direction != "grain":
-        raise SystemExit(f"spectrum: \"direction\": {direction!r}: use grain, {', '.join(AXES)}")
-    path = ctx.maps / "grain_dir.png"
-    if not path.is_file():
-        if asked:
-            raise SystemExit(f"spectrum: \"stretch\" along the grain needs {path} (vtd_prop.py build writes it); or set \"direction\"")
+    along = directions(direction, ctx, index, asked)
+    if along is None:
         return None
-    along = (ctx._fit(read_float(path, True)) * 2.0 - 1.0).reshape(-1, 3)[index]
-    along = along / np.maximum(np.linalg.norm(along, axis=1, keepdims=True), 1e-6)
     return (points - along * ((points * along).sum(axis=1, keepdims=True) * (1.0 - 1.0 / stretch))).astype(np.float32)
 
 
