@@ -24,8 +24,8 @@
    "fill": {"basecolor": "#77402f", "roughness": 0.78},
    "opacity": 0.6,
    "mask": {
-    "source": {"source": "noise", "size_m": 0.07, "octaves": 7, "gain": 0.75, "noise_detail": 0.9, "seed": 21, "levels": [0.3, 0.75]},
-    "ops": [{"op": "max", "source": {"source": "map:shelter", "levels": [0.15, 0.7]}}, {"op": "max", "source": {"source": "map:sky", "levels": [0.45, 1.4]}}]
+    "source": {"source": "noise", "size_m": 0.3, "octaves": 7, "gain": 0.7, "noise_detail": 0.9, "seed": 31, "levels": [0.3, 0.75]},
+    "ops": [{"op": "max", "source": {"source": "map:shelter", "levels": [0.3, 0.9]}}, {"op": "max", "source": {"source": "map:sky", "levels": [0.45, 1.4]}}]
    }
   },
   {
@@ -34,20 +34,20 @@
    "intensity": false,
    "edge": "crisp",
    "fill": {"basecolor": "#623c30", "roughness": 0.92},
-   "opacity": 0.68,
+   "opacity": 0.64,
    "mask": {
     "source": "dissolve",
-    "share": 0.32,
+    "share": 0.36,
     "size_m": 0.0045,
     "keep": 0.96,
     "uneven": 0.7,
     "soft": 0.7,
     "seed": 22,
     "drivers": [
-     {"weight": 1.3, "mask": {"source": "map:shelter", "levels": [0.1, 0.6]}},
+     {"weight": 0.8, "mask": {"source": "map:shelter", "levels": [0.2, 0.8]}},
      {"weight": 0.7, "mask": {"source": "map:sky", "levels": [0.4, 0.9]}},
-     {"weight": 1.0, "mask": {"source": "noise", "size_m": 0.07, "octaves": 7, "gain": 0.75, "noise_detail": 0.9, "seed": 21, "levels": [0.35, 0.75]}},
-     {"weight": -1.2, "mask": {"source": "noise", "size_m": 0.07, "octaves": 7, "gain": 0.75, "noise_detail": 0.9, "seed": 21, "levels": [0.45, 0.2]}}
+     {"weight": 1.0, "mask": {"source": "noise", "size_m": 0.3, "octaves": 7, "gain": 0.7, "noise_detail": 0.9, "seed": 31, "levels": [0.35, 0.75]}},
+     {"weight": -1.2, "mask": {"source": "noise", "size_m": 0.3, "octaves": 7, "gain": 0.7, "noise_detail": 0.9, "seed": 31, "levels": [0.45, 0.2]}}
     ]
    }
   },
@@ -58,12 +58,13 @@
    "fill": {"basecolor": "#42302a", "roughness": 0.95},
    "opacity": 0.8,
    "mask": {
-    "source": {"source": "map:curvature", "blur": 2, "levels": [0.46, 0.3]},
+    "source": {"source": "map:curvature", "blur": 6, "levels": [0.455, 0.34]},
     "ops": [
-     {"op": "max", "source": {"source": "crease", "width": 3, "side": "concave"}},
+     {"op": "max", "source": {"source": "crease", "width": 3, "side": "concave", "length": 160}},
      {"op": "multiply", "source": "noise", "size_m": 0.05, "octaves": 5, "gain": 0.7, "noise_detail": 0.9, "seed": 23, "levels": [-0.3, 0.5]}
     ]
-   }
+   },
+   "soften": {"style": "torn", "width": 8}
   },
   {
    "name": "edge grime",
@@ -96,12 +97,13 @@
    "effect": "wear",
    "intensity": false,
    "fill": {"basecolor": "#a8705a", "roughness": 0.85},
-   "opacity": 0.4,
+   "opacity": 0.24,
    "mask": {
-    "source": {"source": "map:curvature_wide", "levels": [0.49, 0.57]},
+    "source": {"source": "noise", "size_m": 0.11, "octaves": 5, "gain": 0.7, "noise_detail": 0.9, "seed": 5, "levels": [0.62, 0.8]},
     "ops": [
-     {"op": "multiply", "source": "noise", "size_m": 0.1, "octaves": 5, "gain": 0.7, "noise_detail": 0.9, "seed": 31, "levels": [0.6, 0.82]},
-     {"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.85, 0.65]}
+     {"op": "multiply", "source": "map:island_edge", "levels": [0.15, 0.55]},
+     {"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.85, 0.65]},
+     {"op": "multiply", "source": "map:shelter", "levels": [0.3, 0.05]}
     ]
    }
   },
@@ -110,11 +112,11 @@
    "effect": "wear",
    "intensity": false,
    "edge": "crisp",
-   "fill": {"basecolor": "#a48c74", "roughness": 0.92},
+   "fill": {"basecolor": "#947f69", "roughness": 0.92},
    "opacity": 0.8,
    "mask": {
     "source": "dissolve",
-    "share": 0.0065,
+    "share": 0.0028,
     "size_m": [0.0035, 0.006, 0.0035],
     "keep": 0.96,
     "uneven": 0.5,
@@ -122,17 +124,19 @@
     "seed": 25,
     "drivers": [
      {
-      "weight": 3.4,
+      "weight": 3.2,
       "mask": {
-       "source": {"source": "map:curvature_wide", "levels": [0.49, 0.57]},
+       "source": {"source": "noise", "size_m": 0.11, "octaves": 5, "gain": 0.7, "noise_detail": 0.9, "seed": 5, "levels": [0.62, 0.8]},
        "ops": [
-        {"op": "multiply", "source": "noise", "size_m": 0.1, "octaves": 5, "gain": 0.7, "noise_detail": 0.9, "seed": 31, "levels": [0.6, 0.82]},
-        {"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.85, 0.65]}
+        {"op": "multiply", "source": "map:island_edge", "levels": [0.15, 0.55]},
+        {"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.85, 0.65]},
+        {"op": "multiply", "source": "map:shelter", "levels": [0.3, 0.05]}
        ]
       }
      }
     ]
    }
   }
- ]
+ ],
+ "exposure": {"shelter": 0.7}
 }
