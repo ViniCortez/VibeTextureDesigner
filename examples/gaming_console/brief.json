@@ -38,7 +38,7 @@
    },
    "fill": {
     "basecolor": "#383838",
-    "roughness": 0.51,
+    "roughness": 0.47,
     "metallic": 0.0
    },
    "class": "plastic",
@@ -60,7 +60,9 @@
    },
    "class": "plastic",
    "exposure": {
-    "shelter": 0.3
+    "shelter": 0.3,
+    "touch": 0,
+    "ground": 0
    }
   },
   {
@@ -143,6 +145,47 @@
    },
    "wear": {
     "dust": 0
+   }
+  },
+  {
+   "name": "eject_plate",
+   "finish": 0,
+   "mottle": 0,
+   "where": {
+    "mask": "mask_satin_grey.png",
+    "and": [
+     {
+      "position": {
+       "axis": "x",
+       "min": 0.92,
+       "max": 0.945
+      }
+     },
+     {
+      "position": {
+       "axis": "up",
+       "min": 0.65,
+       "max": 0.71
+      }
+     },
+     {
+      "position": {
+       "axis": "depth",
+       "min": 0.89
+      }
+     }
+    ]
+   },
+   "fill": {
+    "basecolor": "#242424",
+    "roughness": 0.27,
+    "metallic": 0.0
+   },
+   "class": "plastic",
+   "exposure": {
+    "shelter": 0.3,
+    "touch": 0,
+    "ground": 0
    }
   }
  ],
@@ -431,7 +474,7 @@
     "brightness": 0.075,
     "saturation": -0.1
    },
-   "opacity": 0.8,
+   "opacity": 0.6,
    "mask": {
     "source": {
      "source": "noise",
