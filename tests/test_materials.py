@@ -252,6 +252,17 @@ def form(jar: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return read(jar / "world_space_normals.png")[..., 1].mean(axis=1), row("curvature_wide"), row("sky")
 
 
+def test_a_fired_glaze_is_smooth(close, tmp_path):
+    """A glaze is glass: smooth to the touch, a sixth of the fine relief of a grained plastic (rule 50). It does swell: the body
+    of Poly Haven's pot tilts 0.0113 on average, 0.0015 of it finer than 2 texels of 0.6 mm. (This test used to compare the whole
+    tilt at 5 mm per texel, where the swell counts and the grain of the plastic is gone, and asked for a glaze flatter than the original.)"""
+    slope = lambda name, **params: build(close, tmp_path, name, **params)["normal"][..., :2]
+    fine = lambda n: np.hypot(*(n[..., k] - vtd_morph.gaussian_filter(n[..., k], 2.0) for k in (0, 1))).mean()
+    glaze, plastic = slope("ceramic_glazed"), slope("plastic", texture=0.4)
+    assert fine(glaze) <= 0.2 * fine(plastic)
+    assert np.hypot(glaze[..., 0], glaze[..., 1]).mean() < 0.0125
+
+
 def test_the_second_glaze_lies_on_what_bulges_and_looks_up(jar, tmp_path):
     maps = build(jar, tmp_path, "ceramic_glazed", reactive=1.0, reactive_share=0.12, **CALM)
     plain = build(jar, tmp_path, "ceramic_glazed", **CALM)
