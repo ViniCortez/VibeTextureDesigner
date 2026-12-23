@@ -991,6 +991,45 @@ def test_torn_edges_keep_the_coverage_and_the_grain(flat, tmp_path):
         ctx.evaluate({**ramp, "soften": {"style": "ripped"}})
 
 
+def test_a_preset_names_its_own_fade():
+    # A line of a few texels under the 96 px of the recipe swelled into blotches unless every layer asked for less.
+    layer = lambda mask, **more: {"name": "x", "effect": "dirt", "mask": mask, **more}  # noqa: E731
+    lines, film, recipe = {"source": "preset", "name": "cavity_dirt"}, {"source": "preset", "name": "ground_dirt"}, {"style": "torn", "width": 80}
+    assert lc.dirt_soften(layer(lines), recipe) == {"style": "torn", "width": 10}
+    assert lc.dirt_soften(layer({"source": lines, "levels": [0.1, 0.9]}), recipe)["width"] == 10, "also inside another mask"
+    assert lc.dirt_soften(layer(film), recipe)["width"] == 80
+    assert lc.dirt_soften(layer(lines, soften={"style": "torn", "width": 30}), recipe)["width"] == 30, "the layer has the last word"
+    assert lc.dirt_soften(layer(lines, soften=False), recipe) is None and lc.dirt_soften(layer(lines), False) is None
+
+
+def test_a_preset_that_softens_itself_is_not_softened_twice(monkeypatch):
+    entry = {"spec": {"source": "noise", "soften": {"width": 20}}}
+    monkeypatch.setattr(lc, "library_entry", lambda kind, name, params: (entry, {}))
+    assert lc.has_soften({"source": "preset", "name": "any"}) and lc.has_soften({"source": "noise", "ops": [{"op": "max", "source": "preset", "name": "any"}]})
+    assert lc.dirt_soften({"name": "x", "effect": "dirt", "mask": {"source": "preset", "name": "any"}}, True) is None
+    entry["spec"].pop("soften")
+    assert not lc.has_soften({"source": "preset", "name": "any"})
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / "library/masks").glob("*.json")), ids=lambda p: p.stem)
+def test_no_value_of_a_parameter_turns_a_mask_round(path):
+    # "reach": 0.8 on rim_dirt passed the other end of its levels: the dirt moved from the rim to the middle.
+    entry = json.loads(path.read_text(encoding="utf-8"))
+
+    def levels(spec):
+        if isinstance(spec, dict):
+            yield from [spec["levels"]] if isinstance(spec.get("levels"), list) else []
+        for value in spec.values() if isinstance(spec, dict) else spec if isinstance(spec, list) else ():
+            yield from levels(value)
+    for pair in levels(entry["spec"]):
+        named = [v[1:] if isinstance(v, str) else None for v in pair]
+        if (named[0] is None) == (named[1] is None):
+            continue  # two numbers, or two parameters that are set together
+        about = entry["params"][named[0] or named[1]]
+        rises = [(value < pair[1]) if named[0] else (pair[0] < value) for value in (about["default"], about.get("min", about["default"]), about.get("max", about["default"]))]
+        assert len(set(rises)) == 1, (pair, about)
+
+
 def test_detail_where_and_drift(flat, tmp_path):
     half = {"source": "map:position", "channel": "r", "wobble": 0, "levels": [0.499, 0.501]}
     base = {**GREY, "fill": {"basecolor": [0.6, 0.5, 0.3], "roughness": 0.5, "height": 0.5},

@@ -1,6 +1,7 @@
 {
  "name": "cavity_dirt",
  "description": "Grime where a cloth does not reach: a thin line along the creases (the foot of a stamped panel, a seam, both feet of a groove) and a film in the deep corners, broken along their length. It traces the crease and leaves the floor of the groove cleaner (rule 38).",
+ "soften": {"style": "torn", "width": 10},
  "params": {
   "levels_low": {"default": 0.05, "min": 0, "max": 1, "doc": "Raise for less coverage."},
   "levels_high": {"default": 0.7, "min": 0, "max": 1, "doc": "Lower for harder edges."},

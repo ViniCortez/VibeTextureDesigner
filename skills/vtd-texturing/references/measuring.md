@@ -14,8 +14,8 @@ Rules 22, 25, 39, 54, 55, 57, 58 and all the check numbers.
 3. **The rules.** `vtd_check.py <recipe> <tex> --ref <ref>`.
 4. Change one thing, and look again. A number that gets better while the picture gets worse is wrong (rule 25).
 
-Work at 2048. A smaller texture is enlarged for the measuring and can fail for that alone: check 19 counts the
-fade in pixels of a 2048 map, so `--size 512` fails it without a fault.
+Work at 2048. A smaller texture is enlarged for the measuring and can fail for that alone. `--size 512` measures it as it is, for a
+quick look: distances are counted in texels of a 2048 map at every size, but fine grain is not there to be judged.
 
 ## vtd_look: 100 = the original, 0 = every part filled flat
 
@@ -34,8 +34,8 @@ fade in pixels of a 2048 map, so `--size 512` fails it without a fault.
 ## vtd_check: what holds which rule
 
 Composite with `--save-masks`. Missing masks or maps fail. **Read the `--` lines**: they say what was not checked
-and why. `--only 32` runs one check while you fix it, `--all` shows what passed. Run all of them before you report.
-Checks 20, 22 and 24 run with the one before them: `--only 19`, `21` and `23` (their own number alone runs nothing).
+and why. `--only 32` runs one check while you fix it (every number can be run alone, and says so when it finds nothing to judge),
+`--all` shows what passed. Run all of them before you report.
 Several checks print two lines (a level and a spread, a recipe and a map).
 
 | check | fails when | rule | try first |
@@ -108,7 +108,7 @@ Several checks print two lines (a level and a spread, a recipe and a map).
 After any change to a material, mask, preset, rule or the compositor:
 `python tools/vtd_regress.py [prop] [--size 2048]`. It builds the 11 briefs of seven trained props and prints what
 moved against the stored numbers. `--accept` stores new ones, once you have looked. A prop marked `new` has no stored numbers at that size
-yet, and then "nothing got worse" says nothing. Then run the related tests.
+yet, and the last line says that nothing is known about it. Then run the related tests.
 
 ## Where the trained props stand
 

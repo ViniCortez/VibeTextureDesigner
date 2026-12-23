@@ -11,7 +11,8 @@ any object (`dissolve` in `tools/layer_composite.py`). The recipe's `wear` level
 
 The presets read baked maps (curvature, ambient_occlusion, world_space_normals, position) and the maps of the form that the compositor makes on demand
 (shelter, sky, curvature_wide). They were redrawn in December 2026; `library/look1.json` holds the versions before that, for briefs with `"look": 1`.
-Dirt, dust and stains get the recipe's `dirt_soften` on top. A thin mask such as `cavity_dirt` needs a narrow one (`"soften": {"style": "torn", "width": 10}`), or its lines swell into blotches.
+Dirt, dust and stains get the recipe's `dirt_soften` on top. A mask of thin lines (`cavity_dirt`, `drips`, `water_stains`) names a narrow one in its own file (`"soften": {"style": "torn", "width": 10}`),
+or its lines would swell into blotches; a `soften` on the layer wins over both.
 
 | id | what it does | main params (default) |
 |---|---|---|

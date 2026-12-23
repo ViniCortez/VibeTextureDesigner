@@ -1,6 +1,7 @@
 {
  "name": "drips",
  "description": "Dried runs of dirty or rusty water: thin, winding, uneven lines that start at upper edges and ledges and follow the real surface down, weaker toward the end.",
+ "soften": {"style": "torn", "width": 10},
  "params": {
   "count": {"default": 40, "min": 0, "max": 400, "doc": "Number of runs."},
   "length": {"default": 0.16, "min": 0.01, "max": 2.0, "doc": "Length of the longest in meters."},

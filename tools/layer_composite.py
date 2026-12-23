@@ -1648,6 +1648,25 @@ def load_preset(spec: dict) -> dict:
     return substitute(entry["spec"], params)
 
 
+def specs(spec):
+    """Every mask spec that draws a part of a mask: itself, its source and its ops, with the presets opened. The masks that
+    only say where the marks of a "dissolve" come easier ("drivers") or where a run starts ("from") draw nothing."""
+    if isinstance(spec, list):
+        for one in spec:
+            yield from specs(one)
+        return
+    if isinstance(spec, str):
+        spec = {"source": spec}
+    if not isinstance(spec, dict):
+        return
+    yield spec
+    if spec.get("source") == "preset":
+        yield from specs(load_preset(spec))
+    for key in ("source", "mask", "ops"):
+        if isinstance(spec.get(key), (dict, list)):
+            yield from specs(spec[key])
+
+
 def combine(mask: np.ndarray, other: np.ndarray, kind: str) -> np.ndarray:
     if kind == "multiply":
         mask = mask * other
@@ -1683,22 +1702,32 @@ SOFT_CRISP = 0.3  # share of the recipe's crisp left on softened dirt layers
 
 
 def has_soften(spec) -> bool:
-    if isinstance(spec, dict):
-        return "soften" in spec or any(has_soften(v) for v in (spec.get("source"), *(spec.get("ops") or [])))
-    return False
+    return any("soften" in one for one in specs(spec))
+
+
+def preset_soften(spec):
+    """The "soften" that the file of a mask's preset asks for on dirt layers, None when it names none: a line of a few texels
+    under the usual 48 or 96 px swells into blotches."""
+    while isinstance(spec, dict) and isinstance(spec.get("source", spec.get("mask")), dict):
+        spec = spec.get("source", spec.get("mask"))
+    if not isinstance(spec, dict) or spec.get("source") != "preset":
+        return None
+    return library_entry("masks", spec["name"], spec.get("params"))[0].get("soften")
 
 
 def dirt_soften(layer: dict, default) -> dict | None:
     """The soften options for a layer: dirt, dust and stains get a soft, grainy edge unless
     the layer keeps a crisp outline ("edge": "crisp"), sets "soften": false, or its mask
-    already softens itself."""
+    already softens itself. A layer's own "soften" comes first, then its preset's, then the recipe's."""
     if layer.get("edge") == "crisp" or "mask" not in layer or vtd_regions.layer_effect(layer) not in SOFT_EFFECTS:
         return None
-    if has_soften(layer.get("mask")):
+    if has_soften(layer["mask"]):
         return None
     own = layer.get("soften", default)
     if own is False or own is None:
         return None
+    if "soften" not in layer:
+        own = preset_soften(layer["mask"]) or own
     own = own if isinstance(own, dict) else {}
     options = {**(TORN_SOFTEN if own.get("style") == "torn" else DIRT_SOFTEN), **own}
     return options
@@ -2642,15 +2671,7 @@ def thinned(alpha: np.ndarray, layer: dict, ctx: MaskContext) -> np.ndarray:
 
 def uses_share(layer: dict) -> bool:
     """Whether a "dissolve" source, here or in a preset, sets how much of the layer there is."""
-    def inside(spec):
-        if isinstance(spec, list):
-            return any(inside(s) for s in spec)
-        if not isinstance(spec, dict):
-            return False
-        if spec.get("source") == "preset":
-            return inside(load_preset(spec))
-        return spec.get("source") == "dissolve" or any(inside(spec.get(k)) for k in ("source", "mask", "ops"))
-    return inside([layer.get("mask"), layer.get("mask_ops")])
+    return any(spec.get("source") == "dissolve" for spec in specs([layer.get("mask"), layer.get("mask_ops")]))
 
 
 def blend_in(result: np.ndarray, data: np.ndarray, alpha: np.ndarray) -> None:

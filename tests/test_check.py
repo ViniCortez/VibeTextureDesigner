@@ -238,6 +238,58 @@ def test_one_check_can_be_run_alone(prop):
     assert {r["rule"] for r in rep.rows} == {"no salt and pepper"} and rep.failed() == 2
 
 
+@pytest.mark.parametrize("number", vtd_check.numbers())
+def test_every_number_can_be_asked_for(prop, number):
+    # 20, 22 and 24 are made on the way by the check before them: alone they ran nothing and printed "0 failed of 0".
+    rep = vtd_check.run(prop.recipe, prop.result("same"), prop.maps, prop.ref, size=mp.N, only=(number,))
+    assert {r["check"] for r in rep.rows} <= {number}
+    assert rep.rows or rep.text().startswith("nothing to judge")
+    if number in (20, 22, 24):
+        assert rep.rows
+
+
+def test_a_number_that_is_no_check_is_an_error(prop):
+    with pytest.raises(SystemExit, match="no check 99: they go from 0 to"):
+        vtd_check.run(prop.recipe, prop.result("same"), prop.maps, prop.ref, size=mp.N, only=(19, 99))
+
+
+def test_a_fade_is_as_long_at_every_size(prop, tmp_path):
+    # In pixels of the run, a fade that is long enough at 2048 failed at 512.
+    out = tmp_path / "spot"
+    shutil.copytree(prop.result("same"), out)
+    rows, cols = np.mgrid[0:mp.N, 0:mp.N]
+    spot = np.clip(1.5 - np.hypot(rows - 128, cols - 128) / 24, 0, 1)  # full to 12 texels, gone at 36: 96 of a 2048 map
+    mp.Image.fromarray((spot * 255).astype(np.uint8)).save(out / "masks/dust.png")
+    fades = []
+    for size in (mp.N // 2, mp.N):
+        row = vtd_check.run(prop.recipe, out, prop.maps, size=size, only=(19,)).rows[0]
+        assert row["status"] == "ok"
+        fades.append(float(row["detail"].split("fade ")[1].split(" px")[0]))
+    assert fades == pytest.approx([0.4 * 96] * 2, rel=0.25)
+
+
+def test_a_run_of_water_is_a_line_and_a_pool_is_not(prop, tmp_path):
+    # No line under 24 texels can fade over 10. A layer that draws areas is judged whatever it is made of.
+    out, recipe = tmp_path / "wet", json.loads(json.dumps(prop.recipe))
+    shutil.copytree(prop.result("same"), out)
+    recipe["layers"][-1]["mask"] = {"source": "preset", "name": "drips"}
+    rows, cols = np.mgrid[0:mp.N, 0:mp.N]
+    for pool, status in ((False, "skip"), (True, "FAIL")):
+        mask = np.exp(-((cols % 40 - 20) / 1.5) ** 2) * (rows < 200) if not pool else ((rows - 120) ** 2 + (cols - 120) ** 2 < 60 ** 2) * 1.0
+        mp.Image.fromarray((mask * 255).astype(np.uint8)).save(out / "masks/dust.png")
+        assert [r["status"] for r in vtd_check.run(recipe, out, prop.maps, size=mp.N, only=(19,)).rows] == [status]
+
+
+def test_a_preset_is_looked_into():
+    # The default grime of every used prop is the preset "cavity_dirt": check 19 failed it and check 21 never judged it.
+    grime = {"source": "preset", "name": "cavity_dirt", "params": {"seed": 7}}
+    assert vtd_check.uses_source(grime, ("crease",)) and vtd_check.uses_source(grime, ("map:ambient_occlusion",))
+    assert not vtd_check.uses_source({"source": "preset", "name": "top_dust"}, ("crease", "map:ambient_occlusion"))
+    assert vtd_check.uses_source({"source": "noise", "ops": [{"op": "max", **grime}]}, ("crease",))
+    drawn = {"source": "dissolve", "share": 0.1, "drivers": [{"weight": 1, "mask": "crease"}]}
+    assert not vtd_check.uses_source(drawn, ("crease",)), "it only says where the marks come easier"
+
+
 def test_clouds_are_measured_against_their_own_part():
     # Finding 4 of the 22/12 review: a dark part beside a light one counted as a cloud, so a fill without
     # a single mark had as many as the original.

@@ -196,7 +196,7 @@
   ],
   "rim_dirt": [
    {"effect": "dirt", "why": "dirt stays along the rims of upward faces, the middle is rubbed clean",
-    "fill": {"basecolor": "#3a3229", "roughness": 0.82}, "opacity": 0.25, "soften": {"style": "torn", "width": 40},
+    "fill": {"basecolor": "#3a3229", "roughness": 0.82}, "opacity": 0.22,
     "mask": {"source": "preset", "name": "rim_dirt", "params": {"seed": 12}}}
   ],
   "grime": [

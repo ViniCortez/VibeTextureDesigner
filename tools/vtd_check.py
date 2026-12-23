@@ -94,7 +94,7 @@ LIMITS = {
     "edge_even": 1.2,        # pale edge must be broken: jump over its own 25-75 % spread. Originals 0.0-0.93 (brass
     "edge_max": 20.0,        # 17.9 L* pale, knob 14.2), an even line 0.9-15. Never over edge_max
     "edge_contrast_ref": 1.4,  # or this many times the reference's (+1)
-    "dirt_fade": 10.0,       # px of a 2K map from a dirt mask's core to where its fade drops under 0.1
+    "dirt_fade": 10.0,       # texels of a 2K map from a dirt mask's core to where its fade drops under 0.1
     "dirt_fade_ref": 0.4,    # or this share of the reference's fade (Poly Haven boots: ~35 px)
     "dirt_detail": 0.12,     # fine detail (2 px high-pass rms over the mean) left inside the fade
     "dirt_detail_ref": 0.4,  # or this share of the reference's (boots: 0.33; a plain blur: 0.01-0.08)
@@ -169,6 +169,8 @@ class Report:
         lines += [""] * bool(groups) + [f"--    {rule:<42} {why}" + (f": {', '.join(parts)}" if any(parts) else "")
                                         for (rule, why), parts in groups.items()]
         skipped = self.count("skip")
+        if not self.rows:
+            return "nothing to judge: this prop has none of what the check looks at"
         lines += ["", f"{self.failed()} failed of {len(self.rows) - skipped}" + (f", {skipped} not checked (the -- lines say why)" if skipped else "")]
         return "\n".join(lines)
 
@@ -277,6 +279,10 @@ class Job:
                                                    in vtd_look.octaves(self.values(side, channel), self.covered.astype(np.float32), 6)])
         return self._dense[side, channel]
 
+    def px(self, value: float) -> int:
+        """A distance given in texels of a 2048 map, in texels of this run (one at least)."""
+        return max(1, int(round(value * self.size / SIZE)))
+
     def values(self, side: str, channel: str) -> np.ndarray:
         """A channel in the units of vtd_look: L*a*b*, roughness, slope of the normal."""
         if channel == "basecolor":
@@ -358,29 +364,42 @@ class Job:
 CHECKS = []
 
 
-def check(number: int, topic: str, rule: str, needs: tuple = ()):
+def check(number: int, topic: str, rule: str, needs: tuple = (), also: dict | None = None):
     """Registers a check: its number, its topic, the rule it is listed under when it cannot run, and what
     it needs: maps of the result ("roughness"), of the reference ("ref roughness"), of the bake
-    ("curvature") or the saved "masks"."""
+    ("curvature") or the saved "masks". also: {number: rule} of the checks the same function makes on the way."""
     def wrap(function):
-        CHECKS.append((number, topic, rule, needs, function))
+        CHECKS.append(({number: rule, **(also or {})}, topic, needs, function))
         return function
     return wrap
+
+
+def numbers() -> list:
+    """Every check number there is."""
+    return sorted({n for rules, *_ in CHECKS for n in rules})
 
 
 def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None = None, ref_clean: Path | None = None, size: int = SIZE,
         only: tuple = ()) -> Report:
     """Every check on one texture set, or those with the numbers in `only`."""
+    if unknown := sorted(set(only) - set(numbers())):
+        raise SystemExit(f"no check {', '.join(map(str, unknown))}: they go from {numbers()[0]} to {numbers()[-1]}")
     paths = [Path(p) if p is not None else None for p in (out, maps, ref, ref_clean)]
     job = Job(recipe, *paths, size=size)
-    for number, topic, rule, needs, function in CHECKS:
-        if only and number not in only:
+    for rules, topic, needs, function in CHECKS:
+        wanted = {n: rule for n, rule in rules.items() if not only or n in only}
+        if not wanted:
             continue
-        job.rep.number, job.rep.topic = number, topic
+        job.rep.topic = topic
         if missing := job.lacks(needs):
-            job.rep.skip(rule, missing)
+            for n, rule in wanted.items():
+                job.rep.number = n
+                job.rep.skip(rule, missing)
         else:
+            job.rep.number = next(iter(rules))
             function(job)
+    if only:
+        job.rep.rows = [r for r in job.rep.rows if r["check"] in only]
     return job.rep
 
 
@@ -987,16 +1006,17 @@ def dirt_on_top_faces(job: Job) -> None:
             job.rep.add("dirt on top faces at the rims, not the middle", do <= 1.0, f"{name}: rim minus middle {do:+.1f} L* (rim darker or equal)")
 
 
-@check(19, "dirt", "dirt fades out, not cut", needs=("masks", "island"))
+@check(19, "dirt", "dirt fades out, not cut", needs=("masks", "island"), also={20: "soft dirt keeps its detail"})
 def dirt_fades_out(job: Job) -> None:
     """19 and 20. Dirt fades out with detail (17/12, training round 1: "dirt masks are too hard, they should
     often be softer, but that does not mean blurring them; if you blur, the detail has to come back").
-    For every dirt, dust and stain mask: how many texels from its core (mask > half its peak) until the
-    mean drops under 0.1, and how much fine detail is left in that fade. With --ref-clean (the clean
+    For every dirt, dust and stain mask: how many texels of a 2048 map from its core (mask > half its peak)
+    until the mean drops under 0.1, and how much fine detail is left in that fade. With --ref-clean (the clean
     version of a dirty reference) both are compared to the reference's dirt; otherwise to limits
     measured on Poly Haven props."""
     step = max(1, job.size // 1024)
     n = job.size // step
+    texel = step * SIZE / job.size  # one of the texels measured here, in texels of a 2048 map
     half = lambda a: a.reshape(n, step, n, step).mean((1, 3))  # noqa: E731
     ids = job.island[::step, ::step]
     fade_ref = detail_ref = None
@@ -1007,8 +1027,8 @@ def dirt_fades_out(job: Job) -> None:
         if dirty.sum() > 500:
             amount = np.clip(amount / np.percentile(amount[dirty], 90), 0.0, 1.0)
             prof, dist = fade_profile(amount, ids)
-            fade_ref = fade_length(prof) * step
-            detail_ref = band_detail(amount, dist, fade_ref / step)
+            fade_ref = fade_length(prof) * texel
+            detail_ref = band_detail(amount, dist, fade_ref / texel)
     need_fade = max(LIMITS["dirt_fade"], LIMITS["dirt_fade_ref"] * fade_ref) if fade_ref else LIMITS["dirt_fade"]
     need_detail = max(LIMITS["dirt_detail"], LIMITS["dirt_detail_ref"] * detail_ref) if detail_ref else LIMITS["dirt_detail"]
     for layer in job.layers:
@@ -1023,6 +1043,10 @@ def dirt_fades_out(job: Job) -> None:
             # A height blend draws its outline from the relief (pores, treads), not a mask edge; a crease
             # line is thin on purpose and checks 21-22 judge it instead.
             continue
+        if uses_source(layer.get("mask"), ("runs", "streaks")) and not crisp_areas(m):
+            # The softest line there is (a bell) fades over 0.4 of its width: a run of water 5 mm wide would have to be 24 texels.
+            job.rep.skip("dirt fades out, not cut", "runs are lines, too thin to fade", name)
+            continue
         m = half(m)
         top = float(np.percentile(m[ids > 0], 99.5))
         m = np.clip(m / max(top, 1e-6), 0.0, 1.0)
@@ -1030,18 +1054,20 @@ def dirt_fades_out(job: Job) -> None:
             job.rep.skip("dirt fades out, not cut", "too faint or too small to judge", name)
             continue
         prof, dist = fade_profile(m, ids)
-        fade = fade_length(prof) * step
-        detail = band_detail(m, dist, fade / step)
+        fade = fade_length(prof) * texel
+        detail = band_detail(m, dist, fade / texel)
         job.rep.add("dirt fades out, not cut", fade >= need_fade, f"{name}: fade {fade:.0f} px{f' vs ref {fade_ref:.0f}' if fade_ref else ''} "
                     f"(min {need_fade:.0f}; \"edge\": \"crisp\" for dots and marks)")
+        job.rep.number = 20
         if fade >= need_fade:
-            job.rep.number = 20
             job.rep.add("soft dirt keeps its detail", detail >= need_detail, f"{name}: detail in the fade {detail:.2f}"
                         f"{f' vs ref {detail_ref:.2f}' if detail_ref else ''} (min {need_detail:.2f}; a plain blur is < 0.08)")
-            job.rep.number = 19
+        else:
+            job.rep.skip("soft dirt keeps its detail", "its fade is too short to look into (check 19)", name)
+        job.rep.number = 19
 
 
-@check(21, "dirt", "cavity dirt traces the creases", needs=("curvature", "island"))
+@check(21, "dirt", "cavity dirt traces the creases", needs=("curvature", "island"), also={22: "crease dirt as faint as the reference"})
 def cavity_dirt(job: Job) -> None:
     """21 and 22. Cavity dirt traces the creases (18/12, jerrycan: "the cavity dirt is placed wrong and far too
     marked; on the original it is much softer and correctly placed", with the lines drawn in red along
@@ -1050,9 +1076,12 @@ def cavity_dirt(job: Job) -> None:
     groove floor around them. 22 (--ref): the basecolor darkens on the lines about as much as the
     reference's does."""
     if job.creases is None:
-        return  # a mesh without crease lines
-    near = dilate(job.creases, 6)
-    ring = dilate(job.creases, 24) & ~near & job.covered
+        job.rep.skip("cavity dirt traces the creases", "the mesh has hardly any crease lines")
+        job.rep.number = 22
+        job.rep.skip("crease dirt as faint as the reference", "the mesh has hardly any crease lines")
+        return
+    near = dilate(job.creases, job.px(6))
+    ring = dilate(job.creases, job.px(24)) & ~near & job.covered
     for layer in job.layers:
         if vtd_regions.layer_effect(layer) not in SOFT_EFFECTS + ("rust",) or layer.get("height_blend") or (m := job.mask(layer["name"])) is None:
             continue
@@ -1071,16 +1100,19 @@ def cavity_dirt(job: Job) -> None:
             continue  # next to nothing on the creases: this layer is not about the cavities
         job.rep.add("cavity dirt traces the creases", b / a <= LIMITS["crease_fill"], f"{layer['name']}: groove floor {b / a:.2f} of the crease line "
                     f"(max {LIMITS['crease_fill']}; use the \"crease\" source, not blurred curvature or AO)")
-    if job.get("o", "basecolor") is None or job.get("r", "basecolor") is None:
+    job.rep.number = 22
+    if missing := job.lacks(("basecolor", "ref basecolor")):
+        job.rep.skip("crease dirt as faint as the reference", missing)
         return
 
     def darkening(side):
         lum = job.get(side, "basecolor").mean(-1)
         return 1.0 - float(lum[near & job.covered].mean()) / max(float(lum[ring].mean()), 1e-4)
     dr, do = darkening("r"), darkening("o")
-    if dr >= LIMITS["crease_dark_min"]:
+    if dr < LIMITS["crease_dark_min"]:
+        job.rep.skip("crease dirt as faint as the reference", "the original hardly darkens on its creases")
+    else:
         low, high = LIMITS["crease_dark"]
-        job.rep.number = 22
         job.rep.add("crease dirt as faint as the reference", low * dr <= do <= high * dr, f"darker on the crease lines by {do * 100:.1f} % vs ref "
                     f"{dr * 100:.1f} % ({low}-{high}x; less = dirt off the creases, more = too marked)")
 
@@ -1134,7 +1166,7 @@ def hard_edges(job: Job) -> None:
 
 
 # ---------------------------------------------------------------- spots and clouds
-@check(23, "spots", "spots where the reference has them", needs=("basecolor", "ref basecolor", "coverage"))
+@check(23, "spots", "spots where the reference has them", needs=("basecolor", "ref basecolor", "coverage"), also={24: "as many spots as the reference"})
 def spots(job: Job) -> None:
     """23 and 24. Pale spots as many and where the reference has them (18/12, jerrycan: "you added many more
     white, pale spots than the original, and placed completely wrong"), and since 22/12 the dark, glossy
@@ -1266,14 +1298,10 @@ def scratched_materials(layers: list) -> list:
 
 
 def uses_source(spec, names: tuple) -> bool:
-    """True if a mask spec (or any nested source or op) reads one of these sources."""
-    if isinstance(spec, str):
-        return any(spec == n or spec.startswith(n + "_") for n in names)
-    if isinstance(spec, list):
-        return any(uses_source(s, names) for s in spec)
-    if isinstance(spec, dict):
-        return any(uses_source(v, names) for k, v in spec.items() if k in ("source", "ops", "mask", "a", "b"))
-    return False
+    """True if a mask is drawn from one of these sources: its own, one of its ops, or one inside a preset."""
+    import layer_composite as lc
+    used = [one.get("source", one.get("mask")) for one in lc.specs(spec)]
+    return any(isinstance(source, str) and (source == n or source.startswith(n + "_")) for source in used for n in names)
 
 
 def sheltered_gloss(rough: np.ndarray, ao: np.ndarray, sel: np.ndarray, min_texels: int = 20000) -> float | None:
@@ -1325,7 +1353,7 @@ def crease_lines(recipe: dict, out: Path, maps: Path, size: int = SIZE) -> np.nd
         lines = ctx.crease({"width": 1}) > 0.5
     finally:
         lc.log = talk
-    return lines if lines.sum() >= LIMITS["crease_texels"] else None
+    return lines if lines.sum() >= LIMITS["crease_texels"] * size / SIZE else None  # a line has half as many texels at 1K
 
 
 def fade_profile(m: np.ndarray, ids: np.ndarray, steps: int = 32):

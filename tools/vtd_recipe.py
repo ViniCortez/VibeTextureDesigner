@@ -406,6 +406,7 @@ def check_library() -> tuple[list, list]:
         walk = Check()
         where = f"library/{path.parent.name}/{path.name}: "
         walk.stack(entry.get("layers"), where) if path.parent.name == "materials" else walk.spec(entry.get("spec"), where + "spec")
+        walk.options(entry, "soften", where + "file")
         text = json.dumps(entry)
         walk.warnings += [f'{where}parameter "{p}" is never used' for p, about in entry.get("params", {}).items()
                           if f'"${p}"' not in text and not about.get("retired")]
