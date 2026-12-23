@@ -116,6 +116,12 @@ def has_own_shelter(part: dict) -> bool:
     return any(layer.get("name") == "sheltered" for layer in made_of.get("layers", [])) and number(wanted, 0) > 0
 
 
+# The mouth of a pot and the edge of its lid lie covered, and hands and cloths still reach them: on both Poly Haven pots they are
+# 17 L* lighter than the open wall. On paint, plastic, leather and cardboard a covered edge is as dark as what is round it.
+RUBBED_EDGES = ("metal", "chrome", "ceramic")
+NO_EDGE = {"op": "multiply", "source": "map:curvature_wide", "levels": [0.7, 0.6]}
+
+
 def masks(seed: int) -> dict:
     """Where each term of the exposure works. Soft fields of the form, broken by a noise so that no line follows a bake."""
     return {
@@ -153,13 +159,16 @@ def exposure(brief: dict, parts: list, condition: str, seed: int) -> list:
                       "roughness": round(round(gloss * k * ((1.0 - rough) if gloss > 0 else rough) / 0.02) * 0.02, 2)}
             change = {c: v for c, v in change.items() if v != (1.0 if c == "tint" else 0.0)}
             if change:
-                key = json.dumps([term, change, term == "shelter" and part["name"] in inside], sort_keys=True)
+                sheltered = term == "shelter"
+                key = json.dumps([term, change, sheltered and part["name"] in inside, sheltered and part_class(part) in RUBBED_EDGES], sort_keys=True)
                 groups.setdefault(key, []).append(part["name"])
     layers, where = [], masks(seed)
     for term in ("shelter", "touch", "ground"):
         found = [(json.loads(key), names) for key, names in groups.items() if json.loads(key)[0] == term]
-        for (_, change, interior), names in found:
+        for (_, change, interior, rubbed), names in found:
             mask = copy.deepcopy(where[term])
+            if rubbed:
+                mask["ops"].append(dict(NO_EDGE))
             if interior:  # the far occlusion is 0 inside: "interior" ages those faces
                 mask["ops"].append({"op": "multiply", "source": "map:ambient_occlusion_far", "levels": [0.15, 0.6]})
             if "tint" in change:
@@ -185,7 +194,7 @@ def interior(brief: dict, parts: list) -> list:
         if "color" in spec:
             tint = [round(min(max(float(a) / max(float(b), 0.02), 0.05), 2.0), 3) for a, b in zip(hex_srgb(spec["color"]), own)]
         rough = float(spec["roughness"]) - roughness_of(part) if "roughness" in spec else 0.3 * (cls == "ceramic") + 0.02
-        inside = {"source": "map:ambient_occlusion_far", "invert": True, "levels": levels}
+        inside = {"source": {"source": "map:ambient_occlusion_far", "invert": True, "levels": levels}, "ops": [dict(NO_EDGE)]}
         label = "" if len(names) == 1 else f" {part['name']}"
         layers.append({"name": "interior" + label, "effect": "fade", **PLAIN, "crisp": 0.15, "only": part_only(part["name"]),
                        "adjust": {"tint": tint, "roughness": round(rough, 3)}, "opacity": float(spec.get("amount", 0.85)), "mask": inside})

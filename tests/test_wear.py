@@ -181,6 +181,16 @@ def test_interior_ages_the_parts_own_color():
     assert brown == pytest.approx([0x58 / 0xb0, 0x58 / 0xb0, 0x5a / 0xac], abs=0.01)
 
 
+def test_a_covered_edge_of_bare_metal_and_glaze_stays_bright():
+    """The lid's edge and the mouth of a pot lie in the occlusion of each other and are the lightest places of the original."""
+    edges = lambda layer: [op for op in layer["mask"]["ops"] if op["source"] == "map:curvature_wide"]
+    for name in ("brass", "ceramic_glazed"):
+        pot = {"name": "pot", "material": name}
+        for layer in (exposed(part=pot)["shelter"], vtd_wear.interior({"interior": True}, [pot])[0]):
+            assert len(edges(layer)) == 1 and edges(layer)[0]["levels"][0] > edges(layer)[0]["levels"][1] > 0.5, name
+    assert not edges(exposed()["shelter"])  # painted steel: a covered edge is as dark as the rest of the corner
+
+
 def test_seeds_differ_by_object_and_part_and_can_be_pinned(maps):
     seeds = lambda text: sorted(set(vtd_wear.json.dumps(text).split('"seed": ')[1:]))
     recipes = [build(maps, {"parts": [STEEL, {**STEEL, "name": "lid", "where": {"position": {"min": 0.8}}}], "object": o})[0] for o in ("used red drum", "used green can", "used red drum")]
