@@ -70,7 +70,7 @@ def box(tmp_path_factory):
     maps.mkdir()
     for old in ("curvature_mesh.png", "ambient_occlusion_mesh.png", "material_ids_mesh.json", "island_edge.png"):
         (maps / old).write_text("left by an older bake")
-    return maps, bake(folder / "box.obj", maps, "--island", "--bevel-radius", "0.004")
+    return maps, bake(folder / "box.obj", maps, "--bevel-radius", "0.004")  # island.png comes without asking
 
 
 def test_maps_are_padded_and_coverage_tells_the_mesh(box):

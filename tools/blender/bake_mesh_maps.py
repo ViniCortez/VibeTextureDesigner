@@ -5,7 +5,7 @@ Run:
       --mesh <file.blend|.glb|.gltf|.fbx|.obj> --out <dir> [--size 2048] [--object NAME] \
       [--curvature-distance 0.012] [--curvature-gain 3.0] [--ao-distance 0.25] [--ao-far M] [--cpu]
       [--attribute NAME ...] [--bbox scene|selected] [--no-material-id]
-      [--material NAME ...] [--id-attribute NAME] [--island] [--only NAME ...] [--samples 96]
+      [--material NAME ...] [--id-attribute NAME] [--only NAME ...] [--samples 96]
 
   --material TS_Body bakes every object that uses that material: one call per texture set
   of a game-ready asset split into several sets (all calls share one 3D frame).
@@ -30,9 +30,9 @@ Writes 16-bit PNG maps (8-bit position maps quantize tri-planar projections into
                            paint / rubber / glass / chrome separation, see tools/vtd_regions.py)
   bevel_normal.png         with --bevel-radius R: tangent normal map (OpenGL) of every hard
                            edge rounded by R meters, the bevels of a high-poly bake
-  island.png               with --island: one id per UV island (red + 256 * green, / 255),
-                           used by tools/vtd_reference.py ids to vote regions per island. Not
-                           padded: 0 in the gutter
+  island.png               one id per UV island (red + 256 * green, / 255), read by the masks that need
+                           edges and rims, by tools/vtd_reference.py ids and by tools/vtd_check.py. Not
+                           padded: 0 in the gutter. Left out with a warning over 65535 islands
   coverage.png             always: 1 on the texels that lie on the mesh, 0 in the gutter. The other
                            maps are padded 16 texels into the gutter, so measure on these texels
                            only (vtd_reference.coverage)
@@ -103,7 +103,7 @@ def parse_args():
     parser.add_argument("--bevel-radius", type=float, default=None,
                         help="also bake bevel_normal.png: hard edges rounded by this many meters "
                              "(0.0005-0.001 for small props); vtd_prop uses it as the base normal")
-    parser.add_argument("--island", action="store_true", help="also bake island.png (one id per UV island)")
+    parser.add_argument("--island", action="store_true", help="bake island.png (one id per UV island): done anyway since 22/12, unless --only leaves it out")
     parser.add_argument("--only", action="append", default=[],
                         help="bake only these maps (world_space_normals, position, curvature, "
                              "ambient_occlusion, material_id, island, coverage, or an --attribute name)")
@@ -396,8 +396,6 @@ def face_islands(objects) -> list:
             faces[face.index] = ids[r]
         bm.free()
         out.append(faces)
-    if next_id >= 65536:
-        raise SystemExit("more than 65535 UV islands")
     log(f"{next_id} UV islands")
     return out
 
@@ -639,7 +637,12 @@ def main():
             # Attributes are usually ids (part_id): the padding copies one neighbour, never an average.
             save(name, *bake(objects, args.size, name, "EMIT",
                              emission_material(f"M_attr_{name}", attribute_builder(name))), nearest=True)
-    if args.island and wanted("island"):
+    if wanted("island") and max(int(faces.max(initial=0)) for faces in islands()) > 65535:
+        problem = "more than 65535 UV islands: island.png cannot number them"
+        if args.island or args.only:
+            raise SystemExit(problem)
+        log(f"WARNING: {problem}, so it is left out. Do the UVs split every face?")
+    elif wanted("island"):
         attribute = add_island_attribute(objects, islands())
         save("island", *bake(objects, args.size, "island", "EMIT",
                              emission_material("M_island", attribute_builder(attribute))), pad=False)
