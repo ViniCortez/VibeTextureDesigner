@@ -100,13 +100,26 @@
     ]
    },
    "mask": {
-    "source": "map:world_space_normals",
-    "channel": "r",
-    "levels": [
-     0.75,
-     0.95
-    ],
-    "blur": 24
+    "source": {
+     "source": "map:world_space_normals",
+     "channel": "r",
+     "levels": [
+      0.75,
+      0.95
+     ],
+     "blur": 24
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "map:position",
+      "channel": "b",
+      "levels": [
+       0.98,
+       0.86
+      ]
+     }
+    ]
    }
   },
   {
@@ -130,13 +143,26 @@
     ]
    },
    "mask": {
-    "source": "map:world_space_normals",
-    "channel": "b",
-    "levels": [
-     0.75,
-     0.95
-    ],
-    "blur": 24
+    "source": {
+     "source": "map:world_space_normals",
+     "channel": "b",
+     "levels": [
+      0.75,
+      0.95
+     ],
+     "blur": 24
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "map:position",
+      "channel": "r",
+      "levels": [
+       0.98,
+       0.86
+      ]
+     }
+    ]
    }
   },
   {

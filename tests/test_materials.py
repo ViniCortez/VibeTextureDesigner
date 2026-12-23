@@ -152,3 +152,12 @@ def test_detail_is_what_the_original_has(wall, tmp_path, name):
             limit = 3.0 if k + SHIFT in spec.get("loose", {}).get(channel, ()) else 2.0
             if want[k] >= 0.04 and k + SHIFT < spec.get("until", {}).get(channel, 99):
                 assert want[k] / 2.0 <= got[k] <= want[k] * 2.0, (channel, k + SHIFT, got.round(2), want)
+
+
+def test_the_warm_patches_of_kraft_are_not_darker(wall, tmp_path):
+    """Darker and more orange at once reads as rust on a cardboard box: "tone" turns the hue and leaves the lightness."""
+    plain, toned = (build(wall, tmp_path / str(tone), "cardboard", tone=tone)["basecolor"] for tone in (0.0, 1.0))
+    lift = lightness(toned) - lightness(plain)
+    warmth = (toned[..., 0] - toned[..., 2]) - (plain[..., 0] - plain[..., 2])
+    assert np.percentile(warmth, 95) - np.percentile(warmth, 5) > 0.03, "warmer here, yellower there"
+    assert np.abs(lift).max() < 1.5, "L*"
