@@ -62,6 +62,24 @@
     {"name": "feet", "material": "plastic", "color": "#1c1c1c", "roughness": 0.31, "params": {"scuffs": 0, "dull": 0, "smudge": 0}}],
    "notes": "Leather upholstery (Poly Haven Ottoman_01, 22/12): dyed hide, satin (0.36-0.44) on the faces that are seen and sat on, matte (0.74) in the gaps between cushions and under overhangs (the leather material's sheltered layer, check 30); the grain is a network of paler, rougher crevices between raised cells (pebble grunge), most of its look up close. Seams carry thread: brief \"stitches\" along island borders or across a panel. A dark leather's photo color is lifted by the sheen: use palette's albedo column. Wooden boards underneath take a wood scan; leather wrapped round a board's edge is a part of its own (where island_edge). No dirt unless the photo shows it (rule 52)."
   },
+  "fabric_furniture": {
+   "keywords": ["sofa", "couch", "armchair", "chair", "ottoman", "pouf", "stool", "bench", "cushion", "pillow", "mattress", "curtain", "headboard", "poltrona", "cadeira", "pufe", "banco", "almofada", "travesseiro", "colchao", "cortina", "cabeceira", "estofado"],
+   "strong": ["fabric", "cloth", "linen", "cotton", "wool", "canvas", "tecido", "linho", "algodao", "lona"],
+   "condition": "light",
+   "parts": [
+    {"name": "cloth", "material": "fabric", "color": "#8f897e", "roughness": 0.82, "params": {"thread": 0.0015, "shade": 0.8}}],
+   "notes": "The weave is all the relief there is, straight along each panel; seams and piping gather dust and rub paler. No scratches, no chips, no large bumps between the folds (rule 60). Wooden feet and frames are parts of their own."
+  },
+  "fabric_goods": {
+   "keywords": ["life jacket", "life vest", "vest", "jacket", "coat", "hat", "cap", "backpack", "bag", "tote", "tent", "tarp", "sack", "flag", "glove", "sail", "awning", "colete", "colete salva-vidas", "jaqueta", "casaco", "chapeu", "bone", "mochila", "bolsa", "barraca", "saco", "bandeira", "luva", "vela", "toldo"],
+   "strong": ["fabric", "cloth", "canvas", "nylon", "cotton", "denim", "life jacket", "life vest", "colete salva-vidas", "tecido", "lona", "algodao", "jeans"],
+   "condition": "used",
+   "parts": [
+    {"name": "cloth", "material": "fabric", "color": "#7d7a68", "roughness": 0.7, "params": {"shade": 0.4}},
+    {"name": "straps", "material": "fabric", "color": "#c9c6ba", "roughness": 0.9, "params": {"pattern": "herringbone", "direction": "grain", "weave": 2}},
+    {"name": "hardware", "material": "steel_bare", "color": "#8a8a88", "roughness": 0.4}],
+   "notes": "Coated nylon is satin (0.5-0.6) and dulls in torn patches where the coating wore off and near seams; the sun takes the red out of orange in soft areas a hand wide. Straps are webbing with a weave of their own, thread is paler than the cloth (brief \"stitches\"; rule 60)."
+  },
   "leather_goods": {
    "keywords": ["bag", "handbag", "purse", "backpack", "satchel", "briefcase", "wallet", "belt", "shoe", "boot", "glove", "jacket", "saddle", "holster", "suitcase", "bolsa", "mochila", "carteira", "cinto", "sapato", "bota", "luva", "jaqueta", "sela", "coldre", "mala", "pasta"],
    "strong": ["leather", "couro", "suede", "camurca"],
@@ -275,11 +293,12 @@
   "cast_iron": {"words": ["cast iron", "wrought iron", "ferro fundido", "ferro forjado"], "color": "#4b4643", "roughness": 0.6},
   "brass": {"words": ["brass", "bronze", "latao"], "color": "#c59a5c", "roughness": 0.3},
   "copper": {"words": ["copper", "cobre"], "color": "#b8734f", "roughness": 0.3},
-  "plastic": {"words": ["plastic", "pvc", "polymer", "nylon", "acrylic", "bakelite", "plastico", "plastica", "polimero", "acrilico", "baquelite"], "color": "#8f918e", "roughness": 0.4},
+  "plastic": {"words": ["plastic", "pvc", "polymer", "acrylic", "bakelite", "plastico", "plastica", "polimero", "acrilico", "baquelite"], "color": "#8f918e", "roughness": 0.4},
   "rubber": {"words": ["rubber", "silicone", "borracha"], "color": "#2a2a2b", "roughness": 0.75},
   "wood_varnished": {"words": ["wood", "wooden", "oak", "pine", "walnut", "mahogany", "teak", "bamboo", "plywood", "timber", "madeira", "carvalho", "pinho", "mogno", "nogueira", "bambu", "compensado"], "color": "#7d5a38", "roughness": 0.5},
   "cardboard": {"words": ["cardboard", "carton", "kraft", "papelao"], "color": "#a58d5f", "roughness": 0.6},
   "leather": {"words": ["leather", "suede", "couro", "camurca"], "color": "#4a2e20", "roughness": 0.42},
+  "fabric": {"words": ["fabric", "cloth", "textile", "canvas", "nylon", "polyester", "linen", "cotton", "wool", "denim", "webbing", "tarp", "tecido", "pano", "lona", "linho", "algodao", "jeans", "sarja"], "color": "#8a857a", "roughness": 0.8},
   "ceramic_glazed": {"words": ["ceramic", "ceramics", "porcelain", "stoneware", "earthenware", "glazed", "terracotta", "ceramica", "porcelana", "barro", "terracota", "faianca"], "color": "#a79065", "roughness": 0.4},
   "concrete": {"words": ["concrete", "cement", "stone", "brick", "concreto", "cimento", "pedra", "tijolo"], "color": "#9a968c", "roughness": 0.9},
   "plaster_painted": {"words": ["plaster", "stucco", "drywall", "gesso", "reboco"], "color": "#c9c4b6", "roughness": 0.75},
@@ -287,7 +306,7 @@
   "glass": {"words": ["glass", "vidro"], "color": "#20262a", "roughness": 0.05}
  },
  "no_material": {
-  "fabric": {"words": ["fabric", "cloth", "textile", "canvas", "linen", "cotton", "velvet", "tecido", "pano", "lona", "linho", "algodao", "veludo"], "say": "the library has no cloth; give a part a scan (\"textures\": \"scan:...\", \"class\": \"fabric\"; vtd_scans.py list)"},
+  "velvet": {"words": ["velvet", "plush", "fur", "fleece", "veludo", "pelucia", "pelo"], "say": "the library has no cloth with a pile; the material fabric with \"weave\": 0 and roughness 0.9 comes nearest, or a scan"},
   "paper": {"words": ["paper", "papel"], "say": "the library has no paper; the material cardboard with a color of its own comes nearest"},
   "wicker": {"words": ["wicker", "rattan", "straw", "vime", "palha", "palhinha"], "say": "the library has no wicker; give a part a scan or textures of your own"}
  },

@@ -124,10 +124,16 @@ def test_what_one_part_leaves_out_is_said_in_one_line(text, says):
     assert sum(says in line for line in lines) == 1, lines
 
 
-@pytest.mark.parametrize("text, reason", [("sofá de tecido cinza", "the library has no cloth"), ("paper bag", "no paper"), ("notebook with a wooden cover", "names nothing"), ("banana", "names nothing")])
+@pytest.mark.parametrize("text, reason", [("cortina de veludo", "no cloth with a pile"), ("paper bag", "no paper"), ("notebook with a wooden cover", "names nothing"), ("banana", "names nothing")])
 def test_what_the_library_cannot_draw_stops_with_a_reason(text, reason):
     with pytest.raises(SystemExit, match=reason):
         vtd_brief.complete({"object": text})
+
+
+@pytest.mark.parametrize("text", ["sofá de tecido cinza", "used orange life jacket", "colete salva-vidas laranja", "denim backpack"])
+def test_a_sentence_about_cloth_is_cloth(text):
+    brief, _ = vtd_brief.complete({"object": text})
+    assert [p["material"] for p in brief["parts"]] == ["fabric"]
 
 
 def test_a_brief_can_be_one_sentence():

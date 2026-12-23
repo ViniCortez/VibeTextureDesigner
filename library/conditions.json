@@ -57,7 +57,7 @@
   "ceramic": {"shelter": {"tint": 0.84, "saturation": 0.05, "gloss": 0.45}, "touch": {"tint": 1.02, "gloss": -0.12}, "ground": {"tint": 0.94, "gloss": 0.15}, "face": {"color": 0.05, "roughness": 0.04, "drift": 1.5}},
   "leather": {"shelter": {"tint": 0.94, "saturation": -0.05, "gloss": 0.35}, "touch": {"tint": 1.01, "gloss": -0.03}, "ground": {"tint": 0.98, "gloss": 0.04}, "face": {"color": 0.03, "roughness": 0.03, "drift": 0.5}},
   "paper":   {"shelter": {"tint": 0.8, "saturation": -0.15, "gloss": 0.3}, "touch": {"tint": 1.02, "saturation": -0.1, "gloss": -0.03}, "ground": {"tint": 0.94, "saturation": -0.08, "gloss": 0.08}, "face": {"color": 0.05, "roughness": 0.012, "drift": 1.6}},
-  "fabric":  {"shelter": {"tint": 0.88, "saturation": -0.05, "gloss": 0.2}, "touch": {"tint": 1.03, "saturation": -0.05, "gloss": 0.0}, "ground": {"tint": 0.93, "saturation": -0.05, "gloss": 0.1}, "face": {"color": 0.02, "drift": 0.5}},
+  "fabric":  {"shelter": {"tint": 0.97, "saturation": 0.0, "gloss": 0.0}, "touch": {"tint": 1.0, "saturation": 0.0, "gloss": 0.0}, "ground": {"tint": 0.97, "saturation": -0.03, "gloss": 0.05}, "face": {"color": 0.02, "drift": 0.5}},
   "glass":   {"shelter": {"tint": 1.0, "gloss": 0.08}, "ground": {"tint": 1.0, "gloss": 0.04}},
   "lens":    {"shelter": {"tint": 1.0, "gloss": 0.08}, "ground": {"tint": 1.0, "gloss": 0.04}},
   "stone":   {"shelter": {"tint": 0.86, "saturation": -0.05, "gloss": 0.2}, "touch": {"tint": 1.03, "gloss": -0.05}, "ground": {"tint": 0.9, "saturation": 0.05, "gloss": 0.1}, "face": {"color": 0.04, "roughness": 0.02, "drift": 0.6}},
@@ -90,10 +90,10 @@
     "mask": {"source": "grunge", "name": "folds", "size": 0.09, "slant": 0.8, "puff": 0.2, "seed": 34, "levels": [0.5, 0.85],
              "ops": [{"op": "multiply", "source": "map:island_edge", "levels": [-0.18, 0.7]},
                      {"op": "multiply", "source": "noise", "size_m": 0.09, "octaves": 4, "seed": 36, "levels": [0.35, 0.7]}]}},
-   {"classes": ["fabric"], "feature": true, "effect": "wear", "why": "a cover over a cushion settles into wide soft folds near its corners and seams",
+   {"classes": ["fabric"], "feature": true, "effect": "wear", "why": "a cover over padding is pulled at its seams: soft folds run in from there and die out, the middle of a panel is calm",
     "opacity": 1.0, "crisp": 0, "relief": 1,
-    "mask": {"source": "map:curvature_wide", "levels": [0.5, 0.6], "ops": [{"op": "multiply", "source": "noise", "size_m": 0.2, "octaves": 2, "seed": 35, "levels": [0.25, 0.6]}]},
-    "detail": {"source": "grunge", "name": "wrinkles", "length": 0.14, "width": 0.006, "density": 0.5, "power": 1.5, "seed": 34, "height": 0.2}}
+    "mask": {"source": "map:island_edge", "levels": [0.0, 0.95], "ops": [{"op": "multiply", "source": "noise", "size_m": 0.25, "octaves": 2, "seed": 35, "levels": [0.35, 0.62]}]},
+    "detail": {"source": "grunge", "name": "folds", "size": 0.07, "slant": 0.8, "puff": 0.2, "seed": 34, "depth_mm": 13}}
   ],
   "tarnish": [
    {"classes": ["metal"], "rusts": true, "not_on": ["cast_iron"], "effect": "stains", "why": "bare steel dulls in patches where it is not rubbed: darker, a little brown, rougher",
@@ -108,7 +108,10 @@
    {"classes": ["wood"], "effect": "fade", "why": "old wood greys and dries out",
     "adjust": {"brightness": 0.05, "saturation": -0.42, "roughness": 0.14}, "opacity": 0.85, "crisp": 0, "thin": false,
     "mask": {"source": "preset", "name": "sun_fade", "params": {"levels_high": 0.55, "seed": 21}}},
-   {"classes": ["paint", "fabric", "paper", "rubber", "leather"], "effect": "fade", "why": "sun and rain bleach what looks up at the sky first, the walls less",
+   {"classes": ["fabric"], "effect": "fade", "why": "the sun takes the color out of the dye and leaves its lightness: the middle of a panel first, the seams, where the cloth is double and turned away, last",
+    "adjust": {"saturation": -0.2, "brightness": 0.04, "roughness": 0.02}, "opacity": 1.0, "crisp": 0, "thin": false,
+    "mask": {"source": {"source": "map:island_edge", "levels": [0.95, 0.0]}, "ops": [{"op": "average", "source": "noise", "size_m": 0.14, "octaves": 6, "gain": 0.5, "noise_detail": 0.3, "seed": 21, "levels": [0.3, 0.7]}], "levels": [0.12, 0.92]}},
+   {"classes": ["paint", "paper", "rubber", "leather"], "effect": "fade", "why": "sun and rain bleach what looks up at the sky first, the walls less",
     "adjust": {"brightness": 0.055, "saturation": -0.22, "roughness": 0.06}, "opacity": 0.8, "crisp": 0, "thin": false,
     "mask": {"source": "preset", "name": "sun_fade", "params": {"seed": 21}}}
   ],
@@ -225,7 +228,11 @@
     "mask": {"source": "preset", "name": "surface_scratches", "params": {"area": 0.25, "seed": 11}}}
   ],
   "stains": [
-   {"effect": "stains", "why": "dried water: a few pools on what looks up, thin runs from the edge above",
+   {"classes": ["fabric"], "name": "damp", "effect": "stains", "amount": "share", "why": "damp drew marks into the cloth, most beside the folds, where it dried last: a shade darker and duller together, torn, never a brown film",
+    "adjust": {"tint": [0.935, 0.925, 0.92], "saturation": 0.05, "roughness": 0.18}, "opacity": 0.9, "crisp": 0, "soften": false,
+    "mask": {"source": "dissolve", "share": 0.18, "size_m": 0.12, "keep": 0.74, "uneven": 1.0, "soft": 0.95, "seed": 9,
+             "drivers": [{"weight": 0.5, "mask": {"source": "map:shelter", "levels": [0.02, 0.3]}}]}},
+   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "effect": "stains", "why": "dried water: a few pools on what looks up, thin runs from the edge above",
     "fill": {"basecolor": "#3d3529", "roughness": 0.7}, "opacity": 0.14, "soften": {"style": "torn", "width": 12},
     "mask": {"source": "preset", "name": "water_stains", "params": {"seed": 9}}}
   ],
@@ -235,17 +242,23 @@
     "mask": {"source": "preset", "name": "drips", "params": {"count": 50, "seed": 13}}}
   ],
   "rim_dirt": [
-   {"effect": "dirt", "why": "dirt stays along the rims of upward faces, the middle is rubbed clean",
+   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "effect": "dirt", "why": "dirt stays along the rims of upward faces, the middle is rubbed clean",
     "fill": {"basecolor": "#3a3229", "roughness": 0.82}, "opacity": 0.22,
     "mask": {"source": "preset", "name": "rim_dirt", "params": {"seed": 12}}}
   ],
   "grime": [
-   {"effect": "dirt", "why": "grime traces the creases and stays in deep corners",
+   {"classes": ["fabric"], "effect": "dirt", "why": "dirt soaks into cloth: the folds are a shade darker and greyer, the threads still show; there is no film to see",
+    "adjust": {"tint": [0.94, 0.93, 0.92], "roughness": 0.05}, "opacity": 0.5, "soften": {"style": "torn", "width": 24, "tear": 0.35, "seed": 7},
+    "mask": {"source": "preset", "name": "cavity_dirt", "params": {"seed": 7}}},
+   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "effect": "dirt", "why": "grime traces the creases and stays in deep corners",
     "fill": {"basecolor": "#353128", "roughness": 0.8}, "opacity": 0.34, "soften": {"style": "torn", "width": 12, "tear": 0.35, "seed": 7},
     "mask": {"source": "preset", "name": "cavity_dirt", "params": {"seed": 7}}}
   ],
   "ground_dirt": [
-   {"effect": "dirt", "why": "splashes and floor dirt in the lowest part",
+   {"classes": ["fabric"], "effect": "dirt", "why": "the lowest edge of a cloth takes up dirt and water and greys",
+    "adjust": {"tint": [0.86, 0.85, 0.83], "saturation": -0.15, "roughness": 0.05}, "opacity": 0.4, "soften": {"style": "torn", "width": 64, "seed": 8},
+    "mask": {"source": "preset", "name": "ground_dirt", "params": {"seed": 8}}},
+   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "effect": "dirt", "why": "splashes and floor dirt in the lowest part",
     "fill": {"basecolor": "#4a4234", "roughness": 0.86}, "opacity": 0.42, "soften": {"style": "torn", "width": 64, "seed": 8},
     "mask": {"source": "preset", "name": "ground_dirt", "params": {"seed": 8}},
     "detail": {"source": "spectrum", "of": "concrete", "amount": {"color": 0.9, "roughness": 1, "normal": 0, "hue": 1}, "seed": 18}}

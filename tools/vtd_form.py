@@ -35,6 +35,7 @@ from vtd_image import read_float, resize_within, write_png16  # noqa: E402
 NOTE = "form.json"
 VERSION = 2  # raise when a map comes out differently
 READS = {"shelter": ("ambient_occlusion", "ambient_occlusion_far", "position", "world_space_normals", "coverage", "island"),
+         "enclosed": ("ambient_occlusion_far", "position", "world_space_normals", "coverage", "island"),
          "curvature_wide": ("position", "world_space_normals", "coverage", "island"),
          "sky": ("position", "world_space_normals", "coverage", "island"),
          "face_tone": ("world_space_normals", "material_id", "coverage", "island", "position")}
@@ -258,6 +259,13 @@ def make(name: str, maps: Path) -> np.ndarray:
         if (maps / "material_id.png").is_file():
             ids = np.rint(bake.ctx.picked("material_id") * 255.0)[bake.on_mesh]
         return bake.image(face_tone(bake.normals, ids))
+    if name == "enclosed":
+        # How much of the space in front is taken by the object itself, 0 on a free face: the sides of two cushions that
+        # face each other, a panel under a strap. It rises long before "shelter", which starts where a hand no longer gets in.
+        free = bake.ctx.baked("ambient_occlusion_far", "r")[bake.on_mesh] if (maps / "ambient_occlusion_far.png").is_file() else far_occlusion(bake)
+        image = np.zeros(bake.on_mesh.shape, np.float32)
+        image[bake.on_mesh] = 1.0 - np.clip(free, 0.0, 1.0)
+        return bake.image(bake.ctx.island_blur(image, 4.0 * bake.size / 1024.0)[bake.on_mesh])
     if name == "shelter":
         near = np.clip((0.92 - bake.ctx.baked("ambient_occlusion", "r")[bake.on_mesh]) / 0.5, 0.0, 1.0)
         if (maps / "ambient_occlusion_far.png").is_file():

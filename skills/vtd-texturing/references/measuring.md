@@ -78,6 +78,7 @@ Several checks print two lines (a level and a spread, a recipe and a map).
 | 35 | lines in the normal map that the reference does not have, over 1 % of a part | 1 | a scratch with height, a broken bevel bake |
 | 36 | without a reference: soft blobs of 16-64 texels without fine detail in them, on more of a part than its class allows (paint 55 %, plastic 53, metal 45, cast iron 40, leather 60; originals 0-44) | 47 | what draws large patches: `mottle`, `exposure`, a stain with one size of noise. A cause for each mark |
 | 37 | without a reference: long, straight, pale strokes on over 0.3 % of paint, 0.5 % of plastic or leather | 27 | `scratches` of today; a grunge of your own with shorter, fainter marks |
+| 38 | under 30 % of the fine relief of a cloth lies on threads at one regular distance (or half of the reference's share) | 60 | `"material": "fabric"`; `weave` up; `thread` at the size of the original |
 
 - Checks 23 and 24 leave out a kind of spot that covers over 8 % of the original: there it is the pattern and not a mark.
 - Crisp marks inside a library material are saved as `masks/<layer>.marks.png`; check 25 leaves them to the spot checks.
@@ -110,7 +111,7 @@ Several checks print two lines (a level and a spread, a recipe and a map).
 ## Do not break what works
 
 After any change to a material, mask, preset, rule or the compositor:
-`python tools/vtd_regress.py [prop] [--size 2048]`. It builds the 11 briefs of seven trained props and prints what
+`python tools/vtd_regress.py [prop] [--size 2048]`. It builds the 13 briefs of eight trained props and prints what
 moved against the stored numbers. `--accept` stores new ones, once you have looked. A prop marked `new` has no stored numbers at that size
 yet, and the last line says that nothing is known about it. Then run the related tests.
 
@@ -132,3 +133,5 @@ Built by `vtd_regress.py --size 2048` on 23/12; the same numbers are in `example
 | ottoman, photo | 56 | 26 | 12 of 104 | folds at the corners are heavier and in other places |
 | ottoman, original textures | 66 | 40 | 14 of 114 | wooden feet are twice as grainy |
 | gaming console, original textures | 70 | 54 | 12 of 123 | half of the original's fine gloss detail on the sides |
+| life jacket, photo | 49 | 33 | 7 of 97 | fewer small dark damp spots; corner folds sit elsewhere; the straps' sewn crosses are missing |
+| life jacket, original textures | 59 | 40 | 4 of 101 | fewer small dark damp spots; the yellowish patch is missing; the straps' sewn crosses are missing |

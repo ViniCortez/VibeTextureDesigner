@@ -42,7 +42,7 @@ _INV24 = np.float32(1.0 / 16777216.0)
 _F32 = np.float32
 # What generate() tells the helpers for the length of one call: the noise style and the baked
 # normals. A module value, not a parameter, because every grunge calls noise3 and fbm freely.
-_NOW = {"natural": False, "normals": None, "lattice": None}
+_NOW = {"natural": False, "normals": None, "lattice": None, "labels": None}
 
 
 def natural() -> bool:
@@ -1007,6 +1007,121 @@ def pebble(meters, valid, rng, scale=1.0, size=0.004, width=0.2, irregular=0.4, 
     return ctx.image(ctx.map(fn, ctx.normals, *pulls))
 
 
+# ---------------------------------------------------------------- weave (cloth)
+WEAVES = {  # which thread lies on top where column i crosses row j: 1 the upright one, 0 the level one
+    "plain": lambda i, j: (i + j) & 1,
+    "twill": lambda i, j: ((i + j) % 4) < 2,
+    "herringbone": lambda i, j: ((np.where((i // 6) & 1, i, -i) + j) % 4) < 2,
+    "basket": lambda i, j: ((i // 2) + (j // 2)) & 1,
+}
+
+
+def _threads(ctx, direction, turn, seed) -> tuple:
+    """(s, t, right, down): where every texel lies across the upright and across the level threads, in meters, and how far one
+    texel to the right and one down moves both.
+
+    A piece of cloth is cut flat, and an UV island is that flat piece: on every cloth of Poly Haven looked at, the threads run
+    along the axes of the UVs, straight through folds and over bulges. So the threads are counted on the island, at
+    its own size of a texel."""
+    y, x = (a.astype(np.float32) for a in np.divmod(ctx.idx, ctx.shape[1]))
+    s, t = np.empty(ctx.n, np.float32), np.empty(ctx.n, np.float32)
+    right, down = np.zeros((ctx.n, 2), np.float32), np.zeros((ctx.n, 2), np.float32)
+    given = _NOW["labels"]
+    labels = given if given is not None and given.shape == ctx.shape else ctx.valid.astype(np.int32)
+    own = labels.reshape(-1)[ctx.idx]
+    order = np.argsort(own, kind="stable")
+    cuts = np.flatnonzero(np.diff(own[order])) + 1
+    grid = np.full(ctx.shape[0] * ctx.shape[1], -1, np.int64)
+    grid[ctx.idx] = np.arange(ctx.n)
+    for piece in np.split(order, cuts) if ctx.n else []:
+        number = int(own[piece[0]])
+        steps = []
+        for shift, last in ((1, ctx.shape[1] - 1), (ctx.shape[1], None)):
+            some = piece[:: max(1, len(piece) // 20000)]
+            some = some[x[some] < last] if last is not None else some[ctx.idx[some] + shift < len(grid)]
+            other = grid[ctx.idx[some] + shift]
+            pair = (other >= 0) & (own[other] == number)
+            gap = np.sqrt(((ctx.pts[some[pair]] - ctx.pts[other[pair]]) ** 2).sum(-1))
+            steps.append(float(np.median(gap)) if gap.size else 0.0)
+        du, dv = (step or max(steps) or ctx.texel for step in steps)
+        angle = np.deg2rad(float(turn))
+        px, py = x[piece] * _F32(du), y[piece] * _F32(dv)
+        if direction == "grain" and len(piece) > 8:  # a strap or a hem: the upright threads run along its length
+            cx, cy = px - px.mean(), py - py.mean()
+            long = 0.5 * np.arctan2(2.0 * float((cx * cy).mean()), float((cx * cx).mean() - (cy * cy).mean()))
+            near = np.round(long / (np.pi / 2)) * (np.pi / 2)
+            angle += (near if abs(long - near) < np.deg2rad(12.0) else long) - np.pi / 2
+        c, n = _F32(np.cos(angle)), _F32(np.sin(angle))
+        shift = np.random.default_rng([seed & 0x7FFFFFFF, number]).random(2) * 0.05
+        s[piece], t[piece] = px * c + py * n + _F32(shift[0]), py * c - px * n + _F32(shift[1])
+        right[piece], down[piece] = (du * c, -du * n), (dv * n, dv * c)
+    return s, t, right, down
+
+
+@grunge("weave", "woven cloth: upright and level threads that pass over and under each other")
+def weave(meters, valid, rng, scale=1.0, size=0.0008, pattern="plain", ribs=0.6, uneven=0.4, wander=0.35, turn=0.0,
+          direction="uv", output="relief", least=3.5, **_):
+    """The threads of a cloth, along the UV axes of every island, which are the threads of the piece it was cut as (_threads).
+    Measured on six Poly Haven cloths (life_jacket, ArmChair_01, GreenChair_01, Sofa_01, fishermans_hat, throw_pillows_01):
+    threads 2.6 to 4.6 texels of a 2048 map apart, straight and regular, and no relief at all between 8 texels and the folds.
+
+    size       from one thread to the next in meters (0.0003 shirt, 0.0008 canvas and nylon, 0.0015 linen upholstery, 0.003 sacking;
+               times scale). Never under `least` texels of a 2048 map: finer threads cannot be drawn, and a cloth
+               without threads reads as plastic or paper.
+    pattern    plain, twill (diagonal lines: denim, drill), herringbone (webbing, straps), basket (two and two: coarse canvas)
+    ribs       0-1: the threads as ribs against their passing over and under: 0.6; 0.9 a coated or tight cloth, 0.3 loose sacking
+    uneven     0-1: how much one thread differs from the next in thickness and tone
+    wander     how far the threads stray from a straight line, in threads
+    turn       degrees; 45 is cloth cut on the bias. direction "grain": the upright threads run along the length of each island
+               (straps, hems, belts), "uv": along V.
+    output     "relief" (the surface, for a "detail" with "depth_mm": 1 gives a tenth of the thread's width, whatever that is),
+               "gaps" (1 between the threads, for shade), "tone" (each thread's own shade round 0.5) or "upright" (1 where the
+               upright threads lie on top: cloth of two colors, denim).
+    """
+    if pattern not in WEAVES:
+        raise SystemExit(f"weave: unknown pattern {pattern!r}; it has {', '.join(WEAVES)}")
+    ctx = _Ctx(meters, valid)
+    seed = _seed(rng)
+    pitch = max(float(size) * float(scale), float(least) * ctx.lattice)
+    s, t, right, down = _threads(ctx, direction, turn, seed)
+    top = WEAVES[pattern]
+    seen = float(smoothstep(1.6, 2.6, pitch / ctx.texel))  # on a small map the threads would only shimmer
+    depth = min(pitch / 0.01, 1.0) * seen
+    quarter = [(-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)]  # four looks per texel: no stairs in the threads
+
+    def fn(p, s_, t_, right_, down_):
+        stray = [_F32(wander * 2.0) * (noise3(p * _F32(1.0 / (28.0 * pitch)) + _F32(9.1 * k), seed + k) - _F32(0.5)) for k in range(2)]
+        out = np.zeros(len(p), np.float32)
+        for a, b in quarter:
+            i_, j_ = ((v + a * right_[:, k] + b * down_[:, k]) / _F32(pitch) + stray[k] for k, v in enumerate((s_, t_)))
+            i, j = np.floor(i_), np.floor(j_)
+            fi, fj = i_ - i - _F32(0.5), j_ - j - _F32(0.5)
+            i, j = i.astype(np.int32), j.astype(np.int32)
+            own = [_u(_fmix(k.astype(np.uint32) * np.uint32(0x8DA6B343 + 2 * n) ^ np.uint32((seed + 7 * n) & _M32)), 3) for n, k in enumerate((i, j))]
+            over = np.where(top(i, j), _F32(1.0), _F32(-1.0))
+            # how high each thread runs at this place: up in the middle of a crossing it wins, down where it loses
+            next_j = np.where(top(i, j + np.where(fj > 0, 1, -1)), _F32(1.0), _F32(-1.0))
+            next_i = np.where(top(i + np.where(fi > 0, 1, -1), j), _F32(1.0), _F32(-1.0))
+            bend = [over + (nxt - over) * smoothstep(0.1, 0.9, np.abs(f)) for nxt, f in ((next_j, fj), (next_i, fi))]
+            thick = [_F32(1.0) + _F32(0.5 * uneven) * (o - _F32(0.5)) for o in own]
+            rib = [np.sqrt(np.clip(1.0 - (2.0 * f / k) ** 2, 0.0, 1.0)) for f, k in ((fi, thick[0]), (fj, thick[1]))]
+            up = rib[0] * (_F32(ribs) + _F32(1.0 - ribs) * (_F32(0.5) + _F32(0.5) * bend[0]))
+            level = rib[1] * (_F32(ribs) + _F32(1.0 - ribs) * (_F32(0.5) - _F32(0.5) * bend[1]))
+            if output == "tone":
+                out += np.where(up > level, own[0], own[1])
+            elif output == "upright":
+                out += up > level
+            else:  # both sets are felt in a tight cloth, so the lower one still counts
+                out += np.maximum(up, level) * _F32(1.0 - 0.5 * ribs) + np.minimum(up, level) * _F32(0.5 * ribs)
+        return out * _F32(0.25)
+    field = ctx.map(fn, s, t, right, down)
+    if output in ("tone", "upright"):
+        return ctx.image(0.5 + (field - 0.5) * seen)
+    if output == "gaps":
+        return ctx.image(seen * np.clip((0.75 - field) / 0.75, 0.0, 1.0))
+    return ctx.image(1.0 - depth * (1.0 - field))
+
+
 # ---------------------------------------------------------------- scratches
 @grunge("scratches", "thin random line segments")
 def scratches(meters, valid, rng, scale=1.0, density=0.4, length=0.05, direction="random",
@@ -1574,17 +1689,17 @@ def folds(meters, valid, rng, scale=1.0, size=0.09, length=2.2, slant=0.6, puff=
 
 
 def generate(name: str, meters: np.ndarray, valid: np.ndarray, params: dict, normals=None,
-             style: str = "classic", lattice: float | None = None) -> np.ndarray:
+             style: str = "classic", lattice: float | None = None, labels: np.ndarray | None = None) -> np.ndarray:
     """One grunge of the library as an image. normals: baked world normals (H, W, 3), unit length;
     style: "classic" or "natural" (see the module docstring); lattice: texel size of a 2048 map of the
-    object in meters (default: this map's own), see _Ctx.lattice."""
+    object in meters (default: this map's own), see _Ctx.lattice; labels: the UV island of every texel (weave)."""
     if name not in REGISTRY:
         raise SystemExit(f"Unknown grunge {name!r}; library has: {', '.join(sorted(REGISTRY))}")
     params = dict(params)
     rng = np.random.default_rng(int(params.pop("seed", 0)))
     fn, _ = REGISTRY[name]
     before = dict(_NOW)
-    _NOW.update(natural=style == "natural", normals=normals, lattice=lattice)
+    _NOW.update(natural=style == "natural", normals=normals, lattice=lattice, labels=labels)
     try:
         return np.asarray(fn(np.asarray(meters, np.float32), np.asarray(valid, bool), rng, **params), np.float32)
     finally:
