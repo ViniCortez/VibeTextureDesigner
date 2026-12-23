@@ -2,7 +2,7 @@
 
   shelter         0 open .. 1 sheltered: near and far occlusion together. Sheltered places of real
                   props are 4 to 15 L* darker and 0.12 to 0.35 rougher than open ones
-  curvature_wide  0.5 flat, above convex, below concave, over 4 % of the object's size (4 to 30 mm):
+  curvature_wide  0.5 flat, above convex, below concave, over 4 % of the object's size (4 to 30 mm, or three texels):
                   the rounded, crushed and rubbed edges that the 2 to 4 mm curvature bake calls flat
   sky             0-1: how much of the open sky above a place lets rain, dust and sun reach it
   face_tone       0-1, one random value per direction a surface faces (and per part): the faces of a
@@ -27,18 +27,20 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vtd_fast  # noqa: E402
 import vtd_grunge  # noqa: E402
 import vtd_morph  # noqa: E402
 from vtd_image import read_float, resize_within, write_png16  # noqa: E402
 
 NOTE = "form.json"
-VERSION = 1  # raise when a map comes out differently
+VERSION = 2  # raise when a map comes out differently
 READS = {"shelter": ("ambient_occlusion", "ambient_occlusion_far", "position", "world_space_normals", "coverage", "island"),
          "curvature_wide": ("position", "world_space_normals", "coverage", "island"),
          "sky": ("position", "world_space_normals", "coverage", "island"),
          "face_tone": ("world_space_normals", "material_id", "coverage", "island", "position")}
 MAPS = tuple(READS)
 CELLS = 160  # of the visibility grid along the longest side
+MOST_CELLS = 8e6  # of the grid of curvature_wide: some seconds and 0.3 GB
 WORK_SIZE = 1024  # these maps are smooth: made at this size, enlarged inside the UV islands
 
 
@@ -154,44 +156,51 @@ def far_occlusion(bake, count: int = 96) -> np.ndarray:
 
 
 def _box3(grid: np.ndarray, r: int) -> np.ndarray:
+    """Box blur of a volume along its three axes, zero outside it."""
+    if vtd_fast.AVAILABLE:
+        return vtd_fast.box_blur3(grid, r)
     for axis in range(3):
         sums = np.cumsum(np.pad(grid, [(r + 1, r) if a == axis else (0, 0) for a in range(3)]), axis=axis, dtype=np.float64)
         n = grid.shape[axis]
-        grid = (np.take(sums, np.arange(2 * r + 1, 2 * r + 1 + n), axis=axis) - np.take(sums, np.arange(n), axis=axis)).astype(np.float32)
+        grid = ((np.take(sums, np.arange(2 * r + 1, 2 * r + 1 + n), axis=axis) - np.take(sums, np.arange(n), axis=axis)) / (2 * r + 1)).astype(np.float32)
     return grid
 
 
 def curvature_wide(points: np.ndarray, normals: np.ndarray, radius: float) -> np.ndarray:
     """How far the centre of the surface inside a ball lies below (+, convex) or above (-, concave) each
     point, in radii. Works across UV islands and needs no rays. The far side of a thin sheet is left
-    out: only surfaces that do not face the other way count."""
-    low = points.min(0) - radius
-    cell = radius / 4.0
-    dims = np.ceil((points.max(0) + radius - low) / cell).astype(int) + 2
-    if np.prod(dims.astype(float)) > 4e7:
-        cell *= (np.prod(dims.astype(float)) / 4e7) ** (1.0 / 3.0)
+    out: only surfaces that do not face the other way count.
+
+    The surface is summed up in a grid. When a quarter of the radius makes too many cells of a large object, a coarser
+    grid holds the same ball, and past that the ball grows, so time and memory end at MOST_CELLS."""
+    for r, per_radius in ((2, 4.0), (1, 2.35)):  # steps of the blur and cells in a radius: two ways to draw one ball
+        low, cell = points.min(0) - radius, radius / per_radius
         dims = np.ceil((points.max(0) + radius - low) / cell).astype(int) + 2
-    r = max(1, int(round(radius / cell / 1.7)))
+        cells = float(np.prod(dims.astype(float)))
+        if cells <= MOST_CELLS:
+            break
+    else:
+        return curvature_wide(points, normals, radius * (cells / MOST_CELLS) ** (1.0 / 3.0) * 1.05)
     axis = np.abs(normals).argmax(1)
     side = axis * 2 + (np.take_along_axis(normals, axis[:, None], 1)[:, 0] > 0)
     at = (points - low) / cell
-    moments = {}
-    for b in np.unique(side):
-        s = side == b
-        # Each point is shared out over eight cells: in the nearest one alone, ripples of the grid showed.
-        sums = np.zeros((4, int(np.prod(dims))))
-        for index, weight in _corners(dims, at[s]):
-            for c in range(4):
-                sums[c] += np.bincount(index, weight if c == 0 else weight * (points[s, c - 1] - low[c - 1]), sums.shape[1])
-        moments[b] = [_box3(_box3(total.astype(np.float32).reshape(dims), r), r) for total in sums]
-    out = np.zeros(len(points), np.float32)
-    for b in moments:
-        s = side == b
-        total = [sum(m[c] for other, m in moments.items() if other != b ^ 1) for c in range(4)]
-        mass, *centre = (_read_grid(t, at[s]) for t in total)
-        centre = np.stack(centre, axis=1) / np.maximum(mass, 1e-6)[:, None] + low
-        out[s] = -((centre - points[s]) * normals[s]).sum(1) / radius
-    return out
+    # Each point is shared out over eight cells: in the nearest one alone, ripples of the grid showed.
+    sides = {b: side == b for b in np.unique(side)}
+    shares = {b: tuple(np.concatenate(one) for one in zip(*_corners(dims, at[s]))) for b, s in sides.items()}
+    sums = np.zeros((4, len(points)), np.float32)  # the mass around each point, and its moments along x, up and depth
+    for c in range(4):
+        whole = np.zeros(dims, np.float32)
+        for b, (index, weight) in shares.items():
+            if c:
+                weight = weight * np.tile(points[sides[b], c - 1] - low[c - 1], 8)
+            grid = np.bincount(index, weight, whole.size).astype(np.float32).reshape(dims)
+            grid = _box3(_box3(grid, r), r)
+            whole += grid
+            if b ^ 1 in sides:
+                sums[c, sides[b ^ 1]] -= _read_grid(grid, at[sides[b ^ 1]])
+        sums[c] += _read_grid(whole, at)
+    centre = (sums[1:] / np.maximum(sums[0], 1e-9)).T + low
+    return -((centre - points) * normals).sum(1).astype(np.float32) / np.float32(radius)
 
 
 def face_tone(normals: np.ndarray, parts: np.ndarray | None, seed: int = 0) -> np.ndarray:
@@ -239,7 +248,8 @@ class Bake:
 def make(name: str, maps: Path) -> np.ndarray:
     bake = Bake(maps)
     if name == "curvature_wide":
-        radius = float(np.clip(0.04 * max(bake.extent), 0.004, 0.03))
+        # At least three texels: a small texture of a large object has no finer shape to follow.
+        radius = max(float(np.clip(0.04 * max(bake.extent), 0.004, 0.03)), 3.0 * bake.ctx.texel_m())
         return bake.image(np.clip(0.5 + curvature_wide(bake.points, bake.normals, radius), 0.0, 1.0))
     if name == "sky":
         return bake.image(sky(bake))

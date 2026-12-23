@@ -598,6 +598,24 @@ if AVAILABLE:
         run_ranges((w + 63) // 64, columns, max(1, (1 << 18) // (64 * h)))
         return out
 
+    def box_blur3(data: np.ndarray, radius: int) -> np.ndarray:
+        """Edge-clamped box blur of a volume along its three axes (vtd_form)."""
+        a, b, c = data.shape
+        first = np.ascontiguousarray(data, dtype=np.float32)
+        rows, slabs, out = np.empty_like(first), np.empty_like(first), np.empty_like(first)
+        run_ranges(a * b, lambda lo, hi: _blur_rows(first.reshape(a * b, c), rows.reshape(a * b, c), lo, hi, int(radius), 0.0), max(1, (1 << 18) // c))
+
+        def middle(lo, hi):
+            for k in range(lo, hi):
+                _blur_cols(rows[k], slabs[k], 0, c, int(radius), 0.0)
+        run_ranges(a, middle, max(1, (1 << 18) // (b * c)))
+
+        def outer(lo, hi):
+            for k in range(lo, hi):
+                _blur_cols(slabs.reshape(a, b * c), out.reshape(a, b * c), k * c, (k + 1) * c, int(radius), 0.0)
+        run_ranges(b, outer, max(1, (1 << 18) // (a * c)))
+        return out
+
     @njit(nogil=True, cache=True)
     def _blur_runs(data, out, first, last, lo, hi, radius, edge):
         """Row blur that only averages the texels of the same run (first..last of each texel):

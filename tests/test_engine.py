@@ -889,6 +889,51 @@ def test_form_maps_are_made_once_and_again_when_the_bake_changes(box, tmp_path):
     assert vtd_form.ensure(maps, "shelter").stat().st_size < 200, "a map from elsewhere is left alone"
 
 
+def box_surface(sides, spacing: float) -> tuple:
+    """Points on the six faces of a box and the way each looks."""
+    points, normals = [], []
+    for axis in range(3):
+        others = [np.arange(0.5 * spacing, sides[a], spacing) for a in range(3) if a != axis]
+        flat = np.stack(np.meshgrid(*others, indexing="ij"), -1).reshape(-1, 2)
+        for end in (0, 1):
+            points.append(np.insert(flat, axis, end * sides[axis], axis=1))
+            normals.append(np.repeat(np.eye(3)[axis:axis + 1] * (2 * end - 1), len(flat), 0))
+    return np.concatenate(points), np.concatenate(normals).astype(np.float32)
+
+
+@pytest.mark.parametrize("sides, radius", [((0.5, 0.3, 0.2), 0.02), ((9.0, 3.0, 3.0), 0.03), ((40.0, 12.0, 15.0), 0.03)])
+def test_the_wide_curvature_of_a_large_object_needs_no_more_memory(monkeypatch, sides, radius):
+    # A 9 m machine took 150 s and 6 GB at 256 px: the cells of the grid grew with the object's volume.
+    grids, blur = [], vtd_form._box3
+    monkeypatch.setattr(vtd_form, "_box3", lambda grid, r: grids.append(grid.size) or blur(grid, r))
+    points, normals = box_surface(sides, max(sides) / 120)
+    wide = vtd_form.curvature_wide(points, normals, radius)
+    assert 0 < max(grids) <= vtd_form.MOST_CELLS and len(grids) == 2 * 4 * 6, "one volume at a time, six ways to look"
+    inset = np.sort(np.minimum(points, np.array(sides) - points), 1)[:, 1]  # from a point to the nearest edge of its face
+    assert wide[inset < max(sides) / 200].mean() > 0.1, "an edge bulges"
+    assert np.abs(wide[inset > 0.12 * max(sides)]).max(initial=0.0) < 0.02, "a face is flat"
+
+
+def test_a_small_texture_of_a_large_object_has_no_fine_curvature(tmp_path):
+    synthetic_maps.build(tmp_path / "maps", 128, (9.0, 3.0, 3.0), 0.04)
+    asked = []
+    real = vtd_form.curvature_wide
+    try:
+        vtd_form.curvature_wide = lambda points, normals, radius: asked.append(radius) or real(points, normals, radius)
+        vtd_form.make("curvature_wide", tmp_path / "maps")
+    finally:
+        vtd_form.curvature_wide = real
+    assert asked[0] == pytest.approx(3 * vtd_form.Bake(tmp_path / "maps").ctx.texel_m()) and asked[0] > 0.1
+
+
+def test_a_volume_is_blurred_alike_without_numba(monkeypatch):
+    grid = np.zeros((14, 9, 11), np.float32)
+    grid[4:-4, 3:-3, 4:-4] = np.random.default_rng(0).random((6, 3, 3))
+    fast = vtd_form._box3(grid, 2)
+    monkeypatch.setattr(vtd_fast, "AVAILABLE", False)
+    assert np.allclose(fast, vtd_form._box3(grid, 2), atol=1e-7) and fast.sum() == pytest.approx(grid.sum(), rel=1e-5)
+
+
 def test_runs_go_down_the_surface(tmp_path):
     maps = plate(tmp_path / "maps", 192, 0.192, normal=SIDE)
     ctx = masks(maps, tmp_path, 192)
