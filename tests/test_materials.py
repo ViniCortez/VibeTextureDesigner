@@ -35,6 +35,7 @@ MATERIALS = {
     "plastic": {"row": "plastic_new", "colors": ("#e8e6e0", "#141414"), "rough": (0.35, 0.12), "tone": (1.0, 2.5)},
     "steel_bare": {"row": "steel_new", "colors": ("#c4c6c7", "#4a4c50"), "rough": (0.35, 0.12), "tone": (1.0, 4.0)},
     "steel_painted": {"row": "paint_new", "colors": ("#e6e2d6", "#1f4a30"), "rough": (0.35, 0.12), "tone": (1.0, 4.0)},
+    "wood_varnished": {"row": "wood_varnished", "colors": ("#c08a52", "#6b3f22"), "rough": (0.4, 0.24), "tone": (3.5, 16.0)},
 }
 
 
