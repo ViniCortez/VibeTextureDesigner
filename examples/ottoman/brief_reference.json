@@ -1,0 +1,117 @@
+{
+ "object": "Leather ottoman (Poly Haven Ottoman_01, retextured against its own textures): three stacked cushioned tiers in dark brown, almost black, pebble-grain upholstery leather, satin on the faces you see and sit on and matte in the gaps between the tiers, stitched seams, soft creases on the sides, short black feet, a wooden board underneath with the leather wrapped round its edges. Indoor, used and cared for: no dust, no stains.",
+ "condition": "light",
+ "size": 2048,
+ "parts": [
+  {
+   "name": "leather",
+   "material": "leather",
+   "color": "#2b2420",
+   "roughness": 0.4,
+   "params": {
+    "grain_size": 0.008,
+    "grain_stretch": 1.3,
+    "wrinkles": 0.2,
+    "wear": 0.12
+   }
+  },
+  {
+   "name": "bottom",
+   "textures": "scan:plywood",
+   "class": "wood",
+   "tile": 1.8,
+   "tint": [
+    0.85,
+    0.8,
+    0.82
+   ],
+   "roughness_remap": [
+    0.72,
+    0.86
+   ],
+   "where": {
+    "islands": [
+     30
+    ]
+   },
+   "relief": 0.3
+  },
+  {
+   "name": "wrap",
+   "material": "leather",
+   "color": "#2b2420",
+   "roughness": 0.45,
+   "params": {
+    "grain_size": 0.008,
+    "wrinkles": 0.4,
+    "wear": 0.12,
+    "seed": 2
+   },
+   "where": {
+    "islands": [
+     30
+    ],
+    "and": {
+     "map": {
+      "name": "island_edge",
+      "above": 0.72
+     }
+    }
+   }
+  },
+  {
+   "name": "feet",
+   "material": "plastic",
+   "color": "#222222",
+   "roughness": 0.31,
+   "params": {
+    "scuffs": 0,
+    "dull": 0,
+    "smudge": 0
+   },
+   "where": {
+    "islands": [
+     49,
+     50,
+     51,
+     52,
+     53,
+     54
+    ]
+   }
+  }
+ ],
+ "layers": [
+  {
+   "name": "stitches_ref",
+   "edge": "crisp",
+   "soften": false,
+   "crisp": 0,
+   "fill": {
+    "basecolor": "#7a6e68",
+    "roughness": 0.42,
+    "height": 0.56
+   },
+   "mask": {
+    "source": "stitch_mask_ref.png",
+    "levels": [
+     0.3,
+     0.7
+    ]
+   },
+   "only": {
+    "name": [
+     "leather"
+    ]
+   }
+  }
+ ],
+ "wear": {
+  "fine_scratches": 0,
+  "grime": 0,
+  "dust": 0,
+  "handling": 0
+ },
+ "occlusion": 0.15,
+ "base_normal": "clean_normal.png"
+}

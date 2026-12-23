@@ -135,3 +135,66 @@ def test_cardboard_is_paper():
     assert "paper" in vtd_regions.CLASSES
     rules = json.loads((TOOLS.parent / "library" / "material_rules.json").read_text())["classes"]
     assert rules["paper"]["chips"] == 0 and rules["paper"]["rust"] == "runoff" and rules["paper"]["metallic"] is False
+
+
+def test_leather_is_its_own_class():
+    # Rule 52: leather used to fall under "fabric" (no scratches, no class of its own) and had
+    # no material; "leather ottoman" came back as generic plastic.
+    import subprocess
+    import vtd_regions
+    assert vtd_prop.MATERIAL_CLASS["leather"] == "leather"
+    assert "leather" in vtd_regions.CLASSES
+    rules = json.loads((TOOLS.parent / "library" / "material_rules.json").read_text())["classes"]
+    assert rules["leather"]["chips"] == 0 and rules["leather"]["metallic"] is False
+    out = subprocess.run([sys.executable, str(TOOLS / "vtd_prop.py"), "defaults", "dark brown leather ottoman"],
+                         capture_output=True, text=True, check=True).stdout
+    assert json.loads(out)["type"] == "leather_furniture"
+
+
+def test_palette_takes_the_sheen_off_dark_colors():
+    # Rule 52: the ottoman's leather (#2c2521) rendered as #433f3d under the neutral HDRI, the
+    # same +0.031 linear on every channel; the photo color made the photo-only version 14 dE off.
+    import vtd_reference
+    def lab(hexcol):
+        return vtd_reference.srgb_to_lab(np.asarray(vtd_reference.hex_srgb(hexcol))[None])[0]
+    dark = vtd_prop.sheen_free(vtd_reference.hex_srgb("#433f3d"))
+    assert np.linalg.norm(vtd_reference.srgb_to_lab(dark[None])[0] - lab("#2c2521")) < 2.5
+    light = vtd_prop.sheen_free(vtd_reference.hex_srgb("#c8b8a0"))
+    assert np.linalg.norm(vtd_reference.srgb_to_lab(light[None])[0] - lab("#c8b8a0")) < 4.0  # a few % on light colors
+    assert vtd_prop.sheen_free(np.zeros(3)).min() > 0.1  # never under sRGB 30
+
+
+def test_stitches_are_dashed_along_the_seam(tmp_path):
+    # Rule 52: a row of thread across a panel, dashed in 3D at the stitch length.
+    import vtd_reference
+    n = 128
+    rows, cols = np.mgrid[0:n, 0:n].astype(np.float32)
+    pos = np.zeros((n, n, 3), np.float32)
+    pos[..., 0] = (cols + 0.5) / n
+    pos[..., 1] = 1.0 - (rows + 0.5) / n
+    pos[..., 2] = 0.5
+    vtd_reference.write_png16(tmp_path / "position.png", pos)
+    (tmp_path / "mesh_info.json").write_text(json.dumps({"bbox_size_m": [0.128, 0.128, 0.05],
+                                                          "meters_per_px": 0.001, "bake_size": n}))
+    row = vtd_prop.stitch_mask({"band": {"axis": "up", "at": 0.5}, "stitch_mm": 6, "gap_mm": 3, "width_mm": 1.0},
+                               tmp_path, n, {})
+    hit = np.nonzero(row.max(1) > 0.5)[0]
+    assert 1 <= len(hit) <= 2 and abs(hit.mean() - (n - 1) / 2) <= 1.0   # one thin row at half height
+    line = row[hit].max(0) > 0.5
+    runs = np.diff(np.flatnonzero(np.diff(np.r_[0, line.astype(np.int8), 0])))[::2]
+    assert 12 <= len(runs) <= 16                       # 128 mm / 9 mm per stitch
+    assert np.all((runs[1:-1] >= 5) & (runs[1:-1] <= 7))  # 6 mm stitches with clean gaps
+
+
+def test_pebble_grain_is_a_crevice_network():
+    # Rule 52: leather grain is a network of narrow crevices (about 12 % of the surface on the
+    # ottoman's scan) between raised cells, not round dots or clouds.
+    import vtd_grunge
+    n = 192
+    rows, cols = np.mgrid[0:n, 0:n].astype(np.float32)
+    meters = np.stack([cols * 0.0009, rows * 0.0009, np.full_like(cols, 0.3)], -1).astype(np.float32)
+    valid = np.ones((n, n), bool)
+    crev = vtd_grunge.generate("pebble", meters, valid, {"size": 0.008, "seed": 1})
+    cells = vtd_grunge.generate("pebble", meters, valid, {"size": 0.008, "seed": 1, "output": "cells"})
+    assert 0.02 < (crev > 0.5).mean() < 0.25 and 0.08 < (crev > 0.15).mean() < 0.4   # broken, not every wall
+    assert np.corrcoef(crev.ravel(), cells.ravel())[0, 1] < -0.3   # domes sit between the crevices

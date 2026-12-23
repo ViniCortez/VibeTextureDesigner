@@ -40,3 +40,18 @@ def test_fine_detail_tells_drawn_detail_from_blur():
     clouds = vtd_reference.box(vtd_reference.box(sharp, 6), 6) * 4.0 - 180.0  # same amplitude, blurred
     assert vtd_check.fine_detail(sharp, sel) > 2.5
     assert vtd_check.fine_detail(clouds, sel) < 0.6 * vtd_check.fine_detail(sharp, sel)
+
+
+
+def test_sheltered_gloss_reads_satin_faces_and_matte_gaps():
+    # Check 30 (rule 52): the ottoman's leather is 0.40 on the open faces and 0.74 in the gaps
+    # between the tiers; the plastic stand-in was 0.40 everywhere.
+    n = 256
+    rows = np.mgrid[0:n, 0:n][0]
+    ao = np.where(rows < n // 2, 1.0, 0.2).astype(np.float32)
+    sel = np.ones((n, n), bool)
+    ref = np.where(rows < n // 2, 0.4, 0.74).astype(np.float32)
+    flat = np.full((n, n), 0.4, np.float32)
+    assert abs(vtd_check.sheltered_gloss(ref, ao, sel) - 0.34) < 1e-3
+    assert abs(vtd_check.sheltered_gloss(flat, ao, sel)) < 1e-3
+    assert vtd_check.sheltered_gloss(ref, np.ones_like(ao), sel) is None   # nothing sheltered: no verdict

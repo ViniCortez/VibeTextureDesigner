@@ -672,6 +672,43 @@ and fix each FAIL before rendering. The rule, then the check that holds it:
     Still open: the crushed rims of the original carry many more pale and dark crumbs and are
     greyer; each face of the original has its own shade.
 
+52. Leather is a hide with a grain, satin where it is used and matte where nobody reaches (Poly Haven
+    Ottoman_01, 22/12, automatic training round). VTD had no leather: `defaults` called a leather
+    ottoman generic plastic, `vtd_regions` filed leather under fabric, and the photo-only version scored
+    20.7 (7.1 with the original's colors). The new `leather` material (class `leather`), the `pebble`
+    grunge, stitches and what the original showed:
+    - **The grain is a crevice network.** Up close leather is cells, slightly raised, with narrow
+      crevices between them that are paler (the finish cracks open there) and rougher: on the scan
+      the crevices are 2-3 texels wide and about 12 % of the surface, the color detail under 9 texels
+      is L* 2.4 on a hide of L* 15, while the large tone hardly varies (L* std 0.4 over 30 texels).
+      The `pebble` grunge draws it (`size` the cell in meters, `stretch` for hide that runs one way);
+      big tone clouds are wrong. Keep the crevices broken and faint in color (`crevice_tint` 1.35,
+      walls of varied strength that stop along their length): a pale outline round every cell
+      matched the statistics and still rendered as a crackle glaze up close (first try); the rest
+      of the color detail is a per-texel tone grain. Its fine relief is real but small: the crevices at height 0.45 and
+      a texel grain, or the normal's 2-8 texel bands run past the reference's (check: relief crisp).
+    - **Gloss follows exposure.** The leather is 0.40 on the faces that are seen, sat on and wiped and
+      0.74 in the gaps between the tiers and under the overhangs (baked AO under 0.5), with the same
+      color: the material's `sheltered` layer raises roughness by AO. Check 30: per part, sheltered
+      minus open roughness within 0.12 of the reference's (the plastic stand-in: 0.00 against +0.34).
+    - **A dark color in a photo is mostly sheen.** Every dielectric adds a colorless sheen of about
+      4-5 %; on a dark hide that is most of the light. The original (#2c2521) rendered as #433f3d,
+      the same +0.031 in linear on every channel, and taking the photo color made the leather 14
+      delta E too light. `vtd_prop.py palette` now prints `albedo ~` for clusters under L* 45
+      (`--sheen`, default 0.03): #2d2623 here. Its gloss hint no longer calls a dark satin color
+      matte: satin highlights on a dark color stay under L* 72.
+    - **Seams carry thread.** Brief `"stitches"`: rows of dashed thread along island borders
+      (`"islands"`, `"inset_mm"`, `"along"` for the long sides only) or across a panel (`"band"`),
+      `"stitch_mm"` 6-7, `"gap_mm"` 3, `"width_mm"` 1.0. The ottoman's thread is a grey #7a6e68 at
+      roughness 0.42, not white: a white thread read as a decorative contrast stitch.
+    - **A board under upholstery is wood in a leather wrap.** A wood scan (`scan:plywood`) for the
+      board and a leather part for the band wrapped round its edge (`"where": {"islands": [..],
+      "and": {"map": {"name": "island_edge", "above": 0.72}}}`); `island_edge.png` is now written
+      before the parts so a part can use it.
+    Score (`compare --covered`, regions open leather, leather in the gaps, wood, feet): photo only
+    20.7 -> 4.3, original textures as the target 7.1 -> 3.4; vtd_check 4 and 3 failures (12 and 7
+    before), on the small feet, the unseen bottom board and pale clouds at its edges.
+
 See `docs/texturing_concepts.md` for the research behind 22-27 and the sources.
 
 #### Fine relief: per texel, per part
