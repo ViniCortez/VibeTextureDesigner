@@ -13,6 +13,7 @@
   "paper":   {"chips": 0, "wear": 1, "rust": "runoff", "dirt": 1, "dust": 1, "fade": 1, "scratches": 0, "stains": 1, "metallic": false},
   "leather": {"chips": 0, "wear": 1, "rust": "runoff", "dirt": 1, "dust": 1, "fade": 0.5, "scratches": 0.6, "stains": 1, "metallic": false},
   "fabric":  {"chips": 0, "wear": 0.6, "rust": "runoff", "dirt": 1, "dust": 1, "fade": 1, "scratches": 0, "stains": 1, "metallic": false},
+  "stone":   {"chips": 0, "wear": 1, "rust": "runoff", "dirt": 1, "dust": 1, "fade": 1, "scratches": 0.3, "stains": 1, "metallic": false},
   "unknown": {"chips": 1, "wear": 1, "rust": 1, "dirt": 1, "dust": 1, "fade": 1, "scratches": 1, "stains": 1, "metallic": true}
  }
 }
