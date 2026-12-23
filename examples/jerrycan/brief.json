@@ -1,440 +1,138 @@
 {
- "object": "20 l steel jerrycan, red enamel aged matte and chalky after years outdoors. No bare steel: the paint is stained with clusters of fine dark rust flecks, dark rust lines fill the pressed ribs and the welded seams, pale chalky patches where the paint has powdered, dust on top.",
+ "object": "20 l steel jerrycan, red enamel aged for years outdoors: glossy orange-red paint under a torn matte film of grey-brown dirt, dirt in the pressed ribs and seams, pale scuffs on the edges in soft patches with crisp flecks",
  "condition": "worn",
  "size": 2048,
  "base_normal": "clean_normal.png",
- "parts": [
-  {
-   "name": "body",
-   "material": "steel_painted",
-   "color": "#9c3621",
-   "roughness": 0.6,
-   "finish": "satin",
-   "mottle": 0,
-   "params": {
-    "gloss_patches": 0.08,
-    "dull_patches": 0.08
-   },
-   "imperfections": {
-    "hairline_scratches": 0.3
-   }
-  }
- ],
+ "parts": [{"name": "body", "material": "steel_painted", "color": "#a53418", "roughness": 0.42, "finish": "satin"}],
  "wear": {
   "chips": 0,
-  "edge_wear": 0.25,
+  "edge_wear": 0,
   "rust_edges": 0,
-  "grime": 0,
+  "rust_spots": 0,
+  "grime": 0.4,
   "fade": 0,
   "stains": 0,
   "dust": 0.3,
-  "ground_dirt": {
-   "amount": 0.2,
-   "color": "#4a3a2e"
-  },
-  "scratches": 0.4
+  "scratches": 0.15,
+  "ground_dirt": {"amount": 0.4, "color": "#5a4030"}
  },
- "effect_relief": {
-  "rust": 4.0
- },
- "rest": {
-  "share": 0.3
- },
- "occlusion": 0.2,
  "layers": [
   {
-   "name": "rust_stain",
-   "effect": "stains",
-   "fill": {
-    "basecolor": "#55392a",
-    "roughness": 0.78
-   },
-   "opacity": 0.55,
-   "mask": {
-    "source": {
-     "source": "grunge",
-     "name": "blotches",
-     "density": 0.3,
-     "softness": 0.25,
-     "breakup": 0.7,
-     "seed": 41
-    },
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "noise",
-      "size_m": 0.03,
-      "octaves": 6,
-      "gain": 0.62,
-      "seed": 42,
-      "levels": [
-       0.35,
-       0.7
-      ]
-     }
-    ],
-    "warp": {
-     "amount": 6,
-     "scale": 30,
-     "seed": 43
-    },
-    "levels": [
-     0.25,
-     0.65
-    ]
-   },
-   "detail": {
-    "source": "grunge",
-    "name": "speckle",
-    "density": 0.6,
-    "seed": 44,
-    "color": 0.3,
-    "roughness": 0.05
-   }
-  },
-  {
-   "name": "rust_flecks",
-   "effect": "rust",
-   "fill": {
-    "basecolor": "#4e2a1b",
-    "roughness": 0.88,
-    "metallic": 0.0
-   },
-   "opacity": 0.45,
-   "mask": {
-    "source": {
-     "source": "grunge",
-     "name": "speckle",
-     "scale": 0.6,
-     "density": 0.85,
-     "clustering": 0.8,
-     "contrast": 0.9,
-     "seed": 11
-    },
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "noise",
-      "size_m": 0.07,
-      "octaves": 6,
-      "gain": 0.62,
-      "seed": 12,
-      "levels": [
-       0.42,
-       0.72
-      ]
-     }
-    ],
-    "warp": {
-     "amount": 4,
-     "scale": 40,
-     "seed": 13
-    },
-    "levels": [
-     0.35,
-     0.6
-    ]
-   },
-   "detail": {
-    "source": "grunge",
-    "name": "pitting",
-    "density": 0.7,
-    "seed": 14,
-    "color": 0.25,
-    "roughness": 0.05,
-    "height": 0.15
-   }
-  },
-  {
-   "name": "cavity_grime",
+   "name": "film",
    "effect": "dirt",
-   "fill": {
-    "basecolor": "#5a4430",
-    "roughness": 0.95
-   },
+   "intensity": false,
+   "fill": {"basecolor": "#77402f", "roughness": 0.78},
    "opacity": 0.6,
    "mask": {
-    "source": "map:ambient_occlusion_mesh",
-    "levels": [
-     0.8,
-     0.5
-    ]
-   },
-   "detail": {
-    "source": "grunge",
-    "name": "speckle",
-    "density": 0.6,
-    "seed": 72,
-    "color": 0.3
+    "source": {"source": "noise", "size_m": 0.07, "octaves": 7, "gain": 0.75, "noise_detail": 0.9, "seed": 21, "levels": [0.3, 0.75]},
+    "ops": [{"op": "max", "source": {"source": "map:shelter", "levels": [0.15, 0.7]}}, {"op": "max", "source": {"source": "map:sky", "levels": [0.45, 1.4]}}]
    }
   },
   {
-   "name": "crease_dirt",
+   "name": "film flakes",
    "effect": "dirt",
-   "fill": {
-    "basecolor": "#2c2624",
-    "roughness": 0.84
-   },
-   "opacity": 0.58,
-   "mask": {
-    "source": {
-     "source": "crease",
-     "width": 3
-    },
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "noise",
-      "size_m": 0.08,
-      "octaves": 5,
-      "gain": 0.55,
-      "seed": 66,
-      "levels": [
-       0.0,
-       0.45
-      ]
-     }
-    ],
-    "soften": {
-     "width": 12,
-     "detail": 0.35,
-     "seed": 5
-    }
-   }
-  },
-  {
-   "name": "chalk",
-   "effect": "stains",
-   "fill": {
-    "basecolor": "#c6a497",
-    "roughness": 0.95
-   },
-   "opacity": 0.0,
-   "mask": {
-    "source": {
-     "source": "grunge",
-     "name": "speckle",
-     "scale": 0.4,
-     "density": 0.6,
-     "clustering": 0.75,
-     "contrast": 0.8,
-     "seed": 81
-    },
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "noise",
-      "size_m": 0.04,
-      "octaves": 5,
-      "seed": 82,
-      "levels": [
-       0.45,
-       0.75
-      ]
-     }
-    ],
-    "levels": [
-     0.2,
-     0.6
-    ]
-   }
-  },
-  {
-   "name": "chalk_patches",
-   "effect": "stains",
-   "fill": {
-    "basecolor": "#c6a497",
-    "roughness": 0.95
-   },
-   "opacity": 0.2,
-   "mask": {
-    "source": {
-     "source": "grunge",
-     "name": "blotches",
-     "scale": 0.2,
-     "density": 0.18,
-     "softness": 0.3,
-     "breakup": 0.9,
-     "seed": 95
-    },
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "map:curvature_mesh",
-      "levels": [
-       0.53,
-       0.6
-      ],
-      "grow": 12
-     },
-     {
-      "op": "multiply",
-      "source": "map:world_space_normals",
-      "channel": "g",
-      "levels": [
-       0.35,
-       0.6
-      ]
-     },
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "g",
-      "levels": [
-       0.12,
-       0.32
-      ]
-     },
-     {
-      "op": "multiply",
-      "source": "map:ambient_occlusion_mesh",
-      "levels": [
-       0.6,
-       0.85
-      ]
-     }
-    ]
-   },
-   "detail": {
-    "source": "grunge",
-    "name": "speckle",
-    "density": 0.6,
-    "seed": 96,
-    "color": 0.3
-   }
-  },
-  {
-   "name": "chalk_flecks",
-   "effect": "stains",
+   "intensity": false,
    "edge": "crisp",
-   "fill": {
-    "basecolor": "#d8a090",
-    "roughness": 0.95
-   },
-   "opacity": 0.5,
+   "fill": {"basecolor": "#623c30", "roughness": 0.92},
+   "opacity": 0.68,
    "mask": {
-    "source": {
-     "source": "grunge",
-     "name": "scratches",
-     "scale": 1.2,
-     "density": 0.7,
-     "length": 0.015,
-     "width": 0.0014,
-     "seed": 91
-    },
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "layer:chalk_patches",
-      "levels": [
-       0.05,
-       0.4
-      ],
-      "grow": 4
-     }
+    "source": "dissolve",
+    "share": 0.32,
+    "size_m": 0.0045,
+    "keep": 0.96,
+    "uneven": 0.7,
+    "soft": 0.7,
+    "seed": 22,
+    "drivers": [
+     {"weight": 1.3, "mask": {"source": "map:shelter", "levels": [0.1, 0.6]}},
+     {"weight": 0.7, "mask": {"source": "map:sky", "levels": [0.4, 0.9]}},
+     {"weight": 1.0, "mask": {"source": "noise", "size_m": 0.07, "octaves": 7, "gain": 0.75, "noise_detail": 0.9, "seed": 21, "levels": [0.35, 0.75]}},
+     {"weight": -1.2, "mask": {"source": "noise", "size_m": 0.07, "octaves": 7, "gain": 0.75, "noise_detail": 0.9, "seed": 21, "levels": [0.45, 0.2]}}
     ]
    }
   },
   {
-   "name": "rib_scratches",
-   "effect": "stains",
+   "name": "ribs",
+   "effect": "dirt",
+   "intensity": false,
+   "fill": {"basecolor": "#42302a", "roughness": 0.95},
+   "opacity": 0.8,
+   "mask": {
+    "source": {"source": "map:curvature", "blur": 2, "levels": [0.46, 0.3]},
+    "ops": [
+     {"op": "max", "source": {"source": "crease", "width": 3, "side": "concave"}},
+     {"op": "multiply", "source": "noise", "size_m": 0.05, "octaves": 5, "gain": 0.7, "noise_detail": 0.9, "seed": 23, "levels": [-0.3, 0.5]}
+    ]
+   }
+  },
+  {
+   "name": "edge grime",
+   "effect": "dirt",
+   "intensity": false,
    "edge": "crisp",
-   "fill": {
-    "basecolor": "#d8a090",
-    "roughness": 0.95
-   },
-   "opacity": 0.45,
+   "fill": {"basecolor": "#5e4b38", "roughness": 0.9},
+   "opacity": 0.8,
    "mask": {
-    "source": {
-     "source": "grunge",
-     "name": "scratches",
-     "scale": 1.0,
-     "density": 0.7,
-     "length": 0.015,
-     "width": 0.0012,
-     "seed": 121
-    },
-    "ops": [
+    "source": "dissolve",
+    "share": 0.02,
+    "size_m": 0.007,
+    "keep": 0.95,
+    "uneven": 0.6,
+    "soft": 0.7,
+    "seed": 24,
+    "drivers": [
      {
-      "op": "multiply",
-      "source": "map:curvature_mesh",
-      "levels": [
-       0.56,
-       0.64
-      ]
-     },
-     {
-      "op": "multiply",
-      "source": "map:position",
-      "channel": "g",
-      "levels": [
-       0.12,
-       0.32
-      ]
-     },
-     {
-      "op": "multiply",
-      "source": "map:ambient_occlusion_mesh",
-      "levels": [
-       0.6,
-       0.85
-      ]
+      "weight": 3.0,
+      "mask": {
+       "source": {"source": "map:curvature_wide", "levels": [0.54, 0.66]},
+       "ops": [{"op": "multiply", "source": "noise", "size_m": 0.1, "octaves": 5, "gain": 0.7, "noise_detail": 0.9, "seed": 32, "levels": [0.45, 0.7]}]
+      }
      }
     ]
    }
   },
   {
-   "name": "weather_gloss",
+   "name": "scuff haze",
    "effect": "wear",
-   "adjust": {
-    "roughness": -0.28
-   },
-   "opacity": 1.0,
+   "intensity": false,
+   "fill": {"basecolor": "#a8705a", "roughness": 0.85},
+   "opacity": 0.4,
    "mask": {
-    "source": "grunge",
-    "name": "mottle",
-    "scale": 0.15,
-    "contrast": 1.0,
-    "grain": 0.7,
-    "seed": 71,
-    "levels": [
-     0.45,
-     0.8
+    "source": {"source": "map:curvature_wide", "levels": [0.49, 0.57]},
+    "ops": [
+     {"op": "multiply", "source": "noise", "size_m": 0.1, "octaves": 5, "gain": 0.7, "noise_detail": 0.9, "seed": 31, "levels": [0.6, 0.82]},
+     {"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.85, 0.65]}
     ]
    }
   },
   {
-   "name": "weather_dull",
+   "name": "scuffs",
    "effect": "wear",
-   "adjust": {
-    "roughness": 0.25
-   },
-   "opacity": 1.0,
+   "intensity": false,
+   "edge": "crisp",
+   "fill": {"basecolor": "#a48c74", "roughness": 0.92},
+   "opacity": 0.8,
    "mask": {
-    "source": "grunge",
-    "name": "mottle",
-    "scale": 0.12,
-    "contrast": 1.0,
-    "grain": 0.7,
-    "seed": 74,
-    "levels": [
-     0.5,
-     0.8
-    ],
-    "ops": [
+    "source": "dissolve",
+    "share": 0.0065,
+    "size_m": [0.0035, 0.006, 0.0035],
+    "keep": 0.96,
+    "uneven": 0.5,
+    "soft": 0.5,
+    "seed": 25,
+    "drivers": [
      {
-      "op": "max",
-      "source": "grunge",
-      "name": "scratches",
-      "seed": 73,
-      "levels": [
-       0.3,
-       0.7
-      ]
+      "weight": 3.4,
+      "mask": {
+       "source": {"source": "map:curvature_wide", "levels": [0.49, 0.57]},
+       "ops": [
+        {"op": "multiply", "source": "noise", "size_m": 0.1, "octaves": 5, "gain": 0.7, "noise_detail": 0.9, "seed": 31, "levels": [0.6, 0.82]},
+        {"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.85, 0.65]}
+       ]
+      }
      }
     ]
    }
   }
- ],
- "crisp": 0.6
+ ]
 }
