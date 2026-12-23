@@ -1,68 +1,25 @@
 {
  "name": "rust_edges",
- "description": "Rust starting on edges and in cavities and creeping outward in patches.",
+ "description": "Rust that starts where the paint is thin or broken and water stays: knocked edges, creases and seams, the foot of the object. A few clusters with crumbs around them, the rest of the edges clean; never an even frame.",
  "params": {
-  "levels_low": {
-   "default": 0.7,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask starts here: raise for less coverage."
-  },
-  "levels_high": {
-   "default": 0.8,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask is fully on here: lower for harder edges."
-  },
-  "creep": {
-   "default": 6,
-   "min": 0,
-   "max": 60,
-   "doc": "Pixels the rust spreads from edges/cavities."
-  },
-  "scale": {
-   "default": 7,
-   "min": 2,
-   "max": 40,
-   "doc": "Noise cells across the object for the patches."
-  },
-  "seed": {
-   "default": 0,
-   "doc": "Random seed."
-  }
+  "share": {"default": 0.008, "min": 0, "max": 0.5, "doc": "Share of the surface that rusts (0.004 used, 0.008 worn, 0.03 heavy)."},
+  "size": {"default": 0.02, "min": 0.002, "max": 0.2, "doc": "Size of the clumps in meters."},
+  "soft": {"default": 0.3, "min": 0.02, "max": 3, "doc": "Width of the outline: 0.3 crusted, 1.5 a stain."},
+  "creep": {"default": 0, "min": 0, "max": 60, "doc": "Pixels a soft stain spreads from it."},
+  "levels_low": {"default": 0, "min": 0, "max": 1, "doc": "Raise for less coverage."},
+  "levels_high": {"default": 1, "min": 0, "max": 1, "doc": "Lower for harder edges."},
+  "scale": {"default": null, "retired": true, "doc": "No longer read: sizes and amounts are set by the parameters above."},
+  "seed": {"default": 0, "doc": "Random seed."}
  },
  "spec": {
-  "source": {
-   "source": {
-    "source": "map:curvature",
-    "levels": [
-     0.6,
-     0.88
-    ],
-    "blur": 2
-   },
-   "ops": [
-    {
-     "source": "map:ambient_occlusion",
-     "invert": true,
-     "levels": [
-      0.55,
-      0.97
-     ],
-     "op": "max"
-    }
-   ],
-   "grow": "$creep"
-  },
-  "breakup": {
-   "amount": 1.0,
-   "spread": 16,
-   "scale": "$scale",
-   "seed": "$seed"
-  },
-  "levels": [
-   "$levels_low",
-   "$levels_high"
-  ]
+  "source": "dissolve", "share": "$share", "size_m": "$size", "keep": 0.82, "uneven": 0.6, "soft": "$soft", "seed": "$seed",
+  "drivers": [
+   {"weight": 1.8, "mask": {"source": "preset", "name": "edges"}},
+   {"weight": 1.8, "mask": {"source": "preset", "name": "creases"}},
+   {"weight": 1.0, "mask": {"source": "height", "full": 0.02, "zero": 0.25}},
+   {"weight": 2.2, "mask": {"source": "noise", "size_m": 0.1, "octaves": 3, "seed": "$seed", "levels": [0.45, 0.85]}}
+  ],
+  "levels": ["$levels_low", "$levels_high"],
+  "grow": "$creep"
  }
 }

@@ -1,0 +1,80 @@
+# Leather and fabric
+
+Classes `leather` and `fabric`, material `leather`. Rule 52 (Poly Haven `Ottoman_01`, 22/12), rule 58 for folds.
+Parameters: `library/materials/README.md`. Worked example: `examples/ottoman`.
+
+```json
+{"object": "leather ottoman", "condition": "light",
+ "parts": [{"name": "leather", "material": "leather", "color": "#2d2623", "roughness": 0.4, "params": {"grain": 1.0, "grain_size": 0.005}},
+           {"name": "bottom", "textures": "scan:plywood", "class": "wood", "tile": 1.8, "where": {"islands": [30]}}],
+ "stitches": [{"islands": [2, 3, 4, 5], "inset_mm": 5, "along": ["x", "depth"], "color": "#7a6e68", "width_mm": 1.0, "roughness": 0.42}]}
+```
+
+## Smooth or pebbled? Look before you choose
+
+Most leather is a finished, nearly smooth hide: chairs, most sofas, bags, belts, shoes. That is the material as it comes (`grain` 0.35): the net of
+crevices can be felt and hardly seen. A pebbled hide is a choice, read it from the photo:
+
+| in the photo | `"params"` |
+|---|---|
+| broad soft highlights, no pattern until you are a hand's width away | nothing, or `"grain": 0.2` for nappa and polished calf |
+| highlights broken into fine sparkle, cells of 2-3 mm on a bag | `"grain": 0.6, "grain_size": 0.0025` |
+| cells of 4-6 mm that show from across the room: tumbled upholstery (Ottoman_01) | `"grain": 1.0, "grain_size": 0.005` |
+
+What makes a smooth hide leather is the rest: soft tone (`tone`), satin where it is used and matte in the gaps, and welts rubbed paler (`edge_wear`). The
+full net on a dining chair whose original is smooth read as crackle glaze (23/12).
+
+## The grain is a network of crevices
+
+- **The grain is one connected net.** Rounded cells of uneven size, 4-5 mm, with fine crevices between them, longer along the
+  pull of the hide. `pebble` draws it and `leather` uses it: `grain_size`, `grain_stretch`, `grain`. The crevices are paler than a dark hide and darker than a light one; the material works that out.
+  They are cut with `depth_mm`, because relief made from height is two texels wide and looked like bark.
+- Color detail under 9 texels is 2.4 L* on a hide of L* 15, and the large tone hardly moves (0.4 over 30
+  texels). Big clouds of tone are wrong.
+- Keep the crevices faint in color. A strong pale outline round every cell matched the statistics and still
+  rendered as crackle glaze. So their color goes with the square of `grain`, the relief with `grain`.
+- The relief is real but small: strongest at one texel, falling after. Too much at 2-8 texels looks like
+  stone.
+
+## Gloss follows use
+
+The hide is 0.40 where it is seen, sat on and wiped, and 0.74 in the gaps between the tiers and under the
+overhangs, with the same color. The material's `sheltered` layer does it, so the build does not add it
+again. Check 30: sheltered minus open within 0.12 of the reference's (the plastic stand-in: 0.00
+against +0.34). When the large gloss follows the shape more than the reference's (check 34), lower
+`exposure`.
+
+## A dark color in a photo is mostly sheen
+
+Every non-metal adds a colorless sheen of 4-5 %, and on a dark hide that is most of the light. The original
+(#2c2521) rendered as #433f3d; taking that color made the leather 14 delta E too light. `vtd_prop.py palette`
+prints `albedo ~` for clusters under L* 45 (`--sheen`, default 0.03): #2d2623 here. The same holds for any black
+plastic, rubber or cloth. Highlights of a dark satin surface stay under L* 72, so it is not matte.
+
+## Folds and creases (rule 58)
+
+A cushion has wide soft folds and side creases, and calm between them; in low light a hide without them
+looks inflated. **Folds and rubs are wear**: wide soft folds, pale rubbed streaks and worn welts come from the wear layers
+(`folds`, `edge_wear`). In photo-only mode they are plausible, not in the original's places. With the original's normal map they are
+already in the base normal and stay off.
+
+## Seams carry thread
+
+- `"stitches"`: rows of dashed thread along island borders (`"islands"`, `"inset_mm"`, `"along"` for the long sides
+  only) or across a panel (`"band"`). `"stitch_mm"` 6-7, `"gap_mm"` 3, `"width_mm"` 1.0.
+- The thread is a grey #7a6e68 at roughness 0.42. A white one read as a decorative contrast stitch.
+- Copying the seams of an original from its mask: the stitch is 2 texels wide, so narrow the mask (`"blur": 1.5`, `"levels": [0.72, 0.86]`), color
+  it nearly black and cut it 6 mm deep. A wide one shows as a row of outlined boxes.
+- Welts and piping rub paler (`edge_wear`).
+
+## What is under the upholstery
+
+A board is wood in a leather wrap: a wood scan for the board, and a leather part for the band round its edge with
+`"where": {"islands": [30], "and": {"map": {"name": "island_edge", "above": 0.72}}}`. The build writes `island_edge.png` before
+the parts, so a part can use it. Small feet are plastic or painted wood, not leather.
+
+## Fabric
+
+There is no fabric material. Use a scan with `"class": "fabric"` (`scan:denim_fabric` is 0.1 m wide, `scan:fabric_pattern_05` 0.5,
+`scan:dirty_carpet` 0.6), the weave at its real size, and the same rules: matte, faded where light falls, paler
+where rubbed, no scratches.

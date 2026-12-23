@@ -1,0 +1,73 @@
+# Wood, bare and painted
+
+Class `wood`, and class `paint` with wood under it. Rules 31, 32, 33, 36.
+
+## Bare wood
+
+- **A scan first**: `"textures": "scan:rough_wood"`, `"scan:plywood"`, `"scan:weathered_brown_planks"` ... (`python tools/vtd_scans.py list`).
+  Boards need the grain along their length: `uv_rotate`, `part_offset`, and for crates `strips` and
+  `part_variation` with a baked `part_id`, so no two planks match (`examples/wooden_crate`).
+- **`wood_varnished`** when nothing fits: growth bands, fine streaks, short pores, varnish. Always set
+  `"params": {"direction": "grain"}`: the build writes `grain_dir.png`, one direction per board. Degrees suit flat boxes
+  only and break up on turned legs. It has no knots and no cathedral figure.
+- `varnish` 0 for raw wood, with more `streaks` (0.45) for old wood. The gloss is `roughness`, pulled toward 0.18 by
+  the varnish.
+- Wood greys with age by itself (`fade`). On a scan fade is a shift, greyer and lighter, never a coat of one
+  color. Big noise masks on wood read as clouds: keep the noise of a sun or damp mask fine and its
+  opacity low, and lift the scan's own contrast instead.
+
+## Wood with iron hardware (rule 31, the crate)
+
+- One scan per material as the base: `scan:rough_wood` for the boards, `scan:rusty_metal_04` with a dark tint for the
+  brackets. A procedural rust over the iron had a fixed orange that read as fresh paint.
+- Rust stays on the iron: `"material_rules": {"wood": {"rust": 0}}`. Run-off had drawn orange clouds 25 cm down every
+  board. Wood gets rust only as thin streaks under nails and brackets (`streaks` or `runs` from their mask).
+- Age the rust with an `adjust` layer (saturation -0.5) and give it relief over the scan
+  (`"effect_relief": {"rust": 4}`).
+
+## Say what lies under the paint (rule 32)
+
+```json
+{"object": "old painted wooden stool", "condition": "worn",
+ "parts": [{"name": "paint", "material": "plaster_painted", "class": "paint", "color": "#a9a49a", "roughness": 0.55,
+            "params": {"texture": 0.05}, "substrate": {"material": "wood_varnished", "color": "#7a5b46", "varnish": 0, "direction": "grain"}}]}
+```
+
+With a wooden `substrate` the chips show that wood and rust leaves the part alone. Without it a worn
+stool got steel chips and orange rust (score 51.8, then 8.6 with this one key). `plaster_painted` at `texture`
+0-0.05 is matte paint on boards; at 0.15 its relief was twice the original's, at 0.4 it drew blobs.
+
+## Worn varnish
+
+`edge_wear` on varnished wood draws thin, broken lines on the edges of the boards and slivers and flecks along the grain, a few
+millimeters wide (preset `varnish_wear`): 2 % of the surface when used, 4 % worn. It lightens the wood that is there. With
+`"edge_wear": {"color": "#9a6236"}` it takes that color, and the grain still shows through. Never round patches as wide as a leg.
+
+## Paint on wood is not paint on metal (rule 33)
+
+- Metal: a darker, crumbling halo. Wood: it **peels**. The paint edge is crisp, flakes run 3-10 times
+  longer along the grain, islands of paint stay inside the bare places, and what looks soft is the torn
+  outline and a few flecks, never a gradient.
+- It comes off in large patches with whole zones untouched, not as a thin bare line along every edge.
+  Board edges, hardware, plinth and feet go first; panel centers keep their paint.
+- The condition draws it: with wood under the paint, `chips` uses the preset `wood_flakes` (4 % of the
+  surface when used, 8 % worn, 20 % heavy; raise or lower the number in `"wear"`). Measured on the original
+  stool, which has lost 15 %: the flakes start at the edges and ends of the boards (36 % bare within 2 mm of an
+  edge, 13 % at 12 mm, 6 % at 20 mm), a few are wide and most are small, and between them whole
+  stretches of edge keep their paint. A flake in the middle of a wide face is rare.
+- The paint's edge is a step of about 0.7 mm (`"step_mm": -0.7` on the layer of bare wood: millimeters, so it is right at
+  every texture size; `height_offset` is not), and the paint round a flake is dirtier than the open face: L* 57 beside it,
+  62 at 15-20 mm (the row's `halo`).
+- Another `"seed"` in the brief is another take of the same wear: look at a few before you turn the numbers.
+- The presets `peel_wood` (hugs board edges, cabinets) and `peel_wood_patches` (furniture) are for layers of
+  your own; then set `chips` and `edge_wear` to 0.
+
+## Wear follows use (rule 36, the stool)
+
+- Bare wood sits on the feet, the foot rails and the seat with its rim; the middle of the legs stays
+  painted. Dark share per height band, from the ground up: 6 2 9 8 2 2 2 1 10 9.
+- Multiply the peel by a mask of use (height bands: a low ramp, a band for the rails, a top ramp with
+  `"invert": true`) **inside** the mask, before its final levels, so the threshold still cuts a crisp edge.
+  Multiplying the finished mask by a soft ramp left half-transparent, smeared paint.
+- `levels` like [-0.8, 1] on the use mask keep a floor of wear everywhere else.
+- Check 8 compares the profile by height.

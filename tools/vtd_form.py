@@ -1,0 +1,323 @@
+"""Maps of the form that no bake writes, worked out from the ones it does (position, normals, AO).
+
+  shelter         0 open .. 1 sheltered: near and far occlusion together. Sheltered places of real
+                  props are 4 to 15 L* darker and 0.12 to 0.35 rougher than open ones
+  curvature_wide  0.5 flat, above convex, below concave, over 4 % of the object's size (4 to 30 mm, or three texels):
+                  the rounded, crushed and rubbed edges that the 2 to 4 mm curvature bake calls flat
+  sky             0-1: how much of the open sky above a place lets rain, dust and sun reach it
+  face_tone       0-1, one random value per direction a surface faces (and per part): the faces of a
+                  box differ, a round body drifts slowly, and no UV seam shows
+
+A recipe names them like any other map ("map:shelter"); the first use writes them next to the baked
+ones with a note of what they were made from (form.json), and they are made again when that
+changes. A map of that name without a note came from elsewhere and is left alone.
+
+  python tools/vtd_form.py <maps folder> [names ...]      writes them now (default: all)
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vtd_fast  # noqa: E402
+import vtd_grunge  # noqa: E402
+import vtd_morph  # noqa: E402
+from vtd_image import read_float, resize_within, write_png16  # noqa: E402
+
+NOTE = "form.json"
+VERSION = 2  # raise when a map comes out differently
+READS = {"shelter": ("ambient_occlusion", "ambient_occlusion_far", "position", "world_space_normals", "coverage", "island"),
+         "curvature_wide": ("position", "world_space_normals", "coverage", "island"),
+         "sky": ("position", "world_space_normals", "coverage", "island"),
+         "face_tone": ("world_space_normals", "material_id", "coverage", "island", "position")}
+MAPS = tuple(READS)
+CELLS = 160  # of the visibility grid along the longest side
+MOST_CELLS = 8e6  # of the grid of curvature_wide: some seconds and 0.3 GB
+WORK_SIZE = 1024  # these maps are smooth: made at this size, enlarged inside the UV islands
+
+
+# ---------------------------------------------------------------- space
+def between(meters: np.ndarray, labels: np.ndarray) -> np.ndarray:
+    """The points halfway between neighbouring texels of an island, so that a sparsely unwrapped wall
+    leaves no holes in the grid."""
+    out = []
+    for dy, dx in ((0, 1), (1, 0), (1, 1)):
+        a, b = (slice(0, -dy or None), slice(0, -dx or None)), (slice(dy, None), slice(dx, None))
+        same = (labels[a] == labels[b]) & (labels[a] > 0)
+        out.append((meters[a][same] + meters[b][same]) * 0.5)
+    return np.concatenate(out)
+
+
+def occupancy(points: np.ndarray, cells: int = CELLS) -> tuple[np.ndarray, np.ndarray, float]:
+    """(True where the surface passes, lower corner, cell size) of a grid with a free border."""
+    low, high = points.min(0), points.max(0)
+    cell = max(float((high - low).max()) / cells, 1e-6)
+    low = low - 3.0 * cell
+    grid = np.zeros(np.ceil((high - low) / cell).astype(int) + 4, bool)
+    grid[tuple(((points - low) / cell).astype(int).T)] = True
+    return grid, low, cell
+
+
+def _open_along(grid: np.ndarray, direction: np.ndarray) -> np.ndarray:
+    """How freely a ray leaves every cell in one direction (1 = nothing in the way).
+
+    One pass over the slices across the direction's main axis: a cell sees as much as the place one
+    slice further on does, less what is solid there. No ray is marched, so it costs the same however
+    many texels ask."""
+    axis = int(np.abs(direction).argmax())
+    others = [a for a in range(3) if a != axis]
+    solid = np.moveaxis(grid, axis, 0)
+    if direction[axis] < 0:
+        solid = solid[::-1]
+    step = [float(direction[a] / abs(direction[axis])) for a in others]
+    whole = [int(np.floor(s)) for s in step]
+    part = [s - w for s, w in zip(step, whole)]
+    out = np.ones(solid.shape, np.float32)
+
+    def shifted(plane, dy, dx):
+        moved = np.ones_like(plane)  # outside the grid is open air
+        h, w = plane.shape
+        y0, y1, x0, x1 = max(dy, 0), min(h + dy, h), max(dx, 0), min(w + dx, w)
+        if y1 > y0 and x1 > x0:
+            moved[y0 - dy:y1 - dy, x0 - dx:x1 - dx] = plane[y0:y1, x0:x1]
+        return moved
+    for k in range(len(solid) - 2, -1, -1):
+        beyond = out[k + 1] * ~solid[k + 1]
+        total = 0.0
+        for iy, wy in ((0, 1.0 - part[0]), (1, part[0])):
+            for ix, wx in ((0, 1.0 - part[1]), (1, part[1])):
+                if wy * wx > 1e-6:
+                    total = total + shifted(beyond, whole[0] + iy, whole[1] + ix) * np.float32(wy * wx)
+        out[k] = total
+    if direction[axis] < 0:
+        out = out[::-1]
+    return np.moveaxis(out, 0, axis)
+
+
+def _corners(shape, at: np.ndarray):
+    """(flat index, weight) of the eight cells around each position (in cells, centres at .5)."""
+    q = np.clip(at - 0.5, 0.0, np.array(shape) - 1.001)
+    i = q.astype(np.int64)
+    f = (q - i).astype(np.float32)
+    _, b, c = shape
+    base = (i[:, 0] * b + i[:, 1]) * c + i[:, 2]
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                w = (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
+                yield base + (dx * b + dy) * c + dz, w
+
+
+def _read_grid(volume: np.ndarray, at: np.ndarray) -> np.ndarray:
+    flat, out = volume.ravel(), np.zeros(len(at), np.float32)
+    for index, weight in _corners(volume.shape, at):
+        out += flat[index] * weight
+    return out
+
+
+def visibility(points: np.ndarray, normals: np.ndarray, surface: np.ndarray, directions: np.ndarray, soft: float = 1.0) -> np.ndarray:
+    """Share (0-1) of the directions that reach each point, weighed by how squarely they meet it.
+    surface: points that fill the object's surface. soft: 1 = by the cosine; higher values count slanted
+    directions more (up to full)."""
+    grid, low, cell = occupancy(surface)
+    start = (points + normals * (1.8 * cell) - low) / cell  # clear of the point's own surface
+    total = np.zeros(len(points), np.float32)
+    for direction in directions:
+        facing = (normals @ direction.astype(np.float32)).astype(np.float32)
+        lit = np.flatnonzero(facing > 0.02)
+        if len(lit):
+            total[lit] += np.minimum(facing[lit] * np.float32(soft), 1.0) * _read_grid(_open_along(grid, direction), start[lit])
+    return total
+
+
+def cone(count: int, spread: float) -> np.ndarray:
+    """Directions spread evenly over a cone of `spread` degrees around straight up."""
+    turn = np.arange(count) * 2.399963
+    height = 1.0 - (np.arange(count) + 0.5) / count * (1.0 - np.cos(np.radians(spread)))
+    side = np.sqrt(np.maximum(1.0 - height ** 2, 0.0))
+    return np.stack([side * np.cos(turn), height, side * np.sin(turn)], axis=1)
+
+
+def sky(bake, spread: float = 35.0, count: int = 32) -> np.ndarray:
+    return visibility(bake.points, bake.normals, bake.surface(), cone(count, spread), 1.5) / count
+
+
+def far_occlusion(bake, count: int = 96) -> np.ndarray:
+    """0-1 openness to all sides, for bakes without ambient_occlusion_far."""
+    return np.clip(visibility(bake.points, bake.normals, bake.surface(), cone(count, 180.0)) / (0.25 * count), 0.0, 1.0)
+
+
+def _box3(grid: np.ndarray, r: int) -> np.ndarray:
+    """Box blur of a volume along its three axes, zero outside it."""
+    if vtd_fast.AVAILABLE:
+        return vtd_fast.box_blur3(grid, r)
+    for axis in range(3):
+        sums = np.cumsum(np.pad(grid, [(r + 1, r) if a == axis else (0, 0) for a in range(3)]), axis=axis, dtype=np.float64)
+        n = grid.shape[axis]
+        grid = ((np.take(sums, np.arange(2 * r + 1, 2 * r + 1 + n), axis=axis) - np.take(sums, np.arange(n), axis=axis)) / (2 * r + 1)).astype(np.float32)
+    return grid
+
+
+def curvature_wide(points: np.ndarray, normals: np.ndarray, radius: float) -> np.ndarray:
+    """How far the centre of the surface inside a ball lies below (+, convex) or above (-, concave) each
+    point, in radii. Works across UV islands and needs no rays. The far side of a thin sheet is left
+    out: only surfaces that do not face the other way count.
+
+    The surface is summed up in a grid. When a quarter of the radius makes too many cells of a large object, a coarser
+    grid holds the same ball, and past that the ball grows, so time and memory end at MOST_CELLS."""
+    for r, per_radius in ((2, 4.0), (1, 2.35)):  # steps of the blur and cells in a radius: two ways to draw one ball
+        low, cell = points.min(0) - radius, radius / per_radius
+        dims = np.ceil((points.max(0) + radius - low) / cell).astype(int) + 2
+        cells = float(np.prod(dims.astype(float)))
+        if cells <= MOST_CELLS:
+            break
+    else:
+        return curvature_wide(points, normals, radius * (cells / MOST_CELLS) ** (1.0 / 3.0) * 1.05)
+    axis = np.abs(normals).argmax(1)
+    side = axis * 2 + (np.take_along_axis(normals, axis[:, None], 1)[:, 0] > 0)
+    at = (points - low) / cell
+    # Each point is shared out over eight cells: in the nearest one alone, ripples of the grid showed.
+    sides = {b: side == b for b in np.unique(side)}
+    shares = {b: tuple(np.concatenate(one) for one in zip(*_corners(dims, at[s]))) for b, s in sides.items()}
+    sums = np.zeros((4, len(points)), np.float32)  # the mass around each point, and its moments along x, up and depth
+    for c in range(4):
+        whole = np.zeros(dims, np.float32)
+        for b, (index, weight) in shares.items():
+            if c:
+                weight = weight * np.tile(points[sides[b], c - 1] - low[c - 1], 8)
+            grid = np.bincount(index, weight, whole.size).astype(np.float32).reshape(dims)
+            grid = _box3(_box3(grid, r), r)
+            whole += grid
+            if b ^ 1 in sides:
+                sums[c, sides[b ^ 1]] -= _read_grid(grid, at[sides[b ^ 1]])
+        sums[c] += _read_grid(whole, at)
+    centre = (sums[1:] / np.maximum(sums[0], 1e-9)).T + low
+    return -((centre - points) * normals).sum(1).astype(np.float32) / np.float32(radius)
+
+
+def face_tone(normals: np.ndarray, parts: np.ndarray | None, seed: int = 0) -> np.ndarray:
+    """A smooth random function of the direction a texel faces, 0-1 over the object."""
+    at = normals * 1.15 + float(seed) * 3.7
+    if parts is not None:
+        at = at + np.stack([np.sin(parts * 12.9 + k * 78.2) * 7.0 for k in range(3)], axis=1)
+    tone = vtd_grunge.styled("natural", vtd_grunge.fbm, at.astype(np.float32), 1.0, 2, 11 + seed)
+    low, high = np.quantile(tone[::max(1, len(tone) // 200000)], (0.02, 0.98))
+    return np.clip((tone - low) / max(high - low, 1e-6), 0.0, 1.0).astype(np.float32)
+
+
+# ---------------------------------------------------------------- the maps
+class Bake:
+    """The baked maps a form map reads, on the texels of the mesh, at a working size."""
+
+    def __init__(self, maps: Path):
+        from layer_composite import MaskContext, mesh_info  # the one place that knows what lies on the mesh
+        self.maps = maps
+        if not (maps / "position.png").is_file() or not (maps / "world_space_normals.png").is_file():
+            raise SystemExit(f"the form maps need position.png and world_space_normals.png in {maps} (bake_mesh_maps.py)")
+        self.native = read_float(maps / "position.png", True).shape[0]
+        self.size = min(self.native, WORK_SIZE)
+        self.extent = mesh_info(maps).get("bbox_size_m") or [1.0, 1.0, 1.0]
+        self.ctx = MaskContext(maps, maps, self.size, maps, self.extent)
+        self.labels = self.ctx.labels()
+        self.on_mesh = self.labels > 0
+        self.points = self.ctx.meters()[self.on_mesh].astype(np.float64)
+        self.normals = self.ctx.world_normals()[self.on_mesh]
+
+    def surface(self) -> np.ndarray:
+        return np.concatenate([self.points, between(self.ctx.meters(), self.labels)])
+
+    def image(self, values: np.ndarray) -> np.ndarray:
+        out = np.zeros(self.on_mesh.shape, np.float32)
+        out[self.on_mesh] = values
+        if self.size == self.native:
+            return out
+        labels, off = self.labels.copy(), ~self.on_mesh
+        rows, cols = vtd_morph.distance_transform_edt(off, return_distances=False, return_indices=True)
+        out[off], labels[off] = out[rows[off], cols[off]], labels[rows[off], cols[off]]
+        return resize_within(out, labels, self.native, self.ctx.labels(self.native))
+
+
+def make(name: str, maps: Path) -> np.ndarray:
+    bake = Bake(maps)
+    if name == "curvature_wide":
+        # At least three texels: a small texture of a large object has no finer shape to follow.
+        radius = max(float(np.clip(0.04 * max(bake.extent), 0.004, 0.03)), 3.0 * bake.ctx.texel_m())
+        return bake.image(np.clip(0.5 + curvature_wide(bake.points, bake.normals, radius), 0.0, 1.0))
+    if name == "sky":
+        return bake.image(sky(bake))
+    if name == "face_tone":
+        ids = None
+        if (maps / "material_id.png").is_file():
+            ids = np.rint(bake.ctx.picked("material_id") * 255.0)[bake.on_mesh]
+        return bake.image(face_tone(bake.normals, ids))
+    if name == "shelter":
+        near = np.clip((0.92 - bake.ctx.baked("ambient_occlusion", "r")[bake.on_mesh]) / 0.5, 0.0, 1.0)
+        if (maps / "ambient_occlusion_far.png").is_file():
+            far = bake.ctx.baked("ambient_occlusion_far", "r")[bake.on_mesh]
+        else:
+            far = far_occlusion(bake)
+        far = np.clip((0.75 - far) / 0.6, 0.0, 1.0)
+        image = np.zeros(bake.on_mesh.shape, np.float32)
+        image[bake.on_mesh] = 1.0 - (1.0 - near) * (1.0 - far)
+        return bake.image(bake.ctx.island_blur(image, 3.0 * bake.size / 1024.0)[bake.on_mesh])
+    raise SystemExit(f"no form map {name!r}: {', '.join(MAPS)}")
+
+
+def notes(maps: Path) -> dict:
+    try:
+        return json.loads((maps / NOTE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def ensure(maps: Path, name: str, spare: Path | None = None) -> Path:
+    """The path of a form map, made (again) first when it is missing or its bake has changed. It goes to
+    the folder `spare` when nothing can be written next to the baked maps."""
+    path = maps / f"{name}.png"
+    if path.is_file() and name not in notes(maps):
+        return path  # somebody else's
+    folder = maps if spare is None or os.access(maps, os.W_OK) else spare
+    path = folder / f"{name}.png"
+    note = notes(folder).get(name)
+    digest = hashlib.sha1(str(VERSION).encode())
+    for source in READS[name]:
+        file = maps / f"{source}.png"
+        digest.update(source.encode() + (hashlib.sha1(file.read_bytes()).digest() if file.is_file() else b"-"))
+    stamp = digest.hexdigest()[:16]
+    if path.is_file() and note == stamp:
+        return path
+    print(f"[vtd_form] writing {path}", file=sys.stderr)
+    data = np.repeat(make(name, maps)[..., None], 3, axis=2)
+    part = path.with_name(f"{path.name}.{os.getpid()}.part")
+    try:
+        write_png16(part, data)
+        os.replace(part, path)
+        known = {**notes(folder), name: stamp}
+        part.write_text(json.dumps(known, indent=2) + "\n", encoding="utf-8")
+        os.replace(part, folder / NOTE)
+    finally:
+        part.unlink(missing_ok=True)
+    return path
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("maps", type=Path)
+    parser.add_argument("names", nargs="*", help=f"of {', '.join(MAPS)} (default: all)")
+    args = parser.parse_args()
+    for name in args.names or MAPS:
+        if name not in MAPS:
+            raise SystemExit(f"no form map {name!r}: {', '.join(MAPS)}")
+        print(ensure(args.maps, name))
+
+
+if __name__ == "__main__":
+    main()

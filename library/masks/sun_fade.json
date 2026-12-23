@@ -1,66 +1,20 @@
 {
  "name": "sun_fade",
- "description": "Sun bleaching of up-facing and high surfaces: broad, soft, uneven.",
+ "description": "Years of sun and rain: strongest on what looks up at the open sky, less on the upper walls, none in shelter. A broad, even change that drifts a little; it follows the form and draws no patches of its own.",
  "params": {
-  "levels_low": {
-   "default": 0.05,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask starts here: raise for less coverage."
-  },
-  "levels_high": {
-   "default": 0.75,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask is fully on here: lower for harder edges."
-  },
-  "scale": {
-   "default": 3,
-   "min": 1,
-   "max": 12,
-   "doc": "Noise cells across the object for the unevenness."
-  },
-  "seed": {
-   "default": 0,
-   "doc": "Random seed."
-  }
+  "levels_low": {"default": 0.0, "min": 0, "max": 1, "doc": "Raise to keep the walls out of it."},
+  "levels_high": {"default": 0.8, "min": 0, "max": 1, "doc": "Lower for a stronger fade."},
+  "size": {"default": 0.3, "min": 0.02, "max": 5, "doc": "Size of the unevenness in meters."},
+  "scale": {"default": null, "retired": true, "doc": "No longer read: sizes and amounts are set by the parameters above."},
+  "seed": {"default": 0, "doc": "Random seed."}
  },
  "spec": {
-  "source": {
-   "source": "map:world_space_normals",
-   "channel": "g",
-   "levels": [
-    0.4,
-    0.95
-   ],
-   "blur": 14
-  },
+  "source": "sky", "spread": 75,
   "ops": [
-   {
-    "source": "map:position",
-    "channel": "g",
-    "levels": [
-     0.15,
-     0.9
-    ],
-    "op": "multiply"
-   },
-   {
-    "source": "noise",
-    "scale": "$scale",
-    "seed": "$seed",
-    "octaves": 3,
-    "gain": 0.5,
-    "levels": [
-     0.15,
-     0.85
-    ],
-    "op": "multiply"
-   }
+   {"op": "multiply", "source": "map:position", "channel": "g", "levels": [-0.8, 0.8]},
+   {"op": "multiply", "source": "map:shelter", "levels": [0.8, 0.0]},
+   {"op": "multiply", "source": "noise", "size_m": "$size", "octaves": 3, "gain": 0.55, "noise_detail": 0.3, "seed": "$seed", "levels": [-0.8, 0.8]}
   ],
-  "levels": [
-   "$levels_low",
-   "$levels_high"
-  ]
+  "levels": ["$levels_low", "$levels_high"]
  }
 }

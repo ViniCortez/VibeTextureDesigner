@@ -3,7 +3,7 @@
 bake_mesh_maps.py writes material_id.png (one flat id per object and material slot) and
 material_ids.json (names plus the source material's own color, metallic, roughness and
 alpha). This module turns them into material classes (paint, metal, chrome, rubber,
-glass, lens, plastic, wood, fabric, leather, ceramic, paper) so the compositor can:
+glass, lens, plastic, wood, fabric, leather, ceramic, paper, stone) so the compositor can:
 
   - clip a layer to some classes or slots ("only" / "except" on a layer, or the mask source
     {"source": "material", "class": "rubber"});
@@ -30,23 +30,28 @@ from pathlib import Path
 import numpy as np
 
 LIBRARY = Path(__file__).resolve().parent.parent / "library"
-CLASSES = ("paint", "metal", "chrome", "rubber", "glass", "lens", "plastic", "wood", "fabric", "leather", "ceramic", "paper", "unknown")
+CLASSES = ("paint", "metal", "chrome", "rubber", "glass", "lens", "plastic", "wood", "fabric", "leather", "ceramic", "paper", "stone", "unknown")
 EFFECTS = ("chips", "wear", "rust", "dirt", "dust", "fade", "scratches", "stains")
 
-# Words in object or material names (English and Portuguese), checked in this order.
+# Whole words in object or material names (English and Portuguese, a plural "s" or "es" allowed), checked in this order. By
+# the start of a word "armchair" would be painted metal (arm), "light_grey_plastic" a lamp, "pintura" bare metal (pin).
+SHADES = r"gr[ae]y|blue|green|brown|red|yellow|orange|beige|wood|metal|steel|plastic|leather|fabric|paint|oak|pine|colou?r|tan|pink"
 KEYWORDS = [
-    ("lens", r"lamp|light|lantern|lanterna|farol|headlight|taillight|lens|lente|reflector|refletor|beacon|giroflex|pisca|indicator|blinker"),
-    ("glass", r"glass|vidro|window|janela|windshield|windscreen|parabrisa|para_brisa|vitre"),
-    ("rubber", r"rubber|borracha|hose|mangueira|tire|tyre|pneu|gasket|seal|vedac|grommet|wiper|limpador|bellow|sanfona|bumper_pad"),
-    ("chrome", r"chrome|cromo|cromad|piston|pistao|rod|haste|polished|polido|mirror_frame"),
-    ("leather", r"leather|couro|suede|camurca|hide"),
-    ("fabric", r"fabric|tecido|cloth|seat|banco|upholster|estofad|canvas|lona"),
-    ("ceramic", r"ceramic|ceramica|porcelain|porcelana|stoneware|earthenware|pottery|glaze|esmalte_ceram|terracotta|terracota|faience|clay|barro|louca"),
+    ("lens", rf"lamp|light(?![_ ]?(?:{SHADES}))|lantern|lanterna|farol|farois|headlight|taillight|taillamp|lens|lense|lente|reflector|refletor|beacon|giroflex|pisca|indicator|blinker"),
+    ("glass", r"glass|vidro|window|janela|windshield|windscreen|para_?brisas?|vitre|vitrine"),
+    ("rubber", r"rubber|borracha|hose|mangueira|tire|tyre|pneu|gasket|seal|vedacao|vedacoes|vedante|grommet|wiper|limpador|bellow|sanfona|bumper_pad"),
+    ("chrome", r"chrome|chromed|cromo|cromad[oa]|piston|pistao|pistoes|rod|haste|polished|polid[oa]|mirror_frame"),
+    ("leather", r"leather|leatherette|couro|suede|camurca|hide"),
     ("paper", r"cardboard|papelao|carton|kraft|paper|papel"),
-    ("wood", r"wood|madeira|plank|tabua|timber"),
-    ("plastic", r"plastic|plastico|pvc|polymer|polimero|nylon"),
-    ("metal", r"steel|aco|iron|ferro|metal|alumin|bolt|parafuso|nut|porca|teeth|dente|track|esteira|chain|corrente|exhaust|escape|pin|pino"),
-    ("paint", r"paint|pintura|tinta|body|carroceria|chassis|chassi|frame|boom|arm|bucket|cacamba|cabin|cabine|hood|capo|panel|painel"),
+    ("ceramic", r"ceramic|ceramica|porcelain|porcelana|stoneware|earthenware|pottery|glaze|glazed|esmalte_ceramico|terracotta|terracota|faience|faianca|clay|barro|louca"),
+    ("wood", r"wood|wooden|madeira|plank|tabua|timber|oak|pine|walnut|plywood|carvalho|pinho|compensado"),
+    ("plastic", r"plastic|plastico|plastica|pvc|polymer|polimero|nylon|acrylic|acrilico|bakelite"),
+    ("paint", r"paint|painted|painting|pintura|pintad[oa]|tinta|enamel|enamell?ed|esmalte"),
+    ("fabric", r"fabric|tecido|cloth|seat|banco|upholstery|upholstered|estofad[oa]|estofamento|cushion|almofada|canvas|lona|armchair|poltrona|sofa"),
+    ("stone", r"concrete|concreto|cement|cimento|stone|pedra|brick|tijolo|plaster|gesso|reboco"),
+    ("metal", r"steel|aco|iron|ferro|metal|metallic|metalic[oa]|alumini?um|aluminio|brass|latao|copper|cobre|bronze|zinc|zinco|tin|lata|bolt|parafuso|screw|nut|porca|teeth|dente|"
+              r"track|esteira|chain|corrente|exhaust|escape|pin|pino|hinge|dobradica"),
+    ("paint", r"body|carroceria|chassis|chassi|frame|boom|arm|bucket|cacamba|cabin|cabine|hood|capo|panel|painel|paineis|door|porta"),
 ]
 
 
@@ -83,7 +88,7 @@ def classify(entry: dict) -> tuple[str, str]:
         return hint
     names = _norm(f"{entry.get('material', '')} {entry.get('object', '')}")
     for cls, pattern in KEYWORDS:
-        match = re.search(rf"(?<![a-z])(?:{pattern})", names)  # word starts only: no "rod" in "product"
+        match = re.search(rf"(?<![a-z])(?:{pattern})(?:s|es)?(?![a-z])", names)  # whole words: no "rod" in "product" or "rodeo"
         if match:
             return cls, f"name contains '{match.group(0)}'"
     alpha = entry.get("alpha", 1.0)
@@ -167,23 +172,15 @@ class Regions:
         where it may only arrive as run-off from a neighbour. None when every class takes it."""
         if not self.available or effect not in EFFECTS:
             return None
-        key = f"allow:{effect}"
-        if key not in self._cache:
-            full = np.zeros((self.size, self.size), np.float32)
-            runoff = np.zeros((self.size, self.size), np.float32)
-            restricted = False
-            for cls in CLASSES:
-                rule = self.rules.get(cls, {}).get(effect, 1.0)
-                region = self.select({"class": cls})
-                if rule == "runoff":
-                    runoff += region
-                    restricted = True
-                else:
-                    full += region * float(rule)
-                    restricted |= float(rule) != 1.0
-            full += (self.ids == 0)  # texels outside the mesh keep the layer (padding)
-            self._cache[key] = (np.clip(full, 0, 1), np.clip(runoff, 0, 1)) if restricted else None
-        return self._cache[key]
+        rules = {e["id"]: self.rules.get(e["class"], {}).get(effect, 1.0) for e in self.entries}
+        if all(rule != "runoff" and float(rule) == 1.0 for rule in rules.values()):
+            return None
+        # One number per id, looked up: a map per class and per effect held 2 GB on a 4096 map.
+        full, runoff = (np.zeros(max(self.ids.max(), *rules) + 1, np.float32) for _ in range(2))
+        full[0] = 1.0  # texels outside the mesh keep the layer (padding)
+        for number, rule in rules.items():
+            (runoff if rule == "runoff" else full)[number] = 1.0 if rule == "runoff" else np.clip(float(rule), 0, 1)
+        return full[self.ids], runoff[self.ids]
 
     def nonmetal(self) -> np.ndarray | None:
         """1 on classes that can never be metallic (rubber, glass, plastic, ...)."""
@@ -263,7 +260,7 @@ def apply_intensity(mask: np.ndarray, level: float, blur=None, noise=None) -> np
 
 # ---------------------------------------------------------------- effects
 PRESET_EFFECTS = {
-    "edge_chips": "chips", "edge_wear": "wear", "handling_wear": "wear", "rust_edges": "rust",
+    "edge_chips": "chips", "edge_wear": "wear", "handling_wear": "wear", "varnish_wear": "wear", "rust_edges": "rust",
     "rust_spots": "rust", "drips": "stains", "water_stains": "stains", "cavity_dirt": "dirt",
     "ground_dirt": "dirt", "top_dust": "dust", "sun_fade": "fade", "surface_scratches": "scratches",
 }

@@ -1,0 +1,38 @@
+{
+ "name": "cast_iron",
+ "description": "Cast iron: the rough skin a casting takes from its sand mold, dark and half metallic under its oxide. Outdoors it turns brown all over, softly and first where nobody walks or touches. Measured on a manhole cover.",
+ "params": {
+  "color": {"default": [0.294, 0.275, 0.263], "doc": "of the iron itself (sRGB 0-1): #4b4643 a walked cover or a machine frame, about #2b2928 a seasoned pan or a blacked stove"},
+  "roughness": {"default": 0.6, "doc": "of the iron: 0.45 oiled or seasoned, 0.6 bare, 0.67 a cover that is walked on. The rust brings its own (0.82)"},
+  "skin": {"default": 0.8, "doc": "relief of the casting: 1 = straight from the sand (the sides of the cover), 0.5 = a pan or a stove, 0.1 = machined, or walked flat"},
+  "rust": {"default": 0.0, "doc": "share of the surface that has turned brown, hollows first: 0 oiled or blacked, 0.4 a cover that is walked on, 1 rusted all over"},
+  "rust_color": {"default": [0.402, 0.302, 0.246], "doc": "albedo of the rust (sRGB 0-1): old, dry and dull (#674d3f). Fresh rust is more orange: #7a4526"},
+  "seed": {"default": 0, "doc": "random seed; changes every noise pattern of the material"}
+ },
+ "layers": [
+  {"name": "base",
+   "fill": {"basecolor": "$color", "roughness": "$roughness", "metallic": 0.6, "height": 0.5},
+   "detail": {"source": "random", "per": "face", "seed": "$seed", "color": 0.02, "roughness": 0.02, "drift": 0.6}},
+  {"name": "worn_sheen",
+   "adjust": {"brightness": 0.012, "roughness": -0.05},
+   "mask": {"source": "noise", "size_m": 0.09, "octaves": 6, "gain": 0.75, "noise_style": "natural", "noise_detail": 0.85, "seed": "$seed", "levels": [0.4, 0.75]}},
+  {"name": "rust",
+   "fill": {"basecolor": "$rust_color", "roughness": 0.82, "metallic": 0.15},
+   "opacity": 0.9,
+   "crisp": 0.2,
+   "mask": {"source": "dissolve", "share": "$rust", "size_m": 0.13, "keep": 0.72, "uneven": 0.1, "soft": 3.2, "seed": "$seed",
+    "drivers": [{"weight": 1.2, "mask": {"source": "map:ambient_occlusion", "blur": 4, "invert": true, "levels": [0.1, 0.6]}},
+                {"weight": -0.9, "mask": {"source": "map:curvature", "blur": 4, "levels": [0.54, 0.7]}}]}},
+  {"name": "rust_dusty",
+   "adjust": {"brightness": 0.018},
+   "mask": {"source": "noise", "size_m": 0.12, "octaves": 6, "gain": 0.8, "noise_style": "natural", "noise_detail": 0.85, "seed": "$seed", "levels": [0.45, 0.75],
+    "ops": [{"op": "multiply", "source": "layer:rust"}]}},
+  {"name": "rust_specks",
+   "adjust": {"roughness": 0.045},
+   "mask": {"source": "noise", "size_m": 0.0035, "octaves": 2, "gain": 0.6, "noise_style": "natural", "seed": "$seed", "levels": [0.62, 0.72],
+    "ops": [{"op": "multiply", "source": "layer:rust"}]}},
+  {"name": "skin",
+   "adjust": {"brightness": 0.0, "roughness": 0.0},
+   "detail": {"source": "spectrum", "of": "cast_iron", "seed": "$seed", "amount": {"color": 1, "roughness": 1, "normal": "$skin", "hue": 1}}}
+ ]
+}

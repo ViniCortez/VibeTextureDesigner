@@ -5,7 +5,7 @@ on its hoops from truck to rack, tipped by hand by the top chime, stood for year
 rained on, and spilled from the large bung while filling.
 
 Rebuilt on 16/12 with `tools/vtd_prop.py` from `brief.json`, so it follows every feedback rule
-in `skills/vtd-texturing/SKILL.md` and passes all 26 checks of `tools/vtd_check.py`:
+in `skills/vtd-texturing/SKILL.md` as they stood then:
 
 - even satin blue paint whose life is in color and roughness (no orange peel, relief x0.5);
 - bare steel only as thin broken lines on the hoop crests, where the drum touched the ground

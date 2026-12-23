@@ -1,5 +1,5 @@
 {
- "object": "Aged glazed stoneware pot with lid and two side handles (Poly Haven ceramic_pot, photo only): pale beige glazed body with soft grey-olive seepage stains running down, brown glazed neck with strong vertical glaze runs and throwing rings, olive-brown lid and knob with a metallic lustre sheen, dark glazed bottom. A kept vessel: no dust, no grime.",
+ "object": "Aged glazed stoneware pot with lid and two side handles (photo only)",
  "condition": "light",
  "size": 2048,
  "finish": "smooth",
@@ -7,106 +7,129 @@
   {
    "name": "body",
    "material": "ceramic_glazed",
-   "color": "#a7916e",
+   "color": "#a8936a",
    "roughness": 0.5,
    "params": {
-    "flow": 0.25,
+    "tone": 0.5,
+    "rings": 0.1,
+    "flow": 0.1,
     "stains": 1.0,
-    "tone": 0.4,
-    "specks": 0.25,
-    "crazing": 0.1,
-    "pool": 0.6,
-    "breaks": 0.35,
-    "rings": 0.2,
-    "stain_tint": [
-     0.62,
-     0.6,
-     0.48
-    ],
     "stain_low": 0.1,
-    "stain_high": 0.6
+    "stain_high": 0.55,
+    "flakes": 0.8,
+    "breaks": 0.5,
+    "reactive": 0.9,
+    "reactive_share": 0.012,
+    "reactive_a": [0.5, 0.56, 0.47],
+    "reactive_b": [0.54, 0.35, 0.19],
+    "reactive_c": [0.31, 0.39, 0.33],
+    "specks": 0.2,
+    "crazing": 0.1,
+    "drip_color": [0.3, 0.26, 0.2]
+   }
+  },
+  {
+   "name": "handles",
+   "material": "ceramic_glazed",
+   "color": "#ab966d",
+   "roughness": 0.5,
+   "where": {"islands": [4, 6]},
+   "params": {
+    "tone": 0.5,
+    "rings": 0,
+    "flow": 0.2,
+    "stains": 0.5,
+    "stain_low": 0,
+    "stain_high": 0.6,
+    "flakes": 0.6,
+    "breaks": 0.4,
+    "pool": 1.0,
+    "reactive": 1.0,
+    "reactive_share": 0.26,
+    "reactive_a": [0.42, 0.24, 0.09],
+    "reactive_b": [0.24, 0.35, 0.28],
+    "reactive_c": [0.4, 0.14, 0.18],
+    "specks": 0.2,
+    "drips": 0.8,
+    "drip_color": [0.23, 0.09, 0.08]
    }
   },
   {
    "name": "neck",
    "material": "ceramic_glazed",
-   "color": "#654c2e",
+   "color": "#664e2a",
    "roughness": 0.62,
-   "where": {
-    "islands": [
-     8
-    ]
-   },
-   "params": {
-    "flow": 0.9,
-    "stains": 0.3,
-    "tone": 0.5,
-    "rings": 0.7,
-    "specks": 0.2,
-    "seed": 3,
-    "pool": 0.9
-   }
+   "where": {"islands": [8]},
+   "params": {"tone": 0.5, "rings": 0.6, "flow": 0.8, "pool": 0.5, "bands": 0.8, "stains": 0.2, "stain_low": 0, "stain_high": 0.01, "flakes": 0.3, "breaks": 0.7, "lip": 1.0}
   },
   {
    "name": "lid",
    "material": "ceramic_glazed",
-   "color": "#6e6251",
+   "color": "#54492f",
    "roughness": 0.42,
-   "where": {
-    "islands": [
-     7,
-     5
-    ]
-   },
+   "where": {"islands": [7]},
    "params": {
-    "flow": 0.7,
-    "stains": 0.4,
     "tone": 0.5,
+    "rings": 0.4,
+    "flow": 0,
+    "stains": 0.3,
+    "stain_low": 0,
+    "stain_high": 0.01,
+    "flakes": 0.15,
     "lustre": 0.7,
-    "breaks": 0.5,
-    "seed": 5,
-    "pool": 0.7,
-    "rings": 0.5,
-    "ring_relief": 0.8
+    "reactive": 0.9,
+    "reactive_share": 0.2,
+    "reactive_a": [0.6, 0.56, 0.48],
+    "reactive_b": [0.67, 0.44, 0.23],
+    "reactive_c": [0.33, 0.33, 0.29],
+    "breaks": 0.6,
+    "pool": 1.0,
+    "ring_relief": 0.5
    },
-   "relief": 12
+   "relief": 5
+  },
+  {
+   "name": "knob",
+   "material": "ceramic_glazed",
+   "color": "#4e4731",
+   "roughness": 0.42,
+   "where": {"islands": [5]},
+   "params": {
+    "tone": 0.5,
+    "rings": 0.8,
+    "flow": 0,
+    "stains": 0.3,
+    "flakes": 0.2,
+    "lustre": 0.9,
+    "reactive": 1.0,
+    "reactive_share": 0.25,
+    "reactive_a": [0.6, 0.54, 0.43],
+    "reactive_b": [0.33, 0.31, 0.27],
+    "reactive_c": [0.35, 0.4, 0.25],
+    "breaks": 0.6,
+    "ring_relief": 0.5
+   },
+   "relief": 5
   },
   {
    "name": "bottom",
    "material": "ceramic_glazed",
-   "color": "#493724",
+   "color": "#4a3a20",
    "roughness": 0.55,
-   "where": {
-    "islands": [
-     3,
-     1
-    ]
-   },
-   "params": {
-    "flow": 0.8,
-    "stains": 0.5,
-    "tone": 0.5,
-    "seed": 7
-   }
+   "where": {"islands": [3]},
+   "params": {"tone": 0.6, "rings": 0, "flow": 0, "stains": 0.4, "stain_low": 0, "stain_high": 0.01, "flakes": 0.6}
+  },
+  {
+   "name": "foot",
+   "material": "ceramic_glazed",
+   "color": "#463929",
+   "roughness": 0.55,
+   "where": {"islands": [1]},
+   "relief": 10,
+   "params": {"grit": 0.6, "flow": 0.4, "flakes": 0.6, "stains": 0.3, "breaks": 0.8, "pool": 1.0}
   }
  ],
- "wear": {
-  "fine_scratches": 0,
-  "grime": 0,
-  "dust": 0,
-  "handling": 0
- },
- "occlusion": 0.25,
- "underside": {
-  "amount": 0.8,
-  "only": [
-   "neck"
-  ]
- },
- "interior": {
-  "color": "#6a5638",
-  "amount": 0.75,
-  "floor": 0,
-  "roughness": 0.6
- }
+ "wear": {"fine_scratches": 0, "grime": 0, "dust": 0, "handling": 0, "edge_wear": 0},
+ "underside": {"amount": 1.0, "only": ["neck"]},
+ "interior": {"color": "#6a5638", "amount": 0.75, "floor": 0, "roughness": 0.6}
 }

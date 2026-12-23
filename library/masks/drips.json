@@ -1,94 +1,28 @@
 {
  "name": "drips",
- "description": "Dirt or rust run-off streaking down from convex edges, ledges and random points; long soft streaks, heaviest near the source.",
+ "description": "Dried runs of dirty or rusty water: thin, winding, uneven lines that start at upper edges and ledges and follow the real surface down, weaker toward the end.",
+ "soften": {"style": "torn", "width": 10},
  "params": {
-  "levels_low": {
-   "default": 0.08,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask starts here: raise for less coverage."
-  },
-  "levels_high": {
-   "default": 0.7,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask is fully on here: lower for harder edges."
-  },
-  "length": {
-   "default": 0.12,
-   "min": 0.02,
-   "max": 1.0,
-   "doc": "Streak length in meters."
-  },
-  "width": {
-   "default": 0.006,
-   "min": 0.001,
-   "max": 0.05,
-   "doc": "Streak width at the source in meters."
-  },
-  "seed": {
-   "default": 0,
-   "doc": "Random seed."
-  }
+  "count": {"default": 40, "min": 0, "max": 400, "doc": "Number of runs."},
+  "length": {"default": 0.16, "min": 0.01, "max": 2.0, "doc": "Length of the longest in meters."},
+  "width": {"default": 0.005, "min": 0.001, "max": 0.05, "doc": "Width at the start in meters."},
+  "meander": {"default": 0.25, "min": 0, "max": 1, "doc": "How much they wander."},
+  "levels_low": {"default": 0.05, "min": 0, "max": 1, "doc": "Raise for less coverage."},
+  "levels_high": {"default": 0.9, "min": 0, "max": 1, "doc": "Lower for stronger runs."},
+  "seed": {"default": 0, "doc": "Random seed."}
  },
  "spec": {
-  "source": "streaks",
-  "length": "$length",
-  "width": "$width",
-  "depth": 0.012,
+  "source": "runs", "count": "$count", "length": "$length", "width": "$width", "meander": "$meander", "fade": 0.75, "bulb": 0.2, "seed": "$seed",
   "from": {
-   "source": {
-    "source": "map:curvature",
-    "levels": [
-     0.8,
-     0.85
-    ]
-   },
+   "source": {"source": "map:curvature_wide", "levels": [0.54, 0.64]},
    "ops": [
-    {
-     "source": "noise",
-     "scale": 14,
-     "seed": "$seed",
-     "octaves": 5,
-     "gain": 0.5,
-     "levels": [
-      0.62,
-      0.66
-     ],
-     "op": "multiply"
-    },
-    {
-     "source": "map:position",
-     "channel": "g",
-     "levels": [
-      0.1,
-      0.12
-     ],
-     "op": "multiply"
-    }
+    {"op": "max", "source": {"source": "map:curvature", "levels": [0.62, 0.85]}},
+    {"op": "multiply", "source": "map:sky", "levels": [0.24, 0.45]},
+    {"op": "multiply", "source": "map:sky", "levels": [0.98, 0.8]},
+    {"op": "multiply", "source": "map:position", "channel": "g", "levels": [0.2, 0.5]},
+    {"op": "multiply", "source": "noise", "size_m": 0.1, "octaves": 2, "seed": "$seed", "levels": [0.45, 0.65]}
    ]
   },
-  "ops": [
-   {
-    "source": "noise",
-    "scale": [
-     40,
-     6,
-     40
-    ],
-    "seed": "$seed",
-    "octaves": 5,
-    "gain": 0.5,
-    "levels": [
-     0.2,
-     0.7
-    ],
-    "op": "multiply"
-   }
-  ],
-  "levels": [
-   "$levels_low",
-   "$levels_high"
-  ]
+  "levels": ["$levels_low", "$levels_high"]
  }
 }

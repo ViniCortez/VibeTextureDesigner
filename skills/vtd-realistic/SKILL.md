@@ -1,344 +1,192 @@
 ---
 name: vtd-realistic
-description: Use for photorealistic texturing with VibeTextureDesigner (or any PBR texturing) - calibrating roughness, albedo, metalness, microsurface normals, grunge, dirt, rust, wear and dust so the asset looks like the real object or matches a reference. Load together with vtd-texturing. Not for stylized looks.
+description: Use for photorealistic texturing with VibeTextureDesigner (or any PBR texturing) - the object's story, references, physical ranges for color, roughness and metallic, microsurface, and where wear, rust, dirt, dust and water really go, so the asset looks like the real object or matches a reference. Load together with vtd-texturing. Not for stylized looks.
 ---
 
 # Realistic texturing
 
-Goal: the asset must read as the real object, made of real materials, with the history a
-real one would have. Nothing may look procedural, uniform, or "applied". Every value and
-every mask has a physical reason. Use vtd-texturing for the commands; this skill decides
-what to put in the recipe.
+Goal: the asset reads as the real object, made of real materials, with the history a real one has. Nothing may look
+procedural, even, or "applied". This page decides **what** to put on the surface and why; `vtd-texturing` has the
+commands, the brief and the numbered rules ("rule 37" below means its table).
 
-## 1. Before texturing: understand the object
+## 1. Understand the object
 
-Write a short brief (5-10 lines) before the first recipe:
-- What it is made of, layer by layer (e.g. hot-rolled steel, primer, enamel paint).
-- How it is made (seams, welds, rolled rims, casting, injection molding, machining marks).
-- Age and environment (new / used / abandoned; indoor, outdoor, wet, dusty, industrial).
-- How it is used and handled: where hands, feet, tools, ground and other objects touch it.
-- Orientation in the world: which faces point up (dust, water, sun), down (splash dirt).
+Write 5-10 lines before the first brief:
 
-### References are mandatory
+- What it is made of, layer by layer (hot-rolled steel, primer, enamel).
+- How it is made: seams, welds, rolled rims, casting, molding, machining marks.
+- Age and place: new, used, abandoned; indoors, outdoors, wet, dusty.
+- **Its story**, the most important part: who uses it, where hands grip, what it is dragged on, dropped on, strapped to,
+  filled from, where it stands, what weather it sees. Every wear and dirt layer answers one line of that story and stays
+  where that thing happens. Large faces stay mostly whole. A pattern spread evenly over the object is wrong, however
+  good it looks up close (rules 27, 47).
 
-Never texture from memory. Before the first recipe, search the web for references of
-**the exact object the user asked for** (not a generic material), in the condition and
-environment the user described, even when the user sent a reference of their own. Real
-photos show how the texture behaves naturally on that object: where it wears, where dirt
-stops, how color varies across one surface. That behavior is what the texture must copy.
+**References are mandatory.** Never texture from memory. Look for photos of the exact object, in the condition asked for,
+even when the user sent one: they show where it wears, where dirt stops, and how the color changes over one face.
 
-- Gather 8-15 photos from several sources. Run 3-5 searches that each target something
-  different: the whole object ("weathered wooden shipping crate"), its condition and
-  environment ("old crate outdoors rain stained"), close-ups of each material ("grey
-  weathered pine plank grain close up", "rusty nail head in wood"), and the faces the
-  camera will see (top, sides, bottom edge, fittings).
-- Prefer real photographs over renders, concept art and game assets: those repeat the
-  look of other textures, not reality.
-- Build a contact sheet, look at it, and keep it in the job folder (never in the
-  repository: stock photos are watermarked and copyrighted). Use the references only to
-  study the look; never copy pixels from them into textures.
-- When the photos disagree, follow the condition the user asked for; when the user said
-  nothing, pick the most common look in the set and say which one in the report.
-- After each render, put it next to the contact sheet and list what still differs.
+- 8-15 photos from 3-5 searches: the whole object, its condition and place, close-ups of each material, each face the
+  camera sees. Real photographs, not renders or game assets: those repeat other textures.
+- Make a contact sheet and keep it in the job folder, never in the repository (stock photos are copyrighted). Study
+  the look; never copy pixels from them.
+- For each photo list the visible effects with place, size and strength ("rust 1-2 cm wide along the top rim, drips to
+  10 cm below the hoops"), and **where each one is absent**.
+- When photos disagree, follow the condition the user asked for, or the most common look, and say which.
+- The user's reference wins over the web's, and both win over any value on this page.
 
-For each reference, describe it in the brief's terms, then list every visible effect
-with its location, size and strength (e.g. "rust 1-2 cm wide along the top chime, drips up
-to 10 cm below hoops"). Note where each effect is concentrated and where it is absent:
-real dirt and rust gather in specific places and leave others clean. Sample colors from
-evenly lit areas, not highlights or shadows. The user's reference wins over web
-references, and both win over any default value below.
+The model has to be real too: true dimensions, construction details, bevels (1-5 mm on metal, more on cast and molded
+parts).
 
-The model must be realistic too: real dimensions, real construction details, bevels on
-every edge (real edges are never razor sharp; 1-5 mm on metal parts, larger on cast or
-molded parts). Without bevels, curvature masks have nothing to grip and wear looks painted.
+## 2. Base materials
 
-## 2. Base materials: scanned first, procedural last
+1. **Natural surfaces from scans** (raw wood, stone, brick, bark, soil, cloth, old rusty sheet): the built-in library first
+   (`python tools/vtd_scans.py list --category wood`), then other CC0 scans (`python tools/fetch_material.py search "<query>"`, `get`). Search
+   for the material and the condition you see. Compare 2-4 candidates with the contact sheet before you choose.
+2. **Made surfaces from the library**: paint, plastic, metals, rubber, varnished wood, plaster, and also leather, cardboard,
+   packing tape and glazed ceramic, which were measured on originals (rules 48, 50-52). They are clean; age comes on top.
+3. Textures of a similar CC0 or user-owned asset, for board ends, nail rust, gap grime.
+4. Edited photos when nothing fits: crop flat, evenly lit areas, divide by a heavy blur to take the light out, make them
+   tile (`vtd seamless fix`), take height from the detail and the normal with `vtd pbr normal`.
 
-Natural materials (wood, stone, concrete, bark, soil, fabric, leather, worn metal) only look
-real from real data. The first attempt is always to find existing material textures; build a
-material procedurally only when nothing suitable exists.
+Then fit them to the reference: color, then the roughness range, then the size of the features (`tile` from meters). Wood
+grain runs along each board, and no two boards match (wood.md in the vtd-texturing references).
 
-Order of attempts:
-1. **The built-in scan library**: 48 Poly Haven (CC0) surface materials - wood, metal,
-   rust, concrete, plaster, brick, stone, ground, asphalt, tiles, roofing, fabric, leather.
-   `python tools/vtd_scans.py list [--category wood]` shows ids and real size in meters; a
-   recipe layer uses one as `{"textures": "scan:<id>"}`. The first use downloads it into
-   the local cache (`.cache/scans`), later jobs reuse it: never delete the cache.
-2. **Other CC0 scans** when nothing in the list fits: ambientCG (ambientcg.com) and Poly
-   Haven, `python tools/fetch_material.py search "<query>"` and `... get <source:id> --out <dir>`
-   (writes basecolor/roughness/normal/height plus source.json with license and real size).
-   Search the exact material and condition seen in the references ("weathered wood planks",
-   "rusted iron"). Download 2-4 candidates at 2K and compare them with the reference contact
-   sheet before picking. Delete these downloads once the final maps are composited; keep
-   source.json (or a short note) so the job can be redone.
-3. **Materials of other props**: textures of a similar CC0 or user-supplied asset often
-   carry the right wear (board ends, nail rust, gap grime). Same license rules.
-4. **Edited photos** when no PBR set fits: take several real photos of the material
-   (license permitting), crop flat evenly lit areas, remove lighting (divide by a heavy blur),
-   make them tileable (`vtd seamless fix`, check with `vtd seamless check`), build height
-   from detail luminance and the normal with `vtd pbr normal`, and set roughness from the
-   physical table below, varied by the height or a grunge.
-5. **Procedural library materials** (`library/materials`, `{"material": "<id>"}`): for
-   man-made, uniform surfaces (paint, plastic, powder coat, machined metal) or as a
-   fallback, and for masks and variation.
+## 3. Physical values
 
-Then edit the chosen textures to match the references: color grade (`tint`, `saturation`,
-`brightness` in the recipe), roughness remap to the physical range, normal strength.
-Wood grain must run along each board: lay UVs out with U along the board's long axis (see
-`examples/wooden_crate/prep_crate.py`) and use `uv_rotate` if the texture's grain runs
-the other way. Give each board its own look (offset, tint) through a per-part id map
-(`bake_mesh_maps.py --attribute part_id`): real boards never match.
+**Color is albedo**: no light, no shadow, no highlight in it. Non-metals stay inside sRGB 30-240 (charcoal about 50, fresh
+snow 240). A photo of a dark surface shows mostly sheen: take it off (rule 52). Clean metals take their reflectance:
 
-## 3. Physical value ranges
+| metal, clean | sRGB | | metal, clean | sRGB |
+|---|---|---|---|---|
+| iron, steel | 196, 199, 200 | | gold | 255, 226, 155 |
+| aluminum | 232, 234, 234 | | brass | 246, 228, 173 |
+| copper | 250, 208, 192 | | chromium, nickel | 220, 223, 221 |
 
-Base color is albedo: no lighting, no baked shadows, no specular highlights. Keep
-non-metals inside 30-240 sRGB (charcoal ~50 is the darkest real material, fresh snow ~240
-the brightest). Metals use their reflectance color, metallic = 1, and are never dark:
+Aged metal is darker and duller than this, because a film of oxide or dirt lies on it. That is age, so paint it as age.
 
-| Metal | Base color (sRGB, approx.) |
+**Metallic is not a switch** (rules 7, 19, 50). Paint, plastic, wood, stone, rust and dirt are 0 and clean bare metal is 1, but much
+that you see is between, over whole faces and not only at mask edges:
+
+| surface | metallic |
 |---|---|
-| Iron / steel | 196, 199, 200 |
-| Aluminium | 232, 234, 234 |
-| Copper | 250, 208, 192 |
-| Gold | 255, 226, 155 |
-| Brass | 246, 228, 173 |
-| Chromium / nickel | 220, 223, 221 |
+| clean or polished metal | 0.9-1 |
+| used machine metal under an oil film | 0.4-0.7 |
+| steel showing through chipped paint | 0.4-0.9; 0.3-0.5 when chipped long ago |
+| oxidised old sheet | 0.05-0.15, metal only in rubbed grains |
+| lustre glaze | 0.25-0.55 |
 
-Metallic is binary: 1 for bare metal, 0 for paint, rust, dirt, dust, plastic, wood, stone.
-Values between 0 and 1 only in thin transitions at mask edges. Rust and oxide are not metal.
+**Roughness** (0 mirror, 1 fully diffuse). The level comes from the surface, the spread from its age:
 
-Roughness by surface (0 mirror, 1 fully diffuse):
+| surface | roughness | | surface | roughness |
+|---|---|---|---|---|
+| polished metal, chrome | 0.05-0.2 | | rubber | 0.7-0.9, glossy boots 0.45 |
+| steel worn smooth by contact | 0.2-0.4 | | varnished wood | 0.25-0.45 |
+| brushed metal | 0.3-0.45 | | raw wood | 0.6-0.85 |
+| hot-rolled steel, cast iron | 0.45-0.7 | | concrete, stone, plaster | 0.7-0.95 |
+| oxidised sheet, rust | 0.7-0.95 | | glaze | 0.15-0.75, duller where sheltered |
+| car paint, gloss paint | 0.1-0.3 | | kraft board | 0.56-0.62 |
+| satin enamel, new | 0.3-0.45 | | leather, touched / in gaps | 0.35-0.45 / 0.7-0.8 |
+| aged paint | 0.5-0.7 | | cloth | 0.8-1 |
+| powder coat | 0.45-0.6 | | dry dirt, mud, chalk | 0.85-1 |
+| glossy / matte plastic | 0.15-0.35 / 0.5-0.7 | | water, oil, grease | 0.05-0.25 |
 
-| Surface | Roughness |
-|---|---|
-| Polished metal, chrome | 0.05-0.2 |
-| Bare steel worn smooth by contact (edges, handles) | 0.2-0.4 |
-| Brushed metal | 0.3-0.45 |
-| Raw / hot-rolled steel, cast iron | 0.45-0.7 |
-| Rust | 0.75-0.95 |
-| Gloss paint, car paint | 0.1-0.3 |
-| Satin enamel (new) | 0.3-0.45 |
-| Aged / weathered paint | 0.5-0.7 |
-| Powder coat | 0.45-0.6 |
-| Glossy plastic | 0.2-0.35 |
-| Matte plastic | 0.5-0.7 |
-| Rubber | 0.7-0.9 |
-| Varnished wood | 0.25-0.45 |
-| Raw wood | 0.6-0.85 |
-| Concrete, stone | 0.7-0.95 |
-| Finished leather (seen and touched faces) | 0.35-0.45 |
-| Leather in gaps and folds nobody reaches | 0.7-0.8 |
-| Fabric | 0.8-1.0 |
-| Dust, dry dirt, mud | 0.85-1.0 |
-| Wet surfaces, oil, grease | 0.05-0.25 |
-| Glass | 0.0-0.05 |
+How much it varies is part of the material (10-90 % of the texels):
 
-Use `roughness_remap` on every material layer to land it inside its row. Real roughness is
-never one value: keep 0.05-0.15 of variation from the material's own texture, and let
-fingerprints, smudges and wear shift it locally.
+- new gloss plastic, new enamel, matte wall paint: within 0.03-0.05 of one value. Random patches make them look dirty.
+- anything used: sheltered places 0.12-0.35 duller than open ones, touched places smoother (rule 54).
+- paint left outdoors: up to 0.5 on one face, within centimeters (rule 30).
 
-## 4. Microsurface (normal and height)
+## 4. Microsurface
 
-- Scale first: set `tile` so the texture's features have real-world size. Measure the
-  UV span of the asset in meters (circumference, length) and divide by the size of the
-  material sample (most library materials represent about 1-2 m per tile). Scratches are
-  0.1-1 mm wide, paint orange peel is a few mm, rust pits 1-5 mm.
-- Paint over metal: very low normal strength (orange peel 0.15-0.3); paint hides the metal
-  grain below it.
-- Bare metal: directional grain for brushed or machined parts; smooth for worn contact areas.
-- Rust: rough, raised, highest normal strength (0.8-1.2), slightly above the paint
-  (`height_offset` +0.005..+0.02).
-- Chipped paint: the exposed layer sits below (`height_offset` -0.02..-0.05) so the composite
-  height gives a visible paint step on the chip border.
-- Dirt and dust fills flatten detail: low or no own normal, small positive height.
-- Check `height_normal_strength` on a close-up render: chip steps visible but no "embossed"
-  look. Lit surfaces must not look wet or bumpy unless they are.
+Ask what a fingernail would feel. Only that goes into the normal map; the rest is gloss and color (rules 1, 2).
 
-## 5. Wear, rust, dirt, dust: where and why
+- Paint hides the grain of what is under it: a faint orange peel and no more. A chip is a small step, about -0.006 in height,
+  not a trench.
+- Rust scale, raw concrete, plaster, leather and cardboard have real relief. A flat rust stain has none.
+- Dirt, dust, stains and oil are films. They have no height and leave the relief under them as it is. Only caked mud and
+  crusts are thick.
+- Big relief is features with a cause: dents where it was knocked, creases where it was folded, folds where it is
+  sat on, and calm between (rule 58). Bumps all over read as felt or stone.
+- Real sizes: scratches 0.1-1 mm wide, orange peel a few mm, rust pits 1-5 mm.
 
-**Storytelling comes first: this is the most important rule of texturing.** Before writing
-any layer, write down the object's history in 4-6 lines: how it is used and handled (where
-hands grip, what it is dragged on, dropped on, strapped to, filled from), where it stands,
-how old it is, the weather it sees. Every wear and dirt layer then answers one line of that
-story and is confined to the place where that thing happens: worn paint on the handles it is
-carried by, chips on the corners it is dropped on, scrapes on the base it is dragged on,
-stains running down from the opening it is poured from, rust starting in those chips and in
-seams, dust in recesses and on top. Large faces stay mostly intact. A wear or dirt pattern
-spread evenly over the whole object (noise with a threshold, a material's built-in chips)
-is wrong, however good it looks up close. Build region masks from the baked maps:
-`map:position` (bounding box normalized: r = x, g = up, b = depth) cut into bands and boxes
-with `levels` and `invert`, multiplied by curvature, AO and up/side-facing masks.
+## 5. Where things happen
 
-**Damage spreads and breaks; it never follows the edge as a band.** A curvature or AO mask
-multiplied by a grunge only cuts pieces out of a strip that still traces the relief. Real
-worn paint, chips, rust and packed dirt spread from the edge into the face in some stretches,
-are absent in others, and end in a jagged, broken border. Shape every wear, rust and dirt
-mask with `"breakup"` (it runs before `levels`): `{"amount": 0.8-1.0, "spread": 12-28 (px of a 2048 map),
-"scale": 6-10}`, with `levels` around [0.6, 0.72] so whole stretches drop out. Example:
-`{"source": {"source": "map:curvature", "levels": [0.5, 0.56], "blur": 3}, "ops": [region],
-"breakup": {"amount": 1.0, "spread": 28, "scale": 8}, "levels": [0.6, 0.72]}`. Grunge
-multiplied on top is still fine for texture inside a mask, never for its outline. Never put
-`grow` in the same spec as `breakup`: grow runs after levels and closes the gaps again (a
-continuous rust strip on the jerrycan base); grow in a nested source instead.
+**Contact points first.** For anything people touch, list what is gripped and carried (handles, rims, holds), opened and
+closed (caps, latches, doors), kicked, rolled, lifted (base corners, chimes, slots). There paint thins, gloss rises and hand
+grime darkens, softly, from the most used spot. A fuel can wears on its three handles and round the spout; a crate on
+its hand holes, lid edges and bottom corners; a drum on its top rim and round the bung; a barrier at its lifting points.
 
-**Human handling is part of every story.** For any object people touch, list the contact
-points and give each its own layer: where hands grip and carry (handles, lids, rims, hand
-holds), what is opened and closed (caps, latches, doors, drawers), what is kicked, stepped
-on, rolled or lifted (base corners, chimes, forklift slots, lifting eyes). Contact areas
-show paint thinning to bare or oxidized material, polish (lower roughness) and darkened
-hand grime, fading out softly from the most used spot. Examples: a fuel can wears on its
-three handles and around the spout; a crate on its hand holes, lid edges and bottom
-corners; a drum on its top chime and around the bung; a concrete barrier at its lifting
-points and forklift slots.
+**Then every source of age the story supports:**
 
-**Plan every source of ageing, not only dirt.** Go through this checklist for each object
-and keep every line that its story supports:
-
-| Source | What it does | Where | How (layers) |
+| source | what it does | where | in a brief |
 |---|---|---|---|
-| Human handling | thinning, polish, hand grime | grips, rims, openings, lifted/kicked spots | region masks from position + curvature, soft falloff |
-| Time and sun (UV) | colour shift: paint fades and loses saturation, chalks pale and rough; red/orange fade most; varnish and plastics yellow; wood greys; black goes brown-grey | faces that see the sky (up and sun side), strongest on top | `adjust` layer (saturation -0.3..-0.6, brightness +, roughness +) masked by up-facing normal + broad noise |
-| Oxidation and patina | steel to rust, copper/brass to brown then green, aluminium to dull grey | chips, edges, seams, where water stays | rust/patina material masked by chips grown + cavity |
-| Water | rain streaks under edges and openings, tide lines, mineral stains, wet-dry rings | below every ledge, hole and seam; bottoms | `leaks`, `border` of a stain mask |
-| Environment | ground splash, mud, dust settling, soot, moss/lichen on shaded damp concrete or wood | lower band, up-facing ledges, recesses | ground/top/cavity presets with `detail` |
-| Use-specific | fuel/oil spills under spouts, burns, paint drips, tape residue | at the cause | one layer per cause |
+| hands, cloths | thinning, polish, grime | grips, rims, openings | `handling`, `edge_wear`, `exposure` (`touch`) |
+| knocks, dragging | chips, scratches, dents | corners, base, contact height | `chips`, `scratches`, `dents` |
+| sun | paint pales and loses color (red most), varnish and plastic yellow, wood greys, black goes brown-grey | what faces the sky | `fade` |
+| oxygen | steel rusts; brass and copper brown, then green; aluminum dulls | chips, seams, edges, where water stays | `rust_edges`, `tarnish`, `verdigris` and `patina` of the material |
+| water | streaks below edges, tide lines, mineral rings | below every ledge, hole and seam; the foot | `stains`, `drips` |
+| surroundings | splash, mud, dust, soot, moss on damp stone | the foot, tops, recesses | `ground_dirt`, `dust`, `rim_dirt`, `grime` |
+| its use | oil under a spout, burns, drips of paint, tape marks | at the cause | a layer each (recipe.md) |
 
-Colour shift is relative: fading changes the paint that is there, it does not paint a new
-colour on top. Use an `adjust` layer for it, and fills only for deposits (dirt, dust, rust).
+**What each effect looks like:**
 
-Wear and dirt edges are never a single hard cut: give each a soft falloff (`blur`, wide
-`levels`, `warp`) plus breakup noise, and a transition layer around it (thinned paint,
-dirt halo). Every dirt, dust and grime fill gets `detail` (a fine grunge such as `dust` or
-`speckle`) so it keeps grain up close instead of reading as blur.
+| effect | where | shape |
+|---|---|---|
+| edge wear | convex edges at contact height | thin, broken, absent on many edges (rule 23) |
+| scratches | large faces, in the direction of use | a few rubbed places, faint, paler than the surface |
+| rust | grows out of chips, in seams, under rims | dark core, brown body, thin orange rim, ragged |
+| rust drips | below rusty rims, bolts, seams | straight down, never on tops, dense at the top and fading |
+| cavity grime | creases, inner corners, round bolts | a faint thin line, not a filled groove (rule 38) |
+| ground dirt | the lowest 10-30 % of a prop, up to about a meter on a vehicle | fades upward, thickest at wheels and corners |
+| dust | what lies open to the sky | a thin film everywhere, thicker against walls and rims, gone where touched; changes color, not gloss |
+| grease, oil | caps, handles, valves, hinges | dark and glossy (0.2-0.4), soft outline |
+| fade | up and sun side | uneven, with soft borders; the paint shifts, no new color is painted |
+| standing water | trays, lids, recessed tops | puddles hug the rim on the low side, never islands in the middle; broken faint rings at older levels; small rust pits inside; the inner wall of the rim rusts too |
 
-**No straight lines that the object does not explain.** Before calling a result done,
-look at the close-up for straight cuts, bars and stripes. Known causes and fixes:
-- A `map:position` band is a flat 3D plane. The compositor bends it with 3D noise by
-  default (`wobble` 0.03); keep the band's `levels` wide (0.08+) and never set wobble 0.
-- A mask that follows a crease exactly (thin concave or convex curvature band) draws a
-  ruled line along the crease. Widen it with `grow` + `blur`, use `gamma` so it is dense in
-  the crease and fades out, break it with noise, and keep its roughness close to the
-  surface around it (a strong roughness step reads as a bright line).
-- A streak grunge (`leaks`) cropped by a region mask leaves a few disconnected bars.
-  Streaks must start at their cause (spout, ledge, hole, loop) and fade downward; use thin
-  streaks, high density, haze and warp, and a wide soft region.
-- A region meant for one part (handles) that also touches another part (spout clamp)
-  prints its pattern there: exclude the other part with another position or part mask.
-- A boundary between two parts (lifting loops above a concrete top) may be a hard cut on
-  purpose: set `"wobble": 0` on that position band to say so.
-- `"invert"` next to `"ops"` in the same spec inverts the combined mask, not only its
-  source: a lower band multiplied by splatter turns into the whole surface with splatter
-  holes. Nest the source: `{"source": {"source": "map:position", "invert": true, ...},
-  "ops": [...]}`.
-- `"invert"` runs before `"levels"`. For the bottom 8 % of an object use `"invert": true,
-  "levels": [0.92, 0.985]`; `"levels": [0.04, 0.1]` with invert selects g < 0.9, almost
-  the whole object. Check each layer's coverage with `--save-masks`: a "bottom chime"
-  layer that covers 20 % of the texture is this mistake.
-- Baked maps are 8-bit. Narrow `levels` on curvature or AO (a range under about 0.08)
-  stretch a few gray steps to 0-1 and draw square blocks in a close-up: add `"blur": 3`
-  on that map source (blur runs before levels).
-- Thresholded noise and dot grunges make round discs, which read as bubbles in a close-up.
-  Shapes of real flecks and motes are irregular: check the close-up for circles.
-- The compositor warns (`WARNING ...`) about narrow position bands, an inverted position with low levels and an invert
-  that flips the ops; fix every warning. `--save-masks` writes each layer's final mask to
-  find which layer draws a defect.
+A puddle mask: `noise` averaged with an `edge_falloff` (100-150 px) of the occlusion inside `ops`, then tight levels; the same field with `border` 4-8 at two
+or three levels gives the rings (`examples/oil_drum/recipe.json`).
 
-**Calibrate against a real scanned object.** When a CC0 scanned model of the same kind exists
-(Poly Haven models ship their own scanned textures), fetch its maps into `.cache/reference/<id>`
-and compare: `python tools/map_stats.py .cache/reference/<id> <your textures>`. Aim for ratios
-near 1 on `lum_std`, `rough_mean`, `rough_std` and the three `detail_*` scales. Lessons from an
-aged painted steel can (verified against its scan):
-- Colour contrast is low (luminance std about 0.03-0.05). Large light/dark blotches read as
-  camouflage, not age; most visible detail is fine-scale.
-- Metallic is almost zero everywhere. Paint worn through on an old object shows dark
-  oxidized steel (dark grey-brown, metallic 0.3-0.5), not bright metal; polished bare metal
-  appears only on small spots that are rubbed constantly.
-- Roughness carries the age: high mean (about 0.7) with wide spread (std about 0.18), from
-  hand-polished grime to chalky, dusty paint.
-- Pressed lines and recesses are dark with packed dirt (concave curvature mask).
-- A base library material must not carry dirt or wear of its own: those are story layers.
+**Damage spreads and breaks; it never follows an edge as a band.** It runs into the face in some stretches, is missing in others, and
+ends in crumbs. The presets do it by share of the surface. A curvature mask times a grunge only cuts holes in a strip.
 
-Every effect follows a cause. Place it only where the cause exists:
+**Dirt thins out, it does not blur.** Fewer and smaller islands toward the edge, at full detail (rule 37). A gradient alone reads as an
+airbrush, and one opacity with a hard outline as a sticker.
 
-| Effect | Cause | Where | Mask approach |
-|---|---|---|---|
-| Edge wear | impacts, handling | convex edges at contact height: rims, corners, handles, ribs | preset `edge_wear` (or `edge_chips` for paint), levels so only the sharpest edges show |
-| Scratches | sliding contact | large flat areas, oriented along use (horizontal on rolled objects) | preset `surface_scratches` (grunge `scratches`), low coverage |
-| Rust | exposed metal + moisture | grows out of chips and scratches, in seams and crevices where water stays, under rims | preset `rust_edges` x grown edge-wear mask (`mask_ops` multiply with `grow`), `rust_spots` on flats, max with `drips` levelled to the strongest drips |
-| Rust drips | water carrying oxide down | below rusty rims, bolts, seams; always vertical, downward | preset `drips` or the `streaks` source; never on up-facing surfaces |
-| Cavity grime | dirt carried into recesses | AO-dark creases, inner corners, around bolts | preset `cavity_dirt` |
-| Ground dirt | splashes from the floor | bottom 5-20 % of height on props, up to ~1 m on vehicles and machines, soft upward gradient, heaviest at the wheels/tracks | preset `ground_dirt` (`reach_m` caps it in meters), low opacity |
-| Dust | settling particles | up-facing surfaces only, a thin film everywhere and thick against walls, rims and fittings; cleaner where touched | up-facing x patchy `noise` x AO with `edge_falloff` (100-200 px), `levels` with a negative low end keeps a thin film in the open |
-| Standing water | rain on horizontal panels | recessed lids, trays, floors; water runs to the low side and against walls, so puddles hug the rim instead of floating in the middle | puddle field = `noise` (scale 2-3) `average`d with AO `edge_falloff` (~200 px) inside the spec's `ops`, then tight `levels`; faint sediment fill (opacity 0.2) broken by fine `noise`. Plain thresholded noise gives large flat "continents": wrong |
-| Tide lines | puddles drying out | several faint, broken rings at older water levels, never one continuous dark line (that reads as a crack) | the same puddle field at two or three `levels`, each with `border` 4-8 px, opacity 0.2-0.35, x broken `noise` |
-| Rust pits | paint failing under standing water | small clustered spots inside the puddle zone | puddle field `grow`n x fine `noise` (scale 30-40) with tight `levels` |
-| Rust from standing water | paint failing where water stays longest | a band along the inside of rims and around fittings, ragged, creeping inward; the inner wall of a rim (between lid and lip) rusts too and must not stay clean | up-facing x AO `edge_falloff` 100-150 px x `warp` x `noise`; for the rim wall a band of position up (top 2-5 % of height) x side-facing x `noise` |
-| Grease, oil | handling, filling, leaks | around caps, bungs, handles, valves; dark, glossy (roughness 0.2-0.4) | inverted AO of the fitting with `grow` and `warp` x `noise` |
-| Sun bleach | UV light | up- and sun-facing paint, lighter and less saturated, uneven | up-facing x large `noise`, desaturated fill at low opacity |
-| Rain streaks | runoff down vertical walls | below rims, hoops, edges; thin vertical lines | `noise` with scale [40-60, 1-2, 40-60] (stretched along up) x side-facing band of world normal g |
-| Leaks, stains | liquids | below openings, vertical streaks | grunge `leaks`, preset `water_stains` |
+**How much:** fewer, well-placed effects. On a used object: rubbed edges 3-4 % of the surface, chips about 1 %, no rust on open faces,
+and dirt you notice only beside a clean place. Worn: twice that. Only a wreck has 9 % of rubbed edges, or more than 5 % of
+chips and rust.
 
-Example (55-gallon drum, outdoor, moderate age, from photo references): `examples/oil_drum/recipe.json`.
+**Every material ages its own way.** One stack over everything is the most common mistake on machines.
 
-Coverage targets (from the composite log `coverage`, on the used UV area):
-- Light use: edge wear 1-4 %, scratches 1-3 %, rust 0-2 %, dirt 5-15 %.
-- Moderate use: edge wear 4-10 %, scratches 3-6 %, rust 2-8 %, dirt 10-25 %.
-- Heavy / abandoned: edge wear 10-25 %, rust 10-40 %, dirt 20-40 %.
-More is not more realistic. Prefer fewer, well-placed effects. The recipe's `"wear"` level
-does this globally: start at `"light"` (default) and raise it only when the story says
-so (`"medium"` working machine, `"heavy"` wreck).
+- Rubber: never chipped, rusted or metallic. Dust, dirt, greying, a little orange dust beside rusty steel.
+- Glass and lenses: a film low down and grime in the corners. No paint runs past the lens.
+- Chrome rods: bright where the seal wipes them, dirty at the ends, no fading.
+- Bare steel (tracks, teeth, buckets): polished on contact faces, rust in recesses, no chips, for there is no paint.
+- Paint: chips where it is hit, fade on top, dirt from below.
 
-**Every material ages its own way.** One wear stack applied to the whole object is the
-most common mistake on multi-material assets (painted body, rubber hoses, glass, lamps,
-chrome rods). Bake with material ids, check the classes in the log, and let
-`library/material_rules.json` hold each effect to the materials it happens on:
-- Rubber (hoses, tyres, seals): never chipped, never rusted, never metallic. It gets dust,
-  dirt, grey sun-faded patches and, where it rests on rusty steel, a little orange rust
-  dust (run-off), not rust patches.
-- Glass and lamp lenses: dust and grime in the corners, film on the low part, no chips, no
-  rust, no paint; their paint never runs past the lens mesh (`"only": "lens"`).
-- Chrome rods: clean and bright where the seal wipes them, dirt at the ends, no fading.
-- Bare steel (tracks, teeth, buckets): polished by use on contact faces, rust in recesses,
-  no paint chips (there is no paint).
-- Paint: chips on edges hit by use, fading on top, ground dirt from the bottom.
+**Size is part of the story.** On a 9 m machine chips stay a few centimeters and mud about a meter high. Do not scale presets by hand.
 
-**Scale is part of the story.** A 9 m machine is not a 1.6 m prop scaled up: chips stay a
-few centimeters, mud reaches about a meter, dust settles on the top surfaces. Keep the
-recipe's `physical_scale` on and never scale preset sizes by hand for a big object.
+## 6. What gives it away
 
-## 6. Breaking the procedural look
+- **Straight lines nothing explains.** A mask cut by a plane, a stain that stops at a seam, a bar from a cropped streak. Streaks start at
+  their cause and fade down. A pattern meant for one part that touches the next needs its own `only`. The compositor warns
+  about most of them: fix every warning.
+- **The same blotch twice**, at any distance. Check every large flat area from above.
+- **Round spots.** Thresholded noise and dots read as bubbles; real flecks are irregular.
+- **Large light and dark clouds** read as camouflage, not age. On real paint most of what you see is under a centimeter, and the
+  contrast is low.
+- **One brown for all dirt, one orange for all rust.** Dirt is the color of the place; rust runs from near black to orange.
+- **Wrong order in time.** Base, paint, wear through the paint, rust in the wear, dirt and dust over everything.
 
-- Visible repetition is never acceptable, at any distance. Check every large flat area
-  (lids, panels, floors) in the top and detail renders: the same blotch twice is a fail.
-- Tiled materials (`tile` > 1) always get `detile` (stochastic hex tiling). Add
-  `"rotate": true` for materials without direction (rust, concrete, grime); keep it off for
-  brushed, rolled or grained surfaces.
-- Large-scale variation (patches of dust, faded paint, puddles, streaks) comes from the
-  `noise` and `grunge` mask sources: they are evaluated in 3D on the position map, so they
-  never repeat and have no UV seams.
-- Accumulation is concentrated, not uniform: build masks from a cause (AO with
-  `edge_falloff`, up-facing, fittings) and break them with `warp`, `noise` and grunges. A
-  mask that covers a flat area evenly is wrong.
-- Check bare-metal edges after breaking them: a band of uniform bare steel is as wrong as
-  a band of uniform rust. Wear leaves paint remnants and rust grows in it.
-- Use different `seed` values per layer.
-- No uniform bands or hard levels: soften transitions with `mask_blur` and wide
-  `mask_levels`; real dirt fades out.
-- Colors vary: dirt is not one brown, rust has dark and orange areas, paint fades unevenly.
-  Use materials rather than flat fills where the surface is large and visible.
-- Effects stack in time order: base material, then paint, then wear through paint, then
-  rust in the wear, then dirt and dust on top of everything.
+To compare with a scanned object of the same kind but another layout: `python tools/map_stats.py <its textures> <yours>`; ratios near 1 on
+`lum_std`, `rough_mean`, `rough_std` and the `detail` rows. With the same UVs use `tools/vtd_look.py`.
 
-## 7. Validation (before handing over)
+## 7. Before handing over
 
-Render hero, top and detail views (render_preview.py) in neutral daylight and check:
-1. Albedo: no non-metal below 30 or above 240 sRGB; metals bright; no baked lighting.
-2. Metallic is 0/1; rust, dirt and paint are 0.
-3. Roughness: each material inside its table row; highlights break up naturally.
-4. Normal: lit from the expected side (not inverted), no seams, no blocky or stretched
-   areas, scale of detail plausible in the detail view.
-5. Each effect sits where its cause is (section 5); nothing floats on intact surfaces.
-6. With a reference: render with a similar camera and light, compare side by side, list
-   the differences and fix them (up to three passes).
-7. Coverage within the target band for the requested age.
-State in the report what was checked and what is still off.
+Look at hero, top, detail and low-light views in neutral light:
+
+1. No non-metal under 30 or over 240; clean metals bright, aged ones dulled by a film you can name; no light baked into the color.
+2. Roughness inside its row, and it varies as much as that material does, following the shape.
+3. The normal map is lit from the right side, with no seams, blocks or stretched areas.
+4. Every effect sits at its cause; nothing floats on an untouched face; there are calm places.
+5. Beside the reference, with a similar camera: list what differs, most visible first, and fix it. Say in the report what you checked
+   and what is still off.

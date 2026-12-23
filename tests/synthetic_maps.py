@@ -52,6 +52,18 @@ MATERIALS = [
 ]
 
 
+def add_islands(out: Path) -> None:
+    """island.png (one id per face) and a far occlusion, for vtd_prop.py: `bake_mesh_maps.py --island --ao-far`."""
+    from PIL import Image
+    covered = np.asarray(Image.open(out / "material_id.png").convert("RGB"))[..., 0] > 0
+    size = covered.shape[0]
+    rows, cols = np.mgrid[0:size, 0:size]
+    ids = np.zeros((size, size, 3), np.uint8)
+    ids[..., 0] = np.where(covered, 1 + np.minimum(cols // (size // 3), 2) + 3 * np.minimum(rows // (size // 2), 1), 0)
+    Image.fromarray(ids).save(out / "island.png")
+    (out / "ambient_occlusion_far.png").write_bytes((out / "ambient_occlusion.png").read_bytes())
+
+
 def build(out: Path, size: int = 512, dims=(1.0, 1.0, 1.0), bevel: float = 0.01) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     dims = np.asarray(dims, np.float64)

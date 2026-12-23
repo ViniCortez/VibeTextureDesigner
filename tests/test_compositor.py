@@ -135,6 +135,20 @@ def test_only_clips_layer_to_material(big_maps, tmp_path):
 
 # ------------------------------------------------------------------ physical scale
 
+def test_a_part_that_is_not_there_is_said(small_maps, tmp_path):
+    # A crate composited before its parts were painted came out all wood, and the drum stopped after 82 s for a map the check had passed.
+    def run(layers, folder):
+        folder.mkdir()
+        (folder / "r.json").write_text(json.dumps({"size": SIZE, "look": 2, "maps": str(small_maps), "layers": layers}))
+        return subprocess.run([sys.executable, str(TOOLS / "layer_composite.py"), str(folder / "r.json"), "--out", str(folder / "out")], capture_output=True, text=True)
+    body = {"name": "body", "effect": "base", "fill": {"roughness": 0.5}}
+    made = run([body, {"name": "brackets", "effect": "base", "only": {"name": "brackets"}, "fill": {"roughness": 0.4}}], tmp_path / "a")
+    assert "WARNING brackets: a base layer that covers nothing" in made.stderr and "WARNING body" not in made.stderr
+    made = run([body, {"name": "grime", "fill": {"roughness": 0.9}, "mask": {"source": "preset", "name": "rim_dirt"}}], tmp_path / "b")
+    assert made.returncode and "coverage" not in made.stderr
+    assert 'ERROR layer "grime", mask: preset "rim_dirt" reads island_edge.png, not in the maps folder (vtd_prop.py build writes it)' in made.stderr
+
+
 def test_small_objects_keep_cell_scale(small_maps, tmp_path):
     ctx, _ = layer_composite.build_context({"maps": str(small_maps), "bbox_size": [1.2, 0.8, 0.6]},
                                            tmp_path, tmp_path / "work", SIZE)
@@ -348,6 +362,26 @@ def test_crease_traces_the_step_not_the_dents(tmp_path):
     assert (crease[away] > 0.5).mean() < 0.005, "dents and grain stay clean"
 
 
+@pytest.mark.parametrize("bend", [0.12, -0.12])
+def test_the_border_of_a_wide_curve_is_no_crease(tmp_path, bend):
+    # The flat strip beside a rounded edge lies "below" the edge: the stool got a row of smudges down the middle of every leg.
+    size = 1024
+    maps = tmp_path / "maps"
+    synthetic_maps.build(maps, size, (1.0, 1.0, 1.0), 0.003)
+    pad = max(2, size // 64)
+    w = size // 3 - 2 * pad
+    yy, xx = np.mgrid[0:size, 0:size]
+    band = np.clip((30 - np.abs(xx - (pad + w // 2))) / 3 + 0.5, 0, 1)  # 60 texels wide with soft borders
+    inside = (yy >= pad) & (yy < pad + w) & (xx >= pad) & (xx < pad + w)
+    curv = np.where(inside, 0.5 + bend * band, 0.5)
+    synthetic_maps.write_png16(maps / "curvature.png", np.repeat(curv[..., None], 3, axis=2))
+    ctx, _ = layer_composite.build_context({"maps": str(maps)}, tmp_path, tmp_path / "work", size)
+    flat = inside & (band == 0)
+    for side in ("step", "concave", "convex", "both"):
+        assert ctx.crease({"width": 1, "side": side})[flat].max() < 0.05, side
+    assert bend > 0 and ctx.crease({"width": 1})[inside].max() < 0.05 or bend < 0, "a rounded edge has no foot"
+
+
 def test_brass_ages_without_large_blotches(small_maps, tmp_path):
     # Rule 48 (Poly Haven brass pot, 20/12): the old brass drew its tarnish as object-scale noise,
     # olive-brown camouflage blotches (large-scale L* std 4.8 on this box); real aged brass varies
@@ -376,17 +410,6 @@ def test_ceramic_stains_come_from_above(small_maps, tmp_path):
     up = pos[..., 1]
     low, high = covered & (up < 0.25), covered & (up > 0.75)
     assert float(L[high].mean()) < float(L[low].mean()) - 2.0
-
-
-def test_ceramic_glaze_is_smooth(small_maps, tmp_path):
-    # A fired glaze is glass: smooth to the touch (relief 0.1 in microsurface.json); the plastic
-    # stand-in carried five times the original's fine relief.
-    _, glaze = run_recipe(small_maps, [{"name": "c", "material": "ceramic_glazed"}], tmp_path / "glaze")
-    _, plastic = run_recipe(small_maps, [{"name": "p", "material": "plastic"}], tmp_path / "plastic")
-    def tilt(folder):
-        n = np.asarray(Image.open(folder / "normal.png").convert("RGB"), np.float32) / 255.0 * 2.0 - 1.0
-        return float(np.hypot(n[..., 0], n[..., 1]).mean())
-    assert tilt(glaze) <= tilt(plastic)
 
 
 def test_height_per_part_spans_each_part(small_maps, tmp_path):

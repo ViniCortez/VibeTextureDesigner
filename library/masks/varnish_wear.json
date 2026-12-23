@@ -1,0 +1,21 @@
+{
+ "name": "varnish_wear",
+ "description": "Varnish or oil rubbed off wood: thin broken lines on the edges of the boards and slivers and flecks along the grain beside them, a few millimeters wide, with long stretches left whole. The size follows the board: a narrow leg gets no patch as wide as itself. Seen on Poly Haven's bar stool and wooden table. Needs maps/grain_dir.png (vtd_prop.py build writes it).",
+ "params": {
+  "share": {"default": 0.02, "min": 0, "max": 0.4, "doc": "Share of the surface that is worn (0.02 used, 0.036 worn)."},
+  "size": {"default": 0.02, "min": 0.003, "max": 0.2, "doc": "Length of a worn sliver along the grain, meters."},
+  "stretch": {"default": 5, "min": 1, "max": 12, "doc": "How much longer than wide it is."},
+  "gaps": {"default": 0.5, "min": 0, "max": 1, "doc": "Share of the edges left with hardly any wear."},
+  "soft": {"default": 0.7, "min": 0.05, "max": 4, "doc": "How gently the wear thins out: 0.15 a torn cut, 1.6 a rubbed fade."},
+  "seed": {"default": 0, "doc": "Random seed."}
+ },
+ "spec": {
+  "source": "dissolve", "share": "$share", "size_m": "$size", "stretch": "$stretch", "keep": 0.85, "uneven": 0.5, "soft": "$soft", "seed": "$seed",
+  "drivers": [
+   {"weight": 3.4, "mask": {"source": "map:curvature", "levels": [0.54, 0.7]}},
+   {"weight": 0.7, "mask": {"source": "preset", "name": "edges"}},
+   {"weight": -1.6, "mask": {"source": "map:shelter", "levels": [0.35, 0.8]}},
+   {"weight": -2.2, "mask": {"source": "dissolve", "share": "$gaps", "size_m": 0.12, "keep": 0.6, "uneven": 0, "soft": 1.0, "seed": "$seed"}}
+  ]
+ }
+}

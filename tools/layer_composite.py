@@ -5,13 +5,20 @@ scanned/photo texture maps or a flat fill, optionally limited by a mask. Per lay
 color, roughness, metallic, height and the material's own normal (microsurface) are
 blended. The final normal combines the blended material normals with a normal derived from
 the composite height (chips, layer edges) using reoriented normal mapping. An ORM texture
-is packed with `vtd pbr pack-orm`.
+(ambient occlusion, roughness, metallic) is packed too.
+
+Every key is checked before the run (tools/vtd_recipe.py): an unknown or ignored one gives a warning with
+the nearest valid name, or stops the run with --strict. `python tools/vtd_recipe.py --keys` lists them all.
 
 Recipe keys:
   size, ambient_occlusion, height_normal_strength (default 6.0)
+  normal_bits                 16 (default) or 8, dithered: bits per channel of normal.png (see save_maps)
   base_normal                 the mesh's own tangent normal map (OpenGL; "base_normal_directx":
                               true for DirectX), e.g. baked from a high-poly: kept under every
-                              layer, so retexturing a game-ready asset keeps its bolts and vents
+                              layer, so retexturing a game-ready asset keeps its bolts and vents.
+                              {"file": "ref/normal.png", "smooth": 4} keeps only what is wider than about
+                              that many texels of a 2048 map: the folds of a hide or a cloth stay, the
+                              grain, threads and scratches of the old texture go
   bbox_size                   [x, up, depth] meters of the baked mesh bounds. Optional when the
                               maps folder has mesh_info.json (bake_mesh_maps.py writes it).
   maps                        mesh map folder (position, world_space_normals, ...); needed by
@@ -31,6 +38,8 @@ Recipe keys:
                               steel 0.15, rust 0.6...). false keeps every layer's relief as
                               drawn; {"materials": {"plastic": 0.4}, "effects": {"chips": 1}}
                               overrides entries.
+  look                        2: the mask presets of today; vtd_prop.py build writes it. 1, and a recipe with neither
+                              "look" nor "noise_style": those from before December 2026 (vtd_look1.py)
   physical_scale              true (default): presets and noise keep their real size in meters
                               on any object. A preset tuned on a 1.6 m prop gets the same
                               centimeter-sized patches on a 9 m machine instead of patches 6x
@@ -51,6 +60,17 @@ Recipe keys:
                               (default 0: the lowest point). Used by the "height" mask source.
   antialias                   true (default): mask "levels" never cut harder than the texel size,
                               so low resolution masks get smooth instead of stair-stepped edges.
+  noise_style                 "classic" (default, how recipes looked before the key existed) or "natural":
+                              gradient noise with every octave turned, so no patch, spot or leather cell
+                              lines up with the axes, and rounder marks get irregular outlines. The values keep
+                              their distribution: masks keep their coverage. A "noise" or "grunge" spec
+                              can set its own.
+  noise_detail                0-1 (default 0; 0.9 is a good value): every "noise" mask goes on below its own
+                              octaves down to two texels, each at this share of the one before. Without it a
+                              10 cm patch has nothing smaller than 25 texels in it and reads as a cloud.
+                              Also per spec.
+  noise_space                 "bounds" (default): "scale" counts cells across each side of the box, so a long
+                              object gets long stains; "isotropic": across the longest side, so they stay round
   layers[]:
     name                      unique label
     material | textures | fill
@@ -61,7 +81,9 @@ Recipe keys:
                               "scan_res" picks 1k/2k/4k) or a folder of scanned/photo maps
                               named basecolor, roughness,
                               normal (OpenGL), height, ao (.png/.jpg), e.g. fetch_material.py output
-                              fill: {"basecolor": [r,g,b], "roughness": x, "metallic": x, "height": x}
+                              fill: {"basecolor": [r,g,b] or "#rrggbb", "roughness": x, "metallic": x,
+                              "height": x}. Beside an "adjust" both count: tint what is there and carve it
+                              (a crease). A film (a wear layer without "height") leaves the relief below alone.
     uv_rotate                 textures: 0/90/180/270, turns the texture (and its normals) on the
                               UVs, e.g. so wood grain runs along U
     part_offset               textures: name of a per-part id map in the maps folder (bake with
@@ -88,10 +110,13 @@ Recipe keys:
                               rotate only for materials without direction (no brushing/grain).
     roughness_remap           [min, max]: rescales the material roughness into a physical range
     normal_strength           scales the layer's normal and height relief (0 = roughness and color only);
-                              "relief" is the same key. Unset, library/microsurface.json decides
+                              "relief" is the same key; on a fill with a "height" it is the share of the
+                              step that is kept. Unset, library/microsurface.json decides
                               for top-level layers: wear effects such as scratches, dirt and stains
                               get none, smooth materials (paint, plastic, machined metal) a little
     height_offset             added to the layer height (negative = chipped below paint)
+    step_mm                   how far the layer lies over the surface below it in millimeters, whatever the size of a
+                              texel and the material's own height (-0.5: old paint stands that much over bare wood)
     height_edge               "soft" (default): height blends through a softened mask, so a
                               dirt or stain edge never draws a ridge in the normal map;
                               "sharp" for real steps (paint chips, cuts, scratches)
@@ -104,6 +129,14 @@ Recipe keys:
                               is a material, not wear. Presets set it automatically.
     rules                     false: ignore the per-material rules for this layer
     intensity                 false: ignore the global wear intensity for this layer
+    rest                      a layer of its own, after the wear: {"share": 0.35, "fine": 0.15, "mid": 0.45,
+                              "thin": 0.6}. Calm zones over about "share" of the surface ("size_m", "seed",
+                              "interior", "flat" place them), where the eye rests. "fine" and "mid" (0-1) are
+                              how much of the grain ("fine_px" 3) and of the small blotches ("mid_px" 14)
+                              goes; "thin" (0-1) leaves out the weak marks of every wear layer there
+                              instead of blurring them, which is what calm places of real surfaces look like.
+                              The older "amount" (without "fine") blurs the grain away.
+    thin                      false: the "thin" of the rest zones leaves this layer alone (broad shading)
     decal                     instead of material/textures/fill: an RGBA image projected in 3D
                               (see tools/vtd_decals.py for the keys). Wear above ages it.
     halo                      {"fringe_mm", "fringe", "granular", "width_mm", "adjust", "noise",
@@ -123,13 +156,25 @@ Recipe keys:
                               layer (grain of dirt, dust clumps, grime). Use it on every dirt,
                               dust and grime fill: a flat fill reads as blur up close.
                               A list of such dicts applies each in turn (color from a soft
-                              mottle, roughness and height from per-texel grain).
+                              mottle, roughness and height from per-texel grain). "drift": 2 moves the
+                              color along its own hue (dE), "where": a mask spec fades the detail out.
+                              "depth_mm": the source as real relief, 0-1 over that many millimeters, taken from
+                              texel to texel straight into the normal map: a crevice one texel wide stays a fine
+                              line (leather grain), where "height" makes it three to four texels wide.
+                              {"source": "spectrum"} is the grain of a real surface in one entry: color,
+                              gloss and relief from one seed, at every size, as measured on originals
+                              (library/spectra.json, keys in tools/vtd_spectrum.py). Use it instead of a
+                              mottle plus a texel grain on every base material.
     soften                    dirt, dust and stain layers ("effect" dirt, dust, stains, or their
                               presets) get a soft edge with detail by default (MaskContext.soften,
                               width 48 px of a 2048 map): real dirt fades out over a few
                               centimeters and keeps its grain in the fade (rule 37). A dict
                               {"width", "detail", "scale", "keep", "seed"} tunes it, false turns
-                              it off; "edge": "crisp" keeps a hard outline (splash dots, chalk
+                              it off. {"style": "torn"} frays the edge into tongues, islands and crumbs
+                              instead of a cloudy fade ("width" 96, "size": largest tongue as a share of the
+                              width 1.5, "tear" 0.7: share of that against the smooth ramp, "edge" 0.6: how
+                              soft each crumb is, "uneven" 0.5: torn here, smooth there, "gain" 0.8).
+                              "edge": "crisp" keeps a hard outline (splash dots, chalk
                               marks, drips with a dried rim). Top-level "dirt_soften" sets the
                               default for a whole recipe (false = off).
     blend                     how the layer lands on each channel (Painter's per-channel blend
@@ -158,17 +203,21 @@ Recipe keys:
                               "direction": "grain" (maps/grain_dir.png from vtd_prop.py).
 
 Mask spec (every key optional except the source):
-  "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "streaks" | "crease" | "layer:<name>"
-             | "stack:<channel>" | another spec
+  "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "height" | "crease" | "material" | "decal"
+             | "streaks" | "runs" | "dissolve" | "random" | "sky" | "rest" | "line"
+             | "layer:<name>" | "stack:<channel>" | another spec
              ("mask" is accepted as an alias of "source"). "map:curvature" reads
-             <maps>/curvature.png from the recipe's maps folder.
+             <maps>/curvature.png from the recipe's maps folder. Four maps of the form are worked out from
+             the others when a recipe first asks for them (tools/vtd_form.py): "map:shelter" (places hands,
+             rain and cloths do not reach), "map:curvature_wide" (dents and bulges centimeters
+             across), "map:sky" (open to the sky, whatever the normal says) and "map:face_tone".
   grunge only: "name" (see `python tools/vtd_grunge.py`), "scale", "seed" and the grunge's
               own params. Evaluated in 3D meters on the position map: no tiling, no seams.
   preset only: "name" of library/masks/<name>.json and "params": {...}.
   noise only: "scale": float or [x, up, depth] cells across the object (in physical mode:
               across a 1.6 m object, so features keep their size in meters), or "size_m":
-              feature size in meters; "octaves" (5), "gain" (0.5), "seed". Evaluated in 3D
-              on the position map: no tiling, no seams.
+              feature size in meters; "octaves" (5), "gain" (0.5), "seed", "noise_style",
+              "noise_detail". Evaluated in 3D on the position map: no tiling, no seams.
   "height" source: 1 near the ground, fading upward. "range_m": [full, zero] meters above
               the ground, or "full"/"zero" as fractions of the object's height with
               "max_m" capping them in meters (ground dirt reaches ~1 m on a tall machine).
@@ -181,9 +230,30 @@ Mask spec (every key optional except the source):
               that drops dents and paint texture. "side": step (default: both sides of a
               stamped step, where dirt gathers) | concave (only the foot) | convex (the
               ridge, where paint wears) | both; "width" px of the soft
-              line (6); "scale" (16), "length" (64), "texture" (2.0), "threshold". Use it
+              line (6); "scale" (16), "length" (64), "texture" (2.0), "pre_blur" (3), "threshold". Use it
               for cavity dirt and crease wear instead of a blurred curvature or AO band
               (rule 38).
+  "dissolve" source: marks whose amount is a share of the surface and whose places follow the form.
+              {"share": 0.012, "size_m": 0.012, "drivers": [{"weight": 1.6, "mask": {...}}]}: a noise with
+              crumbs of every size is cut where it leaves `share` of the texels the layer can reach; where
+              a driver's mask is 1 the marks come `weight` standard deviations easier (from 1 %: +1 makes 9 %,
+              +2 makes 37 %, -2 almost none). Chips, flecks and stains then cluster at edges and thin
+              out by density, never by fading. The wear level scales the share (light 0.5, medium 1,
+              heavy 2.6). "uneven" 0.5: how much they gather in places (0 scatters them like salt),
+              "keep" 0.95 crumbly to 0.6 smooth, "soft" 0.15: width of the outline, "seed".
+  "random" source: one value 0-1 for each "per": "face" (default, by the direction a place looks) |
+              "island" | "part" (or the ids of a "map": "part_id"), "seed". For "detail": the faces of a
+              real box never have quite the same shade or gloss.
+  "line" source: a line you trace on the object, through "points" [[x, up, depth], ...] in 0-1 of the bounding
+              box, "width_m" wide (0.01, or one width per point; one point is a dot): the open gap between two
+              flaps, a tear, a cut, a drip seen in the photo. "ragged" 0-1 tears its outline (0), "soft_m" is the
+              width of the outline (a texel; centimeters for a driver of "dissolve"), "seed".
+  "runs" source: drops that follow gravity over the real surface, across UV islands, from the places
+              of "from" (a mask). "count" 40, "length" 0.12 and "width" 0.004 in meters, "meander" 0.3,
+              "fade" 0.5, "bulb" 0.5 (the drop at the end), "seed". See tools/vtd_runs.py.
+  "sky" source: how much of the open sky within "spread" (35) degrees of straight up reaches a place:
+              where dust settles and rain and sun arrive; it stops under an overhang.
+  "rest" source: the calm zones of the recipe's "rest" layer (or of its own "share", "size_m", ...).
   "material" source: 1 on the selected materials ("select": same as a layer's "only").
   "decal" source: the coverage of a decal spec (e.g. to keep dirt off a fresh sticker).
   "layer:<name>" source (an anchor): the final mask of an earlier layer of the same stack,
@@ -220,6 +290,7 @@ Mask spec (every key optional except the source):
                              with grain inside the fade, never a plain blur. The fade is
                              centred on the old edge, thin lines keep their strength ("keep"),
                              and the inside keeps its own texture. Dirt layers get it by default.
+                             "style": "torn" as in the layer's "soften".
   "ops": [{"op": ..., ...spec}]  combine fields BEFORE this spec's levels, e.g. noise
                              averaged with an edge_falloff so puddles form near the rim
   "source": "streaks": run-off below emitters (rust from nails and brackets, dirt from
@@ -230,10 +301,13 @@ Mask spec (every key optional except the source):
               "erode" (px removed from the emitter mask border, default 2).
               Needs the recipe's "bbox_size": [x, up, depth] meters of the baked mesh.
 Ops: multiply, max, min, subtract, add, screen, average.
-Order: source, channel, ops, warp, blur, invert, levels, gamma, grow, edge_falloff, border, soften.
+Order: source, channel, ops, warp, blur, breakup, invert, levels, gamma, grow, edge_falloff, border, soften.
 Paths are relative to the recipe file.
 
-Usage: python tools/layer_composite.py recipe.json --out <dir> [--vtd <vtd executable>]
+Usage: python tools/layer_composite.py recipe.json --out <dir> [--size N] [--save-masks] [--strict]
+           [--preview SIZE] [--until LAYER]
+Environment: VTD_THREADS (default: the cores, at most 8), VTD_CACHE_MB (600, size of <out>/work kept),
+VTD_DEBUG=1 (traceback instead of one line when a layer fails).
 """
 
 from __future__ import annotations
@@ -241,8 +315,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -250,18 +324,23 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from vtd_common import default_vtd  # noqa: E402
 import vtd_grunge  # noqa: E402
+import vtd_look1  # noqa: E402
 import vtd_fast  # noqa: E402
+import vtd_morph  # noqa: E402
 import vtd_scans  # noqa: E402
 import vtd_regions  # noqa: E402
+import vtd_runs  # noqa: E402
 import vtd_decals  # noqa: E402
+import vtd_form  # noqa: E402
+import vtd_recipe  # noqa: E402
+import vtd_spectrum  # noqa: E402
 
 LIBRARY = Path(__file__).resolve().parent.parent / "library"
 MATERIAL_CRISP = 0.5  # grain on the soft mask edges inside library materials (crisp_transition)
-from vtd_image import fbm3, hex_detile, load_rgb, sample_wrap, uv_grid  # noqa: E402
+from vtd_image import (PNG_LEVEL, fbm3_values, hex_detile, mesh_info, pick_index, read_float, resize_plain, resize_tileable,  # noqa: E402
+                       resize_within, sample_wrap, to_8bit, uv_grid, write_png16)
 
-CACHE_VERSION = 1  # raise when compositing code changes what a cached material looks like
 CHANNELS = ("basecolor", "roughness", "metallic", "height", "normal")
 
 
@@ -269,112 +348,204 @@ def log(message: str) -> None:
     print(f"[layer_composite] {message}", file=sys.stderr)
 
 
-def run(command: list[str]) -> str:
-    result = subprocess.run(command, capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RuntimeError(f"{' '.join(command[:3])} failed: {result.stderr.strip() or result.stdout.strip()}")
-    return result.stdout
+# ---------------------------------------------------------------- cache
+ENGINE = ("layer_composite", "vtd_decals", "vtd_fast", "vtd_form", "vtd_grunge", "vtd_image", "vtd_morph", "vtd_regions", "vtd_runs",
+          "vtd_spectrum")
+CACHE_LIMIT_MB = 600  # of the work folder; VTD_CACHE_MB changes it
+_STAMPS: dict = {}
+
+
+def file_stamp(path: Path) -> str:
+    """Hash of a file's content ("none" when it is missing), worked out once per version of it."""
+    try:
+        info = path.stat()
+    except OSError:
+        return "none"
+    key = (str(path), info.st_mtime_ns, info.st_size)
+    if key not in _STAMPS:
+        _STAMPS[key] = hashlib.sha1(path.read_bytes()).hexdigest()[:16]
+    return _STAMPS[key]
+
+
+def code_stamp() -> str:
+    """Hash of the engine's own code: a mask or material stored by other code is never read."""
+    if "code" not in _STAMPS:
+        here = Path(__file__).resolve().parent
+        _STAMPS["code"] = "".join(file_stamp(here / f"{name}.py") for name in ENGINE)
+    return _STAMPS["code"]
+
+
+def load_cache(path: Path, read):
+    """read(path), or None when there is no such file or it is broken (a run killed while saving)."""
+    try:
+        data = read(path)
+        os.utime(path)  # recently used: trim_cache drops the others first
+        return data
+    except Exception:
+        return None
+
+
+def save_cache(path: Path, write) -> None:
+    """write(file) under a temporary name first, so the final name never holds half a file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(f"{path.name}.{os.getpid()}.part")
+    try:
+        with open(part, "wb") as file:
+            write(file)
+        os.replace(part, path)
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def trim_cache(work: Path) -> None:
+    """Deletes the least recently used masks and materials beyond CACHE_LIMIT_MB."""
+    limit = float(os.environ.get("VTD_CACHE_MB", CACHE_LIMIT_MB)) * 1e6
+    files = [(f.stat().st_mtime_ns, f.stat().st_size, f) for pattern in ("*.npy", "*.npz", "*.part") for f in work.glob(pattern)]
+    total = sum(size for _, size, _ in files)
+    for _, size, file in sorted(files):
+        if total <= limit:
+            break
+        file.unlink(missing_ok=True)
+        total -= size
 
 
 # ---------------------------------------------------------------- image helpers
 def load(path: Path, color: bool, channel: str | None = None) -> np.ndarray:
-    if channel:  # full 16-bit precision for baked maps (position thresholds need it)
-        image = Image.open(path)
-        return load_rgb(path, image.size[0])[..., "rgb".index(channel)]
-    image = Image.open(path)
-    if color:
-        if image.mode.startswith("I;16") or image.mode == "I":
-            gray = np.asarray(image, dtype=np.float32) / 65535.0
-            return np.repeat(gray[..., None], 3, axis=2)
-        return np.asarray(image.convert("RGB"), dtype=np.float32) / 255.0
-    if image.mode.startswith("I;16") or image.mode == "I":
-        return np.asarray(image, dtype=np.float32) / 65535.0
-    return np.asarray(image.convert("L"), dtype=np.float32) / 255.0
+    """An image as 0-1 floats, 16-bit files at full precision (position thresholds need it)."""
+    if channel:
+        if channel not in ("r", "g", "b"):
+            raise SystemExit(f"channel {channel!r}: use r, g or b")
+        return read_float(path, True)[..., "rgb".index(channel)].copy()  # a view would keep all three
+    return read_float(path, color)
 
 
-def resize(data: np.ndarray, size: int) -> np.ndarray:
-    if data.shape[0] == size and data.shape[1] == size:
-        return data
-    if data.ndim == 3:
-        return np.stack([resize(data[..., c], size) for c in range(data.shape[2])], axis=2)
-    return np.asarray(Image.fromarray(data.astype(np.float32)).resize((size, size), Image.BILINEAR),
-                      dtype=np.float32)
+resize = resize_plain
 
 
-def tile(data: np.ndarray, repeat, size: int) -> np.ndarray:
-    rx, ry = (repeat, repeat) if isinstance(repeat, (int, float)) else repeat
-    rx, ry = max(1, int(rx)), max(1, int(ry))
-    reps = (ry, rx, 1) if data.ndim == 3 else (ry, rx)
-    return resize(np.tile(data, reps), size)
-
-
-def _box_blur_axis(data: np.ndarray, radius: int, axis: int) -> np.ndarray:
-    """Edge-clamped running mean along one axis (cumulative sums, sliced views)."""
+def _box_blur_axis(data: np.ndarray, radius: int, edge: float, axis: int) -> np.ndarray:
+    """Edge-clamped running mean along one axis (cumulative sums, sliced views); "edge" weighs one
+    more texel on each side, so the width is not limited to whole texels."""
     pad = [(0, 0), (0, 0)]
-    pad[axis] = (radius + 1, radius)
-    cumsum = np.cumsum(np.pad(data, pad, mode="edge"), axis=axis, dtype=np.float64)
-    width = 2 * radius + 1
-    if axis == 0:
-        upper, lower = cumsum[width:], cumsum[:-width]
-    else:
-        upper, lower = cumsum[:, width:], cumsum[:, :-width]
-    return ((upper - lower) / width).astype(np.float32)
+    pad[axis] = (radius + 2, radius + 1)
+    padded = np.pad(data, pad, mode="edge")
+    n = data.shape[axis]
+    take = lambda array, start: array[start:start + n] if axis == 0 else array[:, start:start + n]
+    cumsum = np.cumsum(padded, axis=axis, dtype=np.float64)
+    total = take(cumsum, 2 * radius + 2) - take(cumsum, 1)
+    if edge > 0.0:
+        total = total + edge * (take(padded, 1).astype(np.float64) + take(padded, 2 * radius + 3))
+    return (total / (2 * radius + 1 + 2.0 * edge)).astype(np.float32)
 
 
-_BLUR_THREADS = max(1, min(8, os.cpu_count() or 1))
-
-
-def box_blur(data: np.ndarray, radius: int) -> np.ndarray:
-    if radius < 1:
+def box_blur(data: np.ndarray, radius: int, edge: float = 0.0) -> np.ndarray:
+    if radius < 1 and edge <= 0.0:
         return data
     if vtd_fast.AVAILABLE and data.ndim == 2:
-        return vtd_fast.box_blur(data, radius)
-    if data.ndim != 2 or data.shape[0] < 256 or _BLUR_THREADS == 1:
-        out = data
-        for axis in (0, 1):
-            out = _box_blur_axis(out, radius, axis)
-        return out
-    # Without numba: each pass splits the other axis into bands that run in threads
-    # (numpy's cumsum releases the GIL), so all cores work on large maps.
-    from concurrent.futures import ThreadPoolExecutor
-    out = np.asarray(data, np.float32)
-    with ThreadPoolExecutor(_BLUR_THREADS) as pool:
-        for axis in (0, 1):
-            other = out.shape[1 - axis]
-            bands = [(a, min(a + other // _BLUR_THREADS + 1, other)) for a in range(0, other, other // _BLUR_THREADS + 1)]
-            src = out
-            if axis == 0:
-                parts = pool.map(lambda b: _box_blur_axis(src[:, b[0]:b[1]], radius, 0), bands)
-                out = np.concatenate(list(parts), axis=1)
-            else:
-                parts = pool.map(lambda b: _box_blur_axis(src[b[0]:b[1]], radius, 1), bands)
-                out = np.concatenate(list(parts), axis=0)
-    return out
+        return vtd_fast.box_blur(data, radius, edge)
+    return _box_blur_axis(_box_blur_axis(np.asarray(data, np.float32), radius, edge, 0), radius, edge, 1)
 
 
-def soft_blur(mask: np.ndarray, pixels: int) -> np.ndarray:
+def blur_widths(pixels: float, unit: float = 1.0) -> tuple[int, float]:
+    """(whole radius, edge weight) of the box blur that, run three times, gives a "blur": pixels.
+
+    A third of the pixels is the radius r of each box; three of them spread like a Gaussian of
+    sigma sqrt(r (r + 1)). Whole radii only made "blur" 1 to 5 the same blur and "blur": 2 four
+    times wider at 1K than at 4K; "unit" (texels of this map per texel of a 2048 map) keeps the
+    width the same on the surface at every size."""
+    r = max(float(pixels), 0.0) / 3.0
+    variance = r * (r + unit) / 3.0
+    whole = int((np.sqrt(1.0 + 12.0 * variance) - 1.0) / 2.0 + 1e-9)
+    spread = whole * (whole + 1) * (2 * whole + 1) / 3.0
+    edge = (spread - variance * (2 * whole + 1)) / (2.0 * (variance - (whole + 1) ** 2))
+    return whole, float(edge) if edge > 1e-6 else 0.0
+
+
+def soft_blur(mask: np.ndarray, pixels: float) -> np.ndarray:
     """Three box blurs approximate a Gaussian."""
+    whole, edge = blur_widths(pixels)
     for _ in range(3):
-        mask = box_blur(mask, max(1, int(pixels) // 3))
+        mask = box_blur(mask, whole, edge)
     return mask
 
 
-def local_max(mask: np.ndarray, pixels: int) -> np.ndarray:
+def run_bounds(labels: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """First and last column of the run of equal labels each texel sits in; -1 where the label is 0."""
+    h, w = labels.shape
+    step = labels[:, 1:] != labels[:, :-1]
+    index = np.arange(w, dtype=np.int32)
+    first = np.where(np.concatenate([np.ones((h, 1), bool), step], axis=1), index, 0)
+    last = np.where(np.concatenate([step, np.ones((h, 1), bool)], axis=1), index, w - 1)
+    first = np.maximum.accumulate(first, axis=1).astype(np.int32)
+    last = np.minimum.accumulate(last[:, ::-1], axis=1)[:, ::-1].astype(np.int32)
+    first[labels == 0] = -1
+    return first, last
+
+
+def _blur_runs(data: np.ndarray, first: np.ndarray, last: np.ndarray, radius: int, edge: float) -> np.ndarray:
+    """Row blur inside runs of equal labels (numpy twin of vtd_fast.blur_runs)."""
+    h, w = data.shape
+    sums = np.concatenate([np.zeros((h, 1)), np.cumsum(data, axis=1, dtype=np.float64)], axis=1)
+    index = np.arange(w)[None, :]
+    start = np.maximum(first, 0)
+    lo, hi = np.maximum(index - radius, start), np.minimum(index + radius, last)
+    total = np.take_along_axis(sums, hi + 1, 1) - np.take_along_axis(sums, lo, 1)
+    weight = (hi - lo + 1).astype(np.float64)
+    if edge > 0.0:
+        for column, inside in ((index + radius + 1, index + radius + 1 <= last), (index - radius - 1, index - radius - 1 >= start)):
+            value = np.take_along_axis(data, np.clip(column, 0, w - 1) + np.zeros((h, 1), np.int64), 1)
+            total = total + edge * np.where(inside, value, 0.0)
+            weight = weight + edge * inside
+    return np.where(first < 0, data, total / weight).astype(np.float32)
+
+
+def local_max(mask: np.ndarray, pixels: float) -> np.ndarray:
     """Smooth local maximum over about `pixels`: block max, one block of dilation, blur."""
     block = max(1, int(pixels))
     h, w = mask.shape
     hp, wp = -(-h // block) * block, -(-w // block) * block
     padded = np.pad(mask, ((0, hp - h), (0, wp - w)), mode="edge")
     pooled = padded.reshape(hp // block, block, wp // block, block).max(axis=(1, 3))
-    grown = pooled.copy()
-    for dy in (-1, 0, 1):
-        for dx in (-1, 0, 1):
-            grown = np.maximum(grown, np.roll(np.roll(pooled, dy, 0), dx, 1))
+    around = np.pad(pooled, 1, mode="edge")
+    grown = np.maximum.reduce([around[1 + dy:around.shape[0] - 1 + dy, 1 + dx:around.shape[1] - 1 + dx]
+                               for dy in (-1, 0, 1) for dx in (-1, 0, 1)])
     up = np.repeat(np.repeat(grown, block, 0), block, 1)[:h, :w]
     return np.maximum(soft_blur(up, block), mask).astype(np.float32)
 
 
-def grow(mask: np.ndarray, pixels: int) -> np.ndarray:
+def four_neighbour_max(data: np.ndarray) -> np.ndarray:
+    around = np.pad(data, 1, mode="edge")
+    return np.maximum.reduce([data, around[:-2, 1:-1], around[2:, 1:-1], around[1:-1, :-2], around[1:-1, 2:]])
+
+
+def line_sums(field: np.ndarray, dy: int, dx: int, steps: int) -> np.ndarray:
+    """field[y - k dy, x - k dx] summed over k = 1..steps, 0 outside the image."""
+    if vtd_fast.AVAILABLE:
+        return vtd_fast.line_sums(field, dy, dx, steps)
+    h, w = field.shape
+
+    def shifted(k):
+        out = np.zeros((h, w), np.float64)
+        y0, y1, x0, x1 = max(k * dy, 0), min(h + k * dy, h), max(k * dx, 0), min(w + k * dx, w)
+        if y1 > y0 and x1 > x0:
+            out[y0:y1, x0:x1] = field[y0 - k * dy:y1 - k * dy, x0 - k * dx:x1 - k * dx]
+        return out
+    return sum(shifted(k) for k in range(1, steps + 1))
+
+
+def grow_within(line: np.ndarray, limit: np.ndarray, steps: int) -> np.ndarray:
+    """`steps` rounds of "take the largest of the four neighbours, never more than limit"."""
+    if vtd_fast.AVAILABLE:
+        return vtd_fast.grow_within(line, limit, steps)
+    grown = line
+    for _ in range(steps):
+        wider = np.maximum(grown, np.minimum(four_neighbour_max(grown), limit))
+        if np.array_equal(wider, grown):
+            break
+        grown = wider
+    return grown
+
+
+def grow(mask: np.ndarray, pixels: float) -> np.ndarray:
     """Soft dilation: blur, then boost the falloff."""
     return np.clip(np.maximum(mask, soft_blur(mask, pixels) * 2.5), 0.0, 1.0)
 
@@ -405,6 +576,25 @@ def normal_from_height(height: np.ndarray, strength: float) -> np.ndarray:
     dy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * strength
     n = np.stack([-dx, dy, np.ones_like(height)], axis=2)
     return n / np.linalg.norm(n, axis=2, keepdims=True)
+
+
+def fine_normal(relief: np.ndarray, labels: np.ndarray | None) -> np.ndarray:
+    """Tangent-space normal of a relief in texels, from each texel to the next one.
+
+    normal_from_height looks two texels apart, so a line of one texel comes out three or four wide and
+    a grain of one texel hardly at all. This one takes the mean of two neighbouring steps, which puts the
+    relief half a texel off its color and keeps it sharp. Nothing crosses from one UV island into another."""
+    right, down = np.roll(relief, -1, 1) - relief, np.roll(relief, -1, 0) - relief
+    below, beside = np.roll(right, -1, 0), np.roll(down, -1, 1)
+    if labels is not None:
+        same = [labels == np.roll(labels, -1, axis) for axis in (0, 1)]
+        right, down = right * same[1], down * same[0]
+        below, beside = np.where(same[0], below, right), np.where(same[1], beside, down)
+        # the step beside this one can still end on another island
+        corner = labels == np.roll(np.roll(labels, -1, 0), -1, 1)
+        below, beside = np.where(corner, below, right), np.where(corner, beside, down)
+    n = np.stack([-0.5 * (right + below), 0.5 * (down + beside), np.ones_like(relief)], axis=2)
+    return (n / np.linalg.norm(n, axis=2, keepdims=True)).astype(np.float32)
 
 
 def to_opengl(normal: np.ndarray, height: np.ndarray | None, name: str) -> np.ndarray:
@@ -459,15 +649,195 @@ class MaskContext:
         self.ground_m = float(ground_m)
         self.regions = regions
         self.antialias = antialias
+        self.height_strength = 6.0  # the recipe's height_normal_strength
+        self.base_normal = None  # (path, DirectX or not, texels to smooth over)
+        # The look of procedural noise; a recipe's noise_style, noise_detail and noise_space set them.
+        self.noise_style, self.noise_detail, self.isotropic = "classic", 0.0, False
         # Noise "scale" is cells across the bounding box: on a 9 m machine scale 6 made 1.5 m
         # blotches (and stretched them, 9 m x 3 m). Physical mode multiplies the cells per
         # axis so a cell keeps the size it has on a REFERENCE_SIZE_M prop.
         self.noise_gain = np.maximum(1.0, np.asarray(self.extent) / REFERENCE_SIZE_M) if self.physical \
             else np.ones(3)
+        # Set for each layer: the texels it can reach, and how much the wear level scales a "share".
+        self.scope, self.share_gain = None, 1.0
+        self.where = ()  # the layer at work, inside the layer that holds its material
+        self.rest = None  # the recipe's rest layer: where the eye rests ("source": "rest")
+        self._labels = {}
+        self._maps = {}
+        self._runs = None
         self._position = None
         self._valid = None
-        self._coverage = {}
         self._px_factor = None
+
+    # ------------------------------------------------------------ baked maps
+    def labels(self, size: int | None = None) -> np.ndarray | None:
+        """The UV island every texel belongs to, at this map's size or another: 0 off the mesh, the
+        number vtd_prop.py islands prints otherwise (1 when the bake has no island map). None when
+        the maps know nothing of the mesh (a tileable sheet).
+
+        What is on the mesh: coverage.png, the texels the baker really hit; else island.png; else
+        the position map. A bake that grows its maps into the gutter grows island.png too, so
+        only coverage.png tells the padding from the surface."""
+        size = size or self.size
+        if None not in self._labels:
+            self._labels[None] = self._native_labels()
+        native = self._labels[None]
+        if native is None or native.shape[0] == size:
+            return native
+        if size not in self._labels:
+            pick = pick_index(native.shape[0], size)
+            self._labels[size] = native[pick][:, pick]
+        return self._labels[size]
+
+    def _native_labels(self) -> np.ndarray | None:
+        coverage, island, position = (self.maps / f"{name}.png" for name in ("coverage", "island", "position"))
+        ids = covered = None
+        if island.is_file():
+            rgb = np.rint(read_float(island, True) * 255.0).astype(np.int32)
+            ids = rgb[..., 0] + 256 * rgb[..., 1] + 65536 * rgb[..., 2]
+        if coverage.is_file():
+            covered = read_float(coverage, False) > 0.5
+        elif ids is not None:
+            covered = ids > 0
+        elif position.is_file():
+            covered = read_float(position, True).sum(axis=2) > 1e-4
+        if covered is None:
+            return None
+        if ids is None:
+            return covered.astype(np.int32)
+        if ids.shape != covered.shape:
+            pick = pick_index(ids.shape[0], covered.shape[0])
+            ids = ids[pick][:, pick]
+        return np.where(covered, np.maximum(ids, 1), 0).astype(np.int32)
+
+    def island_ids(self):
+        """labels(), or None when the bake has no island map (the islands are not known)."""
+        return self.labels() if (self.maps / "island.png").is_file() else None
+
+    def baked(self, name: str, channel: str | None = None) -> np.ndarray:
+        """One channel of a map of the maps folder ("curvature", "ambient_occlusion"...) at this
+        size. Resizing never mixes two UV islands or an island with the empty space around it."""
+        key = (name, channel)
+        if key in self._maps:
+            self._maps[key] = self._maps.pop(key)  # most recently used last
+            return self._maps[key]
+        path = self.map_path(name)
+        if not path.is_file():
+            known = ", ".join(sorted({f.stem for f in self.maps.glob("*.png")} | set(vtd_form.MAPS))) or "none"
+            raise SystemExit(f"\"map:{name}\" needs {path} (maps there: {known})")
+        self._maps[key] = self._fit(load(path, False, channel))
+        while len(self._maps) > 8:
+            self._maps.pop(next(iter(self._maps)))
+        return self._maps[key]
+
+    def map_path(self, name: str) -> Path:
+        """File of a map; the maps of the form (vtd_form.MAPS) are made first when they are missing."""
+        return vtd_form.ensure(self.maps, name, self.work) if name in vtd_form.MAPS else self.maps / f"{name}.png"
+
+    def _fit(self, data: np.ndarray) -> np.ndarray:
+        if data.shape[0] == self.size:
+            return data
+        labels = self.labels(data.shape[0])
+        return resize(data, self.size) if labels is None else resize_within(data, labels, self.size)
+
+    def picked(self, name: str) -> np.ndarray:
+        """A map of ids (part_id, face_id) at this size: the nearest texel's id, never a mix."""
+        path = self.maps / f"{name}.png"
+        if not path.is_file():
+            raise SystemExit(f"{path} missing: bake it with bake_mesh_maps.py --attribute {name}")
+        ids = read_float(path, True)[..., 0]
+        pick = pick_index(ids.shape[0], self.size)
+        return ids if ids.shape[0] == self.size else ids[pick][:, pick]
+
+    def position(self) -> tuple[np.ndarray, np.ndarray]:
+        """(position map, texels on the mesh)."""
+        if self._position is None:
+            path = self.maps / "position.png"
+            if not path.is_file():
+                raise SystemExit(f"noise masks need {path} (bake_mesh_maps.py output)")
+            self._position = self._fit(read_float(path, True))
+            self._valid = self.labels() > 0
+        return self._position, self._valid
+
+    def points(self) -> np.ndarray:
+        """Positions (N, 3) of the texels on the mesh, 0-1 of the box."""
+        if getattr(self, "_points", None) is None:
+            position, valid = self.position()
+            points = np.ascontiguousarray(position[valid])
+            if self.size > 2048:  # 200 MB at 4096: worked out again each time
+                return points
+            self._points = points
+        return self._points
+
+    def meters(self) -> np.ndarray:
+        if getattr(self, "_meters", None) is None:
+            meters = self.position()[0] * np.asarray(self.extent, np.float32)
+            if self.size > 2048:
+                return meters
+            self._meters = meters
+        return self._meters
+
+    def world_normals(self) -> np.ndarray | None:
+        """Baked world normals (h, w, 3) in the maps' x, up, depth frame, unit length; None when
+        they were not baked."""
+        if not hasattr(self, "_normals"):
+            path = self.maps / "world_space_normals.png"
+            self._normals = None
+            if path.is_file():
+                n = self._fit(read_float(path, True)) * 2.0 - 1.0
+                self._normals = (n / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6)).astype(np.float32)
+        return self._normals
+
+    def mesh_normal(self) -> np.ndarray | None:
+        """The recipe's base_normal, the mesh's own tangent normal map (baked from a high-poly: bolts,
+        vents, embossed letters) that lies under everything the layers add; None without one."""
+        if self.base_normal is None:
+            return None
+        if getattr(self, "_mesh_normal", None) is None:
+            path, directx, smooth = self.base_normal
+            if not path.is_file():
+                raise SystemExit(f"base_normal: no file {path}")
+            normal = decode_normal(self._fit(read_float(path, True)))
+            if directx:
+                normal[..., 1] *= -1.0
+            if smooth > 0:  # slopes add up like heights do, normals do not; a thread's sides stand almost upright
+                slope = np.clip(normal[..., :2] / np.maximum(normal[..., 2:3], 0.05), -1.0, 1.0)
+                slope = np.stack([self.island_blur(slope[..., c], smooth) for c in (0, 1)], axis=2)
+                normal = np.concatenate([slope, np.ones_like(slope[..., :1])], axis=2)
+                normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+            self._mesh_normal = normal.astype(np.float32)
+        return self._mesh_normal
+
+    # ------------------------------------------------------------ cache
+    def cached(self, kind: str, params, reads: tuple, make) -> np.ndarray:
+        """make(), a 0-1 mask, kept in the work folder under a name made of everything it depends
+        on: its parameters, this map's size and scale, the content of the baked maps it reads and
+        the engine's own code. A stored mask is rounded to 16 bits, and so is a fresh one, so a
+        second run gives the same picture to the last texel."""
+        key = self.key([kind, params, *(self.stamp(name) for name in ("coverage", "island", *reads))])
+        path = self.work / f"{kind}_{key}.npy"
+        labels = self.labels()
+        covered = None if labels is None else labels > 0
+        stored = load_cache(path, lambda file: np.load(file))
+        if stored is None or stored.size != (covered.sum() if covered is not None else self.size ** 2):
+            data = np.clip(make(), 0.0, 1.0)  # an image, or the values of the covered texels alone
+            stored = np.rint((data[covered] if covered is not None and data.ndim == 2 else data.ravel()) * 65535.0).astype(np.uint16)
+            save_cache(path, lambda file: np.save(file, stored))
+        values = stored.astype(np.float32) / np.float32(65535.0)
+        if covered is None:
+            return values.reshape(self.size, self.size)
+        out = np.zeros((self.size, self.size), np.float32)
+        out[covered] = values
+        return out
+
+    def key(self, parts) -> str:
+        parts = [parts, self.size, self.extent, self.physical, round(self.px_factor(), 6), self.antialias, self.ground_m,
+                 self.noise_style, self.noise_detail, self.isotropic, code_stamp()]
+        return hashlib.sha1(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+    def stamp(self, name: str) -> str:
+        """Hash of a map file's content (not its date: a rebuilt but identical map changes nothing)."""
+        return file_stamp(self.map_path(name))
 
     # ------------------------------------------------------------ scale
     def texel_m(self) -> float:
@@ -476,15 +846,40 @@ class MaskContext:
             self._texel = self._measure_texel()
         return self._texel
 
-    def _measure_texel(self) -> float:
-        position, valid = self.position()
-        meters = position * np.asarray(self.extent, np.float32)
+    def nominal_texel(self) -> float:
+        """Texel size on a 2048 map of this mesh, measured on the maps as baked: the same number at
+        every output size, so noises counted in texels fall on the same places at 1K, 2K and 4K."""
+        if getattr(self, "_nominal", None) is None:
+            path = self.maps / "position.png"
+            native = Image.open(path).size[0] if path.is_file() else self.size
+            if native == self.size:
+                texel = self.texel_m()
+            else:
+                texel = self._measure_texel(read_float(path, True) * np.asarray(self.extent, np.float32), self.labels(native))
+            self._nominal = max(texel, 1e-9) * native / 2048.0
+        return self._nominal
+
+    def lattice_texel(self) -> float:
+        """The same for the grunges, which measure a texel as a mean (vtd_grunge.mean_texel)."""
+        if getattr(self, "_lattice", None) is None:
+            native = Image.open(self.maps / "position.png").size[0]
+            if native == self.size:
+                meters, valid = self.meters(), self.position()[1]
+            else:
+                meters = read_float(self.maps / "position.png", True) * np.asarray(self.extent, np.float32)
+                valid = self.labels(native) > 0
+            self._lattice = vtd_grunge.mean_texel(meters, valid) * native / 2048.0
+        return self._lattice
+
+    def _measure_texel(self, meters=None, labels=None) -> float:
+        meters = self.meters() if meters is None else meters
+        labels = self.labels() if labels is None else labels
         d = []
         for axis in (0, 1):
-            a = np.take(meters, range(0, self.size - 1), axis=axis)
-            b = np.take(meters, range(1, self.size), axis=axis)
-            both = np.take(valid, range(0, self.size - 1), axis=axis) & np.take(valid, range(1, self.size), axis=axis)
-            d.append(np.linalg.norm(a - b, axis=2)[both])
+            step = np.linalg.norm(np.diff(meters, axis=axis), axis=2)
+            a = labels[1:] if axis == 0 else labels[:, 1:]
+            b = labels[:-1] if axis == 0 else labels[:, :-1]
+            d.append(step[(a == b) & (a > 0)])
         d = np.concatenate(d)
         d = d[d > 0]
         return float(np.median(d)) if d.size else 0.0
@@ -495,17 +890,20 @@ class MaskContext:
         if self._px_factor is None:
             factor = self.px_scale
             if self.physical and (self.maps / "position.png").is_file():
-                texel = self.texel_m() * self.size / 2048.0  # texel size of the same mesh at 2048
+                texel = self.nominal_texel()
                 if texel > REFERENCE_TEXEL_M:
                     factor *= REFERENCE_TEXEL_M / texel
                     log(f"physical scale: {texel * 1000:.1f} mm per texel (at 2048): pixel radii x {factor:.2f}")
             self._px_factor = factor
         return self._px_factor
 
-    def px(self, value) -> int:
+    def px(self, value) -> float:
         """A pixel radius from a recipe, converted to this map (see px_factor)."""
-        value = float(value or 0)
-        return 0 if value <= 0 else max(1, int(round(value * self.px_factor())))
+        return max(float(value or 0), 0.0) * self.px_factor()
+
+    def px_2k(self, value) -> float:
+        """A radius given in px of a 2048 map (breakup, soften, crease), converted to this one."""
+        return max(float(value or 0), 0.0) * self.size / 2048.0 * self.px_factor() / self.px_scale
 
     def noise_scale(self, spec: dict) -> list:
         """Cells across the bounding box for a noise spec: "scale" (cells, converted in
@@ -514,56 +912,81 @@ class MaskContext:
             size_m = np.broadcast_to(np.asarray(spec["size_m"], np.float64), (3,))
             return [float(v) for v in np.asarray(self.extent) / np.maximum(size_m, 1e-4)]
         scale = np.broadcast_to(np.asarray(spec.get("scale", 4.0), np.float64), (3,))
+        if self.isotropic:  # cells across the longest side: a 3:1 object gets round stains, not 3:1 ones
+            extent = np.asarray(self.extent, np.float64)
+            return [float(v) for v in scale * extent / extent.max() * np.max(self.noise_gain)]
         return [float(v) for v in scale * self.noise_gain]
 
-    def position(self) -> tuple[np.ndarray, np.ndarray]:
-        if self._position is None:
-            path = self.maps / "position.png"
-            if not path.is_file():
-                raise FileNotFoundError(f"noise masks need {path} (bake_mesh_maps.py output)")
-            self._position = load_rgb(path, self.size)
-            self._valid = self._position.sum(axis=2) > 1e-4
-        return self._position, self._valid
+    def island_blur(self, mask: np.ndarray, pixels: float) -> np.ndarray:
+        """Blur that stays inside each UV island.
 
-    def island_blur(self, mask: np.ndarray, pixels: int) -> np.ndarray:
-        """Blur that only averages texels inside UV islands.
-
-        A plain UV-space blur mixes in the empty space around each island, so every mask
-        fades (or, inverted, rises) towards the island border and shows a hard line at the
-        UV seam. Normalizing by the blurred coverage keeps both sides of a seam equal.
-        """
-        _, valid = self.position()
-        weight = valid.astype(np.float32)
-        total = soft_blur(mask * weight, pixels)
-        coverage = self._coverage.get(int(pixels))
-        if coverage is None:  # the same for every mask blurred by this radius
-            coverage = self._coverage[int(pixels)] = soft_blur(weight, pixels)
-        return np.where(coverage > 1e-3, total / np.maximum(coverage, 1e-3), mask).astype(np.float32)
+        A plain UV-space blur mixes in the empty space around an island, so every mask fades (or,
+        inverted, rises) towards the border and shows a hard line at the UV seam; and it mixes in
+        the neighbour, which sits somewhere else on the mesh (at 48 px it moved a mask by more than
+        0.05 on 34 % of the gaming console). Each pass averages only the run of texels of the
+        same island."""
+        whole, edge = blur_widths(pixels, self.size / 2048.0)
+        labels = self.labels()
+        if labels is None or (whole < 1 and edge <= 0.0):
+            for _ in range(3):
+                mask = box_blur(mask, whole, edge)
+            return np.array(mask, np.float32)
+        if self._runs is None:
+            top, bottom = run_bounds(labels.T)
+            self._runs = (*run_bounds(labels), np.ascontiguousarray(top.T), np.ascontiguousarray(bottom.T))
+        first, last, top, bottom = self._runs
+        out = np.ascontiguousarray(mask, np.float32)
+        for _ in range(3):
+            if vtd_fast.AVAILABLE:
+                out = vtd_fast.blur_runs(out, first, last, top, bottom, whole, edge)
+            else:
+                out = _blur_runs(_blur_runs(out, first, last, whole, edge).T, top.T, bottom.T, whole, edge).T
+        return out
 
     def noise(self, spec: dict) -> np.ndarray:
-        params = {key: spec.get(key) for key in ("octaves", "gain", "seed")}
-        params["scale"] = self.noise_scale(spec)
-        resolved = self.resolvable_octaves(spec, params["scale"])
-        if resolved != int(spec.get("octaves", 5)):
-            params["resolved_octaves"] = resolved
-        if params["scale"] == [float(v) for v in np.broadcast_to(np.asarray(spec.get("scale", 4.0), np.float64), (3,))] \
-                and spec.get("size_m") is None:
-            params["scale"] = spec.get("scale")  # unchanged: keep the cache key of earlier runs
-        position = self.maps / "position.png"
-        stamp = [position.stat().st_mtime_ns, position.stat().st_size] if position.is_file() else None
-        key = hashlib.sha1(json.dumps([params, self.size, str(self.maps), stamp]).encode()).hexdigest()[:12]
-        cached = self.work / f"noise_{key}.npy"
-        if cached.is_file():
-            return np.load(cached)
-        position, valid = self.position()
-        octaves = self.resolvable_octaves(spec, params["scale"])
-        if octaves == 0:
-            data = np.where(valid, 0.5, 0.0).astype(np.float32)  # finer than a texel: its average
+        """Fractal 3D noise on the position map, 0-1, the same values on both sides of a UV seam.
+
+        The classic look stops after the spec's own octaves: a 10 cm patch then has nothing smaller
+        than 25 to 50 texels in it, a cloud. "noise_detail" goes on down to two texels, each octave
+        at that share of the one before, as scanned surfaces do (they carry about the same energy at
+        every size). "noise_style": "natural" takes gradient noise instead of value noise. Both
+        keep the values' distribution, so a mask's levels still cover the same share."""
+        style = spec.get("noise_style", self.noise_style)
+        keep = float(spec.get("noise_detail", self.noise_detail) or 0.0)
+        cells = self.noise_scale(spec)
+        octaves, gain, seed = int(spec.get("octaves", 5)), float(spec.get("gain", 0.5)), int(spec.get("seed", 0))
+        if style == "natural" or keep > 0:
+            make = lambda: self._full_noise(cells, octaves, gain, seed, keep, style)
         else:
-            data = fbm3(position, params["scale"] if params["scale"] is not None else 4.0, octaves,
-                        float(spec.get("gain", 0.5)), int(spec.get("seed", 0)), valid)
-        np.save(cached, data)
-        return data
+            resolved = self.resolvable_octaves(spec, cells)
+            octaves = resolved
+
+            def make():
+                points = self.points()
+                if resolved == 0:
+                    return np.full(len(points), 0.5, np.float32)  # finer than a texel: its average
+                return fbm3_values(points, cells, resolved, gain, seed)
+        return self.cached("noise", [cells, octaves, gain, seed, keep, style], ("position",), make)
+
+    def _full_noise(self, cells: list, octaves: int, gain: float, seed: int, keep: float, style: str) -> np.ndarray:
+        points = self.points()
+        texel = max(self.texel_m(), 1e-9)
+        cell = float(np.min(np.asarray(self.extent) / np.maximum(cells, 1e-6)))  # meters, the finest axis
+        amps, amp = [], 1.0
+        for k in range(16):
+            if cell / 2.0 ** k < 2.0 * texel or (k >= octaves and keep <= 0):
+                break
+            amps.append(amp)
+            amp *= gain if k + 1 < octaves else keep
+        if not amps:  # finer than two texels: its average
+            return np.full(len(points), 0.5, np.float32)
+        own = amps[:octaves]
+        field = vtd_grunge.styled(style, vtd_grunge.weighted_fbm, points, cells, own, seed) * np.float32(sum(own))
+        if len(amps) > len(own):
+            # What the spec's own octaves lack gathers in places: a stain is frayed here and smooth there.
+            field = field + vtd_spectrum.finer(points * np.asarray(cells, np.float32), len(own),
+                                               np.array(amps[len(own):]) * vtd_grunge.OCTAVE_SD, seed + 977)
+        return vtd_grunge.match_distribution(field, vtd_grunge.classic_quantiles(max(1, min(octaves, 8)), gain))
 
     def resolvable_octaves(self, spec: dict, scale) -> int:
         """Octaves of a noise that the texture can show. When physical scale makes the noise
@@ -587,47 +1010,218 @@ class MaskContext:
 
     def grunge(self, spec: dict) -> np.ndarray:
         """Procedural grunge from the library (tools/vtd_grunge.py), evaluated in meters."""
-        params = {k: v for k, v in spec.items() if k not in POST_KEYS and k not in ("source", "mask")}
-        position = self.maps / "position.png"
-        stamp = [position.stat().st_mtime_ns, self.extent] if position.is_file() else None
-        if params.get("direction") == "grain" and (self.maps / "grain_dir.png").is_file():
-            stamp = [stamp, (self.maps / "grain_dir.png").stat().st_mtime_ns]
-        key = hashlib.sha1(json.dumps([params, self.size, str(self.maps), stamp], sort_keys=True).encode()).hexdigest()[:12]
-        cached = self.work / f"grunge_{key}.npy"
-        if cached.is_file():
-            return np.load(cached)
-        position, valid = self.position()
-        meters = position * np.asarray(self.extent, np.float32)
-        name = params.pop("name")
-        if params.get("direction") == "grain":
-            # Per-texel wood grain (vtd_prop.grain_dir_map): boards peel and wear along it.
-            grain_file = self.maps / "grain_dir.png"
-            if not grain_file.is_file():
-                raise SystemExit(f"direction 'grain' needs {grain_file} (vtd_prop.py build writes it)")
-            params["grain"] = resize(load(grain_file, True), self.size)[..., :3] * 2.0 - 1.0
-        data = np.clip(vtd_grunge.generate(name, meters, valid, params), 0.0, 1.0).astype(np.float32)
-        data[~valid] = 0.0
-        np.save(cached, data)
-        return data
+        params = {k: v for k, v in spec.items() if k not in POST_KEYS and k not in ("source", "mask", "op", "noise_style")}
+        style = spec.get("noise_style", self.noise_style)
+        grain = params.get("direction") == "grain"
+
+        def make():
+            _, valid = self.position()
+            own = dict(params)
+            name = own.pop("name")
+            if grain:
+                # Per-texel wood grain (vtd_prop.grain_dir_map): boards peel and wear along it.
+                path = self.maps / "grain_dir.png"
+                if not path.is_file():
+                    raise SystemExit(f"direction 'grain' needs {path} (vtd_prop.py build writes it)")
+                own["grain"] = self._fit(read_float(path, True)) * 2.0 - 1.0
+            data = vtd_grunge.generate(name, self.meters(), valid, own, normals=self.world_normals(), style=style,
+                                       lattice=self.lattice_texel())
+            return np.where(valid, data, 0.0)
+        if "name" not in params:
+            raise SystemExit(f"a grunge mask needs a \"name\": {', '.join(sorted(vtd_grunge.REGISTRY))}")
+        return self.cached("grunge", [params, style], ("position", "world_space_normals") + (("grain_dir",) if grain else ()), make)
+
+    def area(self) -> np.ndarray:
+        """The texels on the mesh that the current layer can reach."""
+        return self.scope if self.scope is not None else self.position()[1]
+
+    def dissolve(self, spec: dict) -> np.ndarray:
+        """Marks whose amount is a share of the surface and whose density follows the form.
+
+        {"source": "dissolve", "share": 0.012, "size_m": 0.012, "drivers": [{"weight": 1.6, "mask": {...}}]}
+
+        A noise with crumbs of every size is cut at the level that leaves `share` of the texels the
+        layer can reach (its "only" parts), after every driver has raised or lowered it. Where a driver
+        is 1 the marks come `weight` standard deviations easier: from a share of 1 %, weight 1 makes it
+        9 % there, 2 makes 37 %, -2 hardly leaves any. Clusters, crumbs around them and clean stretches come
+        out of one cut, so an edge thins out by density, not by opacity, and the amount no longer
+        depends on the object. The recipe's "wear" level scales the share (light 0.5, heavy 2.6).
+
+        size_m: size of the clumps; keep: strength of each finer octave (0.95 crumbly, 0.6 smooth outlines);
+        uneven: how much the marks gather in places (0.5; 0 scatters the crumbs like salt); soft: width of
+        the outline (0.15; wider is softer); seed.
+        stretch: how many times longer than wide the clumps are along "direction" (the "grain" of the boards,
+        maps/grain_dir.png of vtd_prop.py, or "up", "x", "depth"); size_m is then their length. facet_m: a coat
+        breaks into flakes, so half of the field is evened out over cells of this size, and the outline runs along
+        their walls, straight for a stretch and with sharp corners."""
+        share = float(spec.get("share", 0.01)) * self.share_gain
+        valid, scope = self.position()[1], self.area()
+        out = np.zeros(valid.shape, np.float32)
+        if share <= 0.0 or not scope.any():
+            return out
+        seed, along = int(spec.get("seed", 0)), (float(spec.get("stretch", 1.0)), spec.get("direction", "grain"))
+        out = self.crumbs(spec.get("size_m", 0.012), float(spec.get("keep", 0.95)), seed, float(spec.get("uneven", 0.5)), along)
+        for driver in spec.get("drivers") or []:
+            out += float(driver.get("weight", 1.0)) * self.evaluate(
+                driver.get("mask") or {k: v for k, v in driver.items() if k != "weight"})
+        if spec.get("facet_m"):
+            out[valid] = 0.5 * (out[valid] + self.faceted(out[valid], float(spec["facet_m"]), seed + 1, along))
+        cut = float(np.quantile(out[scope], 1.0 - min(share, 1.0)))
+        half = 0.5 * max(float(spec.get("soft", 0.15)), 1e-3)
+        wide = max(16.0, 2.0 * float(np.abs(out[scope]).max()) + 2.0 * half)  # into the 0-1 that levels() works in
+        out = np.clip(out / wide + 0.5, 0.0, 1.0)
+        return np.where(valid, self.levels(out, False, [(cut - half) / wide + 0.5, (cut + half) / wide + 0.5]), 0.0).astype(np.float32)
+
+    def crumbs(self, size_m, keep: float, seed: int, uneven: float = 0.5, along: tuple = (1.0, "grain")) -> np.ndarray:
+        """Noise with every size from size_m down to two texels, each octave at `keep` of the one before,
+        with its values in a normal distribution (mean 0, spread 1): any cut has a known share.
+        along: (how many times longer the marks are, in which direction)."""
+        stretch, direction = along
+
+        def make():
+            points = self.points()
+            size = np.broadcast_to(np.asarray(size_m, np.float64), (3,)) / stretch
+            octaves = 1 + int(np.floor(np.log2(max(float(size.min()) / (2.0 * max(self.texel_m(), 1e-9)), 1.0)) + 1e-6))
+            if not len(points):
+                return points[:, 0]
+            points = points * np.asarray(np.asarray(self.extent) / size, np.float32)
+            if stretch != 1.0:
+                points = vtd_spectrum.squashed(points, stretch, direction, self, np.flatnonzero(self.position()[1].ravel()), True)
+            field = vtd_spectrum.finer(points, 0, [max(keep, 0.01) ** k for k in range(octaves)], seed, uneven)
+            return vtd_grunge.standard_normal(field) / 16.0 + 0.5
+        stored = self.cached("crumbs", [np.asarray(size_m, np.float64).tolist(), keep, seed, uneven, stretch, direction],
+                             ("position",) + ("grain_dir",) * (stretch != 1.0), make)
+        return (stored - 0.5) * 16.0
+
+    def faceted(self, values: np.ndarray, cell: float, seed: int, along: tuple) -> np.ndarray:
+        """The mean of the values (one per texel of the mesh) over cells about `cell` meters wide that lie in the
+        surface, longer in the direction of `along`. A cell ends at an edge of the object."""
+        normals, valid = self.world_normals(), self.position()[1]
+        if normals is None:
+            raise SystemExit(f"\"facet_m\" needs {self.maps / 'world_space_normals.png'}")
+        normals, pulls = normals[valid], ()
+        if along[0] != 1.0:
+            pulls = (vtd_spectrum.directions(along[1], self, np.flatnonzero(valid.ravel()), True),)
+        site = vtd_grunge.surface_cells(self.meters()[valid], normals, cell, seed, pulls=pulls, stretch=2.0)["site_id"].astype(np.int64)
+        side = np.abs(normals).argmax(1)
+        side = side * 2 + (np.take_along_axis(normals, side[:, None], 1)[:, 0] > 0)
+        _, group = np.unique(site * 8 + side, return_inverse=True)
+        return (np.bincount(group, values) / np.bincount(group))[group].astype(np.float32)
+
+    def random(self, spec: dict) -> np.ndarray:
+        """{"source": "random", "per": "face" | "island" | "part", "seed": 0}: one value for each, 0-1.
+
+        The faces of a real box never have quite the same shade: give a layer's "detail" this source
+        with a small "color", "roughness" or "drift". per "face" goes by the direction a place
+        faces, so nothing changes at a UV seam; "part" by material region, or by the ids of another map
+        with "map": "part_id". The values are spread evenly, in random order."""
+        per, seed = one_of(spec, "per", ("face", "island", "part")), int(spec.get("seed", 0))
+        if per == "face" and "map" not in spec:
+            def make():
+                normals, valid = self.world_normals(), self.position()[1]
+                if normals is None:
+                    raise SystemExit(f"\"random\" per face needs {self.maps / 'world_space_normals.png'}")
+                out = np.zeros(valid.shape, np.float32)
+                parts = self.regions.ids[valid] if self.regions is not None else None
+                out[valid] = vtd_form.face_tone(normals[valid], parts, seed)
+                return out
+            return self.cached("random", [per, seed], ("world_space_normals", "material_id", "position"), make)
+        if "map" in spec:
+            ids = np.rint(self.picked(spec["map"]) * 65535.0).astype(np.int64)
+        elif per == "part" and self.regions is not None:
+            ids = self.regions.ids
+        else:
+            ids = self.labels() if per == "island" else None
+        if ids is None:
+            return np.full((self.size, self.size), 0.5, np.float32)
+        known, inverse = np.unique(ids, return_inverse=True)
+        order = np.random.default_rng(seed + 17).permutation(len(known))
+        return ((order + 0.5) / len(known)).astype(np.float32)[inverse].reshape(ids.shape)
+
+    def sky(self, spec: dict) -> np.ndarray:
+        """{"source": "sky", "spread": 35}: how much of the open sky within `spread` degrees of straight
+        up reaches a place: rain, sun and settling dust stop under an overhang, whatever the normal says."""
+        spread = float(spec.get("spread", 35.0))
+        if spread == 35.0:
+            return self.baked("sky")
+
+        def make():
+            bake = vtd_form.Bake(self.maps)
+            return self._fit(bake.image(vtd_form.sky(bake, spread)))
+        return self.cached("sky", [spread], ("position", "world_space_normals"), make)
+
+    def line(self, spec: dict) -> np.ndarray:
+        """{"source": "line", "points": [[x, up, depth], ...], "width_m": 0.01}: 1 within half the width of the line
+        through the points, measured in space, so it crosses UV seams. The other keys are in the module's docstring."""
+        points = np.asarray(spec.get("points", []), np.float32).reshape(-1, 3) * np.asarray(self.extent, np.float32)
+        if not len(points):
+            raise SystemExit('"line" needs "points": [[x, up, depth], ...], each 0-1 of the bounding box')
+        half = 0.5 * np.broadcast_to(np.asarray(spec.get("width_m", 0.01), np.float32), (len(points),))
+        valid = self.position()[1]
+        places, short = self.meters()[valid], np.full(int(valid.sum()), np.inf, np.float32)
+        ends = range(1, len(points)) if len(points) > 1 else [0]
+        for k in ends:
+            start, way = points[k - 1], points[k] - points[k - 1]
+            along = np.clip((places - start) @ way / max(float(way @ way), 1e-12), 0.0, 1.0)
+            away = np.linalg.norm(places - start - along[:, None] * way, axis=1)
+            short = np.minimum(short, away - (half[k - 1] + along * (half[k] - half[k - 1])))
+        if spec.get("ragged"):
+            wide = float(2.0 * half.mean())
+            short += float(spec["ragged"]) * 0.25 * wide * self.crumbs(wide, 0.65, int(spec.get("seed", 0)), 0.0)[valid]
+        out = np.zeros(valid.shape, np.float32)
+        out[valid] = np.clip(0.5 - short / max(float(spec.get("soft_m", 0.0)), 1.5 * self.texel_m(), 1e-6), 0.0, 1.0)
+        return out
+
+    def calm(self, spec: dict | None = None) -> np.ndarray:
+        """{"source": "rest"}: 1 in the rest zones of the recipe (its rest layer's keys, or this spec's own)."""
+        own = {k: v for k, v in (spec or {}).items() if k in REST_AREA_KEYS}
+        options = {**(self.rest or {}), **own}
+        key = json.dumps({k: options[k] for k in REST_AREA_KEYS if k in options}, sort_keys=True)
+        if getattr(self, "_calm", (None,))[0] != key:
+            self._calm = (key, rest_mask(options, self))
+        return self._calm[1].copy()
+
+    def thin(self, mask: np.ndarray) -> np.ndarray:
+        """Fewer marks in the rest zones: the weak ones go, the strong ones shrink, none is blurred."""
+        amount = float((self.rest or {}).get("thin", 0.0))
+        if amount <= 0.0 or float(mask.max(initial=0.0)) <= 0.0:
+            return mask
+        level = min(amount, 0.95) * self.calm()
+        return (np.maximum(mask - level, 0.0) / (1.0 - level)).astype(np.float32)
+
+    def runs(self, spec: dict) -> np.ndarray:
+        """Drops that follow gravity over the surface from the places of "from" (tools/vtd_runs.py)."""
+        if "from" not in spec:
+            raise SystemExit("a \"runs\" mask needs \"from\": the mask of the places the drops start at")
+        start, valid = self.evaluate(spec["from"]), self.position()[1]
+        options = {k: spec[k] for k in vtd_runs.KEYS if k in spec and k != "from"}
+
+        def make():
+            normals = self.world_normals()
+            if normals is None:
+                raise SystemExit(f"\"runs\" needs {self.maps / 'world_space_normals.png'} (bake_mesh_maps.py output)")
+            out = np.zeros(valid.shape, np.float32)
+            out[valid] = vtd_runs.draw(self.meters()[valid], normals[valid], start[valid], max(self.texel_m(), 1e-9), options)
+            return out
+        source = hashlib.sha1(to_8bit(start).tobytes()).hexdigest()
+        return self.cached("runs", [options, source], ("position", "world_space_normals"), make)
 
     def streaks(self, spec: dict) -> np.ndarray:
-        params = {k: spec.get(k) for k in ("from", "length", "width", "depth", "falloff", "grid", "erode")}
-        position_file = self.maps / "position.png"
-        stamp = [position_file.stat().st_mtime_ns, self.extent]
-        # "v2": the cache version; raise it when the run-off code changes.
-        key = hashlib.sha1(json.dumps([params, self.size, str(self.maps), stamp, "v3"]).encode()).hexdigest()[:12]
-        cached = self.work / f"streaks_{key}.npy"
-        if cached.is_file():
-            return np.load(cached)
-        position, valid = self.position()
-        meters = position * np.asarray(self.extent, np.float32)
         # Erode the emitters: texels on island borders mix neighbouring parts' values and
         # would create emitters where there are none.
         emit = (self.evaluate(spec["from"]) > 0.95).astype(np.float32)
         erode = self.px(spec.get("erode", 2))
         if erode:
-            emit = 1.0 - grow(1.0 - emit, erode)
-        emit = (emit > 0.5) & valid
+            emit = 1.0 - np.clip(np.maximum(1.0 - emit, self.island_blur(1.0 - emit, erode) * 2.5), 0.0, 1.0)
+        emit = (emit > 0.5) & self.position()[1]
+        # The emitters themselves are part of the cache's name: they may come from another layer.
+        params = [{k: spec.get(k) for k in ("length", "width", "depth", "falloff", "grid")},
+                  hashlib.sha1(np.packbits(emit).tobytes()).hexdigest()]
+        return self.cached("streaks", params, ("position",), lambda: self._streaks(spec, emit))
+
+    def _streaks(self, spec: dict, emit: np.ndarray) -> np.ndarray:
+        _, valid = self.position()
+        meters = self.meters()
         # Above 2048 px the run-off is computed on every n-th texel and scaled up: it is a
         # soft mask, and the per-emitter search grows with the texel count.
         step = max(1, int(np.ceil(self.size / 2048)))
@@ -641,25 +1235,31 @@ class MaskContext:
         falloff = float(spec.get("falloff", 1.5))
         flat = np.flatnonzero(valid.ravel())
         coords = meters.reshape(-1, 3)[flat]
-        order = np.argsort(coords[:, 0])
-        flat, coords = flat[order], coords[order]
         out = np.zeros(side * side, np.float32)
-        reach = 3.0 * width * 2.0
-        for point in points:
-            lo, hi = np.searchsorted(coords[:, 0], [point[0] - reach, point[0] + reach])
-            c = coords[lo:hi]
-            down = point[1] - c[:, 1]
-            # Horizontal distance in both x and z: with x alone, a face that faces +-x has
-            # one x everywhere and the run-off fills it as a wide block with a straight top.
-            across = np.hypot(c[:, 0] - point[0], c[:, 2] - point[2])
-            near = (across < max(reach, depth)) & (down > -width) & (down < length)
-            if not near.any():
-                continue
-            across, down, idx = across[near], down[near], flat[lo:hi][near]
-            along = np.clip(down / length, 0.0, 1.0)
-            spread = width * (1.0 + along)
-            value = np.exp(-(across / spread) ** 2) * (1.0 - along) ** falloff
-            np.maximum.at(out, idx, value.astype(np.float32))
+        # The texels in upright shafts as wide as a streak reaches: an emitter only looks into its own and the eight round it.
+        # Those of a whole slab across the object took six minutes for the 46000 nails and bracket edges of a crate.
+        reach = max(6.0 * width, depth)
+        low = coords.min(0) - reach if len(coords) else np.zeros(3)
+        deep = int((np.ptp(coords[:, 2]) if len(coords) else 0) / reach) + 4
+        shaft = lambda p: ((p[:, 0] - low[0]) / reach).astype(np.int64) * deep + ((p[:, 2] - low[2]) / reach).astype(np.int64)  # noqa: E731
+        keys = shaft(coords)
+        order = np.argsort(keys, kind="stable")
+        flat, coords, keys = flat[order], coords[order], keys[order]
+        homes = shaft(points)
+        for home in np.unique(homes):
+            near = np.concatenate([np.arange(*np.searchsorted(keys, [home + row * deep - 1, home + row * deep + 2])) for row in (-1, 0, 1)])
+            spots, texels = coords[near], flat[near]
+            for point in points[homes == home]:
+                down = point[1] - spots[:, 1]
+                # Horizontal distance in both x and z: with x alone, a face that faces +-x has
+                # one x everywhere and the run-off fills it as a wide block with a straight top.
+                across = np.hypot(spots[:, 0] - point[0], spots[:, 2] - point[2])
+                hit = np.flatnonzero((across < reach) & (down > -width) & (down < length))
+                if not len(hit):
+                    continue
+                along = np.clip(down[hit] / length, 0.0, 1.0)
+                value = np.exp(-(across[hit] / (width * (1.0 + along))) ** 2) * (1.0 - along) ** falloff
+                out[texels[hit]] = np.maximum(out[texels[hit]], value.astype(np.float32))  # each texel once
         log(f"streaks: {len(points)} emitter points")
         out = out.reshape(side, side)
         if step > 1:
@@ -668,10 +1268,9 @@ class MaskContext:
             # A coarse texel on a UV island border also covers texels of the neighbouring
             # island, which sits somewhere else on the mesh: keep a value only where the
             # coarse texel lies at the same 3D spot, or blocks with straight edges appear.
-            full = self.position()[0] * np.asarray(self.extent, np.float32)
+            full = self.meters()
             coarse = np.repeat(np.repeat(full[::step, ::step], step, axis=0), step, axis=1)[:self.size, :self.size]
             out *= np.linalg.norm(full - coarse, axis=2) < max(2.0 * width, 0.005)
-        np.save(cached, out)
         return out
 
     def breakup(self, mask: np.ndarray, options) -> np.ndarray:
@@ -682,13 +1281,13 @@ class MaskContext:
         near the mask ("reach"), so no specks appear far from it."""
         options = options if isinstance(options, dict) else {}
         amount = float(options.get("amount", 0.35))
-        spread = int(round(float(options.get("spread", 8)) * self.size / 2048 * self.px_factor() / self.px_scale))  # px of a 2048 map
+        spread = self.px_2k(options.get("spread", 8))
         scale = float(options.get("scale", 20))
         seed = int(options.get("seed", 0))
         mask = np.clip(mask, 0.0, 1.0)
         if spread:
             mask = np.maximum(mask, np.clip(self.island_blur(mask, spread) * 1.6, 0.0, 1.0))
-        reach = np.clip(self.island_blur(mask, max(spread, 1) * 2) * 3.0, 0.0, 1.0)
+        reach = np.clip(self.island_blur(mask, max(spread, 1.0) * 2) * 3.0, 0.0, 1.0)
         big = self.noise({"scale": scale, "octaves": 4, "gain": 0.5, "seed": seed + 101})
         fine = self.noise({"scale": scale * 6, "octaves": 3, "gain": 0.55, "seed": seed + 102})
         shift = (big - 0.5) + (fine - 0.5) * float(options.get("detail", 0.6))
@@ -707,7 +1306,8 @@ class MaskContext:
         large and fine 3D noise (clumps and grain, so it never reads as an airbrush), and
         deep inside the mask its own texture returns."""
         options = options if isinstance(options, dict) else {"width": options}
-        width = max(1, int(round(float(options.get("width", 24)) * self.size / 2048 * self.px_factor() / self.px_scale)))
+        torn = one_of(options, "style", ("cloudy", "torn")) == "torn"
+        width = max(1.0, self.px_2k(options.get("width", TORN_SOFTEN["width"] if torn else 24)))
         detail = float(options.get("detail", 0.6))
         scale = float(options.get("scale", 30))
         keep = float(options.get("keep", 1.0))
@@ -720,6 +1320,10 @@ class MaskContext:
             peak_mask, peak_soft = local_max(mask, width), local_max(soft, width)
             gain = peak_mask / np.maximum(peak_soft, 1e-3)
             soft = np.minimum(soft * (1.0 + keep * (gain - 1.0)), peak_mask)
+        if torn:
+            out = self._tear(soft, width, options)
+            inner = np.clip((soft - 0.8) * 5.0, 0.0, 1.0)
+            return (out * (1.0 - inner) + np.maximum(mask, out) * inner).astype(np.float32)
         big = self.noise({"scale": scale, "octaves": 3, "gain": 0.5, "seed": seed + 301})
         fine = self.noise({"scale": scale * 6, "octaves": 3, "gain": 0.6, "seed": seed + 302})
         grain = (big - 0.5) * 0.7 + (fine - 0.5)
@@ -730,49 +1334,20 @@ class MaskContext:
         inner = np.clip((soft - 0.75) * 4.0, 0.0, 1.0)
         return (out * (1.0 - inner) + mask * inner).astype(np.float32)
 
-    def island_ids(self):
-        """Per-texel UV island id from maps/island.png (None when the bake has no such map)."""
-        if not hasattr(self, "_island_ids"):
-            path = self.maps / "island.png"
-            if path.is_file():
-                image = Image.open(path).convert("RGB")
-                if image.size != (self.size, self.size):
-                    image = image.resize((self.size, self.size), Image.NEAREST)  # ids must not blend
-                rgb = np.asarray(image).astype(np.int32)
-                self._island_ids = (rgb[..., 0] << 16) | (rgb[..., 1] << 8) | rgb[..., 2]
-            else:
-                self._island_ids = None
-        return self._island_ids
+    def _tear(self, soft: np.ndarray, width: float, options: dict) -> np.ndarray:
+        """The "torn" fade: the ramp decides how much of the surface is covered, not how strongly.
 
-    def island_mean(self, data: np.ndarray, pixels: int) -> np.ndarray:
-        """Local mean that never mixes two UV islands, even ones that touch in UV space
-        (island_blur only keeps the empty space out). Falls back to island_blur."""
-        ids = self.island_ids()
-        if ids is None:
-            return self.island_blur(data, pixels)
-        _, valid = self.position()
-        out = np.zeros_like(data, dtype=np.float32)
-        pad = 2 * int(pixels) + 2
-        # One pass over the image for every island's bounding box: comparing the whole id map
-        # once per island took 40+ minutes on the gaming console's 6402 islands (19/12).
-        islands, inverse = np.unique(np.where(valid, ids, -1), return_inverse=True)
-        labels = inverse.reshape(ids.shape)
-        h, w = ids.shape
-        order = np.argsort(labels.ravel(), kind="stable")
-        starts = np.searchsorted(labels.ravel()[order], np.arange(len(islands)))
-        ys, xs = np.divmod(order, w)
-        y_min, y_max = np.minimum.reduceat(ys, starts), np.maximum.reduceat(ys, starts)
-        x_min, x_max = np.minimum.reduceat(xs, starts), np.maximum.reduceat(xs, starts)
-        for index, island in enumerate(islands):
-            if island == -1:
-                continue
-            y0, y1 = max(int(y_min[index]) - pad, 0), min(int(y_max[index]) + pad + 1, h)
-            x0, x1 = max(int(x_min[index]) - pad, 0), min(int(x_max[index]) + pad + 1, w)
-            sel = labels[y0:y1, x0:x1] == index
-            weight = sel.astype(np.float32)
-            mean = soft_blur(data[y0:y1, x0:x1] * weight, pixels) / np.maximum(soft_blur(weight, pixels), 1e-3)
-            out[y0:y1, x0:x1] = np.where(weight > 0, mean, out[y0:y1, x0:x1])
-        return out
+        A noise with every size from `size` (share of the width) down to two texels is cut by the ramp, so
+        the dirt frays into tongues, islands and crumbs, as mud and rust do. "tear" (0-1) is the share of
+        that against the smooth ramp under it, "edge" how soft each crumb is."""
+        tear, edge = float(options.get("tear", 0.7)), float(options.get("edge", 0.6))
+        size_m = float(options.get("size", 1.5)) * width * max(self.texel_m(), 1e-9)
+        noise = self.crumbs(size_m, float(options.get("gain", 0.8)), int(options.get("seed", 0)) + 311, float(options.get("uneven", 0.5)))
+        noise = vtd_grunge.share_below(noise)  # spread evenly over 0-1, so a ramp of 0.3 leaves 30 % covered
+        half = edge * np.minimum(1.0, 4.0 * soft * (1.0 - soft)) + 1e-3
+        crumbs = np.clip((soft - noise) / (2.0 * half) + 0.5, 0.0, 1.0)
+        crumbs = crumbs * crumbs * (3.0 - 2.0 * crumbs)
+        return ((1.0 - tear) * soft + tear * crumbs).astype(np.float32)
 
     def crease(self, spec: dict) -> np.ndarray:
         """Thin lines along the creases of the relief: the foot of a stamped panel, the
@@ -794,93 +1369,75 @@ class MaskContext:
           4. the line is widened to "width" px with a soft falloff that keeps its peak.
         Keys: "from" (map name, default curvature), "side" step (default: a ridge or foot
         line with a concave foot beside it, where dirt gathers) | concave | convex | both,
-        "scale" (16), "length" (64), "texture" (2.0), "pre_blur" (2), "width" (6),
+        "scale" (16), "length" (64), "texture" (2.0), "pre_blur" (3), "width" (6),
         "threshold" [low, high] in curvature units (default [0.016, 0.034]).
         Radii are px of a 2048 map (scaled like every other radius)."""
         params = {key: spec.get(key) for key in ("from", "side", "scale", "length", "texture",
                                                  "pre_blur", "width", "threshold")}
-        source = self.maps / f"{params['from'] or 'curvature'}.png"
-        if not source.is_file():
-            raise SystemExit(f"crease masks need {source} (bake_mesh_maps.py output)")
-        stamp = [source.stat().st_mtime_ns, source.stat().st_size, self.size, self.px_factor(), 2]  # 2: detector version
-        key = hashlib.sha1(json.dumps([params, stamp, str(self.maps)]).encode()).hexdigest()[:12]
-        cached = self.work / f"crease_{key}.npy"
-        if cached.is_file():
-            return np.load(cached)
-        scale = lambda value: max(1, int(round(float(value) * self.size / 2048 * self.px_factor() / self.px_scale)))
-        curvature = resize(load(source, False), self.size).astype(np.float32)
-        _, valid = self.position()
+        source = params["from"] or "curvature"
+        return self.cached("crease", params, (source,), lambda: self._crease(params, self.baked(source)))
+
+    def _crease(self, params: dict, curvature: np.ndarray) -> np.ndarray:
+        scale = lambda value: max(1, int(round(self.px_2k(value))))
+        labels = self.labels()
+        valid = np.ones(curvature.shape, bool) if labels is None else labels > 0
         radius = scale(params["scale"] or 16)
-        smooth = soft_blur(curvature, scale(params["pre_blur"] or 2)) if (params["pre_blur"] or 2) > 0 else curvature
-        local = self.island_mean(curvature, radius)
+        pre_blur = params["pre_blur"] if params["pre_blur"] is not None else 3
+        smooth = self.island_blur(curvature, scale(pre_blur)) if pre_blur > 0 else curvature
+        local = self.island_blur(curvature, radius)
         side = params["side"] or "step"
-        if side == "concave":
-            response = local - smooth
-        elif side == "convex":
-            response = smooth - local
-        elif side in ("both", "step"):
-            response = np.abs(local - smooth)
-        else:
+        # Beside a wide rounded edge the flat surface is lower than its surroundings, and beside a wide hollow higher: that is
+        # no fold. On a curvature map (0.5 is flat) a place must also turn that way itself.
+        flat = 0.5 if (params["from"] or "curvature").startswith("curvature") else local
+        inward = np.clip(np.minimum(local, flat) - smooth, 0.0, None) * valid
+        outward = np.clip(smooth - np.maximum(local, flat), 0.0, None) * valid
+        if side not in ("step", "concave", "convex", "both"):
             raise SystemExit(f"crease side {side!r}: use step, concave, convex or both")
-        response = np.clip(response, 0.0, None) * valid
+        response = (inward if side == "concave" else outward if side == "convex" else inward + outward).astype(np.float32)
         half = max(2, scale(params["length"] or 64) // 2)
         # 16 directions (every ~11 degrees) and a response widened by one texel, so a line at
         # any angle (the diagonal arms of a stamped X) stays inside one of the test segments.
         directions = ((1, 0), (0, 1), (1, 1), (1, -1), (2, 1), (1, 2), (2, -1), (1, -2),
                       (3, 1), (1, 3), (3, -1), (1, -3), (3, 2), (2, 3), (3, -2), (2, -3))
-        tolerant = response
-        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            tolerant = np.maximum(tolerant, np.roll(response, (dy, dx), (0, 1)))
-        per_direction = []
-        for dy, dx in directions:
-            reach = max(abs(dy), abs(dx))
-            steps = max(1, half // reach)
-            forward = np.zeros_like(response)
-            backward = np.zeros_like(response)
-            for k in range(1, steps + 1):
-                forward += np.roll(tolerant, (k * dy, k * dx), (0, 1))
-                backward += np.roll(tolerant, (-k * dy, -k * dx), (0, 1))
-            per_direction.append(np.minimum(forward, backward) / steps)
-        per_direction = np.stack(per_direction)
-        spread = per_direction.mean(0)
-        line = np.clip(per_direction.max(0) - spread, 0.0, None)
+        tolerant = np.ascontiguousarray(four_neighbour_max(response))
+
+        def along(direction):
+            dy, dx = direction
+            steps = max(1, half // max(abs(dy), abs(dx)))
+            return (np.minimum(line_sums(tolerant, dy, dx, steps), line_sums(tolerant, -dy, -dx, steps)) / steps).astype(np.float32)
+        best, spread = np.zeros_like(response), np.zeros_like(response)
+        for start in range(0, len(directions), 4):  # four at a time: sixteen full maps at once is 256 MB at 2048
+            for one in vtd_fast.run_all([lambda d=d: along(d) for d in directions[start:start + 4]]):
+                best = np.maximum(best, one)
+                spread += one / len(directions)
+        line = np.clip(best - spread, 0.0, None)
         texture = float(params["texture"] if params["texture"] is not None else 2.0)
         if texture:
             # Grain and dents answer in every direction, so their mean over the directions is
             # as high as their response; a lone crease answers in a few directions only. The
             # local density of that mean damps textured areas without dimming the crease.
-            line = np.clip(line - texture * self.island_mean(spread, max(2, radius * 3 // 2)), 0.0, None)
+            line = np.clip(line - texture * self.island_blur(spread, max(2, radius * 3 // 2)), 0.0, None)
         low, high = params["threshold"] or (0.016, 0.034)
-        line = np.clip((line - float(low)) / max(float(high) - float(low), 1e-5), 0.0, 1.0) * valid
+        line = (np.clip((line - float(low)) / max(float(high) - float(low), 1e-5), 0.0, 1.0) * valid).astype(np.float32)
         # Hysteresis: the line test drops the corners of a stamped square (no straight segment
         # runs through them); the plain response closes them, but only next to a found line.
         # Geodesic growth: the found line spreads one texel at a time, only through texels
         # where the plain response is strong, so it follows the crease round the corner and
         # never jumps to the separate dents nearby.
-        raw = np.clip((response - 0.03) / 0.05, 0.0, 1.0) * 0.85
-        grown = line
-        for _ in range(half):
-            wider = grown
-            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                wider = np.maximum(wider, np.roll(grown, (dy, dx), (0, 1)))
-            grown = np.maximum(line, np.minimum(wider, raw))
-        line = grown
+        line = grow_within(line, (np.clip((response - 0.03) / 0.05, 0.0, 1.0) * 0.85).astype(np.float32), half)
         if side == "step":
             # A step (stamped panel, groove wall) bakes as a convex ridge beside a concave foot,
             # and the bake often resolves only one of the two on a given side; the dirt sits on
             # the step between them. A lone convex line (a rounded outer edge, a bevel) has no
             # foot next to it and is where paint wears, not where dirt gathers: drop it.
-            foot = np.clip((local - smooth - 0.012) / 0.02, 0.0, 1.0) * valid
+            foot = np.clip((inward - 0.012) / 0.02, 0.0, 1.0)
             line = line * np.clip(local_max(foot, max(2, radius // 2)) * 1.5, 0.0, 1.0)
         width = scale(params["width"] if params["width"] is not None else 6)
         if width > 1:
             peak = local_max(line, width * 2)
             wide = self.island_blur(line, width)
             line = np.minimum(wide * peak / np.maximum(local_max(wide, width * 2), 1e-3), peak) * valid
-        line = line.astype(np.float32)
-        cached.parent.mkdir(parents=True, exist_ok=True)
-        np.save(cached, line)
-        return line
+        return line.astype(np.float32)
 
     def stack_channel(self, name: str) -> np.ndarray:
         stack = getattr(self, "stack", None)
@@ -930,26 +1487,33 @@ class MaskContext:
         rim and handles, Poly Haven ceramic_pot: body L* 62 and calm low, 46 and stained high)
         is placed per part; the object's height put the whole neck and lid in the stained top
         band. Without regions or islands it falls back to the object's height."""
-        labels = None
-        if per == "part" and self.regions is not None and self.regions.available:
-            labels = self.regions.ids
-        if labels is None:
-            labels = self.island_ids()
+        labels = self.regions.ids if per == "part" and self.regions is not None and self.regions.available else self.island_ids()
         if labels is None:
             return self.height({k: v for k, v in spec.items() if k != "per"})
         wobble = spec.get("wobble", 0.03)
+        full, zero = float(spec.get("full", 0.45)), float(spec.get("zero", 1.0))
+        # The 1 and 99 % heights of every part from one sort: a pass over the map per part took
+        # minutes on an object with thousands of islands.
+        ids, heights = labels[valid], g[valid]
+        order = np.lexsort((heights, ids))
+        starts = np.flatnonzero(np.diff(ids[order], prepend=np.min(ids, initial=0) - 1))
+        counts = np.diff(starts, append=len(order))
+        ranked = heights[order]
+
+        def percentile(q):
+            at = starts + q * (counts - 1)
+            low = np.floor(at).astype(np.int64)
+            return ranked[low] + (ranked[np.minimum(low + 1, starts + counts - 1)] - ranked[low]) * (at - low)
+        low, high = percentile(0.01), percentile(0.99)
+        part = np.empty(len(order), np.int64)
+        part[order] = np.repeat(np.arange(len(starts)), counts)
+        span = np.maximum(high - low, 1e-5)
+        h = (heights - low[part]) / span[part]
         if wobble:
             bend = (self.noise({"scale": 5, "octaves": 4, "gain": 0.55, "seed": 92}) - 0.5) * 2.0
+            h = h + bend[valid] * float(wobble) * 0.3 / span[part]
         out = np.zeros(g.shape, np.float32)
-        full, zero = float(spec.get("full", 0.45)), float(spec.get("zero", 1.0))
-        for label in np.unique(labels[valid]):
-            sel = valid & (labels == label)
-            lo, hi = np.percentile(g[sel], [1.0, 99.0])
-            span = max(float(hi - lo), 1e-5)
-            h = (g[sel] - lo) / span
-            if wobble:
-                h = h + bend[sel] * float(wobble) * 0.3 / span
-            out[sel] = np.clip((zero - h) / max(zero - full, 1e-5), 0.0, 1.0)
+        out[valid] = np.clip((zero - h) / max(zero - full, 1e-5), 0.0, 1.0)
         return out
 
     def levels(self, mask: np.ndarray, invert: bool, levels) -> np.ndarray:
@@ -958,24 +1522,21 @@ class MaskContext:
         outlines) get a smooth one-texel edge instead of jagged stair steps at 1K-2K."""
         if not levels or not self.antialias:
             return remap(mask, invert, levels)
-        if invert:
-            mask = 1.0 - mask
         low, high = float(levels[0]), float(levels[1])
-        if high < low:  # reversed levels are a falling ramp: flip once more and mirror the range
-            mask, low, high = 1.0 - mask, 1.0 - low, 1.0 - high
-            levels = (low, high)
-        half = (high - low) / 2.0
+        falling = high < low  # reversed levels are a falling ramp: flip once more and mirror the range
+        if falling:
+            low, high = 1.0 - low, 1.0 - high
+        half, center, labels = (high - low) / 2.0, (low + high) / 2.0, self.labels()
+        if vtd_fast.AVAILABLE:
+            return vtd_fast.levels(mask, labels, invert, falling, half, center)
+        for _ in range(bool(invert) + falling):
+            mask = 1.0 - mask
         gx = np.abs(np.roll(mask, -1, 1) - np.roll(mask, 1, 1)) * 0.5
         gy = np.abs(np.roll(mask, -1, 0) - np.roll(mask, 1, 0)) * 0.5
-        if (self.maps / "position.png").is_file():
-            _, valid = self.position()  # no widening across island borders (other parts)
-            gx = np.where(valid & np.roll(valid, -1, 1) & np.roll(valid, 1, 1), gx, 0.0)
-            gy = np.where(valid & np.roll(valid, -1, 0) & np.roll(valid, 1, 0), gy, 0.0)
-        widen = np.minimum(np.maximum(gx, gy), 0.25) * 0.75
-        if not (widen > half).any():
-            return remap(mask, False, levels)
-        width = np.maximum(half, widen)
-        center = (low + high) / 2.0
+        if labels is not None:  # no widening across island borders (other parts)
+            gx = np.where((labels > 0) & (labels == np.roll(labels, -1, 1)) & (labels == np.roll(labels, 1, 1)), gx, 0.0)
+            gy = np.where((labels > 0) & (labels == np.roll(labels, -1, 0)) & (labels == np.roll(labels, 1, 0)), gy, 0.0)
+        width = np.maximum(np.minimum(np.maximum(gx, gy), 0.25) * 0.75, max(half, 5e-6))
         return np.clip((mask - center) / (2.0 * width) + 0.5, 0.0, 1.0).astype(np.float32)
 
     def evaluate(self, spec) -> np.ndarray:
@@ -1000,6 +1561,18 @@ class MaskContext:
             if self.regions is None:
                 raise SystemExit("material masks need material_id.png (bake_mesh_maps.py)")
             mask = self.regions.select(spec.get("select", {k: spec[k] for k in ("class", "name") if k in spec}))
+        elif source == "dissolve":
+            mask = self.dissolve(spec)
+        elif source == "random":
+            mask = self.random(spec)
+        elif source == "sky":
+            mask = self.sky(spec)
+        elif source == "rest":
+            mask = self.calm(spec)
+        elif source == "line":
+            mask = self.line(spec)
+        elif source == "runs":
+            mask = self.runs(spec)
         elif source == "decal":
             mask = vtd_decals.project(spec, self)[1]
         elif isinstance(source, str) and source.startswith("layer:"):
@@ -1011,7 +1584,7 @@ class MaskContext:
         elif isinstance(source, str) and source.startswith("stack:"):
             mask = self.stack_channel(source[6:])
         elif isinstance(source, str) and source.startswith("map:"):
-            mask = resize(load(self.maps / f"{source[4:]}.png", False, spec.get("channel")), self.size)
+            mask = self.baked(source[4:], spec.get("channel"))
             if source == "map:position" and spec.get("wobble", 0.03):
                 # A position band is a flat plane in 3D and cuts a ruler-straight line across
                 # tubes and panels. Bending the plane with 3D noise keeps every region mask
@@ -1022,8 +1595,13 @@ class MaskContext:
                 seed = 91 + "rgb".find(spec.get("channel") or "r")
                 bend = (self.noise({"scale": 5, "octaves": 4, "gain": 0.55, "seed": seed}) - 0.5) * 2.0
                 mask = mask + bend * amount
+        elif isinstance(source, str):
+            path = (self.base / source).resolve()
+            if not path.is_file():
+                raise SystemExit(f"mask source {source!r}: not a source this version knows, and there is no file {path}")
+            mask = self._fit(load(path, False, spec.get("channel")))
         else:
-            mask = resize(load((self.base / source).resolve(), False, spec.get("channel")), self.size)
+            raise SystemExit(f"a mask needs a \"source\" (got {json.dumps(spec)[:120]})")
         for op in spec.get("ops") or []:
             mask = combine(mask, self.evaluate(op_spec(op)), op.get("op", "multiply"))
         if spec.get("warp"):
@@ -1097,10 +1675,20 @@ def op_spec(op: dict) -> dict:
     return {key: value for key, value in op.items() if key != "op"}
 
 
+def one_of(options: dict, key: str, choices: tuple) -> str:
+    """options[key], which must be one of the choices; the first one when it is not set."""
+    value = options.get(key) or choices[0]
+    if value not in choices:
+        raise SystemExit(f"\"{key}\": {value!r}: use {' or '.join(choices)}")
+    return value
+
+
 def substitute(value, params: dict):
-    """Replace "$name" strings anywhere in a library JSON value by params[name]."""
-    if isinstance(value, str) and value.startswith("$") and value[1:] in params:
-        return params[value[1:]]
+    """Replace "$name" strings anywhere in a library JSON value by params[name], and "$a*$b" by their product."""
+    if isinstance(value, str) and value.startswith("$"):
+        names = value[1:].split("*$")
+        if all(name in params for name in names):
+            return params[names[0]] if len(names) == 1 else math.prod(float(params[name]) for name in names)
     if isinstance(value, dict):
         return {k: substitute(v, params) for k, v in value.items()}
     if isinstance(value, list):
@@ -1129,6 +1717,25 @@ def load_preset(spec: dict) -> dict:
     return substitute(entry["spec"], params)
 
 
+def specs(spec):
+    """Every mask spec that draws a part of a mask: itself, its source and its ops, with the presets opened. The masks that
+    only say where the marks of a "dissolve" come easier ("drivers") or where a run starts ("from") draw nothing."""
+    if isinstance(spec, list):
+        for one in spec:
+            yield from specs(one)
+        return
+    if isinstance(spec, str):
+        spec = {"source": spec}
+    if not isinstance(spec, dict):
+        return
+    yield spec
+    if spec.get("source") == "preset":
+        yield from specs(load_preset(spec))
+    for key in ("source", "mask", "ops"):
+        if isinstance(spec.get(key), (dict, list)):
+            yield from specs(spec[key])
+
+
 def combine(mask: np.ndarray, other: np.ndarray, kind: str) -> np.ndarray:
     if kind == "multiply":
         mask = mask * other
@@ -1145,7 +1752,7 @@ def combine(mask: np.ndarray, other: np.ndarray, kind: str) -> np.ndarray:
     elif kind == "average":
         mask = (mask + other) * 0.5
     else:
-        raise ValueError(f"Unknown mask op {kind!r}")
+        raise SystemExit(f"mask op {kind!r}: use multiply, max, min, subtract, add, screen or average")
     return np.clip(mask, 0.0, 1.0)
 
 
@@ -1159,29 +1766,39 @@ def legacy_spec(layer: dict) -> dict:
 
 SOFT_EFFECTS = ("dirt", "dust", "stains")
 DIRT_SOFTEN = {"width": 48, "detail": 0.6}
+TORN_SOFTEN = {"width": 96, "style": "torn"}
 SOFT_CRISP = 0.3  # share of the recipe's crisp left on softened dirt layers
 
 
 def has_soften(spec) -> bool:
-    if isinstance(spec, dict):
-        return "soften" in spec or any(has_soften(v) for v in (spec.get("source"), *(spec.get("ops") or [])))
-    return False
+    return any("soften" in one for one in specs(spec))
+
+
+def preset_soften(spec):
+    """The "soften" that the file of a mask's preset asks for on dirt layers, None when it names none: a line of a few texels
+    under the usual 48 or 96 px swells into blotches."""
+    while isinstance(spec, dict) and isinstance(spec.get("source", spec.get("mask")), dict):
+        spec = spec.get("source", spec.get("mask"))
+    if not isinstance(spec, dict) or spec.get("source") != "preset":
+        return None
+    return library_entry("masks", spec["name"], spec.get("params"))[0].get("soften")
 
 
 def dirt_soften(layer: dict, default) -> dict | None:
     """The soften options for a layer: dirt, dust and stains get a soft, grainy edge unless
     the layer keeps a crisp outline ("edge": "crisp"), sets "soften": false, or its mask
-    already softens itself."""
+    already softens itself. A layer's own "soften" comes first, then its preset's, then the recipe's."""
     if layer.get("edge") == "crisp" or "mask" not in layer or vtd_regions.layer_effect(layer) not in SOFT_EFFECTS:
         return None
-    if has_soften(layer.get("mask")):
+    if has_soften(layer["mask"]):
         return None
     own = layer.get("soften", default)
     if own is False or own is None:
         return None
-    options = dict(DIRT_SOFTEN)
-    if isinstance(own, dict):
-        options.update(own)
+    if "soften" not in layer:
+        own = preset_soften(layer["mask"]) or own
+    own = own if isinstance(own, dict) else {}
+    options = {**(TORN_SOFTEN if own.get("style") == "torn" else DIRT_SOFTEN), **own}
     return options
 
 
@@ -1216,13 +1833,6 @@ def rotate_vectors(normal: np.ndarray, degrees: int) -> np.ndarray:
     for _ in range(k):  # texture turned by 90 degrees on the UVs: turn its tangent xy too
         out[..., 0], out[..., 1] = -out[..., 1].copy(), out[..., 0].copy()
     return out
-
-
-def part_ids(ctx: MaskContext, name: str) -> np.ndarray:
-    path = ctx.maps / f"{name}.png"
-    if not path.is_file():
-        raise FileNotFoundError(f"{path}: bake it with bake_mesh_maps.py --attribute {name}")
-    return load_rgb(path, ctx.size)[..., 0]
 
 
 def hash01(values: np.ndarray, salt: float) -> np.ndarray:
@@ -1263,7 +1873,7 @@ def sample_strips(layer: dict, raw: dict, folder: Path, size: int, ctx: MaskCont
     uv_m = float(opts["uv_meters"])
     full = load_texture_set(folder)
     tex = int(np.ceil(tex_m * size / uv_m))  # one texel per output pixel
-    data = {c: (decode_normal(resize(full[c], tex)) if c == "normal" else resize(d, tex))
+    data = {c: (decode_normal(resize_tileable(full[c], tex, tex)) if c == "normal" else resize_tileable(d, tex, tex))
             for c, d in full.items() if c != "ao"}
     if "normal" in data:
         data["normal"] = to_opengl(data["normal"], data.get("height"), layer["name"])
@@ -1287,11 +1897,11 @@ def sample_strips(layer: dict, raw: dict, folder: Path, size: int, ctx: MaskCont
     log(f"{layer['name']}: strip runs (rows of 1024) {[r[1] for r in runs]}")
 
     def ids_of(name):
-        values = part_ids(ctx, name)
+        values = ctx.picked(name)
         return np.round(values * 65535).astype(np.int64)
 
     faces = ids_of(opts.get("face_map", "face_id")).ravel()
-    parts = part_ids(ctx, opts.get("part_map", "part_id"))
+    parts = ctx.picked(opts.get("part_map", "part_id"))
     _, valid = ctx.position()
     v_img, u = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size, indexing="ij")
     u, v_img = u.ravel(), v_img.ravel()
@@ -1312,11 +1922,11 @@ def sample_strips(layer: dict, raw: dict, folder: Path, size: int, ctx: MaskCont
     board = 0.7 / tex_m  # longest board, in texture units
     slack = np.maximum(run_len - board, 0.0)
     start = run_start[strip] + hash01(parts.ravel(), 8.0) * slack[strip] + 0.01
-    tx = (centers[strip] + across_m / tex_m) * tex
-    ty = (start + along_m / tex_m) * tex
+    tx = centers[strip] + across_m / tex_m  # in widths of the texture
+    ty = start + along_m / tex_m
     maps = {}
     for channel, image in data.items():
-        sampled = sample_wrap(image, tx, ty).astype(np.float32)
+        sampled = sample_wrap(image, tx * image.shape[1] - 0.5, ty * image.shape[0] - 0.5, cubic=True)
         maps[channel] = sampled.reshape((size, size) + image.shape[2:])
     if "normal" in maps:
         n = maps["normal"]
@@ -1334,32 +1944,43 @@ def render_textures(layer: dict, base: Path, work: Path, size: int, ctx: MaskCon
     else:
         folder = (base / source).resolve()
     raw = load_texture_set(folder)
-    tex = raw["basecolor"].shape[0]
+    tex_h, tex_w = raw["basecolor"].shape[:2]
     repeat = layer.get("tile", 1)
-    reps = max(repeat) if isinstance(repeat, (list, tuple)) else repeat
-    target = max(64, min(tex, int(np.ceil(size / max(float(reps), 1e-3)))))
+    repeat = [float(r) for r in repeat] if isinstance(repeat, (list, tuple)) else [float(repeat)] * 2
     if "normal" in raw:
         raw["normal"] = to_opengl(decode_normal(raw["normal"]), raw.get("height"), layer["name"])
     elif "height" in raw or layer.get("height_from_color"):
         height = raw.get("height")
         if height is None:
             lum = raw["basecolor"].mean(axis=2)
-            height = np.clip(0.5 + (lum - soft_blur(lum, max(4, tex // 64))) * 2.0, 0, 1)
+            height = np.clip(0.5 + (lum - soft_blur(lum, max(4, tex_h // 64))) * 2.0, 0, 1)
             raw["height"] = height
-        raw["normal"] = normal_from_height(height, float(layer.get("height_normal", 4.0)) * tex / 1024.0)
+        raw["normal"] = normal_from_height(height, float(layer.get("height_normal", 4.0)) * tex_h / 1024.0)
     raw.pop("ao", None)
-    # Prefilter to about one texel per output pixel so sampling does not alias.
-    raw = {c: (decode_normal(resize(encode_normal(d), target)) if c == "normal" else resize(d, target))
+    # Shrink the scan to one of its texels per output texel, so sampling does not alias; each axis
+    # on its own, or "tile": [4, 1] leaves one of them blurred.
+    wide, high = (max(8, min(tex, int(round(size / max(r, 1e-3))))) for tex, r in ((tex_w, repeat[0]), (tex_h, repeat[1])))
+    raw = {c: (decode_normal(resize_tileable(encode_normal(d), high, wide)) if c == "normal" else resize_tileable(d, high, wide))
            for c, d in raw.items()}
     if layer.get("strips"):
         maps = sample_strips(layer, raw, folder, size, ctx)
         return finish_texture_maps(layer, maps, ctx, size, None)
+    # Snap the tile so that one output texel reads exactly one texel of the shrunk scan (the scale
+    # moves by less than 2 %). At "tile": 1.8 the lookup drifted between texels and averaged them,
+    # which lost half of the scan's finest relief and color. A tileable sheet (maps that know no
+    # mesh) keeps a whole number of tiles, or its edges would stop matching.
+    sheet = ctx.labels() is None
+
+    def snap(r, target):
+        close = abs(r * target / size - 1.0) < 0.02
+        return size / target if close and not (sheet and r == int(r)) else r
+    repeat = [snap(repeat[0], wide), snap(repeat[1], high)]
     rotate = int(layer.get("uv_rotate", 0))
     offset = None
     ids = None
     if layer.get("part_offset"):
-        ids = part_ids(ctx, layer["part_offset"])
-        offset = (hash01(ids, 1.0) * 17.0, hash01(ids, 2.0) * 17.0)
+        ids = ctx.picked(layer["part_offset"])
+        offset = tuple(np.round(hash01(ids, salt) * 17.0 * target) / target for salt, target in ((1.0, wide), (2.0, high)))
     px, py = uv_grid(size, repeat, rotate, offset)
     detile = layer.get("detile")
     maps = {}
@@ -1367,13 +1988,17 @@ def render_textures(layer: dict, base: Path, work: Path, size: int, ctx: MaskCon
         if detile:
             options = detile if isinstance(detile, dict) else {}
             maps[channel] = hex_detile(data, repeat, size, seed=int(options.get("seed", 0)),
+                                       rotate=bool(options.get("rotate", False)),
                                        cell=float(options.get("cell", 1.0)), vector=channel == "normal",
                                        coords=(px, py))
         else:
-            sampled = sample_wrap(data, px * target, py * target)
+            # texel centres sit at whole numbers
+            sampled = sample_wrap(data, px * data.shape[1] - 0.5, py * data.shape[0] - 0.5, cubic=True)
             if channel == "normal":
                 sampled /= np.linalg.norm(sampled, axis=2, keepdims=True) + 1e-8
             maps[channel] = sampled.astype(np.float32)
+        if channel != "normal":
+            maps[channel] = np.clip(maps[channel], 0.0, 1.0)
     if "normal" in maps and rotate:
         maps["normal"] = rotate_vectors(maps["normal"], rotate)
     return finish_texture_maps(layer, maps, ctx, size, ids)
@@ -1382,7 +2007,7 @@ def render_textures(layer: dict, base: Path, work: Path, size: int, ctx: MaskCon
 def finish_texture_maps(layer: dict, maps: dict, ctx: MaskContext, size: int, ids) -> dict:
     variation = layer.get("part_variation")
     if variation:
-        ids = part_ids(ctx, variation.get("map", "part_id")) if ids is None or variation.get("map") else ids
+        ids = ctx.picked(variation.get("map", "part_id")) if ids is None or variation.get("map") else ids
         shift = lambda salt: hash01(ids, salt) * 2.0 - 1.0
         color = maps["basecolor"]
         color = color * (1.0 + float(variation.get("brightness", 0.0)) * shift(3.0))[..., None]
@@ -1403,23 +2028,39 @@ def finish_texture_maps(layer: dict, maps: dict, ctx: MaskContext, size: int, id
     return maps
 
 
-def fill_maps(fill: dict, size: int) -> dict:
+def fill_color(value) -> np.ndarray:
+    """A fill's color: [r, g, b] in sRGB 0-1, or "#rrggbb"."""
+    if isinstance(value, str):
+        try:
+            digits = value.lstrip("#")
+            return np.array([int(digits[i:i + 2], 16) for i in (0, 2, 4)], np.float32) / 255.0
+        except ValueError:
+            raise SystemExit(f"color {value!r}: use [r, g, b] (0-1) or \"#rrggbb\"") from None
+    color = np.asarray(value, np.float32)
+    if color.shape not in ((3,), ()):
+        raise SystemExit(f"color {value!r}: use [r, g, b] (0-1) or \"#rrggbb\"")
+    return color
+
+
+def fill_maps(fill: dict, size: int, flat: bool = True) -> dict:
+    """The channels a fill names. flat: with a flat normal, which covers the relief below."""
     maps = {}
     for channel in ("basecolor", "roughness", "metallic", "height"):
         if channel in fill:
+            value = fill_color(fill[channel]) if channel == "basecolor" else np.float32(fill[channel])
             shape = (size, size, 3) if channel == "basecolor" else (size, size)
-            maps[channel] = np.broadcast_to(np.asarray(fill[channel], np.float32), shape).copy()
-    maps["normal"] = np.broadcast_to(np.array([0, 0, 1], np.float32), (size, size, 3)).copy()
+            maps[channel] = np.broadcast_to(value, shape).copy()
+    if flat:
+        maps["normal"] = np.broadcast_to(np.array([0, 0, 1], np.float32), (size, size, 3)).copy()
     return maps
 
 
-
-def mm_px(ctx: MaskContext, mm: float) -> int:
+def mm_px(ctx: MaskContext, mm: float) -> float:
     """Pixels on this map for a width in millimeters (from the baked texel size)."""
     texel = ctx.texel_m() if (ctx.maps / "position.png").is_file() else 0.0
     if texel <= 0:
         return ctx.px(mm)  # no position map: treat as px of a 2048 map
-    return max(1, int(round(float(mm) / 1000.0 / texel)))
+    return max(1.0, float(mm) / 1000.0 / texel)
 
 
 def apply_halo(result: dict, maps: dict, alpha: np.ndarray, keep, halo: dict, ctx: MaskContext,
@@ -1454,12 +2095,9 @@ def apply_halo(result: dict, maps: dict, alpha: np.ndarray, keep, halo: dict, ct
     log_parts = []
     if halo.get("adjust"):
         a = np.clip(ring(float(halo.get("width_mm", 10)), 1.0) * float(halo.get("strength", 1.0)), 0, 1)
-        changed = adjust_maps(result, halo["adjust"])
+        changed = adjust_maps(result, halo["adjust"], ctx, a)
         for channel, data in changed.items():
-            if channel in ("height", "normal"):
-                continue
-            w = a[..., None] if data.ndim == 3 else a
-            result[channel] = result[channel] + (data - result[channel]) * w
+            blend_in(result[channel], data, a.astype(np.float32))
         log_parts.append(f"halo {a.mean():.3f}")
     if halo.get("fringe"):
         spread = ctx.island_blur(alpha, mm_px(ctx, float(halo.get("fringe_mm", 3))))
@@ -1475,25 +2113,36 @@ def apply_halo(result: dict, maps: dict, alpha: np.ndarray, keep, halo: dict, ct
         a = np.clip(a * float(halo["fringe"]), 0, 1)
         for channel in ("basecolor", "roughness", "metallic"):
             if channel in maps:
-                data = np.asarray(maps[channel], np.float32)
-                w = a[..., None] if data.ndim == 3 else a
-                result[channel] = result[channel] + (data - result[channel]) * w
+                blend_in(result[channel], np.asarray(maps[channel], np.float32), a.astype(np.float32))
         log_parts.append(f"fringe {a.mean():.3f}")
     if halo.get("lip"):
         lip = ring(float(halo.get("lip_mm", 1.0)), 1.0)
-        result["height"] = result["height"] + lip * float(halo["lip"])
+        result["height"] += (lip * float(halo["lip"])).astype(np.float32)
         log_parts.append("lip")
     log(f"{name}: " + ", ".join(log_parts))
 
 
-def adjust_maps(result: dict, adjust: dict) -> dict:
+def part_mean(color: np.ndarray, ctx: MaskContext, weight: np.ndarray) -> np.ndarray:
+    """Mean color of each part (material region) under a mask, as an image. Taken over the whole
+    image, the empty space around the islands and the other parts pulled it: an even 0.10 part
+    came out of "contrast": -0.5 as 0.21."""
+    labels = ctx.labels()
+    ids = ctx.regions.ids if ctx.regions is not None and ctx.regions.available else np.zeros(weight.shape, np.int32)
+    ids = np.asarray(ids).ravel()
+    w = (weight if labels is None else weight * (labels > 0)).astype(np.float64).ravel()
+    total = np.bincount(ids, w)
+    means = np.stack([np.bincount(ids, w * color[..., c].ravel()) for c in range(3)], axis=1) / np.maximum(total, 1e-9)[:, None]
+    return means[ids].reshape(color.shape).astype(np.float32)
+
+
+def adjust_maps(result: dict, adjust: dict, ctx: MaskContext, mask: np.ndarray) -> dict:
     """Relative change of what is already painted: ageing that shifts colour instead of covering it.
 
     adjust = {"saturation": -0.5 (fade) .. +, "brightness": +0.1, "contrast": -0.2,
               "hue": degrees, "tint": [r, g, b] (multiplied in, e.g. yellowing),
               "roughness": +0.15 (chalky) or -0.2 (polished), "metallic": delta}
     """
-    color = result["basecolor"].copy()
+    color = result["basecolor"]
     if "hue" in adjust:
         angle = np.radians(float(adjust["hue"]))
         cos, sin = np.cos(angle), np.sin(angle)
@@ -1507,13 +2156,13 @@ def adjust_maps(result: dict, adjust: dict) -> dict:
         gray = (color @ np.array([0.2126, 0.7152, 0.0722], np.float32))[..., None]
         color = gray + (color - gray) * (1.0 + float(adjust["saturation"]))
     if "contrast" in adjust:
-        mean = color.mean(axis=(0, 1), keepdims=True)
+        mean = part_mean(color, ctx, mask)
         color = mean + (color - mean) * (1.0 + float(adjust["contrast"]))
     if "tint" in adjust:
-        color = color * np.asarray(adjust["tint"], np.float32)
+        color = color * fill_color(adjust["tint"])
     if "brightness" in adjust:
         color = color + float(adjust["brightness"])
-    maps = {"basecolor": np.clip(color, 0, 1), "height": result["height"].copy(), "normal": result["normal"].copy()}
+    maps = {"basecolor": np.clip(color, 0, 1)} if color is not result["basecolor"] else {}
     if "roughness" in adjust:
         maps["roughness"] = np.clip(result["roughness"] + float(adjust["roughness"]), 0, 1)
     if "metallic" in adjust:
@@ -1522,15 +2171,27 @@ def adjust_maps(result: dict, adjust: dict) -> dict:
 
 
 def crisp_field(ctx: MaskContext) -> np.ndarray:
-    """Fine signed field in -1..1: a quarter per-texel grain, the rest 1.5 mm noise (cached)."""
+    """Signed field in -1..1 with crumbs of every size from one texel to about 40, mean 0 and
+    spread 0.42 over the texels on the mesh.
+
+    Its sizes are texels: a crumb given in millimeters is lost where a texel is larger, and a soft edge
+    then looks airbrushed."""
     cached = getattr(ctx, "_crisp_field", None)
     if cached is not None:
         return cached
+    if getattr(ctx, "look", 2) == 1:
+        ctx._crisp_field = vtd_look1.crisp_field(ctx)
+        return ctx._crisp_field
     size = ctx.size
-    white = np.random.default_rng(1234).random((size, size), dtype=np.float32) * 2.0 - 1.0
-    fine = ctx.noise({"size_m": 0.0015, "octaves": 2, "gain": 0.5, "seed": 991})
-    fine = (fine - float(fine.mean())) / max(float(fine.std()), 1e-6) * 0.5
-    field = np.clip(0.25 * white + 0.75 * fine, -1.0, 1.0).astype(np.float32)
+    position, valid = ctx.position()
+    octaves = max(2, 5 + int(round(np.log2(size / 2048.0))))  # the largest crumbs keep their size on the surface
+    field = np.zeros((size, size), np.float32)
+    if valid.any():
+        step = 1.0 / (38.4 * ctx.nominal_texel())  # cells per meter of the largest crumbs: 38 texels of a 2048 map
+        crumbs = vtd_grunge.styled("natural", vtd_grunge.weighted_fbm, ctx.meters()[valid], step, [1.0] * octaves, 991)
+        white = np.random.default_rng(1234).random(crumbs.shape[0], dtype=np.float32) - 0.5
+        mixed = (crumbs - crumbs.mean()) / max(float(crumbs.std()), 1e-6) + white / 0.2887 / np.sqrt(octaves)
+        field[valid] = np.clip(mixed / max(float(mixed.std()), 1e-6) * 0.42, -1.0, 1.0)
     ctx._crisp_field = field
     return field
 
@@ -1546,61 +2207,138 @@ def crisp_transition(alpha: np.ndarray, amount: float, ctx: MaskContext) -> np.n
     return np.clip(alpha + amount * ramp * crisp_field(ctx), 0.0, 1.0).astype(np.float32)
 
 
-def apply_detail(maps: dict, detail: dict, ctx: MaskContext) -> None:
+def moves_height(detail: dict, material: str | None) -> bool:
+    if detail.get("source") == "spectrum":
+        return bool(vtd_spectrum.resolve(detail, material)["normal"].any())
+    return bool(detail.get("height"))
+
+
+def cuts_normal(detail: dict) -> bool:
+    return detail.get("source") != "spectrum" and bool(detail.get("depth_mm"))
+
+
+def scale_height(detail: dict, share: float) -> dict:
+    """The detail with its relief scaled."""
+    if detail.get("source") != "spectrum":
+        return {**detail, **{k: float(detail.get(k) or 0.0) * share for k in ("height", "depth_mm")}}
+    amount = detail.get("amount", 1.0)
+    amounts = dict(amount) if isinstance(amount, dict) else {c: amount for c in vtd_spectrum.CHANNELS}
+    return {**detail, "amount": {**amounts, "normal": float(amounts.get("normal", 1.0)) * share}}
+
+
+def apply_detail(maps: dict, detail: dict, ctx: MaskContext, area: np.ndarray | None = None, material: str | None = None) -> None:
     """Breaks a flat fill with fine structure: grain inside dirt, dust, grime and paint.
 
     detail = {"source": mask spec (usually a fine grunge such as dust, speckle or pitting),
-              "color": brightness swing (0.3 = +-30 %), "roughness": swing, "height": swing}.
-    The source is centred on its own mean, so the layer keeps its average colour.
+              "color": brightness swing (0.3 = +-30 %), "roughness": swing, "height": swing,
+              "drift": dE along the color's own hue, "depth_mm": relief of the whole range of the source
+              in millimeters, straight into the normal map (fine_normal)}
+    or {"source": "spectrum", ...} (tools/vtd_spectrum.py), which drives all of them from one seed.
+    The source is centred on its own mean, so the layer keeps its average colour. "where" is a mask
+    spec that fades the detail out where it is 0. area: the texels the layer can reach (all of
+    the mesh when None).
     """
-    spec = {k: v for k, v in detail.items() if k not in ("color", "roughness", "height")}
-    field = ctx.evaluate(op_spec(spec))
-    field = np.clip((field - float(field.mean())) * 2.0, -1.0, 1.0)
-    if "basecolor" in maps and detail.get("color"):
-        maps["basecolor"] = np.clip(maps["basecolor"] * (1.0 + float(detail["color"]) * field[..., None]), 0, 1)
-    if "roughness" in maps and detail.get("roughness"):
-        maps["roughness"] = np.clip(maps["roughness"] + float(detail["roughness"]) * field, 0, 1)
-    if detail.get("height"):
-        maps["height"] = maps["height"] + float(detail["height"]) * field
+    labels = ctx.labels()
+    on_mesh = np.ones((ctx.size, ctx.size), bool) if labels is None else labels > 0
+    if detail.get("source") == "spectrum":
+        where = ctx.evaluate(detail["where"]) if detail.get("where") else None
+        vtd_spectrum.apply(maps, {k: v for k, v in detail.items() if k != "where"}, ctx, on_mesh if area is None else area,
+                           material, where)
+        return
+    swings = {k: float(detail[k]) for k in DETAIL_SWINGS if detail.get(k)}
+    if not swings:  # nothing would change: 13 of the 30 details of the gaming console were such
+        return
+    field = ctx.evaluate({k: v for k, v in detail.items() if k not in ("op", "where") and k not in DETAIL_SWINGS})
+    # Centred on the texels on the mesh and 0 off it: the zeros of the empty space pulled the mean
+    # down, which made every part 8 to 15 % paler, the more so the looser its UVs.
+    mean = float(field[on_mesh].mean()) if on_mesh.any() else 0.5
+    where = ctx.evaluate(detail["where"]) if detail.get("where") else 1.0
+    if "normal" in maps and "depth_mm" in swings:
+        deep = np.where(on_mesh, field - mean, 0.0) * where * np.float32(swings["depth_mm"] / 1000.0 / max(ctx.texel_m(), 1e-9))
+        maps["normal"] = rnm(maps["normal"], fine_normal(deep.astype(np.float32), labels)).astype(np.float32)
+    field = np.where(on_mesh, np.clip((field - mean) * 2.0, -1.0, 1.0), 0.0).astype(np.float32) * where
+    if "basecolor" in maps and "color" in swings:
+        maps["basecolor"] = np.clip(maps["basecolor"] * (1.0 + swings["color"] * field[..., None]), 0, 1)
+    if "basecolor" in maps and "drift" in swings:
+        color = maps["basecolor"].reshape(-1, 3)
+        index = np.flatnonzero(on_mesh if area is None else area)
+        color[index] = vtd_spectrum.shift_color(color[index], None, field.ravel()[index] * np.float32(swings["drift"]))
+    if "roughness" in maps and "roughness" in swings:
+        maps["roughness"] = np.clip(maps["roughness"] + swings["roughness"] * field, 0, 1)
+    if "height" in swings:
+        maps["height"] = maps["height"] + swings["height"] * field
 
 
-def library_material(layer: dict, ctx: MaskContext, work: Path, size: int) -> dict:
-    """A material from library/materials/<name>.json: its own layer stack, composited to maps."""
+DETAIL_SWINGS = ("color", "roughness", "height", "drift", "depth_mm")
+
+
+def pack_channel(data: np.ndarray, on_mesh: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(16-bit values of the texels on the mesh, lowest and highest value per plane). A channel
+    that is even stores its value only: most materials have a flat normal and one metallic."""
+    values = np.asarray(data, np.float32)[on_mesh]
+    values = values.reshape(len(values), -1)
+    if not len(values):
+        return np.zeros((0, values.shape[1]), np.uint16), np.zeros((2, values.shape[1]))
+    span = np.stack([values.min(0), values.max(0)]).astype(np.float64)
+    if (span[0] == span[1]).all():
+        return np.zeros((0, values.shape[1]), np.uint16), span
+    return np.rint((values - span[0]) / np.maximum(span[1] - span[0], 1e-12) * 65535.0).astype(np.uint16), span
+
+
+def unpack_channel(stored: np.ndarray, span: np.ndarray, on_mesh: np.ndarray) -> np.ndarray:
+    planes = span.shape[1]
+    out = np.empty((*on_mesh.shape, planes), np.float32)
+    out[:] = span[0]
+    if len(stored):
+        out[on_mesh] = stored.astype(np.float32) * ((span[1] - span[0]) / 65535.0).astype(np.float32) + span[0].astype(np.float32)
+    return out if planes > 1 else out[..., 0]
+
+
+def library_material(layer: dict, ctx: MaskContext, work: Path, size: int) -> tuple[dict, np.ndarray | None]:
+    """A material from library/materials/<name>.json: its own layer stack, composited to maps.
+
+    Also returns the dots and short marks the material draws crisp on purpose (its "edge": "crisp"
+    layers: brass flecks, scratches). They are saved beside the layer's mask, so vtd_check's
+    hard-edge check (25) judges them as marks, not as a hard dirt outline (rule 48: a material's
+    flecks counted as 3 % of the brass pot's lid)."""
     entry, params = library_entry("materials", layer["material"], layer.get("params"))
     layers = substitute(entry["layers"], params)
-    # A material depends only on its layers and the baked maps, not on the layer's mask:
-    # cache it (float16) so iterating on masks does not rebuild every material.
-    # The key covers everything a material reads: baked maps, mask presets and the code.
-    sources = sorted(ctx.maps.glob("*.png")) + sorted((LIBRARY / "masks").glob("*.json")) \
-        + sorted(Path(__file__).resolve().parent.glob("*.py"))
-    stamp = [ctx.extent, ctx.physical, ctx.px_factor() if ctx.physical or ctx.px_scale != 1 else 1.0] \
-        + [[f.name, f.stat().st_mtime_ns, f.stat().st_size] for f in sources]
-    key = hashlib.sha1(json.dumps([layers, size, str(ctx.maps), stamp, CACHE_VERSION],
-                                  sort_keys=True, default=str).encode()).hexdigest()[:12]
-    cached = work / f"material_{layer['material']}_{key}.npz"
-    # Dots and short marks the material draws crisp on purpose (its "edge": "crisp" layers: the
-    # brass flecks and scratches) are saved beside it, so vtd_check's hard-edge check (25) judges
-    # them as marks, not as a hard dirt outline (rule 48: a material's flecks counted as 3 % of
-    # the brass pot's lid).
-    marks_file = work / f"material_{layer['material']}_{key}_marks.png"
-    crisp = [sub["name"] for sub in layers if sub.get("edge") == "crisp"]
-    if crisp:
-        layer["_marks_file"] = str(marks_file)
-    if cached.is_file() and (not crisp or marks_file.is_file()):
-        with np.load(cached) as data:
-            return {name: data[name].astype(np.float32) for name in data.files}
-    sub_masks = work / f"material_{layer['material']}_{key}_masks" if crisp else None
-    maps, _ = composite_layers(layers, ctx, LIBRARY / "materials", work, size, sub_masks)  # no story rules inside a material
-    if crisp:
-        marks = np.zeros((size, size), np.float32)
-        for name in crisp:
-            if (sub_masks / f"{name}.png").is_file():
-                marks = np.maximum(marks, np.asarray(Image.open(sub_masks / f"{name}.png"), np.float32) / 255.0)
-        Image.fromarray((np.clip(marks, 0, 1) * 255).astype(np.uint8)).save(marks_file)
-    # height stays float32: half precision steps would show in the normal derived from it
-    np.savez(cached, **{name: np.asarray(value, np.float32 if name == "height" else np.float16)
-                        for name, value in maps.items()})
-    return maps
+    labels = ctx.labels()
+    on_mesh = np.ones((size, size), bool) if labels is None else labels > 0
+    # A material depends on its layers, the baked maps and the mask presets, not on the layer's mask:
+    # keep it, so iterating on masks does not rebuild every material.
+    made = vtd_form.notes(ctx.maps)  # worked out from the others, so they say nothing new
+    reads = [f for f in sorted(ctx.maps.glob("*.png")) if f.stem not in made] + [ctx.maps / "material_ids.json"] \
+        + sorted((LIBRARY / "masks").glob("*.json")) + [vtd_spectrum.TABLE]
+    thin = {k: ctx.rest[k] for k in ("thin", *REST_AREA_KEYS) if k in ctx.rest} if (ctx.rest or {}).get("thin") else None
+    # A "dissolve" inside the material counts its share on the parts that wear the material.
+    scope = hashlib.sha1(np.packbits(ctx.area()).tobytes()).hexdigest() if any(uses_share(sub) for sub in layers) else None
+    key = ctx.key([layers, thin, scope, [[f.name, file_stamp(f)] for f in reads]])
+    path = work / f"material_{layer['material']}_{key}.npz"
+
+    def read(file):
+        with np.load(file) as data:
+            return {name: data[name] for name in data.files}
+    stored = load_cache(path, read)
+    if stored is None:
+        crisp = [sub["name"] for sub in layers if sub.get("edge") == "crisp"]
+        marks = np.zeros((size, size), np.float32) if crisp else None
+
+        def collect(sub, alpha, _result, _entry):
+            if sub["name"] in crisp:
+                np.maximum(marks, alpha, out=marks)
+        ctx.share_gain, gain = 1.0, ctx.share_gain  # the wear level scales the layer, not its material
+        maps, _ = composite_layers(layers, ctx, LIBRARY / "materials", work, size, None, on_layer=collect)  # no story rules inside a material
+        ctx.share_gain = gain
+        if crisp:
+            maps = {**maps, "marks": marks}
+        stored = {}
+        for name, data in maps.items():
+            stored[name], stored[f"{name}_span"] = pack_channel(data, on_mesh)
+        save_cache(path, lambda file: np.savez(file, **stored))
+    maps = {name: unpack_channel(data, stored[f"{name}_span"], on_mesh)
+            for name, data in stored.items() if not name.endswith("_span")}
+    return maps, maps.pop("marks", None)
 
 
 def load_microsurface(setting) -> dict | None:
@@ -1646,6 +2384,10 @@ class Story:
             return self.micro["materials"].get(layer["material"])
         return None  # scans are measured surfaces: their relief is real
 
+    def film(self, effect: str) -> float:
+        """Share of a wear layer's own detail relief the table lets through (1 without a table)."""
+        return 1.0 if self.micro is None else self.micro["effects"].get(effect, 1.0)
+
     def level(self, effect: str) -> float:
         return self.levels.get(effect, self.levels.get("default", 0.25))
 
@@ -1665,6 +2407,9 @@ def selection(layer: dict, regions, size: int):
     return keep
 
 
+REST_AREA_KEYS = ("share", "size_m", "seed", "interior", "flat")
+
+
 def rest_mask(spec: dict, ctx: "MaskContext") -> np.ndarray:
     """Where the eye rests: calm zones that keep the big color and tone but lose most of the
     fine detail (grain, pits, scratches, small grime). Artists keep detail at focal points
@@ -1672,7 +2417,7 @@ def rest_mask(spec: dict, ctx: "MaskContext") -> np.ndarray:
     everywhere reads as generated (Vini, 16/12; Ayi Sanchez's hierarchy and "zones of
     intensity"). A low-frequency world-space noise picks about `share` of the surface,
     preferring island interiors away from folds and cavities."""
-    position, valid = ctx.position()
+    valid = ctx.position()[1]
     longest = float(max(ctx.extent))
     size_m = float(spec.get("size_m", max(0.06, 0.3 * longest)))
     noise = ctx.noise({"size_m": size_m, "octaves": 3, "gain": 0.45, "seed": int(spec.get("seed", 911))})
@@ -1684,11 +2429,11 @@ def rest_mask(spec: dict, ctx: "MaskContext") -> np.ndarray:
     calm = np.ones(noise.shape, np.float32)
     edge_file = ctx.maps / "island_edge.png"
     if spec.get("interior", True) and edge_file.is_file():
-        border = resize(load(edge_file, False, "r"), ctx.size)
+        border = ctx.baked("island_edge", "r")
         calm *= np.clip(1.0 - border * 1.2, 0, 1)
     curv_file = ctx.maps / "curvature.png"
     if spec.get("flat", True) and curv_file.is_file():
-        curv = ctx.island_blur(np.abs(resize(load(curv_file, False, "r"), ctx.size) - 0.5), ctx.px(4))
+        curv = ctx.island_blur(np.abs(ctx.baked("curvature", "r") - 0.5), ctx.px(4))
         calm *= np.clip(1.0 - (curv - 0.03) / 0.09, 0, 1)
     score = noise * (0.5 + 0.5 * calm)
     share = float(spec.get("share", 0.35))
@@ -1705,11 +2450,18 @@ def rest_mask(spec: dict, ctx: "MaskContext") -> np.ndarray:
 def apply_rest(result: dict, spec: dict, ctx: "MaskContext", keep: np.ndarray | None = None) -> np.ndarray:
     """Calm the fine detail inside the rest zones: each channel moves towards its own local
     average (island-aware), at two radii: texel noise (grain, pits, thin scratches) and small
-    blotches. Big tones, part colors, metallic and decals placed later stay as they are."""
-    rest = rest_mask(spec, ctx)
+    blotches. Big tones, part colors, metallic and decals placed later stay as they are.
+
+    "fine" and "mid" (0-1) say how much of each goes, on their own: a calm place of a real surface
+    keeps 70 to 90 % of its grain and loses marks, so "fine" stays low and "thin" does the work
+    (MaskContext.thin, on every wear layer and on the crisp marks inside the materials). The older
+    "amount" and "mid" (without "fine") blur the grain twice and leave a smeared patch; recipes that
+    have them keep that look."""
+    rest = ctx.calm(spec)
     if keep is not None:  # printed text, logos, chips and rust stay crisp wherever they sit
-        rest = rest * (1.0 - np.clip(soft_blur(keep, ctx.px(4)) * 3.0, 0, 1))
-    amount = float(spec.get("amount", 0.75))
+        rest = rest * (1.0 - np.clip(ctx.island_blur(keep, ctx.px(3)) * 3.0, 0, 1))
+    split = "fine" in spec
+    amount = float(spec["fine"] if split else spec.get("amount", 0.75))
     mid = float(spec.get("mid", 0.4))
     r1, r2 = ctx.px(spec.get("fine_px", 3)), ctx.px(spec.get("mid_px", 14))
     weight1, weight2 = rest * amount, rest * mid
@@ -1720,14 +2472,17 @@ def apply_rest(result: dict, spec: dict, ctx: "MaskContext", keep: np.ndarray | 
         for plane in planes:
             low1 = ctx.island_blur(plane, r1)
             low2 = ctx.island_blur(plane, r2)
-            plane = plane + (low1 - plane) * weight1
-            plane = plane + (low2 - plane) * weight2
+            if split:
+                plane = low2 + (low1 - low2) * (1.0 - weight2) + (plane - low1) * (1.0 - weight1)
+            else:
+                plane = plane + (low1 - plane) * weight1
+                plane = plane + (low2 - plane) * weight2
             out.append(plane.astype(np.float32))
         result[channel] = np.stack(out, axis=2) if data.ndim == 3 else out[0]
     return rest
 
 
-def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, size: int, mask_dir,
+def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, size: int, mask_dir=None,
                      story: Story | None = None, on_layer=None, until: str | None = None) -> tuple[dict, list]:
     result = {
         "basecolor": np.full((size, size, 3), 0.5, np.float32),
@@ -1738,12 +2493,13 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
     }
     report = []
     regions = story.regions if story else None
-    decal_union = None
     saved_stack, saved_anchors = getattr(ctx, "stack", None), getattr(ctx, "anchors", None)
     ctx.stack, ctx.anchors = result, {}  # "stack:<channel>" and "layer:<name>" mask sources
+    if story is not None:
+        ctx.rest = next((layer["rest"] for layer in layers if isinstance(layer.get("rest"), dict)), None)
     try:
         report = _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, result, report,
-                            regions, decal_union)
+                            regions, None)
     finally:
         ctx.stack, ctx.anchors = saved_stack, saved_anchors
     if regions is not None:
@@ -1753,86 +2509,165 @@ def composite_layers(layers: list, ctx: MaskContext, base: Path, work: Path, siz
     return result, report
 
 
-def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, result, report, regions,
-               decal_union) -> list:
-    for layer in layers:
-        decal_alpha = None
-        if "rest" in layer:
-            rest = apply_rest(result, layer["rest"], ctx, decal_union)
-            if mask_dir is not None:
-                mask_dir.mkdir(parents=True, exist_ok=True)
-                Image.fromarray((np.clip(rest, 0, 1) * 255).astype(np.uint8)).save(mask_dir / f"{layer['name']}.png")
-            report.append({"layer": layer["name"], "effect": "rest", "coverage": round(float(rest.mean()), 4)})
-            log(f"{layer['name']}: rest zones {rest.mean():.3f}")
-            ctx.anchors[layer["name"]] = np.asarray(rest, np.float32)
-            continue
-        if "adjust" in layer:
-            maps = adjust_maps(result, layer["adjust"])
-        elif "decal" in layer:
-            maps, decal_alpha = vtd_decals.project(layer["decal"], ctx)
-        elif "material" in layer:
-            maps = finish_texture_maps(layer, library_material(layer, ctx, work, size), ctx, size, None)
-        elif "textures" in layer:
-            maps = render_textures(layer, base, work, size, ctx)
+def layer_maps(layer: dict, result: dict, mask: np.ndarray, film: bool, ctx: MaskContext, base: Path, work: Path,
+               size: int) -> tuple[dict, np.ndarray | None, np.ndarray | None]:
+    """(channels, decal coverage, crisp marks) a layer would paint, before its mask."""
+    if "decal" in layer:
+        return (*vtd_decals.project(layer["decal"], ctx), None)
+    if "material" in layer:
+        maps, marks = library_material(layer, ctx, work, size)
+        return finish_texture_maps(layer, maps, ctx, size, None), None, marks
+    if "textures" in layer:
+        return render_textures(layer, base, work, size, ctx), None, None
+    fill = layer.get("fill") or {}
+    # A film (dirt, dust, a stain) has no relief of its own and must not flatten the one below it: a
+    # flat normal at 0.5 opacity took half of a scan's relief away under every dirty place.
+    maps = {} if "adjust" not in layer else adjust_maps(result, layer["adjust"], ctx, mask)
+    # Next to an "adjust" the fill keeps its own channels: tint what is below and carve at the
+    # same time (leather crevices, cardboard wrinkles).
+    maps.update(fill_maps(fill, size, flat="adjust" not in layer and ("height" in fill or not film)))
+    return maps, None, None
+
+
+def layer_relief(layer: dict, maps: dict, below: np.ndarray, story: Story | None, effect: str, ctx: MaskContext) -> float | None:
+    """Scales the layer's own normal and height detail in place and returns the relief used.
+
+    "normal_strength" (or "relief") wins; otherwise the microsurface table decides, so scratches,
+    dirt and films stay out of the normal map and smooth materials stay smooth. The height turns
+    into normal detail at the end, so it is scaled too: otherwise a flattened paint still comes
+    out hammered from its height map."""
+    relief = layer.get("normal_strength", layer.get("relief"))
+    if relief is None and story is not None:
+        relief = story.relief(layer)
+    if relief is None:
+        return None
+    relief = float(relief)
+    if relief <= 0.0:
+        maps.pop("normal", None)
+        maps.pop("height", None)
+        return relief
+    if "normal" in maps and "fill" not in layer:
+        maps["normal"] = scale_normal(maps["normal"], relief)
+    if "height" in maps:
+        if "fill" in layer:  # one height: the step from the surface below is its relief
+            maps["height"] = below + (maps["height"] - below) * relief
         else:
-            maps = fill_maps(layer.get("fill", {}), size)
+            labels = ctx.labels()
+            on_mesh = maps["height"] if labels is None or not (labels > 0).any() else maps["height"][labels > 0]
+            mean = float(np.mean(on_mesh))
+            maps["height"] = mean + (maps["height"] - mean) * relief
+    return relief
+
+
+def strings(data):
+    """Every text inside a JSON value."""
+    if isinstance(data, str):
+        yield data
+    elif isinstance(data, (dict, list)):
+        for value in data.values() if isinstance(data, dict) else data:
+            yield from strings(value)
+
+
+def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, result, report, regions,
+               protected) -> list:
+    labels = ctx.labels()
+    on_mesh = None if labels is None or not (labels > 0).any() else labels > 0
+    share = lambda a: float(a.mean() if on_mesh is None else a[on_mesh].mean())  # of the texels on the mesh
+
+    def save_mask(name, mask):
+        if mask_dir is not None:
+            mask_dir.mkdir(parents=True, exist_ok=True)
+            Image.fromarray(to_8bit(mask)).save(mask_dir / f"{name}.png", compress_level=PNG_LEVEL)
+
+    outer, read_later = ctx.where, {word[6:] for word in strings(layers) if word.startswith("layer:")}
+    for number, layer in enumerate(layers):
+        name = layer["name"]
+        ctx.where = (*outer, name)  # an error says in which layer it happened
+        if "rest" in layer:
+            rest = apply_rest(result, layer["rest"], ctx, protected)
+            save_mask(name, rest)
+            report.append({"layer": name, "effect": "rest", "coverage": round(share(rest), 4)})
+            log(f"{name}: rest zones {share(rest):.3f}")
+            ctx.anchors[name] = np.asarray(rest, np.float32) if name in read_later else None
+            continue
+        for warning in lint_spec(layer.get("mask"), name):
+            log(f"WARNING {warning}")
+        effect = vtd_regions.layer_effect(layer) if story is not None else ""
+        if float(layer.get("opacity", 1.0)) <= 0.0:
+            # Paints nothing, so its mask is not worked out: a material's features that are switched off cost no time.
+            nothing = np.zeros((size, size), np.float32)
+            ctx.anchors[name] = nothing if name in read_later else None
+            save_mask(name, nothing)
+            report.append({"layer": name, **({"effect": effect} if story is not None else {}), "coverage": 0.0})
+            if on_layer is not None:
+                on_layer(layer, nothing, result, report[-1])
+            if until is not None and name == until:
+                break
+            continue
+        # Wear sits on a material; inside a library material (no story) everything above its first layer does.
+        wear = effect not in ("base", "decal") if story is not None else number > 0 and "decal" not in layer
+        entry = {"layer": name}
+        keep = selection(layer, regions, size) if story is not None else None
+        area = np.ones((size, size), bool) if on_mesh is None else on_mesh  # the texels the layer can reach
+        area = area if keep is None else area & (keep > 0.0)
+        saved_scope, saved_gain = ctx.scope, ctx.share_gain
+        if story is not None:
+            ctx.scope = area
+            # The wear level scales the share of a "dissolve"; every other mask is worn down by apply_intensity.
+            level = story.level(effect) if wear and layer.get("intensity", True) else 0.5
+            ctx.share_gain = 2.0 ** ((level - 0.5) / 0.25) if level > 0.0 else 0.0
+        alpha = layer_mask(layer, ctx, getattr(ctx, "dirt_soften", True) if story is not None else False)
+        maps, decal_alpha, marks = layer_maps(layer, result, alpha, wear, ctx, base, work, size)
         if "roughness_remap" in layer and "roughness" in maps:
             low, high = layer["roughness_remap"]
             maps["roughness"] = low + maps["roughness"] * (high - low)
-        # Relief: how much of the layer's own normal and height detail reaches the result.
-        # "normal_strength" (or "relief") wins; otherwise the microsurface table decides, so
-        # scratches, dirt and films stay out of the normal map and smooth materials stay smooth.
-        relief = layer.get("normal_strength", layer.get("relief"))
-        if relief is None and story is not None:
-            relief = story.relief(layer)
+        relief = layer_relief(layer, maps, result["height"], story, effect, ctx)
         if relief is not None:
-            relief = float(relief)
-            entry_relief = relief
-            if relief <= 0.0:
-                maps.pop("normal", None)
-                if "height" in maps:
-                    maps["height"] = result["height"].copy()
-            else:
-                if "normal" in maps and "fill" not in layer:
-                    maps["normal"] = scale_normal(maps["normal"], relief)
-                if "height" in maps:
-                    # The height turns into normal detail at the end, so it is scaled too:
-                    # otherwise a flattened paint still comes out hammered from its height map.
-                    mean = float(np.mean(maps["height"]))
-                    maps["height"] = mean + (maps["height"] - mean) * relief
-        else:
-            entry_relief = None
-        own_height = "height" in maps and not (relief is not None and relief <= 0.0)
-        if "height" not in maps:
-            maps["height"] = result["height"].copy() + np.asarray(maps.pop("height_add", 0.0), np.float32)
-        maps["height"] = maps["height"] + float(layer.get("height_offset", 0.0))
-        if layer.get("detail"):
-            for detail in (layer["detail"] if isinstance(layer["detail"], list) else [layer["detail"]]):
-                apply_detail(maps, detail, ctx)
-        for warning in lint_spec(layer.get("mask"), layer["name"]):
-            log(f"WARNING {warning}")
-        alpha = layer_mask(layer, ctx, getattr(ctx, "dirt_soften", True) if story is not None else False)
+            entry["relief"] = relief
+        own_height, material = "height" in maps, layer.get("material")
+        add, offset = maps.pop("height_add", None), float(layer.get("height_offset", 0.0))
+        if layer.get("step_mm"):  # in texels, over what one unit of height makes of them in normal_from_height
+            offset += float(layer["step_mm"]) / 1000.0 / max(ctx.texel_m(), 1e-9) / (2.0 * ctx.height_strength * size / 1024.0)
+            if own_height and (inside := alpha > 0.5).any():
+                offset += float((result["height"][inside] - np.broadcast_to(maps["height"], alpha.shape)[inside]).mean())
+        details = layer.get("detail") or []
+        details = details if isinstance(details, list) else [details]
+        if wear and story is not None and "height" not in (layer.get("fill") or {}):
+            # The grain of a film is color and gloss: without this the detail of a scratch or dirt layer
+            # reached the normal map behind the table's back.
+            share_kept = story.film(effect) if "normal_strength" not in layer and "relief" not in layer else float(relief > 0.0)
+            if share_kept != 1.0 and any(moves_height(d, material) or cuts_normal(d) for d in details):
+                details = [scale_height(d, share_kept) for d in details]
+                if not share_kept:
+                    log(f"{name}: the height of its detail is left out ({effect} has no relief in library/microsurface.json; "
+                        "a fill \"height\" or a \"relief\" on the layer keeps it)")
+        if not own_height and (add is not None or offset or any(moves_height(d, material) for d in details)):
+            maps["height"] = result["height"].copy()  # shifts the surface that is there
+        if "normal" not in maps and any(cuts_normal(d) for d in details):
+            maps["normal"] = result["normal"].copy()
+        if add is not None:
+            maps["height"] = maps["height"] + np.asarray(add, np.float32)
+        if offset:
+            maps["height"] = maps["height"] + offset
+        for detail in details:
+            apply_detail(maps, detail, ctx, area, material)
         if decal_alpha is not None:
             alpha = alpha * decal_alpha
-            decal_union = alpha if decal_union is None else np.maximum(decal_union, alpha)
-        entry = {"layer": layer["name"]}
-        if entry_relief is not None:
-            entry["relief"] = entry_relief
+            protected = alpha if protected is None else np.maximum(protected, alpha)
         stain = None
         if story is not None:
-            effect = vtd_regions.layer_effect(layer)
             entry["effect"] = effect
-            if effect not in ("base", "decal") and layer.get("intensity", True):
+            if wear and layer.get("intensity", True) and not uses_share(layer):
                 opacity = float(layer.get("opacity", 1.0))
-                level = story.level(effect)
                 if opacity > 0 and abs(level - 0.5) > 1e-6:
                     seed = sum(map(ord, effect)) * 7  # one dropout pattern per effect: rust and chips co-occur
                     alpha = vtd_regions.apply_intensity(
                         alpha / opacity, level, lambda m, px: ctx.island_blur(m, ctx.px(px)),
                         lambda: ctx.noise({"size_m": 0.5, "octaves": 3, "gain": 0.5, "seed": 700 + seed})) * opacity
-            keep = selection(layer, regions, size)
             if keep is not None:
                 alpha = alpha * keep
+            if wear and not layer.get("shading"):
+                alpha = thinned(alpha, layer, ctx)
             allow = regions.allow(effect) if regions is not None and layer.get("rules", True) else None
             if allow is not None:
                 full, runoff_to = allow
@@ -1840,15 +2675,15 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
                 if runoff_to.any():
                     # Rust and the like reach rubber, glass, plastic... only as dust or a stain that
                     # ran off the neighbouring metal: color and roughness, never metal or relief.
-                    position, valid = ctx.position()
-                    meters = position * np.asarray(ctx.extent, np.float32)
                     if keep is not None:
                         runoff_to = runoff_to * keep
-                    near = vtd_regions.runoff(alpha_full, runoff_to, meters, valid)
+                    near = vtd_regions.runoff(alpha_full, runoff_to, ctx.meters(), ctx.position()[1])
                     stain = np.maximum(alpha_full, near * 0.55 * alpha.max(initial=0.0)).astype(np.float32)
                 alpha = alpha_full.astype(np.float32)
+        elif layer.get("edge") == "crisp":  # flecks and scratches of a material
+            alpha = thinned(alpha, layer, ctx)
         if layer.get("height_blend"):
-            alpha = alpha * height_blend(maps["height"], result["height"], layer["height_blend"])
+            alpha = alpha * height_blend(maps.get("height", result["height"]), result["height"], layer["height_blend"])
         # Inside a library material (story None) every layer above the first gets the same grain
         # on its soft edges: gloss and dull patches, tone blotches and orange peel were smooth
         # clouds, which read as blur on every painted part.
@@ -1858,33 +2693,26 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
                 # soften already puts clumps and grain in the fade: the full crisp dither on top
                 # turned it into salt and pepper (boots, training round 1).
                 crisp *= SOFT_CRISP
-            soft_layer = vtd_regions.layer_effect(layer) not in ("base", "decal")
         else:
             crisp = layer.get("crisp", MATERIAL_CRISP)
-            soft_layer = layer is not layers[0] and "decal" not in layer
-        if crisp and soft_layer:
+        if crisp and wear:
             alpha = crisp_transition(alpha, float(crisp), ctx)
             if stain is not None:
                 stain = np.maximum(alpha, crisp_transition(stain, float(crisp), ctx))
-        if layer.get("height_edge") == "sharp" or (story is not None and vtd_regions.layer_effect(layer) in ("chips", "rust")):
+        if layer.get("height_edge") == "sharp" or effect in ("chips", "rust"):
             # Chips and rust keep their torn, crisp outline inside rest zones: rest calms noise, never damage.
-            decal_union = alpha if decal_union is None else np.maximum(decal_union, alpha)
-        ctx.anchors[layer["name"]] = alpha
-        if mask_dir is not None:
-            mask_dir.mkdir(parents=True, exist_ok=True)
-            shown = alpha if stain is None else stain
-            Image.fromarray((np.clip(shown, 0, 1) * 255).astype(np.uint8)).save(mask_dir / f"{layer['name']}.png")
-            if layer.get("_marks_file") and Path(layer["_marks_file"]).is_file():
-                marks = np.asarray(Image.open(layer["_marks_file"]), np.float32) / 255.0
-                if marks.shape == shown.shape:
-                    Image.fromarray((np.clip(marks * shown, 0, 1) * 255).astype(np.uint8)).save(
-                        mask_dir / f"{layer['name']}.marks.png")
+            protected = alpha if protected is None else np.maximum(protected, alpha)
+        ctx.anchors[name] = alpha if name in read_later else None  # a mask of a 4096 map is 64 MB, and most are never read again
+        shown = alpha if stain is None else stain
+        save_mask(name, shown)
+        if marks is not None:
+            save_mask(f"{name}.marks", marks * shown)
         # Height steps at a mask edge become a ridge line in the normal map. Unless the layer
         # asks for a crisp step (chips, scratches: "height_edge": "sharp"), its height is
         # blended through a softened copy of the mask.
         height_alpha = alpha
-        if layer.get("height_edge", "soft") != "sharp":
-            height_alpha = ctx.island_blur(alpha, max(2, size // 512))
+        if "height" in maps and layer.get("height_edge", "soft") != "sharp":
+            height_alpha = ctx.island_blur(alpha, 3.0 * size / 2048.0)
         modes = blend_modes(layer)
         for channel, data in maps.items():
             a = height_alpha if channel == "height" else alpha
@@ -1899,34 +2727,50 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
                 data = blend_value(result[channel], np.asarray(data, np.float32), mode, channel)
                 if mode == "replace":
                     a = (a > 1e-3).astype(np.float32)
-            if vtd_fast.AVAILABLE and result[channel].shape == np.shape(data) \
-                    and result[channel].dtype == np.float32 and result[channel].flags.writeable:
-                blend = vtd_fast.blend3d if data.ndim == 3 else vtd_fast.blend2d
-                blend(result[channel], np.asarray(data), np.asarray(a, np.float32))
-                continue
-            a = a[..., None] if data.ndim == 3 else a
-            if result[channel].dtype == np.float32 and result[channel].flags.writeable \
-                    and result[channel].shape == np.shape(data):
-                result[channel] += (data - result[channel]) * a  # in place: no full-size temporaries
-            else:
-                result[channel] = result[channel] * (1 - a) + data * a
+            blend_in(result[channel], np.asarray(data, np.float32), np.asarray(a, np.float32))
         if layer.get("halo") and float(alpha.max(initial=0.0)) > 0:
-            apply_halo(result, maps, alpha, keep if story is not None else None, layer["halo"], ctx, layer["name"])
-        entry["coverage"] = round(float(alpha.mean()), 4)
+            apply_halo(result, maps, alpha, keep, layer["halo"], ctx, name)
+        entry["coverage"] = round(share(alpha), 4)
         if stain is not None:
-            entry["runoff_coverage"] = round(float((stain - alpha).mean()), 4)
+            entry["runoff_coverage"] = round(share(stain - alpha), 4)
         report.append(entry)
-        log(f"{layer['name']}: coverage {alpha.mean():.3f}" + (f" ({entry['effect']})" if "effect" in entry else ""))
+        log(f"{name}: coverage {share(alpha):.3f}" + (f" ({entry['effect']})" if "effect" in entry else ""))
+        if entry.get("effect") == "base" and "only" in layer and entry["coverage"] == 0 and share(alpha) == 0:
+            log(f"WARNING {name}: a base layer that covers nothing: no texel answers to its \"only\". vtd_prop.py build writes "
+                "the parts of a brief into the maps folder (material_id.png); run it before this")
         if on_layer is not None:
-            on_layer(layer, alpha if stain is None else stain, result, entry)
-        if until is not None and layer["name"] == until:
+            on_layer(layer, shown, result, entry)
+        ctx.scope, ctx.share_gain = saved_scope, saved_gain
+        if until is not None and name == until:
             break
+    ctx.where = outer
     return report
+
+
+def thinned(alpha: np.ndarray, layer: dict, ctx: MaskContext) -> np.ndarray:
+    """The layer's mask with fewer marks in the rest zones ("thin": false on a layer leaves it out)."""
+    opacity = float(layer.get("opacity", 1.0))
+    if opacity <= 0.0 or not layer.get("thin", True):
+        return alpha
+    return ctx.thin(alpha / opacity) * opacity
+
+
+def uses_share(layer: dict) -> bool:
+    """Whether a "dissolve" source, here or in a preset, sets how much of the layer there is."""
+    return any(spec.get("source") == "dissolve" for spec in specs([layer.get("mask"), layer.get("mask_ops")]))
+
+
+def blend_in(result: np.ndarray, data: np.ndarray, alpha: np.ndarray) -> None:
+    """result moves towards data by alpha, in place."""
+    if vtd_fast.AVAILABLE:
+        (vtd_fast.blend3d if data.ndim == 3 else vtd_fast.blend2d)(result, data, alpha)
+    else:
+        a = alpha[..., None].astype(np.float64) if data.ndim == 3 else alpha.astype(np.float64)
+        result[...] = result * (1.0 - a) + data * a
 
 
 BLEND_MODES = ("normal", "multiply", "screen", "overlay", "soft_light", "add", "subtract", "darken",
                "lighten", "replace", "none")
-CHANNELS = ("basecolor", "roughness", "metallic", "height", "normal")
 
 
 def blend_modes(layer: dict) -> dict:
@@ -1989,9 +2833,59 @@ def height_blend(top: np.ndarray, below: np.ndarray, options) -> np.ndarray:
     return np.clip(diff / width + 0.5, 0.0, 1.0).astype(np.float32)
 
 
-def mesh_info(maps: Path) -> dict:
-    path = maps / "mesh_info.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+def pad_gutter(maps: dict, ctx: MaskContext) -> None:
+    """Every texel off the mesh takes the values of the nearest one on it, like the margin of a bake.
+
+    The layers paint the empty space around the UV islands too, with whatever their masks hold
+    there. Filtering and mipmaps mix it into the seams: a painted edge beside a metal gutter
+    read 0.5 metallic at a quarter of the size, a bright line along the edge in an engine."""
+    labels = ctx.labels()
+    if labels is None or (labels > 0).all() or not (labels > 0).any():
+        return
+    outside = labels == 0
+    rows, cols = vtd_morph.distance_transform_edt(outside, return_distances=False, return_indices=True)
+    rows, cols = rows[outside], cols[outside]
+    for data in maps.values():
+        data[outside] = data[rows, cols]
+
+
+def finish(result: dict, recipe: dict, base: Path, ctx: MaskContext, size: int) -> dict:
+    """The final maps: height clipped, normal combined, the gutter filled."""
+    pad_gutter(result, ctx)
+    height = np.clip(result["height"], 0, 1)
+    detail = normal_from_height(height, float(recipe.get("height_normal_strength", 6.0)) * size / 1024.0)
+    normal = rnm(result["normal"] / np.linalg.norm(result["normal"], axis=2, keepdims=True), detail)
+    under = ctx.mesh_normal()
+    if under is not None:
+        normal = rnm(under, normal)
+    maps = {**{c: np.clip(result[c], 0, 1) for c in ("basecolor", "roughness", "metallic")},
+            "height": height, "normal": normal.astype(np.float32)}
+    if recipe.get("ambient_occlusion"):
+        path = (base / recipe["ambient_occlusion"]).resolve()
+        maps["ao"] = np.array(ctx._fit(load(path, False, "r")))
+    pad_gutter({k: maps[k] for k in ("normal", "ao") if k in maps}, ctx)
+    return maps
+
+
+def save_maps(maps: dict, out: Path, normal_bits: int = 16) -> None:
+    """basecolor, roughness, metallic, orm (8 bits, rounded), height (16) and normal.
+
+    The normal map is written with 16 bits. In 8 bits one step is larger than the change of slope
+    between neighbouring texels on 81 to 92 % of the smooth originals, so a gentle bulge on a glossy
+    part shows terraces; 16 bits have none and add no noise, and UE5 and Blender import them as they
+    are (the engine compresses to BC5 either way). "normal_bits": 8 in the recipe is for tools
+    that need 8: it is dithered, which trades the terraces for grain of half a step."""
+    for channel in ("basecolor", "roughness", "metallic"):
+        Image.fromarray(to_8bit(maps[channel])).save(out / f"{channel}.png", compress_level=PNG_LEVEL)
+    Image.fromarray(np.rint(maps["height"] * 65535.0).astype(np.uint16)).save(out / "height.png", compress_level=PNG_LEVEL)
+    normal = encode_normal(maps["normal"])
+    if normal_bits == 8:
+        dither = np.random.default_rng(8).random(normal.shape, np.float32)
+        Image.fromarray(np.floor(normal * 255.0 + dither).clip(0, 255).astype(np.uint8)).save(out / "normal.png", compress_level=PNG_LEVEL)
+    else:
+        write_png16(out / "normal.png", normal)
+    ao = maps["ao"] if "ao" in maps else np.ones_like(maps["roughness"])
+    Image.fromarray(to_8bit(np.stack([ao, maps["roughness"], maps["metallic"]], axis=2))).save(out / "orm.png", compress_level=PNG_LEVEL)
 
 
 def build_context(recipe: dict, base: Path, work: Path, size: int, px_scale: float = 1.0):
@@ -2005,6 +2899,14 @@ def build_context(recipe: dict, base: Path, work: Path, size: int, px_scale: flo
                       ground_m=float(recipe.get("ground_m", 0.0)), regions=regions if regions.available else None,
                       antialias=recipe.get("antialias", True))
     ctx.dirt_soften = recipe.get("dirt_soften", True)
+    ctx.noise_style = one_of(recipe, "noise_style", ("classic", "natural"))
+    ctx.isotropic = one_of(recipe, "noise_space", ("bounds", "isotropic")) == "isotropic"
+    ctx.noise_detail = float(np.clip(float(recipe.get("noise_detail") or 0.0), 0.0, 1.0))
+    ctx.look = int(recipe.get("look", 2))
+    ctx.height_strength = float(recipe.get("height_normal_strength", 6.0))
+    if recipe.get("base_normal"):
+        own = recipe["base_normal"] if isinstance(recipe["base_normal"], dict) else {"file": recipe["base_normal"]}
+        ctx.base_normal = ((base / str(own.get("file"))).resolve(), bool(recipe.get("base_normal_directx")), float(own.get("smooth", 0)))
     if regions.available:
         for row in regions.report():
             log(f"material {row['id']}: {row['material'] or row['object']}"
@@ -2033,25 +2935,54 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("recipe", type=Path)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--vtd", default=None)
+    parser.add_argument("--vtd", default=None, help=argparse.SUPPRESS)  # the ORM map no longer needs the binary
     parser.add_argument("--save-masks", action="store_true", help="write each layer's final mask")
     parser.add_argument("--preview", type=int, metavar="SIZE",
                         help="fast look at a smaller size (e.g. 512): writes preview_sheet.png with every "
                              "layer's mask and the result after it; pixel radii are scaled to match")
     parser.add_argument("--until", metavar="LAYER", help="stop after this layer (with --preview: iterate on one layer)")
     parser.add_argument("--size", type=int, help="override the recipe size")
+    parser.add_argument("--strict", action="store_true", help="stop on unknown and ignored keys instead of warning")
     args = parser.parse_args()
 
-    recipe = json.loads(args.recipe.read_text(encoding="utf-8"))
+    recipe, kept = vtd_recipe.read(args.recipe)
+    if kept:
+        log(f"a recipe from before December 2026 (no \"look\"): {', '.join(kept)} drawn as then; \"look\": 2 takes the presets of today")
     base = args.recipe.resolve().parent
+    errors, warnings = vtd_recipe.check(recipe, base)
+    if args.strict:
+        errors += warnings
+    else:
+        for line in warnings:
+            log(f"WARNING {line}")
+    names = [layer.get("name") for layer in recipe.get("layers") or [] if isinstance(layer, dict)] if isinstance(recipe, dict) else []
+    if args.until is not None and args.until not in names:
+        errors.append(f'--until: no layer "{args.until}"{vtd_recipe.nearest(args.until, names)}')
+    if errors:
+        raise SystemExit("\n".join(f"ERROR {line}" for line in errors))
+    if not vtd_fast.AVAILABLE:
+        log("numba is not installed: compositing runs on numpy (all cores, but several times slower); "
+            "pip install numba")
+    contexts: list = []
+    try:
+        print(json.dumps(run(args, recipe, base, contexts), indent=2))
+    except (Exception, SystemExit) as error:  # one line that names the layer; a traceback only when asked for
+        if os.environ.get("VTD_DEBUG"):
+            raise
+        where = f"layer \"{' > '.join(contexts[0].where)}\": " if contexts and contexts[0].where else ""
+        what = str(error) if isinstance(error, SystemExit) else f"{type(error).__name__}: {error} (VTD_DEBUG=1 shows where)"
+        raise SystemExit(f"ERROR {where}{what}") from None
+
+
+def run(args, recipe: dict, base: Path, contexts: list) -> dict:
+    """Composites the recipe, writes the maps and returns the report. contexts: takes the MaskContext, whose
+    "where" tells the caller which layer was at work if it fails."""
     recipe_size = int(recipe.get("size", 2048))
     size = int(args.preview or args.size or recipe_size)
     work = args.out / "work"
     work.mkdir(parents=True, exist_ok=True)
-    if not vtd_fast.AVAILABLE:
-        log("numba is not installed: compositing runs on numpy (all cores, but several times slower); "
-            "pip install numba")
     ctx, story = build_context(recipe, base, work, size, px_scale=size / recipe_size)
+    contexts.append(ctx)
     log(f"object {ctx.extent} m, wear {recipe.get('wear', 'light')}, physical scale "
         f"{'on' if ctx.physical else 'off'}")
 
@@ -2061,52 +2992,21 @@ def main() -> None:
     def keep_frame(layer, alpha, result, entry):
         if args.preview:
             def gray(a):
-                return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).convert("RGB")
+                return Image.fromarray(to_8bit(a)).convert("RGB")
             frames.append((f"{layer['name']}  [{entry.get('effect', '')}]  coverage {entry['coverage'] * 100:.1f} %",
-                           gray(alpha), Image.fromarray((np.clip(result["basecolor"], 0, 1) * 255).astype(np.uint8)),
+                           gray(alpha), Image.fromarray(to_8bit(result["basecolor"])),
                            gray(result["roughness"])))
 
     result, report = composite_layers(recipe["layers"], ctx, base, work, size, mask_dir, story,
                                       on_layer=keep_frame, until=args.until)
     regions = ctx.regions.report() if ctx.regions is not None else []
     if args.preview:
-        out = args.out
-        Image.fromarray((np.clip(result["basecolor"], 0, 1) * 255).astype(np.uint8)).save(out / "basecolor.png")
-        sheet = preview_sheet(frames, out)
-        print(json.dumps({"out": str(out), "size": size, "preview": str(sheet), "layers": report,
-                          "materials": regions}, indent=2))
-        return
-    args.vtd = args.vtd or default_vtd()
-
-    out = args.out
-    height = np.clip(result["height"], 0, 1)
-    detail = normal_from_height(height, float(recipe.get("height_normal_strength", 6.0)) * size / 1024.0)
-    normal = rnm(result["normal"] / np.linalg.norm(result["normal"], axis=2, keepdims=True), detail)
-    if recipe.get("base_normal"):
-        # The mesh's own normal map (baked from a high-poly: bolts, vents, embossed letters)
-        # under everything the layers add.
-        base_path = (base / recipe["base_normal"]).resolve()
-        base_n = load_rgb(base_path, Image.open(base_path).size[0])  # 16-bit bakes keep their precision
-        base_n = decode_normal(resize(base_n, size))
-        if recipe.get("base_normal_directx"):
-            base_n[..., 1] = -base_n[..., 1]
-        normal = rnm(base_n / np.linalg.norm(base_n, axis=2, keepdims=True), normal)
-
-    Image.fromarray((np.clip(result["basecolor"], 0, 1) * 255).astype(np.uint8)).save(out / "basecolor.png")
-    for channel in ("roughness", "metallic"):
-        Image.fromarray((np.clip(result[channel], 0, 1) * 255).astype(np.uint8)).save(out / f"{channel}.png")
-    Image.fromarray((height * 65535).astype(np.uint16)).save(out / "height.png")
-    Image.fromarray((encode_normal(normal) * 255).astype(np.uint8)).save(out / "normal.png")
-
-    orm_cmd = [args.vtd, "pbr", "pack-orm", "--roughness", str(out / "roughness.png"),
-               "--metallic", str(out / "metallic.png"), "--output", str(out / "orm.png")]
-    if recipe.get("ambient_occlusion"):
-        ao = resize(load((base / recipe["ambient_occlusion"]).resolve(), False, "r"), size)
-        Image.fromarray((np.clip(ao, 0, 1) * 255).astype(np.uint8)).save(work / "orm_ao.png")
-        orm_cmd += ["--ao", str(work / "orm_ao.png")]
-    run(orm_cmd)
-    print(json.dumps({"out": str(out), "size": size, "normal": "OpenGL", "layers": report,
-                      "materials": regions}, indent=2))
+        Image.fromarray(to_8bit(result["basecolor"])).save(args.out / "basecolor.png")
+        return {"out": str(args.out), "size": size, "preview": str(preview_sheet(frames, args.out)), "layers": report,
+                "materials": regions}
+    save_maps(finish(result, recipe, base, ctx, size), args.out, int(recipe.get("normal_bits", 16)))
+    trim_cache(work)
+    return {"out": str(args.out), "size": size, "normal": "OpenGL", "layers": report, "materials": regions}
 
 
 if __name__ == "__main__":

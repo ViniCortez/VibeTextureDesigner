@@ -7,24 +7,52 @@ derived from the height. Use one as a recipe layer:
 
 Colors are sRGB-encoded (the PNG convention). Metal reflectance is given as linear F0 from published
 tables and stored encoded (linear 0.56 -> 0.77). Non-metal albedo stays inside sRGB 30-240.
-Every material also has a `seed` param. Noise masks are placed on the 0-1 position map, so their
-feature size scales with the object's `bbox_size`; the values are tuned for objects around 0.5-1 m.
-Preview any of them with `python tools/material_sheet.py <id> [--crop 0.3]`.
+Every material also has a `seed` param.
 
-| id | look | main params | physical values |
+## What a material is
+
+The CLEAN surface, new to lightly aged, and nothing else: chips, scratches from use, dust, grime and rust runs
+belong to the wear layers of a recipe. Params that add age inside a material ("wear", "scuffs", "patina",
+"cracks", ...) exist for old recipes and special cases and start at 0 or close to it.
+
+The materials below were rebuilt against Poly Haven originals and share one build:
+
+- one base color, with a hair of tone and gloss per face (`random`), then the features that have a cause or a
+  direction (orange peel, finishing lines, growth bands, spangle, pores), sizes in meters (`size_m`), so they
+  look the same on a 10 cm and a 2 m object
+- last a layer called "grain": a `spectrum` detail with the row of `library/spectra.json` measured on the
+  originals. **The fine grain is therefore already inside.** Do not add a mottle, a texel grain or another
+  material row on top; a second `{"source": "spectrum"}` with the material's own row adds next to nothing,
+  because it only fills what is missing. To make a surface older, add an older row on top of it, not at full
+  strength (on green paint that reads as moss). A used one:
+  `"detail": {"source": "spectrum", "of": "paint_aged", "from": "paint_new", "age": {"color": 0.2, "roughness": 0.45, "normal": 0.3}, "mottle": 0.5}`
+  on a steel_painted layer, `"rubber"`, `"concrete"`, `"steel"` on theirs. A brief does this by its `condition`.
+- every tone is worked out from `color` (tints and shifts, no fixed greys), so any color works
+- no scratch has relief: they are lines in the gloss, at most 5 L* paler
+- `library/microsurface.json` scales the relief of a whole material (paint 0.25, plastic 0.15, ...). Heights in
+  these files are drawn that much deeper, so the normal map ends up as measured. Change a number there and the
+  material gets flatter or rougher than its original.
+
+`python tools/material_sheet.py <id>` shows a material on a box and a cylinder in two lights;
+`--original FOLDER:METERS` puts the real thing above it. tests/test_materials.py checks color, gloss and the
+detail at every size against the row.
+
+| id | look | params (default) | physical values |
 |---|---|---|---|
-| steel_bare | brushed/machined steel, polish clouds, fine scratches | color, roughness 0.28, brushed 0.6 | F0 linear 0.56-0.58, metallic 1, rough 0.2-0.5 |
-| steel_painted | glossy enamel, orange peel; optional built-in chips and edge wear | color, roughness 0.38, wear 0 (0..1) | paint metallic 0 rough 0.24-0.51; chips steel metallic 1 rough 0.42 |
-| steel_galvanized | zinc spangle crystals, oxide haze, clustered pits | color, roughness 0.38, aging 0.4 | zinc F0 ~0.6 linear, metallic 0.94-1, rough 0.27-0.64 |
-| iron_rusted | orange-brown rust, dark scale, pits, metal flecks | color, roughness 0.82, bare_metal 0.5 | non-metal, rough 0.55-0.94, flecks metallic 1 |
-| aluminum | bright mill finish, rolling lines, oxide haze | color, roughness 0.3, oxidation 0.3 | F0 linear 0.91, metallic 1, rough 0.29-0.5 |
-| copper | warm metal, tarnish, verdigris patina | color, roughness 0.26, patina 0.4 | F0 linear (0.95, 0.64, 0.54), rough 0.2-0.62 |
-| brass | aged brass: two-tone warm/pale mottle, fine tarnish, short oxidation flecks, faint scratches, optional verdigris in creases (rule 48) | color, roughness 0.24, tarnish 0.3, tone 0.35, flecks 0.5, scratches 0.25, verdigris 0 | F0 linear (0.91, 0.78, 0.42) by default; aged pink-beige brass is about #c59368 |
-| ceramic_glazed | glazed stoneware or earthenware aged by gravity: fine vertical runs, pooling in steps, paler breaks on rims, throwing rings, grey-olive stains from above (per-part height), crazing, iron specks, optional metallic lustre (rule 50) | color, roughness 0.45, flow 0.5, pool 0.4, breaks 0.35, rings 0.25, stains 0.4, stain_low 0.15, stain_high 0.8, lustre 0, unglazed 0, grit 0 | glaze relief 0.1 (glass), rough 0.15-0.75; lustre metallic 0.25-0.55 |
-| leather | finished hide: a network of paler, rougher crevices between slightly raised cells (`pebble` grunge), satin on the open faces and matte in the gaps (`sheltered`, by AO), soft creases a touch darker, welts rubbed paler (rule 52) | color, roughness 0.4, grain 1, grain_size 0.004, crevice_tint 1.5, sheltered 1, wrinkles 0.4, wear 0.25, rubs 0.3 | albedo #2b2420 (L* 15) on the ottoman, rough 0.36-0.44 open, 0.74 in gaps |
-| rubber | molded matte black rubber, worn smooth and dusty patches | color, roughness 0.82, wear 0.5 | albedo ~sRGB 33, rough 0.66-0.86 |
-| plastic | molded polymer, gloss variation, scuffs | color, roughness 0.32, scuffs 0.5 | albedo sRGB 51-158, rough 0.19-0.62 |
-| concrete | cast concrete, mottling, aggregate, pores, hairline cracks | color, pores 0.8, cracks 0.5 | albedo ~sRGB 130, rough 0.78-0.97 |
-| plaster_painted | satin paint on plaster, roller stipple, uneven sheen | color, roughness 0.62, texture 0.8 | albedo ~sRGB 195, rough 0.43-0.76 |
-| cardboard | kraft board: fine paper mottle, fibre flecks and texel grain (no big clouds), faded tops, crushed paler edges, darker folds, wrinkles, optional torn liner and water marks (rule 51) | color, roughness 0.6, fiber 0.5, tone 0.3, fade 0.5, scuffs 0.6, creases 0.4, wrinkles 0.5, peel 0, stains 0, corrugation 0.35 | albedo ~#a58d5f (L* 60), rough 0.56-0.62 |
-| packing_tape | brown packing tape on board: a touch darker and glossier, the board's cockle showing through, wrinkles, trapped air; also a plastic strap with wrinkles 0 (rule 51) | color, roughness 0.45, show 0.7, wrinkles 0.5, air 0.25 | #9b8562 at 0.41-0.49 |
+| steel_painted | factory enamel: even color, faint orange peel, torn gloss patches | color, roughness 0.38, orange_peel 0.3 (0 flat .. 1 powder coat), gloss_patches 0.1, dull_patches 0.08, wear 0 | metallic 0, gloss +-0.06 around `roughness` |
+| plastic | molded skin: one even color, gloss drifts in patches | color, roughness 0.32, texture 0.06 (0 polished, 0.4 matte grain, 1 pebbled grip), dull 0.06, smudge 0, scuffs 0 | color within 1 L*, gloss +-0.08 |
+| steel_bare | new sheet: fine finishing lines level around walls and pipes, along x on top, hairlines | color, roughness 0.28, brushed 0.35, scratches 0.15 | F0 linear 0.56-0.58, metallic 1, almost no relief. The lines are 2 mm and finer: they vanish where a texel is over 1 mm |
+| iron_rusted | brown rust, dusty and dark places, torn dark scale, bumps and clustered pits | color, roughness 0.82, scale 0.7, bare_metal 0 | Lab 28/16/23 on rust_coarse_01; real relief |
+| cast_iron | the rough skin a casting takes from the sand, dark; brown all over once it stands outdoors, with no outline | color, roughness 0.6, skin 0.8 (1 raw casting, 0.5 a pan, 0.1 machined or walked flat), rust 0 (share turned brown; a brief sets it by its condition), rust_color | metallic 0.6 bare, 0.15 rusted; the only metal with strong fine relief: 0.135 of tilt at one texel on water_manhole_cover |
+| rubber | even matte black with a fine skin | color, roughness 0.75, wear 0 | L* 13, roughness 0.75 on rubber_tiles, 0.46 on boots |
+| wood_varnished | straight grain: growth bands, fine streaks, short pores, varnish | color, roughness 0.45, varnish 0.6, figure 0.4, streaks 0.35, fibers 0.22, tone 0.06, direction 0 | set `"direction": "grain"` on every real prop (needs grain_dir.png, which vtd_prop.py writes); degrees suit flat boxes only and break up on turned legs. The gloss is `roughness` pulled 0.55 x `varnish` toward 0.18 |
+| concrete | pale even paste, soft undulation, blow holes in clusters | color, roughness 0.82, pores 0.7, cracks 0 | L* 57-60; relief 1:1 |
+| plaster_painted | wall paint over rounded bumps | color, roughness 0.7, texture 0.6 (0 smooth, 0.3 rolled, 1 stucco), cracks 0, specks 0 | roughness 0.6-0.9 |
+| steel_galvanized | zinc: patches of 1-4 cm with their own gloss and grey, jagged, no line around | color, roughness 0.4, spangle 0.5, aging 0.1 | F0 linear ~0.5, roughness 0.3 (new duct) to 0.55 (bucket) |
+| copper | rose to brown metal, faint lines | color, roughness 0.26, tarnish 0.3, brushed 0.2, scratches 0.15, patina 0 | F0 polished (0.98, 0.82, 0.76) encoded |
+| aluminum | pale satin metal, rolling lines | color, roughness 0.34, brushed 0.35, oxidation 0.1, scratches 0.15 | F0 linear ~0.9 |
+| brass | aged brass: copper to beige drift, soft crumbs, pits, wiping lines, bright rims, verdigris in grooves (rule 48) | color, roughness 0.24, tone 0.5, tarnish 0.3, flecks 0.3, pits 0.25, polish 0.5, lines 0.35, dents 0.4, scratches 0.15, verdigris 0 | F0 linear (0.91, 0.78, 0.42) new; an old pot about #d2a374, roughness 0.19 |
+| ceramic_glazed | glaze that changes with its thickness, haze with crisp flakes from above, optional second glaze, band, lip, drips, crawl, lustre, raw clay (rule 50) | color (the clean, calm tone), roughness 0.45, tone 0.35, rings 0.25, flow 0.3, pool 0.4, breaks 0.35, stains 0.4, flakes 0.25; bands, lip, reactive, drips, crawl, lustre, unglazed, grit 0 | relief 0.1; rough 0.3 on rims to 0.8 in hollows |
+| leather | finished hide: smooth as it comes (`grain` 0.35: chairs, sofas, bags, shoes), up to the pebbled net of fine crevices round uneven cells, paler than a dark hide and darker than a light one; satin on the open faces, matte in the gaps (`sheltered`, by AO) (rule 52) | color, roughness 0.4, grain 0.35 (1 pebbled), grain_size 0.004, grain_stretch 1.8, crevice_tint 1, tone 0.3, sheltered 1; rubs, wrinkles, wear 0 | albedo #2b2420 (L* 15) on the ottoman, rough 0.36-0.44 open, 0.74 in gaps |
+| cardboard | kraft board: calm, warmer here and yellower there, fine fibres, tooth and faint flutes; folds, crushed and torn edges are wear layers (rule 51) | color, roughness 0.6, fiber 0.5, tone 0.4, corrugation 0.35; fade, scuffs, wrinkles, creases, peel, stains 0 | albedo about #a58d5f (L* 60), rough 0.56-0.62 |
+| packing_tape | brown packing tape: a touch darker, warmer and glossier than its board, the paper showing through, folds, trapped air; also a plastic strap with wrinkles 0 (rule 51) | color, roughness 0.45, show 0.7, wrinkles 0.5, air 0.25 | #9b8562 at 0.41-0.49 |

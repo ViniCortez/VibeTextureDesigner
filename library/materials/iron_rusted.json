@@ -1,310 +1,42 @@
 {
  "name": "iron_rusted",
- "description": "Corroded iron: orange-brown rust with raised dark scale, clustered pits, flaking relief and sparse metal glints.",
+ "description": "Iron rusted all over, dry and old: a brown body that drifts between dusty orange and dark brown, darker scale in small torn plates, bumps of a few millimeters and clustered pits. Every tone is worked out from the one color.",
  "params": {
-  "color": {
-   "default": [
-    0.46,
-    0.2,
-    0.07
-   ],
-   "doc": "base rust albedo (sRGB 0-1)"
-  },
-  "roughness": {
-   "default": 0.82,
-   "doc": "base roughness of the rust layer"
-  },
-  "bare_metal": {
-   "default": 0.5,
-   "doc": "visibility of dark bare-metal flecks, 0 = none"
-  },
-  "seed": {
-   "default": 0,
-   "doc": "random seed; changes every noise pattern of the material"
-  }
+  "color": {"default": [0.42, 0.24, 0.145], "doc": "rust albedo (sRGB 0-1); the scale is darker, the dusty places lighter than this"},
+  "roughness": {"default": 0.82, "doc": "roughness of the rust (0.7 oiled or worn .. 0.9 dry)"},
+  "seed": {"default": 0, "doc": "random seed; changes every noise pattern of the material"},
+  "scale": {"default": 0.7, "doc": "dark plates of scale: 0 = an even skin of fresh rust, 1 = old, heavy scale"},
+  "bare_metal": {"default": 0.0, "doc": "flecks of dark metal that show through where the scale came off, 0 = none"}
  },
  "layers": [
-  {
-   "name": "base",
-   "fill": {
-    "basecolor": "$color",
-    "roughness": "$roughness",
-    "metallic": 0.0,
-    "height": 0.5
-   }
-  },
-  {
-   "name": "orange",
-   "fill": {
-    "basecolor": [
-     0.66,
-     0.3,
-     0.1
-    ],
-    "roughness": 0.78
-   },
+  {"name": "base",
+   "fill": {"basecolor": "$color", "roughness": "$roughness", "metallic": 0.0, "height": 0.5},
+   "detail": {"source": "random", "per": "face", "seed": "$seed", "color": 0.05, "roughness": 0.015, "drift": 1.0}},
+  {"name": "dusty",
+   "adjust": {"brightness": 0.045, "saturation": 0.08, "hue": 3, "roughness": 0.03},
    "opacity": 0.7,
-   "mask": {
-    "source": "noise",
-    "scale": 7,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.4,
-     0.9
-    ]
-   }
-  },
-  {
-   "name": "orange_fine",
-   "fill": {
-    "basecolor": [
-     0.78,
-     0.37,
-     0.12
-    ]
-   },
-   "opacity": 0.5,
-   "mask": {
-    "source": "noise",
-    "scale": 40,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.62,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "brown_dark",
-   "fill": {
-    "basecolor": [
-     0.17,
-     0.09,
-     0.06
-    ],
-    "roughness": 0.92
-   },
-   "opacity": 0.55,
-   "mask": {
-    "source": "noise",
-    "scale": 18,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.58,
-     0.88
-    ]
-   }
-  },
-  {
-   "name": "scale",
-   "fill": {
-    "basecolor": [
-     0.1,
-     0.065,
-     0.055
-    ],
-    "roughness": 0.95,
-    "height": 0.63
-   },
-   "opacity": 0.9,
-   "mask": {
-    "source": "noise",
-    "scale": 18,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.8,
-     0.86
-    ]
-   }
-  },
-  {
-   "name": "scale_flakes",
-   "fill": {
-    "basecolor": [
-     0.13,
-     0.08,
-     0.06
-    ],
-    "roughness": 0.95,
-    "height": 0.62
-   },
-   "opacity": 0.8,
-   "mask": {
-    "source": "noise",
-    "scale": 40,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.8,
-     0.86
-    ]
-   }
-  },
-  {
-   "name": "dust",
-   "fill": {
-    "basecolor": [
-     0.52,
-     0.26,
-     0.1
-    ],
-    "roughness": 0.95
-   },
-   "opacity": 0.35,
-   "mask": {
-    "source": "noise",
-    "scale": 40,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.7,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "relief",
-   "fill": {
-    "height": 0.45
-   },
-   "opacity": 0.8,
-   "mask": {
-    "source": "noise",
-    "scale": 40,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.2,
-     0.9
-    ]
-   }
-  },
-  {
-   "name": "grit",
-   "fill": {
-    "height": 0.57
-   },
-   "opacity": 0.8,
-   "mask": {
-    "source": "noise",
-    "scale": 260,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.1,
-     0.9
-    ]
-   }
-  },
-  {
-   "name": "pits",
-   "fill": {
-    "basecolor": [
-     0.08,
-     0.04,
-     0.03
-    ],
-    "roughness": 1.0,
-    "height": 0.25
-   },
-   "opacity": 0.9,
-   "mask": {
-    "source": "noise",
-    "scale": 260,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.84,
-     0.92
-    ],
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "noise",
-      "scale": 7,
-      "octaves": 3,
-      "gain": 0.5,
-      "seed": "$seed",
-      "levels": [
-       0.4,
-       0.7
-      ]
-     }
-    ]
-   }
-  },
-  {
-   "name": "smooth_wet",
-   "fill": {
-    "roughness": 0.55
-   },
-   "opacity": 0.45,
-   "mask": {
-    "source": "noise",
-    "scale": 7,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.72,
-     0.95
-    ]
-   }
-  },
-  {
-   "name": "metal_flecks",
-   "fill": {
-    "basecolor": [
-     0.36,
-     0.36,
-     0.38
-    ],
-    "roughness": 0.4,
-    "metallic": 1.0,
-    "height": 0.43
-   },
+   "mask": {"source": "noise", "size_m": 0.28, "octaves": 6, "gain": 0.85, "noise_style": "natural", "noise_detail": 0.85, "seed": "$seed", "levels": [0.42, 0.72]}},
+  {"name": "bumps",
+   "fill": {"height": 0.54},
+   "mask": {"source": "noise", "size_m": 0.007, "octaves": 3, "gain": 0.6, "noise_style": "natural", "seed": "$seed", "levels": [0.35, 0.8]}},
+  {"name": "scale",
+   "adjust": {"tint": [0.6, 0.54, 0.52], "roughness": 0.05},
+   "fill": {"height": 0.53},
+   "opacity": "$scale",
+   "blend": {"height": "add"},
+   "mask": {"source": "noise", "size_m": 0.006, "octaves": 3, "gain": 0.7, "noise_style": "natural", "noise_detail": 0.7, "seed": "$seed", "levels": [0.52, 0.62],
+    "ops": [{"op": "average", "source": "noise", "size_m": 0.28, "octaves": 6, "gain": 0.85, "noise_style": "natural", "noise_detail": 0.85, "seed": "$seed", "invert": true}]}},
+  {"name": "pits",
+   "adjust": {"tint": [0.55, 0.5, 0.5], "roughness": 0.06},
+   "fill": {"height": 0.42},
+   "mask": {"source": "grunge", "name": "pitting", "density": 0.5, "clustering": 0.8, "size": 0.8, "noise_style": "natural", "seed": "$seed"}},
+  {"name": "grain",
+   "adjust": {"brightness": 0.0, "roughness": 0.0},
+   "detail": {"source": "spectrum", "of": "rust", "seed": "$seed", "amount": {"color": 1, "roughness": 1, "normal": 1.25, "hue": 1}}},
+  {"name": "metal_flecks",
+   "fill": {"basecolor": [0.36, 0.36, 0.38], "roughness": 0.4, "metallic": 1.0, "height": 0.47},
    "opacity": "$bare_metal",
-   "mask": {
-    "source": {
-     "source": "noise",
-     "scale": 260,
-     "octaves": 2,
-     "gain": 0.5,
-     "seed": "$seed",
-     "invert": true,
-     "levels": [
-      0.84,
-      0.92
-     ]
-    },
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "noise",
-      "scale": 18,
-      "octaves": 3,
-      "gain": 0.5,
-      "seed": "$seed",
-      "levels": [
-       0.4,
-       0.7
-      ]
-     }
-    ]
-   }
-  }
+   "edge": "crisp",
+   "mask": {"source": "noise", "size_m": 0.006, "octaves": 3, "gain": 0.7, "noise_style": "natural", "noise_detail": 0.7, "seed": "$seed", "invert": true, "levels": [0.8, 0.84]}}
  ]
 }

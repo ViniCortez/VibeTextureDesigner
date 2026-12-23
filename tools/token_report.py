@@ -109,8 +109,7 @@ def report(label: str, transcript: Path | None, include_subagents: bool) -> None
     if not spans:
         raise SystemExit(f"No marked intervals for label {label!r}; run `mark start --label {label}` first")
     main = transcript or newest_transcript()
-    totals = dict.fromkeys(FIELDS, 0)
-    seen, calls = set(), 0
+    calls = {}
     for path in transcript_files(main, include_subagents):
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
             try:
@@ -121,23 +120,22 @@ def report(label: str, transcript: Path | None, include_subagents: bool) -> None
             usage = message.get("usage")
             if entry.get("type") != "assistant" or not usage or "timestamp" not in entry:
                 continue
-            key = message.get("id") or entry.get("uuid")
-            if key in seen:  # one API response is split over several transcript lines
-                continue
             time = parse_time(entry["timestamp"])
             if not any(start <= time <= end for start, end in spans):
                 continue
-            seen.add(key)
-            calls += 1
+            # One API response is split over several transcript lines, each with the usage so far: the
+            # first knows only the first words of the answer, so the largest value counts.
+            call = calls.setdefault(message.get("id") or entry.get("uuid"), dict.fromkeys(FIELDS, 0))
             for field in FIELDS:
-                totals[field] += int(usage.get(field) or 0)
+                call[field] = max(call[field], int(usage.get(field) or 0))
+    totals = {field: sum(call[field] for call in calls.values()) for field in FIELDS}
     fresh_input = totals["input_tokens"] + totals["cache_creation_input_tokens"]
     print(json.dumps({
         "label": label,
         "transcript": str(main),
         "intervals": [{"start": s.isoformat(), "end": e.isoformat(),
                        "minutes": round((e - s).total_seconds() / 60, 1)} for s, e in spans],
-        "model_calls": calls,
+        "model_calls": len(calls),
         "tokens": {
             **totals,
             "fresh_input": fresh_input,

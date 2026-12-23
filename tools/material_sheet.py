@@ -1,16 +1,25 @@
-"""Contact sheet of library materials: one row per material.
+"""Contact sheet of library materials, on an object under light, with an original beside them.
 
   python tools/material_sheet.py steel_bare iron_rusted --out output/library_test/material_sheet.jpg
   python tools/material_sheet.py                      # every material in library/materials
-  python tools/material_sheet.py plastic='{"gloss": 0.9}' plastic='{"gloss": 0.1}'   # param variants
-  python tools/material_sheet.py --maps output/crate/maps --bbox 0.6486 0.4625 0.4986 --size 1024
-  python tools/material_sheet.py --crop 0.25          # zoom on the centre quarter (microdetail)
+  python tools/material_sheet.py plastic='{"texture": 0.1}' plastic='{"texture": 1}'   # param variants
+  python tools/material_sheet.py steel_painted --original scans/blue_metal_plate:2.5 --before ../old_checkout
+  python tools/material_sheet.py steel_bare --scale 0.35     # on a 10 cm object (6: 2 m)
 
-Each entry builds a recipe with that single material as one layer on a maps folder, composites it
-with layer_composite.py, shades it with preview_flat.py and stacks the rows, labelled, into one JPG:
-basecolor | roughness | metallic | height | shaded (flat key light) | studio
-(soft-box reflections, to judge metals). Roughness and metallic 1/50/99 percentiles
-are printed per material, with the compositing time.
+Each entry is composited as the one layer of a recipe on the swatch of tools/vtd_swatch.py, a rounded box and a
+cylinder, and gives two rows: the object whole in daylight and in low light, 12 cm of a corner in both, 12 cm of
+the cylinder; then color, roughness and normal texel for texel and the whole color and roughness maps. Judge
+the whole first (does it read as the material? do patches repeat? do marks have a direction?), then the
+corner (sharp? relief you could feel?), then the maps. The percentiles of the gloss are printed.
+
+  --original FOLDER:METERS[:X,Y,W,H]  a texture set of the real thing, METERS wide, laid on the same object at
+              its real size, first in the sheet. The four numbers pick a clean place of an object's own map
+              (0-1). Add "^" after the meters when the grain runs up the image.
+  --before DIR  another checkout of this repo: its version of each material comes above the new one
+  --scale 1     size of the object: 0.35 is 10 cm, 1 is 30 cm, 6 is 2 m
+
+The older flat sheet (basecolor | roughness | metallic | height | shaded | studio, on a square of the map) comes with
+--flat, and with --maps FOLDER --bbox X UP DEPTH or --crop 0.25 (zoom on the centre).
 """
 
 from __future__ import annotations
@@ -18,6 +27,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -28,6 +38,10 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
+sys.path.insert(0, str(TOOLS))
+import vtd_swatch  # noqa: E402
+from vtd_image import to_8bit  # noqa: E402
+
 LIBRARY = ROOT / "library" / "materials"
 COLUMNS = "basecolor | roughness | metallic | height | shaded | studio"
 
@@ -142,21 +156,97 @@ def build_row(label: str, params: dict, args, folder: Path) -> tuple[Image.Image
     return row, stats
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("entries", nargs="*", help="material id, or id=<json params>; default: all")
-    parser.add_argument("--out", type=Path, default=ROOT / "output/library_test/material_sheet.jpg")
-    parser.add_argument("--maps", default=str(ROOT / "output/library_test/material_swatch_maps"),
-                        help="maps folder; the default flat swatch is generated on first use")
-    parser.add_argument("--bbox", type=float, nargs=3, default=[1.0, 0.05, 1.0])
-    parser.add_argument("--size", type=int, default=1024, help="composite resolution")
-    parser.add_argument("--tile", type=int, default=320, help="pixels of each column in the sheet")
-    parser.add_argument("--crop", type=float, default=1.0, help="shade only the centre fraction of the maps")
-    args = parser.parse_args()
+# ---------------------------------------------------------------- on an object
+SHOTS = (("whole", "day"), ("whole", "low"), ("close", "day"), ("close", "low"), ("round", "day"))
 
+
+def banner(text: str, width: int) -> Image.Image:
+    image = Image.new("RGB", (width, 18), (20, 20, 20))
+    ImageDraw.Draw(image).text((4, 3), text, fill=(235, 235, 235))
+    return image
+
+
+def texel_tiles(maps: dict, width: int, height: int) -> np.ndarray:
+    """Color, roughness (contrast x2 around its median) and normal (x3) of the front, one texel per pixel; then
+    the whole color and roughness maps."""
+    size = maps["basecolor"].shape[0]
+    start = int(size * 0.03)
+    grey = lambda a: np.repeat(a[..., None], 3, 2) if a.ndim == 2 else a
+    cut = {k: maps[k][start:start + height, start:start + width] for k in ("basecolor", "roughness", "normal")}
+    flat = np.float32((0.5, 0.5, 1.0))
+    tiles = [cut["basecolor"], (cut["roughness"] - np.median(cut["roughness"])) * 2.0 + 0.5, (cut["normal"] - flat) * 3.0 + flat]
+    whole = [Image.fromarray(to_8bit(grey(maps[k]))).crop((0, 0, size, size * height // width)).resize((width, height), Image.LANCZOS)
+             for k in ("basecolor", "roughness")]
+    return np.concatenate([np.clip(grey(t), 0.0, 1.0) for t in tiles] + [np.asarray(t, np.float32) / 255.0 for t in whole], 1)
+
+
+def lit_rows(text: str, maps: dict, width: int) -> list:
+    """The two rows of one texture set, under a line that names it."""
+    low, mid, high = np.percentile(maps["roughness"][maps["basecolor"].any(2)], (2, 50, 98))  # black: beside the islands
+    seen = np.concatenate([vtd_swatch.render(maps, view, light, width) for view, light in SHOTS], 1)
+    tiles = texel_tiles(maps, width, seen.shape[0])
+    return [banner(f"{text}   roughness {low:.2f} {mid:.2f} {high:.2f}   [whole: day, low | corner: day, low | round]", seen.shape[1]),
+            Image.fromarray(to_8bit(seen)), Image.fromarray(to_8bit(tiles))]
+
+
+def composite(code: Path, name: str, params: dict, maps: Path, size: int, folder: Path) -> dict:
+    """The maps of one material on a maps folder, with the tools and the library of a checkout."""
+    folder.mkdir(parents=True, exist_ok=True)
+    recipe = folder / "recipe.json"
+    layer = {"name": "material", "material": name, **({"params": params} if params else {})}
+    recipe.write_text(json.dumps({"size": size, "maps": str(maps.resolve()), "layers": [layer]}, indent=1), encoding="utf-8")
+    command = [sys.executable, str(code / "tools" / "layer_composite.py"), str(recipe), "--out", str(folder)]
+    if '"--vtd"' in Path(command[1]).read_text(encoding="utf-8"):  # before December 2026 a binary packed the ORM map
+        command += ["--vtd", shutil.which("true") or "true"]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise SystemExit(f"{name}: composite failed ({code})\n{result.stderr[-1500:]}")
+    return vtd_swatch.load_maps(folder)
+
+
+def original(text: str, size: int, scale: float) -> dict:
+    """The texture set of --original on the swatch."""
+    match = re.fullmatch(r"(.+?):([\d.]+)(\^?)(?::([\d.,]+))?", text)
+    crop = [float(v) for v in match[4].split(",")] if match and match[4] else None
+    if not match or (crop and len(crop) != 4):
+        raise SystemExit(f"--original {text!r}: use FOLDER:METERS or FOLDER:METERS:X,Y,W,H")
+    return vtd_swatch.wrap(vtd_swatch.load_maps(Path(match[1])), float(match[2]), size, scale, crop, bool(match[3]))
+
+
+def lit_sheet(args, entries: list) -> Image.Image:
+    work = args.out.parent / (args.out.stem + "_work")
+    size, width = args.size or 2048, args.tile or 400
+    maps = work / f"swatch_{size}_{args.scale:g}"
+    if not (maps / "mesh_info.json").is_file():
+        vtd_swatch.write_maps(maps, size, args.scale)
+    rows = []
+    for text in args.original:
+        rows += lit_rows(f"ORIGINAL {text}", original(text, size, args.scale), width)
+    for index, text in enumerate(entries):
+        name, params = parse_entry(text)
+        tag = name + (" " + json.dumps(params) if params else "")
+        for code, word in ([(args.before, "BEFORE")] if args.before else []) + [(ROOT, "NOW" if args.before else "")]:
+            start = time.time()
+            made = composite(code, name, params, maps, size, work / f"{index}_{name}{word}")
+            print(f"{word:7s}{tag:46s} roughness 2/50/98 % {np.percentile(made['roughness'], (2, 50, 98)).round(3)}  {time.time() - start:.1f}s")
+            rows += lit_rows(f"{word} {tag}".strip(), made, width)
+    return stack(rows)
+
+
+def stack(rows: list) -> Image.Image:
+    sheet = Image.new("RGB", (max(r.width for r in rows), sum(r.height for r in rows)))
+    y = 0
+    for row in rows:
+        sheet.paste(row, (0, y))
+        y += row.height
+    return sheet
+
+
+def flat_sheet(args, entries: list) -> Image.Image:
+    args.size, args.tile = args.size or 1024, args.tile or 320
+    args.maps = args.maps or str(ROOT / "output/library_test/material_swatch_maps")
     if Path(args.maps).name == "material_swatch_maps":
         ensure_swatch_maps(Path(args.maps))
-    entries = args.entries or sorted(p.stem for p in LIBRARY.glob("*.json"))
     work = args.out.parent / (args.out.stem + "_work")
     rows = []
     for index, text in enumerate(entries):
@@ -165,16 +255,29 @@ def main() -> None:
         row, stats = build_row(label, params, args, work / re.sub(r"[^\w#-]", "_", label))
         tag = name + (" " + json.dumps(params) if params else "")
         print(f"{tag:46s} rough p1/50/99 {stats['rough']}  metal {stats['metal']}  {stats['seconds']}s")
-        banner = Image.new("RGB", (row.width, 18), (20, 20, 20))
-        draw = ImageDraw.Draw(banner)
-        draw.text((4, 3), f"{tag}   rough {stats['rough']} metal {stats['metal']}   [{COLUMNS}]", fill=(235, 235, 235))
-        rows.append((banner, row))
-    sheet = Image.new("RGB", (rows[0][1].width, sum(b.height + r.height for b, r in rows)))
-    y = 0
-    for banner, row in rows:
-        sheet.paste(banner, (0, y))
-        sheet.paste(row, (0, y + banner.height))
-        y += banner.height + row.height
+        rows += [banner(f"{tag}   rough {stats['rough']} metal {stats['metal']}   [{COLUMNS}]", row.width), row]
+    return stack(rows)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("entries", nargs="*", help="material id, or id=<json params>; default: all")
+    parser.add_argument("--out", type=Path, default=ROOT / "output/library_test/material_sheet.jpg")
+    parser.add_argument("--original", action="append", default=[], metavar="FOLDER:METERS[:X,Y,W,H]")
+    parser.add_argument("--before", type=Path, metavar="DIR", help="another checkout to compare with")
+    parser.add_argument("--scale", type=float, default=1.0, help="size of the object (1: a 30 cm box)")
+    parser.add_argument("--size", type=int, help="composite resolution (2048; flat sheet 1024)")
+    parser.add_argument("--tile", type=int, help="pixels of each column in the sheet (400; flat sheet 320)")
+    parser.add_argument("--flat", action="store_true", help="the older sheet: squares of the maps")
+    parser.add_argument("--maps", help="maps folder of a baked mesh (flat sheet)")
+    parser.add_argument("--bbox", type=float, nargs=3, default=[1.0, 0.05, 1.0], help="of --maps, meters")
+    parser.add_argument("--crop", type=float, default=1.0, help="shade only the centre fraction of the maps (flat sheet)")
+    args = parser.parse_args()
+    entries = args.entries or ([] if args.original else sorted(p.stem for p in LIBRARY.glob("*.json")))
+    flat = args.flat or args.maps or args.crop < 1.0
+    if flat and (args.original or args.before):
+        raise SystemExit("--original and --before need the object, not --flat, --maps or --crop")
+    sheet = (flat_sheet if flat else lit_sheet)(args, entries)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(args.out, quality=88)
     print(f"sheet -> {args.out}  ({sheet.width}x{sheet.height})")

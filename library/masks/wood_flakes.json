@@ -1,0 +1,24 @@
+{
+ "name": "wood_flakes",
+ "description": "Paint coming off wood in whole, angular flakes along the grain: it lifts at the edges and ends of the boards, here as a sliver, there as a wide bite into the face, with long whole stretches between them, and hardly ever starts in the middle of a wide face. The amount is a share of the surface. Measured on Poly Haven's painted stool: 15 % bare, 36 % of it within 2 mm of an edge, 13 % at 12 mm, 6 % at 20 mm. Needs maps/grain_dir.png (vtd_prop.py build writes it).",
+ "params": {
+  "share": {"default": 0.05, "min": 0, "max": 0.7, "doc": "Share of the surface where the paint is gone (0.04 used, 0.09 worn, 0.2 heavy)."},
+  "size": {"default": 0.1, "min": 0.02, "max": 0.5, "doc": "Length of a flake along the grain, meters."},
+  "stretch": {"default": 3.5, "min": 1, "max": 10, "doc": "How much longer than wide the flakes are."},
+  "facet": {"default": 0.011, "min": 0.002, "max": 0.05, "doc": "Size in meters of the straight pieces of an outline."},
+  "keep": {"default": 0.5, "min": 0.2, "max": 0.8, "doc": "Strength of each finer octave: 0.3 smooth outlines, 0.6 torn ones with crumbs."},
+  "region": {"default": 0.25, "min": 0.05, "max": 1.0, "doc": "Size in meters of the zones that peel or stay whole."},
+  "seed": {"default": 0, "doc": "Random seed."}
+ },
+ "spec": {
+  "source": "dissolve", "share": "$share", "size_m": "$size", "stretch": "$stretch", "facet_m": "$facet", "keep": "$keep", "uneven": 0, "soft": 0.1, "seed": "$seed",
+  "drivers": [
+   {"weight": 1.8, "mask": {"source": "map:curvature_wide", "levels": [0.5, 0.76]}},
+   {"weight": 0.8, "mask": {"source": "map:curvature_wide", "levels": [0.66, 0.75]}},
+   {"weight": -2.5, "mask": {"source": "map:curvature_wide", "levels": [0.56, 0.51]}},
+   {"weight": -1.5, "mask": {"source": "map:shelter", "levels": [0.35, 0.8]}},
+   {"weight": 1.4, "mask": {"source": "height", "full": 0.0, "zero": 0.1, "max_m": 0.06}},
+   {"weight": 1.2, "mask": {"source": "noise", "size_m": "$region", "octaves": 2, "noise_detail": 0, "seed": "$seed", "levels": [0.2, 0.8]}}
+  ]
+ }
+}

@@ -1,24 +1,31 @@
 """vtd_prop.py: briefs for props with only a photo or a description."""
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
+from PIL import Image
 
 TOOLS = Path(__file__).resolve().parent.parent / "tools"
 sys.path.insert(0, str(TOOLS))
 import vtd_prop  # noqa: E402
+import vtd_reference  # noqa: E402
+from vtd_maps import write_png16  # noqa: E402
 
 
-def test_every_condition_layer_names_a_known_effect():
-    sys.path.insert(0, str(TOOLS))
+def test_every_wear_layer_names_a_known_effect_and_class():
     import vtd_regions
     lib = json.loads((TOOLS.parent / "library" / "conditions.json").read_text())
-    for name, layers in lib["conditions"].items():
-        for layer in layers:
-            assert layer["effect"] in vtd_regions.EFFECTS, (name, layer["name"])
+    for name, rows in lib["effects"].items():
+        for row in rows:
+            assert row["effect"] in vtd_regions.EFFECTS and set(row.get("classes", [])) <= set(vtd_regions.CLASSES), name
+    for name, condition in lib["conditions"].items():
+        assert set(condition["wear"]) <= set(lib["effects"]), name
+    assert set(lib["exposure"]) == set(lib["ages"]) | {"glass", "lens"} == set(vtd_regions.CLASSES)
     assert set(lib["aliases"].values()) <= set(lib["conditions"])
 
 
@@ -63,6 +70,98 @@ def test_parts_pad_into_the_gutter_from_the_nearest_island(tmp_path):
     assert ids[14, 14] == 2 and ids[9, 11] == 2      # next to the knob: knob
     assert ids[0, 0] == 1 and ids[7, 3] == 1         # next to the brass: brass
     assert (ids[isl == 1] == 1).all() and (ids[isl == 2] == 2).all()  # islands untouched
+
+
+def test_a_wide_gutter_is_padded_to_its_end(tmp_path):
+    # It grew by one texel a round, 4096 rounds at most: an oil drum of 4096 px was still in it after eleven minutes.
+    isl = np.zeros((4, 10000), np.int64)
+    isl[1:3, :8], isl[1:3, 9980:9990] = 1, 2
+    ids = np.where(isl == 2, 3, 2).astype(np.int32)
+    ids[isl == 1] = 1
+    (tmp_path / "island.png").write_bytes(b"")
+    vtd_prop.pad_part_ids(ids, tmp_path, 10000, {"ids": isl})
+    assert ids[0, 4900] == 1 and ids[3, 5100] == 3 and ids[0, -1] == 3, "each texel takes the nearest island, however far"
+    ids = np.where(isl == 1, 0, 2).astype(np.int32)  # an island no part has: the gutter takes the nearest one that has
+    vtd_prop.pad_part_ids(ids, tmp_path, 10000, {"ids": isl})
+    assert (ids[isl == 1] == 0).all() and ids[0, 20] == 2
+
+
+def folded_board(folder: Path, n: int, baked: int) -> float:
+    """fold_edge.png of one island of 1 m with a fold down its middle, and how wide its band is, in m."""
+    pos, facing = np.zeros((n, n, 3), np.float32), np.full((n, n, 3), (0.5, 0.5, 1.0), np.float32)
+    rows, cols = np.mgrid[0:n, 0:n]
+    pos[:] = np.stack([cols / n, 1 - rows / n, np.full((n, n), 0.5)], -1)
+    facing[:, n // 2:] = (1.0, 0.5, 0.5)
+    ids = np.zeros((n, n, 3), np.uint8)
+    ids[2:-2, 2:-2, 0] = 1
+    write_png16(folder / "position.png", pos)
+    write_png16(folder / "world_space_normals.png", facing)
+    Image.fromarray(ids).save(folder / "island.png")
+    (folder / "mesh_info.json").write_text(json.dumps({"bbox_size_m": [1, 1, 0.1], "bake_size": baked, "meters_per_px": 1.0 / baked}))
+    vtd_prop.fold_edge_map(folder, n)
+    band = np.asarray(Image.open(folder / "fold_edge.png"))
+    assert band.shape == (n, n)
+    return float((band[n // 2] > 127).mean())
+
+
+def test_the_band_of_a_fold_is_as_wide_in_meters_at_every_size(tmp_path):
+    # The texels in 4 cm were multiplied by 2048 / size: a build at a quarter of the size drew a band 16 times too wide.
+    # And a second build in the same folder drew nothing: the map of the first one stayed.
+    wide = [folded_board(tmp_path, n, baked) for n, baked in ((512, 512), (1024, 1024), (512, 2048))]
+    assert max(wide) < 1.15 * min(wide), wide
+    assert 0.06 < wide[0] < 0.13, wide
+
+
+def test_a_grey_16_bit_image_is_a_mask_like_any_other(tmp_path):
+    # Its first column was read as the whole picture: the boards of a bucket got 4 % of the texels in place of 91 %.
+    gray = np.zeros((32, 32), np.uint16)
+    gray[:, 8:] = 65535
+    Image.fromarray(gray).save(tmp_path / "boards.png")
+    Image.fromarray((gray > 0).astype(np.uint8) * 255).save(tmp_path / "grey8.png")
+    for where in ({"mask": str(tmp_path / "boards.png")}, {"mask": str(tmp_path / "grey8.png")}, {"map": "boards"}, {"map": {"name": "boards", "channel": "g"}}):
+        assert np.array_equal(vtd_prop.part_mask(where, tmp_path, 32, {}), gray > 0), where
+
+
+def test_images_are_found_beside_the_recipe_the_brief_or_here(tmp_path):
+    recipe, brief, here = (tmp_path / n for n in ("work", "briefs", "here"))
+    for folder, names in ((recipe, ["both.png", "own.png"]), (brief, ["both.png", "mask.png", "scan"]), (here, ["old.png"])):
+        folder.mkdir()
+        for name in names:
+            (folder / name).write_bytes(b"") if "." in name else (folder / name).mkdir()
+    found = vtd_prop.find_files({
+        "base_normal": {"file": "own.png", "smooth": 2}, "decals": [{"image": "mask.png"}],
+        "parts": [{"name": "a", "where": {"mask": "both.png", "and": [{"mask": "old.png"}]}}, {"name": "b", "textures": "scan"},
+                  {"name": "c", "textures": "scan:rough_wood"}],
+        "layers": [{"name": "x", "mask": {"source": "map:sky", "ops": [{"op": "max", "source": "mask.png"}]}}, {"name": "y", "mask": "noise"}]},
+        [recipe, brief, here])
+    assert found["base_normal"] == {"file": "own.png", "smooth": 2}, "beside the recipe, as layer_composite.py looks for it"
+    assert found["parts"][0]["where"] == {"mask": str(recipe / "both.png"), "and": [{"mask": str(here / "old.png")}]}
+    assert found["parts"][1]["textures"] == str(brief / "scan") and found["parts"][2]["textures"] == "scan:rough_wood"
+    assert found["decals"][0]["image"] == found["layers"][0]["mask"]["ops"][0]["source"] == str(brief / "mask.png")
+    assert found["layers"][1]["mask"] == "noise"
+    with pytest.raises(SystemExit, match="no file gone.png: looked in .*work, .*briefs"):
+        vtd_prop.find_files({"parts": [{"name": "a", "where": {"mask": "gone.png"}}]}, [recipe, brief])
+
+
+def test_a_board_keeps_its_grain_to_its_end_and_a_door_has_rails(tmp_path):
+    # The grain turned along the edge at the end of every board, which drew a chevron on the staves of a bucket.
+    n = 256
+    pos, facing, ids = np.zeros((n, n, 3), np.float32), np.full((n, n, 3), (0.5, 0.5, 1.0), np.float32), np.zeros((n, n), np.uint8)
+    rows, cols = np.mgrid[0:n, 0:n]
+    for number, (left, wide) in enumerate(((16, 24), (80, 140)), 1):  # on 1 m: a board of 9 cm and a door of 55 cm, both 86 cm tall
+        s = np.s_[18:n - 18, left:left + wide]
+        ids[s] = number
+        pos[s] = np.stack([cols / n, 1 - rows / n, np.full((n, n), 0.5)], -1)[s]
+    write_png16(tmp_path / "position.png", pos)
+    write_png16(tmp_path / "world_space_normals.png", facing)
+    Image.fromarray(np.stack([ids, ids * 0, ids * 0], -1)).save(tmp_path / "island.png")
+    (tmp_path / "mesh_info.json").write_text(json.dumps({"bbox_size_m": [1.0, 1.0, 0.1]}))
+    Image.new("RGB", (n, n)).save(tmp_path / "grain_dir.png")  # left there by a build with other parts
+    vtd_prop.island_edge_map(tmp_path, n)
+    vtd_prop.grain_dir_map(tmp_path, n, np.zeros((n, n), np.int32))
+    grain = np.asarray(Image.open(tmp_path / "grain_dir.png"), np.float32) / 127.5 - 1
+    assert (grain[ids == 1][:, 1] > 0.98).all(), "up and down to its end"
+    assert grain[n // 2, 90, 1] > 0.98 and grain[20, 150, 0] > 0.9, "a door: stiles up, rails across"
 
 
 def test_metal_f0_skips_reflections_and_highlights():
@@ -125,7 +224,7 @@ def test_defaults_know_cardboard_boxes():
         return json.loads(out)["type"]
     assert kind("old cardboard box with packing tape") == "cardboard_box"
     assert kind("metal toolbox") == "toolbox"
-    assert kind("ammo box") == "toolbox"
+    assert kind("ammo box") == "ammo_box"
 
 
 def test_cardboard_is_paper():
@@ -149,6 +248,28 @@ def test_leather_is_its_own_class():
     out = subprocess.run([sys.executable, str(TOOLS / "vtd_prop.py"), "defaults", "dark brown leather ottoman"],
                          capture_output=True, text=True, check=True).stdout
     assert json.loads(out)["type"] == "leather_furniture"
+
+
+def test_the_albedo_keeps_the_hue_of_a_dark_color():
+    # Green and blue of a dark brown stool were both cut at 28, and the brown came out wine red: #473024 gave #331c1c for #422918.
+    lab = lambda c: vtd_reference.srgb_to_lab(np.asarray(c)[None])[0]  # noqa: E731
+    for photo, true, most in (("#473024", "#422918", 4), ("#3f2a21", "#422918", 6), ("#2b5087", "#2a437c", 5), ("#433f3d", "#2c2521", 4)):
+        off = np.linalg.norm(lab(vtd_prop.sheen_free(vtd_reference.hex_srgb(photo))) - lab(vtd_reference.hex_srgb(true)))
+        assert off < most, f"{photo}: {off:.1f} delta E"
+
+
+def test_the_palette_does_not_call_a_soft_light_matte(tmp_path, capsys):
+    # A barrel of roughness 0.36 and a jug of 0.48 read as "matte, roughness 0.7+": the light had no highlight for anything.
+    picture = np.full((300, 300, 3), 0.15, np.float32)
+    picture[60:240, 60:150], picture[60:240, 150:240] = (0.28, 0.42, 0.53), (0.6, 0.3, 0.2)
+    def hints(name):
+        Image.fromarray((picture * 255).astype(np.uint8)).save(tmp_path / name)
+        vtd_prop.cmd_palette(argparse.Namespace(photo=str(tmp_path / name), k=3, texture=False, metal=False, sheen=0.03))
+        return capsys.readouterr().out
+    assert "matte" not in hints("soft.png") and "cannot tell: no highlight on anything" in hints("soft.png")
+    picture[80:220:8, 180:210] = 0.98  # strips of light on one of them
+    lit = hints("hard.png")
+    assert "glossy" in lit and "matte" in lit
 
 
 def test_palette_takes_the_sheen_off_dark_colors():
@@ -187,8 +308,9 @@ def test_stitches_are_dashed_along_the_seam(tmp_path):
 
 
 def test_pebble_grain_is_a_crevice_network():
-    # Rule 52: leather grain is a network of narrow crevices (about 12 % of the surface on the
-    # ottoman's scan) between raised cells, not round dots or clouds.
+    # Rule 52: leather grain is a net of narrow crevices between flat, raised cells, not round dots or
+    # clouds. On the ottoman's scan the crevices take about a fifth of the surface and join up everywhere:
+    # tests/test_engine.py holds the net itself, this one the shares a recipe counts on.
     import vtd_grunge
     n = 192
     rows, cols = np.mgrid[0:n, 0:n].astype(np.float32)
@@ -196,5 +318,14 @@ def test_pebble_grain_is_a_crevice_network():
     valid = np.ones((n, n), bool)
     crev = vtd_grunge.generate("pebble", meters, valid, {"size": 0.008, "seed": 1})
     cells = vtd_grunge.generate("pebble", meters, valid, {"size": 0.008, "seed": 1, "output": "cells"})
-    assert 0.02 < (crev > 0.5).mean() < 0.25 and 0.08 < (crev > 0.15).mean() < 0.4   # broken, not every wall
+    assert 0.12 < (crev > 0.5).mean() < 0.32 and 0.25 < (crev > 0.15).mean() < 0.55
+    assert (cells > 0.9).mean() > 0.3, "flat on top"
     assert np.corrcoef(crev.ravel(), cells.ravel())[0, 1] < -0.3   # domes sit between the crevices
+
+
+def test_every_printed_word_has_a_file_of_its_own(tmp_path):
+    # Two signs without letters, or one word in two colors, were written to the same file: both showed the last one.
+    words = [{"text": "\u2602"}, {"text": "\u21c8"}, {"text": "OPEN", "color": "#ffffff"}, {"text": "OPEN", "color": "#000000"},
+             {"shape": "arrow", "color": "#ffffff"}, {"shape": "arrow", "color": "#000000"}]
+    layers, _ = vtd_prop.decal_layers({"decals": [{**word, "at": [0.5, 0.5, 0.5], "size_m": 0.05} for word in words]}, tmp_path)
+    assert len({Path(layer["decal"]["image"]).read_bytes() for layer in layers}) == len(words)

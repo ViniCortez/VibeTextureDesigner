@@ -1,58 +1,17 @@
 {
  "name": "ground_dirt",
- "description": "Grime and splashed mud rising from the ground, with a ragged upper boundary. The band is a fraction of the object's height, capped at reach_m meters, so a 9 m machine gets a splash zone of about a meter, not its whole lower half.",
+ "description": "Dirt splashed and rubbed up from the ground: dense at the foot, torn into tongues and flecks above it. The band is a share of the object's height, at most reach_m, so a low box is not dirty to its lid and a machine only in its lowest part.",
  "params": {
-  "levels_low": {
-   "default": 0.58,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask starts here: raise for less coverage."
-  },
-  "levels_high": {
-   "default": 0.82,
-   "min": 0,
-   "max": 1,
-   "doc": "Mask is fully on here: lower for harder edges."
-  },
-  "scale": {
-   "default": [
-    12,
-    4,
-    12
-   ],
-   "doc": "Noise cells across the object [x, up, depth]: small up value gives long vertical tongues of dirt."
-  },
-  "seed": {
-   "default": 0,
-   "doc": "Random seed."
-  },
-  "reach_m": {
-   "default": 0.35,
-   "min": 0.1,
-   "max": 5.0,
-   "doc": "Highest the splash band reaches above the ground, in meters (small props use the fraction of their height instead). Splash and floor dirt on furniture and machines stays in the lowest 20-40 cm (16/12: 1 m put dirt clouds on the rack's middle shelves)."
-  }
+  "levels_low": {"default": 0.5, "min": 0, "max": 1, "doc": "Raise for less coverage."},
+  "levels_high": {"default": 0.85, "min": 0, "max": 1, "doc": "Lower for harder edges."},
+  "scale": {"default": [14, 6, 14], "doc": "Noise cells across the object [x, up, depth]: a small up value gives long upright tongues."},
+  "reach": {"default": 0.3, "min": 0.02, "max": 1, "doc": "How high it gets, as a share of the object's height."},
+  "reach_m": {"default": 0.35, "min": 0.02, "max": 5.0, "doc": "And at most this many meters: splashes and floor dirt on furniture and machines stay in the lowest 20-40 cm (16/12: 1 m put dirt clouds on the rack's middle shelves)."},
+  "seed": {"default": 0, "doc": "Random seed."}
  },
  "spec": {
-  "source": {
-   "source": "height",
-   "full": 0.45,
-   "zero": 1.0,
-   "max_m": "$reach_m"
-  },
-  "ops": [
-   {
-    "source": "noise",
-    "scale": "$scale",
-    "seed": "$seed",
-    "octaves": 5,
-    "gain": 0.5,
-    "op": "average"
-   }
-  ],
-  "levels": [
-   "$levels_low",
-   "$levels_high"
-  ]
+  "source": {"source": "height", "full": 0.0, "zero": "$reach", "max_m": "$reach_m"},
+  "ops": [{"op": "average", "source": "noise", "scale": "$scale", "octaves": 5, "gain": 0.6, "seed": "$seed"}],
+  "levels": ["$levels_low", "$levels_high"]
  }
 }

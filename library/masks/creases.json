@@ -1,0 +1,20 @@
+{
+ "name": "creases",
+ "description": "Creases, seams and both feet of a groove as thin lines, only where the surface really turns inward or something stands over it. Bare, it is the driver for dirt and rust; painted as it is, it is an even line.",
+ "params": {
+  "width": {"default": 5, "min": 1, "max": 30, "doc": "Width of the line in px of a 2048 map."}
+ },
+ "spec": {
+  "source": {
+   "source": {"source": "crease", "width": "$width"},
+   "ops": [{"op": "multiply", "source": {
+     "source": {"source": "map:curvature", "levels": [0.495, 0.42], "blur": 3},
+     "ops": [
+      {"op": "max", "source": {"source": "map:shelter", "levels": [0.15, 0.4], "blur": 3}},
+      {"op": "max", "source": {"source": "map:ambient_occlusion", "levels": [0.8, 0.55], "blur": 3}}
+     ]}}]
+  },
+  "ops": [{"op": "max", "source": {"source": {"source": "map:curvature", "levels": [0.45, 0.2]},
+   "ops": [{"op": "multiply", "source": "map:shelter", "levels": [0.1, 0.5]}]}}]
+ }
+}

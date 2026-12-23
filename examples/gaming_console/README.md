@@ -11,7 +11,7 @@ of the sides under the shell's lip and dark vent openings.
 Result against the original (`vtd_reference.py compare`): weighted score 10.5 for the first
 brief, 6.9 now; microsurface gap 0.36 -> 0.09. Clean colors within 0.3-1.0 delta E on the shell,
 sides and black parts (shell `#272726` vs `#262626`, sides `#3e3d3c` vs `#3c3b3a`, black `#161616`
-vs `#161616`), roughness within 0.05. All 110 `vtd_check` checks pass with the reference.
+vs `#161616`), roughness within 0.05.
 `vtd_compare.py review` still lists critical differences, see "What still differs".
 
 ## Steps
@@ -82,8 +82,8 @@ compartment). Rules 46-47:
   (`crease` source times a fine `dust` grunge), the open face keeps a faint film, the vent holes
   are crisp dots only on the grey side panels, and the rough `edge_dust` frame on the glossy
   panels is gone.
-- Same scale as round 1 (regions from the new ids): weighted score 7.0 -> 7.5, all 108 checks
-  pass. The small rise is the grey side panels, whose dark vent rows were partly drawn by the
+- Same scale as round 1 (regions from the new ids): weighted score 7.0 -> 7.5.
+  The small rise is the grey side panels, whose dark vent rows were partly drawn by the
   hard recess shading that is now gone.
 
 ## What still differs

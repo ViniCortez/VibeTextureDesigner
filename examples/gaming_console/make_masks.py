@@ -13,7 +13,7 @@ mask_*.png files that brief.json names:
 - the rubber feet: dark, rough squares inside the glossy shell;
 - the grey rings of the power button, a two-tone island that went to one region.
 
-Needs numpy, pillow and scipy (only this script; the tools do not).
+Needs numpy and pillow.
 """
 from __future__ import annotations
 
@@ -23,9 +23,9 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy import ndimage as nd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+import vtd_morph as nd  # noqa: E402
 from vtd_reference import island_ids  # noqa: E402
 
 

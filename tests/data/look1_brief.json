@@ -1,0 +1,8 @@
+{"object": "old crate", "condition": "worn", "look": 1, "size": 64, "relief": 0.8, "occlusion": 0.2, "interior": true,
+ "parts": [
+  {"name": "body", "material": "steel_painted", "color": "#4f5f3e", "roughness": 0.7, "imperfections": {"smudges": 0.5}},
+  {"name": "lid", "material": "plaster_painted", "color": "#c8c4b8", "where": {"position": {"axis": "up", "min": 0.7}}, "substrate": {"material": "wood_varnished", "color": "#7a5b46"}, "wear": {"grime": 0.3}},
+  {"name": "knob", "fill": {"basecolor": "#c9a864", "roughness": 0.4}, "class": "metal", "where": {"position": {"axis": "x", "max": 0.1}}}],
+ "wear": {"chips": 1.4, "rust_edges": 0.6, "dust": {"amount": 0.5, "off": ["knob"]}, "grime": {"amount": 0.8, "where": {"up": [0.2, 0.9]}, "color": "#3a3a2e"}},
+ "skip": ["stains"], "tweak": {"fade": {"opacity": 0.1}},
+ "layers": [{"name": "hand", "fill": {"basecolor": "#222222"}, "opacity": 0.3, "mask": {"source": "preset", "name": "edge_wear", "params": {"seed": 4}}}]}

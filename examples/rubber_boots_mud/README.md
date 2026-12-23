@@ -5,8 +5,7 @@ example keeps the clean set as the base (`"textures": "ref"`, the converted clea
 adds only the mud, then measures the result against Poly Haven's dirty set.
 
 Against the dirty original: dirt share 25 % vs 27 %, overlap with the original's dirt 0.66,
-clean color dE 0.3, and all 26 `vtd_check` checks pass with `--ref-clean`, including the two
-dirt-edge checks of rule 37: the mud fades out over 17-29 px of the 2K map (the original's
+clean color dE 0.3. `vtd_check` with `--ref-clean` compares the fade itself (rule 37): the mud fades out over 17-29 px of the 2K map (the original's
 fades over about 35; the version before rule 37 cut its grime in 3 px and its sole mud in 4)
 and keeps its grain in the fade (detail 0.48-0.58, a plain blur gives 0.01-0.08).
 The weighted score went from 9.8 to 15.4 with rule 37: its "worn share" counts texels past a
