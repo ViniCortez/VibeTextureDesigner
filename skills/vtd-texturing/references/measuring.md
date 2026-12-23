@@ -35,6 +35,7 @@ fade in pixels of a 2048 map, so `--size 512` fails it without a fault.
 
 Composite with `--save-masks`. Missing masks or maps fail. **Read the `--` lines**: they say what was not checked
 and why. `--only 32` runs one check while you fix it, `--all` shows what passed. Run all of them before you report.
+Checks 20, 22 and 24 run with the one before them: `--only 19`, `21` and `23` (their own number alone runs nothing).
 Several checks print two lines (a level and a spread, a recipe and a map).
 
 | check | fails when | rule | try first |
