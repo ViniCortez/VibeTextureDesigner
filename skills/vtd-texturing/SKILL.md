@@ -133,8 +133,9 @@ python tools/layer_composite.py <job>/recipe.json --out <job>/tex --save-masks
   early. A layer whose coverage is not what you meant has its mask the wrong way round (recipe.md).
 - The maps: `basecolor`, `roughness`, `metallic`, `height`, `normal` (OpenGL, 16 bits; flip green for Unreal and DirectX) and
   `orm` (occlusion, roughness, metallic). Without `--save-masks` half of the checks cannot run.
-- Times at 2048 on one core: build 16 s, composite 90 s, check 16 to 36 s, look 24 s; the review takes about 5 minutes on
-  four cores. Run them in the foreground with a timeout to match.
+- Times at 2048 on one core: build 6 to 30 s, composite 50 to 120 s (glaze up to 190), check 15 to 40 s, look 20 s; the review
+  takes about 5 minutes on four cores. At 4096: build 20 s, composite 7 to 9 minutes and about 6 GB of memory. Run them in the
+  foreground with a timeout to match.
 
 ## 7. Look first, then check
 

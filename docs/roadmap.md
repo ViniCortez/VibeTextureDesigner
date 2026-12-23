@@ -42,8 +42,9 @@ An honest table: "yes" means that it is there and used on the trained props.
 
 Against the original textures of the trained props:
 
-RESULTS: filled at the end (two lines: character and match, best and worst prop, photo and original textures; the table is in
-`skills/vtd-texturing/references/measuring.md`)
+- From the original's maps: character 57 to 76 of 100, match 40 to 54. Best the painted stool and the jerrycan, weakest the ceramic pot.
+- From a photo: character 43 to 56, match 26 to 39. Best the brass pot, weakest the ceramic pot. The table is in
+  `skills/vtd-texturing/references/measuring.md`.
 
 ## Done
 

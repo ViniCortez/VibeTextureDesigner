@@ -63,9 +63,15 @@ for agents in [`skills/`](skills/README.md), numbered, and most of them are chec
 
 ## How close it comes
 
-<!-- RESULTS: filled at the end
-One sentence and one small table: the 11 trained builds (7 Poly Haven props), character and match of tools/vtd_look.py,
-and what still differs. The long table is in skills/vtd-texturing/references/measuring.md. -->
+Eleven builds of seven Poly Haven props, measured with `tools/vtd_look.py` (0 is a flat fill, 100 the original):
+
+| | Character: the same kind of surface | Match: the same marks in the same places |
+|---|---|---|
+| from the original's own maps (7 builds) | 57 to 76 | 40 to 54 |
+| from a photo (4 builds) | 43 to 56 | 26 to 39 |
+
+The stool, the jerrycan and the console come closest, the ceramic pot is the weakest. What still differs, prop by prop, is in
+[measuring.md](skills/vtd-texturing/references/measuring.md).
 
 VibeTextureDesigner is trained on finished CC0 assets: it textures one from a photo or from its own maps, and `tools/vtd_look.py`
 and `tools/vtd_check.py` compare the result with the original, place by place. `tools/vtd_regress.py` rebuilds all trained props after

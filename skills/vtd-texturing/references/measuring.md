@@ -116,18 +116,19 @@ yet, and the last line says that nothing is known about it. Then run the related
 
 ## Where the trained props stand
 
-RESULTS: filled at the end
+Built by `vtd_regress.py --size 2048` on 23/12; the same numbers are in `examples/<prop>/baseline.json`. Character and match:
+0 is a flat fill, 100 the original.
 
 | build | character | match | failed checks | still differs |
 |---|---|---|---|---|
-| jerrycan, original textures | | | | |
-| painted stool, original textures | | | | |
-| brass pot, photo | | | | |
-| brass pot, original textures | | | | |
-| ceramic pot, photo | | | | |
-| ceramic pot, original textures | | | | |
-| cardboard box, photo | | | | |
-| cardboard box, original textures | | | | |
-| ottoman, photo | | | | |
-| ottoman, original textures | | | | |
-| gaming console, original textures | | | | |
+| jerrycan, original textures | 72 | 51 | 5 of 56 | the grooves are less grey-brown than the original's; the rubbed corner has fewer pale scuffs |
+| painted stool, original textures | 76 | 44 | 5 of 51 | the front leg keeps the paint the original lost; joints are too calm |
+| brass pot, photo | 56 | 39 | 7 of 73 | edges 8 delta E darker, tarnish in rounder patches, the knob's relief too faint |
+| brass pot, original textures | 60 | 43 | 7 of 72 | edges 8 delta E darker, tarnish in rounder patches |
+| ceramic pot, photo | 43 | 28 | 32 of 153 | the weakest: runs and stains sit elsewhere, no large burnt stain, the glaze's own relief too faint |
+| ceramic pot, original textures | 57 | 40 | 23 of 154 | stains sit elsewhere, the bottom is too pale |
+| cardboard box, photo | 52 | 29 | 16 of 89 | the crushed corners and small dents a photo does not show; the strap's color |
+| cardboard box, original textures | 65 | 50 | 7 of 98 | tape and kraft have 0.6 of the fine color detail |
+| ottoman, photo | 56 | 26 | 12 of 104 | folds at the corners are heavier and in other places |
+| ottoman, original textures | 66 | 40 | 14 of 114 | wooden feet are twice as grainy |
+| gaming console, original textures | 70 | 54 | 12 of 123 | half of the original's fine gloss detail on the sides |
