@@ -116,6 +116,30 @@ def calm_share(dense: np.ndarray, blocks: np.ndarray, floor: float, least: int =
     return tuple(float(np.mean(r)) if r else None for r in (fine, large))
 
 
+def cloudy(light: np.ndarray, sel: np.ndarray, least: float, times: float, window: int = 7) -> tuple:
+    """(share, windows): in how many windows of 2^window texels the tone lies in soft blobs: blocks of 16 to 64 texels are
+    over `least` L* off the middle of their neighbours, and over `times` the same at 1 to 4 texels. A real mark has fine
+    detail in it and calm paint round it; camouflage has neither. A ramp of the shape is no blob: it sits between its neighbours."""
+    def moved(x, dy, dx):
+        out = np.zeros_like(x)
+        h, w = x.shape
+        out[max(dy, 0):h + min(dy, 0), max(dx, 0):w + min(dx, 0)] = x[max(-dy, 0):h + min(-dy, 0), max(-dx, 0):w + min(-dx, 0)]
+        return out
+    a, w, steps, side = light[..., None].astype(np.float32), sel.astype(np.float32), [], len(sel) >> window
+    for _ in range(window):
+        x, ok = a[..., 0], w > 0.6
+        off, on = [], []
+        for dy, dx in ((0, 1), (1, 0)):
+            on.append(ok & moved(ok, dy, dx) & moved(ok, -dy, -dx))
+            off.append(np.where(on[-1], np.abs(x - (moved(x, dy, dx) + moved(x, -dy, -dx)) / 2), 0))
+        both = on[0].astype(np.float32) + on[1]
+        steps.append(to_blocks((sum(off) / np.maximum(both, 1)).astype(np.float32), both > 0, side))
+        a, w = pool(a, w)
+    where = w > 0.4
+    fine, blobs = np.stack(steps[:3])[:, where].mean(0), np.stack(steps[4:7])[:, where].mean(0)
+    return (float(((blobs > least) & (blobs > times * fine)).mean()) if where.any() else 0.0), int(where.sum())
+
+
 def shape_columns(cause: list) -> np.ndarray:
     """What the tone of a block can follow: every slice of height, shelter, edges and direction as a column
     of 0 and 1. `cause` is a list of (one value per block, number of slices)."""

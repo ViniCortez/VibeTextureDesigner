@@ -236,7 +236,7 @@ day/month of December 2026; "owner" marks what Vini said himself.
 | 24 | Tops hold dirt at the rims and inner corners; the middle is rubbed lighter. | Cloudy stains on the rack's shelves were "completely wrong" (owner, 16/12). | 18 | dirt.md |
 | 25 | A better number with the wrong shape is worse. Look at the original's maps and copy the shape. | The rack's photo-only frame beat the one that hit the numbers (owner, 16/12). | by eye | measuring.md, painted-metal.md |
 | 26 | Read gloss from the photo's highlights: none matte, soft satin, sharp glossy. | The rack is matte and even (16/12). | by eye | photo.md |
-| 27 | Every mark has a cause. Scratches are faint and paler than the surface, never dark dashes. | The rack (16/12). | by eye | dirt.md |
+| 27 | Every mark has a cause. Scratches are faint and paler than the surface, never dark dashes. | The rack (16/12). | 37 | dirt.md |
 | 28 | Enamel that never wore to the steel has no chips: rust flecks and flat stains in the paint. | Jerrycan (17/12). | 6, by eye | painted-metal.md |
 | 29 | Rust in pressed ribs follows the rib, not the letters beside it. Replaced by 38: trace the crease. | The old band filled the whole channel (jerrycan, 17/12). | 21 | dirt.md |
 | 30 | Paint aged outdoors varies in gloss within centimeters, not in large clouds. | Jerrycan: 0.34 to 0.88 on one face (17/12). | 10 | painted-metal.md |
@@ -256,7 +256,7 @@ day/month of December 2026; "owner" marks what Vini said himself.
 | 44 | Side panels are dirty where something made them so, not in clouds. | Brown camouflage on the console's sides (19/12). | 8 | dirt.md |
 | 45 | Look at the curvature map before any edge mask; thin parts need a shorter distance. | 39 % of the console's texels were clipped (19/12). | by eye | baking.md |
 | 46 | Dirt is never a part, and never has a hard outline the original lacks. | "the dirt mask is still far too hard, I have said it many times" (owner, 20/12, console). | 25 | dirt.md |
-| 47 | Dirt goes where it has a cause; no grunge over a whole face. | "spread at random" (owner, 20/12, console). | 23, 34 | dirt.md |
+| 47 | Dirt goes where it has a cause; no grunge over a whole face. | "spread at random" (owner, 20/12, console). | 23, 34, 36 | dirt.md |
 | 48 | Bare metal ages by its own material: one metal whose tone drifts, soft crumbs, wiping lines, bright rims; no brown clouds, no dots. | Brass pot (20/12). | 26, 31 | bare-metal.md, baking.md |
 | 49 | The inside of a vessel ages apart: one even darker tone, darkest low down; rims that hands reach stay light. | Brass pot: 15 L* darker (20/12). | 27 | bare-metal.md |
 | 50 | Glaze varies with its thickness: pale on what bulges, dark and matte in hollows, stains from above; it has no relief. | Ceramic pot (21/12). | 28 | ceramic.md |
@@ -274,7 +274,8 @@ The research behind 22-27 and its sources: `docs/texturing_concepts.md`.
 
 ## Known limits
 
-- Without a reference the checks are loose, and nothing replaces your eyes.
+- Without a reference `0 failed` means that no known fault was found, not that it looks right. Soft clouds (36) and dashed
+  scratches (37) are judged on paint, plastic, metal, leather, card, rubber and concrete; on wood and glaze only your eyes can.
 - A photo-only prop has no dents, folds or panel lines that the mesh lacks, beyond what `dents`, `creases`, `wrinkles` and `folds` draw.
 - No fabric material, no knots or cathedral grain in the procedural wood, no crystals with straight borders on zinc, no
   second glaze color, no perforations: use a scan, a part or a mask.

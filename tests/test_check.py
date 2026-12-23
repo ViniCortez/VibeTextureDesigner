@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "tools")]
@@ -244,6 +245,86 @@ def test_a_wrong_texture_fails_the_check_it_is_for(prop, kind, rule):
 ])
 def test_a_wrong_texture_fails_without_a_reference_too(prop, kind, rule):
     assert rule in failed(judged(prop, kind, ref=False))
+
+
+# ---------------------------------------------------------------- clouds and dashes, without a reference
+def painted(folder, light, cls="paint", material=None):
+    """A square plate of one part with this L*, as (recipe, textures, maps)."""
+    from vtd_maps import write_png16
+    n, maps, tex = len(light), folder / "maps", folder / "tex"
+    maps.mkdir(parents=True), tex.mkdir()
+    gray = np.clip(((light + 16) / 116) ** 3, 0, 1)
+    write_png16(tex / "basecolor.png", np.repeat(np.where(gray > 0.0031308, 1.055 * gray ** (1 / 2.4) - 0.055, 12.92 * gray)[..., None], 3, -1).astype(np.float32))
+    one = np.zeros((n, n, 3), np.uint8)
+    one[..., 0] = 1
+    Image.fromarray(one).save(maps / "material_id.png")
+    Image.fromarray(one[..., 0] * 255).save(maps / "coverage.png")
+    (maps / "material_ids.json").write_text(json.dumps({"entries": [{"id": 1, "object": "plate", "material": "plate", "class": cls}]}))
+    return {"layers": [{"name": "plate", "effect": "base", **({"material": material} if material else {})}]}, tex, maps
+
+
+def fails(folder, light, **kind):
+    recipe, tex, maps = painted(folder, light, **kind)
+    return {r["check"]: r for r in vtd_check.run(recipe, tex, maps, size=len(light), only=(36, 37)).rows}
+
+
+def plate(n=1024):
+    rng = np.random.default_rng(2)
+    return rng, (40 + 0.5 * rng.normal(size=(n, n)) + 0.4 * mp.smooth(rng.normal(size=(n, n)), 1)).astype(np.float32)
+
+
+def test_camouflage_fails_without_a_reference_and_worn_paint_does_not(tmp_path):
+    # Soft clouds all over a barrel passed 29 checks of 29: the first complaint of all, and nothing saw it.
+    rng, calm = plate()
+    clouds = sum(w * mp.smooth(rng.normal(size=calm.shape), r) for w, r in ((2.0, 24), (1.2, 10)))
+    worn = calm.copy()
+    worn[700:] -= 12 * np.linspace(0, 1, 324)[:, None] ** 2 + 2 * mp.smooth(rng.normal(size=calm.shape), 3)[700:]  # a dirty foot
+    worn[(mp.smooth(rng.normal(size=calm.shape), 4) > 2.4)] += 15  # chips
+    shade = calm + 14 * np.sin(np.linspace(0, np.pi, 1024))[None]  # the tone of a round shape is no cloud
+    status = {n: fails(tmp_path / n, light)[36]["status"] for n, light in (("calm", calm), ("worn", worn), ("shade", shade), ("clouds", calm + clouds))}
+    assert status == {"calm": "ok", "worn": "ok", "shade": "ok", "clouds": "FAIL"}
+
+
+def test_long_dashes_fail_and_short_scratches_do_not(tmp_path):
+    rng, calm = plate()
+    def strokes(count, length, dash, lift):
+        out = calm.copy()
+        for y, x, a in zip(rng.integers(120, 900, count), rng.integers(120, 900, count), rng.uniform(0, np.pi, count)):
+            for t in range(length):
+                if t % dash < 0.8 * dash:
+                    out[int(y + t * np.sin(a) * 0.7):, int(x + t * np.cos(a) * 0.7):][:2, :2] += lift
+        return out
+    status = {n: fails(tmp_path / n, light)[37]["status"] for n, light in (("calm", calm), ("short", strokes(300, 9, 99, 12)), ("dashes", strokes(40, 100, 12, 4)))}
+    assert status == {"calm": "ok", "short": "ok", "dashes": "FAIL"}
+
+
+def test_what_cannot_be_judged_is_said(tmp_path):
+    rng, calm = plate()
+    clouds = calm + 2.5 * mp.smooth(rng.normal(size=calm.shape), 24)
+    wood = fails(tmp_path / "wood", clouds, cls="wood")
+    assert wood[36]["status"] == wood[37]["status"] == "skip" and "wood is patchy itself" in wood[36]["why"] and "lines of its own" in wood[37]["why"]
+    assert "(max 40% for cast iron)" in fails(tmp_path / "iron", clouds, cls="metal", material="cast_iron")[36]["detail"]
+
+
+def test_the_report_without_a_reference_does_not_promise_more_than_it_knows(prop):
+    assert "0 failed does not say that it looks right" in judged(prop, "same", ref=False).text()
+    assert "0 failed does not" not in judged(prop, "same").text()
+
+
+def test_a_torn_fade_counts_as_far_as_its_crumbs_reach(tmp_path):
+    # Every crumb is a core of its own: a fade 80 texels wide read as 5, and the better texture failed where a flat blur passed.
+    rng, calm = plate()
+    step = np.clip((np.arange(1024) - 480) / 40, 0, 1)[None].repeat(1024, 0)
+    status = {}
+    for name, mask in (("torn", rng.random(calm.shape) < step), ("cut", step >= 0.5)):
+        recipe, tex, maps = painted(tmp_path / name, calm)
+        shutil.copy(maps / "material_id.png", maps / "island.png")
+        (tex / "masks").mkdir()
+        for layer, data in (("plate", step >= 0), ("grime", mask)):
+            Image.fromarray(data.astype(np.uint8) * 255).save(tex / "masks" / f"{layer}.png")
+        recipe["layers"].append({"name": "grime", "effect": "dirt", "mask": {"source": "noise"}})
+        status[name] = [r["status"] for r in vtd_check.run(recipe, tex, maps, size=1024, only=(19,)).rows]
+    assert status == {"torn": ["ok"], "cut": ["FAIL"]}
 
 
 def test_calm_grain_without_a_reference_is_judged_on_large_parts_only(prop, tmp_path, monkeypatch):

@@ -34,8 +34,9 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vtd_brief  # noqa: E402
 import vtd_look  # noqa: E402
-from vtd_reference import (box, broken_maps, coverage, find_map, gray, island_ids, lines, material_ids, read_image,  # noqa: E402
+from vtd_reference import (box, broken_maps, coverage, find_map, gray, island_ids, lines, material_ids, pale_lines, read_image,  # noqa: E402
                            read_map, region_names, srgb_to_lab)
 import vtd_recipe  # noqa: E402
 import vtd_regions  # noqa: E402
@@ -49,10 +50,11 @@ METALS = ("steel_bare", "aluminum", "brass", "copper", "chrome")
 LIMITS = {
     "color_texel": 3.0,      # basecolor 1-texel band x100 without a reference: 13 Poly Haven props reach 2.8 (at
                              # 0.6 eleven of the 13 fail, and photo-only work gets soft, even color)
+    "color_texel_stone": 5.0,  # bare concrete: a cast statue 4.5
     "color_texel_ref": 2.5,  # with one: this many times the reference's,
     "color_texel_min": 0.6,  # and always allowed up to this
     "salt_step": 12.0,       # a texel this far off the median of its 3x3 (L*), and 6 times what is usual around it
-    "salt": 0.6,             # % of a part's texels that may stand out like that without a reference: originals to 0.55
+    "salt": 0.85,            # % of a part's texels that may stand out like that without a reference: originals to 0.80
     "salt_ref": 2.0,         # with one: this many times the reference's,
     "salt_min": 0.1,         # and always allowed up to this
     "blob_ratio": 1.15,      # normal 2-3 + 4-8 bands over the 1-texel band: above reads as orange peel / blur
@@ -82,8 +84,8 @@ LIMITS = {
     "metal_median": 0.15,    # part metallic median against the reference's
     "metal_share": 0.05,     # share of metallic texels (> 0.5) within this, or half the reference's
     "metal_light": 8.0,      # L*, light end of a metal part vs the reference (console chrome logo 76 vs 94)
-    "calm_grain": 0.15,      # check 15: grain (1-2 texels) in a part's calmest tenth over its usual, without a
-                             # reference: originals 0.18-0.90, on parts of calm_blocks blocks and more (the brass
+    "calm_grain": 0.05,      # check 15: grain (1-2 texels) in a part's calmest tenth over its usual, without a
+                             # reference: originals 0.06-0.90, on parts of calm_blocks blocks and more (the brass
     "calm_blocks": 200,      # pot's small knob is one flat coat of paint: 0.00 on 107 blocks)
     "calm_grain_ref": (0.7, 0.25),  # with one: this share of its ratio, where that is at least 0.25
     "calm_marks": 0.3,       # marks (4-32 texels) vary across a part this much (coefficient of variation): originals
@@ -93,8 +95,8 @@ LIMITS = {
     "edge_gaps": 0.25,       # share of convex edge texels with no edge wear at all
     "edge_cv": 0.5,          # variation of the wear along the edges (coefficient of variation)
     "edge_contrast": 6.0,    # median L* jump from a part's face to its worn edges; over it, without a reference, the
-    "edge_even": 1.2,        # pale edge must be broken: jump over its own 25-75 % spread. Originals 0.0-0.93 (brass
-    "edge_max": 20.0,        # 17.9 L* pale, knob 14.2), an even line 0.9-15. Never over edge_max
+    "edge_even": 1.45,       # pale edge must be broken: jump over its own 25-75 % spread. Originals 0.0-1.40 (brass
+    "edge_max": 20.0,        # 17.9 L* pale, a fire alarm's lever 13.9), an even line mostly 2-15. Never over edge_max
     "edge_contrast_ref": 1.4,  # or this many times the reference's (+1)
     "dirt_fade": 10.0,       # texels of a 2K map from a dirt mask's core to where its fade drops under 0.1
     "dirt_fade_ref": 0.4,    # or this share of the reference's fade (Poly Haven boots: ~35 px)
@@ -125,6 +127,19 @@ LIMITS = {
     "tone_shape_min": 0.15,  # where that is at least this: originals 0.05-0.66, random fields 0.00-0.03
     "tone_spread": 1.6,      # large tone at most this many times the reference's, plus what nobody sees
     "tone_floor": {"basecolor": 0.5, "roughness": 0.01},
+    # Checks 36 and 37, without a reference: per class, from 26 Poly Haven originals (in brackets: theirs, then what looked
+    # wrong). No limit for a class whose originals measure like the fault: varnished wood 0-71 % clouds, painted wood 87,
+    # glaze 0-97; and lines are the grain of wood, the ribs and brushing of metal, the runs of a glaze.
+    "clouds": {"paint": 0.55,      # (0-0.37; camouflage 0.91-0.94)
+               "plastic": 0.53,    # (0-0.44; 0.62-0.75)
+               "cast iron": 0.40,  # (0.17-0.24; 0.48)
+               "metal": 0.45, "leather": 0.6, "stone": 0.4,  # (0.02-0.28), (0-0.43), (0.03-0.04)
+               "paper": 0.4, "rubber": 0.4},                 # (0.11) and (0.02), one original each
+    "dashes": {"paint": 0.003,       # (0-0.0023; 0.0016-0.0033)
+               "plastic": 0.005,     # (0-0.0042; 0.0052-0.011)
+               "cast iron": 0.004,   # (0-0.0012; 0.0077-0.0089)
+               "leather": 0.005,     # (0.0002-0.0017; a net of creases 0.033)
+               "stone": 0.006, "paper": 0.012, "rubber": 0.012},  # (0.0009-0.0028), (0.0083), (0.0078)
 }
 TOPICS = {"files": "maps and masks", "parts": "parts", "color": "color", "gloss": "gloss", "metal": "metal",
           "relief": "relief", "detail": "fine detail and calm", "wear": "edge wear and damage", "dirt": "dirt",
@@ -134,7 +149,7 @@ TOPICS = {"files": "maps and masks", "parts": "parts", "color": "color", "gloss"
 # ---------------------------------------------------------------- report
 class Report:
     def __init__(self):
-        self.rows, self.number, self.topic = [], 0, "files"
+        self.rows, self.number, self.topic, self.note = [], 0, "files", ""
 
     def add(self, rule: str, ok: bool, detail: str):
         """One result; `detail` starts with "<part, layer or kind>: " where the rule was judged for one."""
@@ -173,7 +188,7 @@ class Report:
         skipped = self.count("skip")
         if not self.rows:
             return "nothing to judge: this prop has none of what the check looks at"
-        lines += ["", f"{self.failed()} failed of {len(self.rows) - skipped}" + (f", {skipped} not checked (the -- lines say why)" if skipped else "")]
+        lines += ["", *[self.note] * bool(self.note), f"{self.failed()} failed of {len(self.rows) - skipped}" + (f", {skipped} not checked (the -- lines say why)" if skipped else "")]
         return "\n".join(lines)
 
 
@@ -309,9 +324,11 @@ class Job:
     @cached_property
     def part_blocks(self) -> dict:
         """The blocks of 32 texels that lie in one part only."""
-        labels = self.part_ids
+        labels, weight = self.part_ids, self.covered.astype(np.float32)
         for _ in range(vtd_look.TONE):
             labels = vtd_look.block_labels(labels)
+            weight = vtd_look.pool(weight[..., None], weight)[1]
+        labels = np.where(weight > 0.3, labels, 0)  # a corner of an island is no block: its missing detail read as a calm place without grain
         return {name: labels == i + 1 for i, name in enumerate(self.part_sel)}
 
     def in_blocks(self, rule: str, least: int = 60):
@@ -332,6 +349,26 @@ class Job:
     @cached_property
     def creases(self) -> np.ndarray | None:
         return crease_lines(self.recipe, self.out, self.maps, self.size)
+
+    def kind(self, name: str) -> str:
+        """What a part is made of, for the limits per class: its class, or "cast iron" and "painted wood", which measure unlike it."""
+        layer = next((p for p in self.parts if p["name"] == name), {})
+        if layer.get("material") == "cast_iron":
+            return "cast iron"
+        entries = self.classes
+        kind = vtd_brief.MATERIAL_CLASS.get(layer.get("material")) or layer.get("class") or entries.get(name, "unknown")
+        under = {n for one in self.layers if one.get("effect") != "base" and str(one.get("material", "")).startswith("wood") for n in only_names(one.get("only"))}
+        return "painted wood" if kind == "paint" and name in under else kind
+
+    @cached_property
+    def classes(self) -> dict:
+        """Region name to class, from the baked maps."""
+        file = self.maps / "material_ids.json" if self.maps is not None else None
+        if file is None or not file.is_file():
+            return {}
+        entries = json.loads(file.read_text(encoding="utf-8"))["entries"]
+        names = region_names(entries)
+        return {names[e["id"]]: vtd_regions.classify(e)[0] for e in entries}
 
     def judged(self, rule: str, area: np.ndarray, least: int):
         """(name, texels) of every part with enough texels in area; the others are listed as not checked."""
@@ -389,6 +426,8 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None = None, ref
         raise SystemExit(f"no check {', '.join(map(str, unknown))}: they go from {numbers()[0]} to {numbers()[-1]}")
     paths = [Path(p) if p is not None else None for p in (out, maps, ref, ref_clean)]
     job = Job(recipe, *paths, size=size)
+    if ref is None:
+        job.rep.note = "without --ref this only finds faults it knows: 0 failed does not say that it looks right. Look at the render, in low light too"
     for rules, topic, needs, function in CHECKS:
         wanted = {n: rule for n, rule in rules.items() if not only or n in only}
         if not wanted:
@@ -746,7 +785,7 @@ def color_noise(job: Job) -> None:
     """No per-texel color noise (15/12)."""
     scanned = {p["name"] for p in job.parts if "textures" in p}
     for name, sel in job.judged("no per-texel color noise", job.covered, 4000):
-        value, limit = job.bands("o", "basecolor", sel)[0], LIMITS["color_texel"]
+        value, limit = job.bands("o", "basecolor", sel)[0], LIMITS["color_texel_stone" if job.kind(name) == "stone" else "color_texel"]
         if job.get("r", "basecolor") is not None:
             limit = max(LIMITS["color_texel_min"], LIMITS["color_texel_ref"] * job.bands("r", "basecolor", sel)[0])
         elif name in scanned:
@@ -1064,7 +1103,9 @@ def dirt_fades_out(job: Job) -> None:
         if top < 0.1 or ((m > 0.5) & (ids > 0)).sum() < 100:
             job.rep.skip("dirt fades out, not cut", "too faint or too small to judge", name)
             continue
-        prof, dist = fade_profile(m, ids)
+        # A torn fade ends in crumbs, each with a core of its own a texel or two away: how far it reaches shows in how dense
+        # they lie, over 10 texels. That adds 4 to a hard cut, which still fails.
+        prof, dist = fade_profile(box(m, max(1, round(4 / texel))), ids)
         fade = fade_length(prof) * texel
         detail = band_detail(m, dist, fade / texel)
         job.rep.add("dirt fades out, not cut", fade >= need_fade, f"{name}: fade {fade:.0f} px{f' vs ref {fade_ref:.0f}' if fade_ref else ''} "
@@ -1242,6 +1283,52 @@ def large_tone(job: Job) -> None:
                         "tie marks to shelter, contact, height and sides)")
         limit = LIMITS["tone_spread"] * orig["spread"] + LIMITS["tone_floor"][channel]
         job.rep.add("no more large tone than the reference", mine["spread"] <= limit, f"{word}: varies {mine['spread']:.3g} vs ref {orig['spread']:.3g} (max {limit:.3g})")
+
+
+@check(36, "spots", "no soft clouds all over", needs=("basecolor",))
+def soft_clouds(job: Job) -> None:
+    """The first complaint of all, and no other check saw it without a reference: a barrel in camouflage passed 29 of 29.
+    Real paint is calm with marks here and there; even a filthy one has fine detail in its patches."""
+    if job.ref is not None:
+        return  # checks 23, 24 and 34 compare them
+    for name, sel in job.part_sel.items():
+        limit = LIMITS["clouds"].get(kind := job.kind(name))
+        if limit is None:
+            job.rep.skip("no soft clouds all over", f"{kind} is patchy itself: only your eyes can judge it, in low light", name)
+            continue
+        # The part's own color only: the limits were measured on it, and a stain is another matter.
+        sel = sel & job.covered
+        lab = job.lab("o")
+        sel &= np.abs(lab - np.median(lab[sel], 0)).max(-1) < 16 if sel.any() else True
+        share, windows = vtd_look.cloudy(lab[..., 0], sel, 0.6, 1.5)
+        if windows < 20:
+            job.rep.skip("no soft clouds all over", "under 20 windows of 128 texels", f"{name} ({windows})")
+            continue
+        job.rep.add("no soft clouds all over", share <= limit, f"{name}: soft blobs without detail on {share:.0%} of it (max {limit:.0%} for {kind})"
+                    + ("" if share <= limit else "; tie the marks to a cause, weaken what draws large patches"))
+
+
+@check(37, "spots", "no long dashed scratches", needs=("basecolor",))
+def dashed_scratches(job: Job) -> None:
+    """Straight pale strokes of the same width, 40 texels and longer, in any direction: a jug covered in them passed 33 of 33.
+    Real scratches are short, faint and run together. Judged on flat places, away from the lines of the shape."""
+    if job.ref is not None:
+        return
+    curve = job.map("curvature_mesh")
+    curve = job.map("curvature") if curve is None else curve
+    flat = job.covered & (box(job.covered.astype(np.float32), 8) > 0.999)
+    if curve is not None:
+        flat &= box((np.abs(curve - 0.5) >= 0.06).astype(np.float32), 4) < 0.01
+    for name, sel in job.part_sel.items():
+        limit = LIMITS["dashes"].get(kind := job.kind(name))
+        if limit is None:
+            job.rep.skip("no long dashed scratches", f"{kind} has lines of its own: only your eyes can judge it", name)
+            continue
+        if (count := int((sel & flat).sum())) < 100000 * (job.size / SIZE) ** 2:
+            job.rep.skip("no long dashed scratches", "too few flat texels", f"{name} ({count})")
+            continue
+        share = float(pale_lines(job.lightness("o"), sel & flat).sum() / count)
+        job.rep.add("no long dashed scratches", share <= limit, f"{name}: {share:.2%} of it on long straight pale lines (max {limit:.1%} for {kind})")
 
 
 # ---------------------------------------------------------------- measures

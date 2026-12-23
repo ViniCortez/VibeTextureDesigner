@@ -245,6 +245,33 @@ def lines(slope: np.ndarray, length: int = 17, directions: int = 12) -> np.ndarr
     return out
 
 
+def pale_lines(light: np.ndarray, sel: np.ndarray, least: float = 1.5, times: float = 2.0, reach: int = 20, side: int = 5) -> np.ndarray:
+    """The texels of sel on a long, straight, pale line: over 2 * reach texels it is `least` L* lighter than the lines `side`
+    texels to its left and right, `times` as much as the tone varies around it, and lit for most of its length. Dashes count;
+    natural scratches are shorter, bent or fainter."""
+    pad = reach + side + 2
+    light, on = np.pad(light.astype(np.float32), pad), np.pad(sel, pad)
+    above = light - box(light, 6)
+    rough = box(np.where(on, np.abs(light - box(light, 3)), 0).astype(np.float32), 24) / np.maximum(box(on.astype(np.float32), 24), 1e-3)
+    here = np.flatnonzero(on & (above > np.maximum(1.0, rough)))
+    found, wide, flat, on = np.zeros(light.size, bool), light.shape[1], light.ravel(), on.ravel()
+    for angle in np.arange(24) * np.pi / 24:
+        x, y = np.cos(angle), np.sin(angle)
+        across = int(round(side * x)) * wide - int(round(side * y))
+        n, lit, left, right = (np.zeros(len(here), np.float32) for _ in range(4))
+        for step in range(-reach, reach + 1, 2):
+            at = here + int(np.floor(step * y + 0.5)) * wide + int(np.floor(step * x + 0.5))
+            ok = on[at] & on[at + across] & on[at - across]
+            a, b = flat[at] - flat[at + across], flat[at] - flat[at - across]
+            n += ok
+            left += np.where(ok, a, 0)
+            right += np.where(ok, b, 0)
+            lit += ok & (a > 0.7) & (b > 0.7)
+        strong = np.minimum(left, right) / np.maximum(n, 1)
+        found[here[(n > 0.7 * reach) & (strong > np.maximum(least, times * rough.ravel()[here])) & (lit > 0.65 * n)]] = True
+    return found.reshape(light.shape)[pad:-pad, pad:-pad]
+
+
 def box(data: np.ndarray, radius: int) -> np.ndarray:
     """Mean over (2 * radius + 1) squared texels, the border texels repeated outside the image."""
     if radius < 1:

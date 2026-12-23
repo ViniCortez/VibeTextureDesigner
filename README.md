@@ -171,7 +171,7 @@ blender -b --factory-startup -P tools/blender/render_preview.py -- --mesh jerryc
 | `tools/layer_composite.py` | recipe to maps |
 | `tools/vtd_compare.py` | renders a result and its original in the same light and shows where they differ |
 | `tools/vtd_look.py` | two scores against an original: is it the same kind of surface, and are the marks where they were |
-| `tools/vtd_check.py` | 36 numbered checks for the rules in the skill, with or without an original |
+| `tools/vtd_check.py` | 38 numbered checks for the rules in the skill, with or without an original |
 | `tools/vtd_regress.py` | rebuilds the trained props and says what a change made better or worse |
 | `tools/vtd_reference.py` | reads regions, shape detail and printed art from finished textures |
 | `tools/vtd_recipe.py`, `tools/vtd_decals.py`, `tools/vtd_form.py` | check a recipe; find a spot for a decal; maps of shelter, sky and rounded edges |

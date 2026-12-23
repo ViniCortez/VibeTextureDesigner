@@ -76,6 +76,8 @@ Several checks print two lines (a level and a spread, a recipe and a map).
 | 33 | without a reference: a part does not change from texel to texel | 53 | a flat fill without grain |
 | 34 | large tone of color or gloss follows height, shelter, edges and sides under half as much as the reference's, or spreads over 1.6 times | 47, 54 | `exposure`; clouds that hide the shape |
 | 35 | lines in the normal map that the reference does not have, over 1 % of a part | 1 | a scratch with height, a broken bevel bake |
+| 36 | without a reference: soft blobs of 16-64 texels without fine detail in them, on more of a part than its class allows (paint 55 %, plastic 53, metal 45, cast iron 40, leather 60; originals 0-44) | 47 | what draws large patches: `mottle`, `exposure`, a stain with one size of noise. A cause for each mark |
+| 37 | without a reference: long, straight, pale strokes on over 0.3 % of paint, 0.5 % of plastic or leather | 27 | `scratches` of today; a grunge of your own with shorter, fainter marks |
 
 - Checks 23 and 24 leave out a kind of spot that covers over 8 % of the original: there it is the pattern and not a mark.
 - Crisp marks inside a library material are saved as `masks/<layer>.marks.png`; check 25 leaves them to the spot checks.
@@ -87,7 +89,8 @@ Several checks print two lines (a level and a spread, a recipe and a map).
   face on most. Both show in `low_light.jpg`.
 - Relief of the right strength and the wrong shape: a cardboard covered in small bumps had the energy of
   the original's creases and read as felt (rule 58).
-- Without a reference the checks are loose. A blur passed on three of seven props.
+- Without a reference the checks only find faults they know. A blur passed on three of seven props. Clouds and strokes cannot
+  be told from varnished or painted wood and glaze: a `--` line says so.
 - Neutral light makes bare metal look like clay on both sides. Judge metal in low light.
 
 ## What originals measure (13 Poly Haven props, 2K)
@@ -101,7 +104,8 @@ Several checks print two lines (a level and a spread, a recipe and a map).
 - **Color** drifts along its own hue, and hardly across it.
 - **Chips** 0.7-2.8 % of the paint, half of their area in pieces of 3.5-12 mm.
 - **Calm places** keep 53-87 % of the usual grain.
-- An original measured against itself passes every check, with and without a reference.
+- The 13 props measured against themselves pass every check. Of 26 originals without a reference, 23 pass; a rusted trash can
+  fails 3 and 4, a rusty manhole cover 4, a tool chest 3.
 
 ## Do not break what works
 
