@@ -1,294 +1,94 @@
 {
  "name": "brass",
- "description": "Brass: warm reflective metal aged the way real brass ages: a low-contrast warm (pink-copper) mottle, a fine tarnish film, short dark irregular oxidation flecks in loose clusters, faint use scratches, optional verdigris traced along the creases. No large brown blotches, no random pale clouds, no round dots (rule 48).",
+ "description": "Brass that has been used and wiped for years: one metal whose tone drifts between copper and a greenish beige in torn patches, small dark crumbs of tarnish that gather in trains and clusters, faint level lines from turning and wiping, rims rubbed bright in the metal's own hue, thin verdigris in grooves when asked for. Every tone is worked out from the color. No brown clouds, no equal dashes, no white rims (rule 48).",
  "params": {
-  "color": {
-   "default": [
-    0.96,
-    0.89,
-    0.67
-   ],
-   "doc": "brass reflectance F0, sRGB-encoded (linear 0.91, 0.78, 0.42)"
-  },
-  "roughness": {
-   "default": 0.24,
-   "doc": "base roughness of the polished metal"
-  },
-  "tarnish": {
-   "default": 0.3,
-   "doc": "fine brown tarnish film, 0 = freshly polished"
-  },
-  "tone": {
-   "default": 0.35,
-   "doc": "large low-contrast two-tone variation: warm pink-copper (zinc loss) where the mottle is high, pale beige where it is low"
-  },
-  "tone_color": {
-   "default": [
-    0.86,
-    0.6,
-    0.47
-   ],
-   "doc": "warm tone of dezincified brass, sRGB"
-  },
-  "flecks": {
-   "default": 0.5,
-   "doc": "small dark oxidation flecks, irregular and short (never round dots)"
-  },
-  "fleck_color": {
-   "default": [
-    0.36,
-    0.32,
-    0.24
-   ],
-   "doc": "color of the oxidation flecks, sRGB (dark grey-olive)"
-  },
-  "scratches": {
-   "default": 0.25,
-   "doc": "faint use scratches, lighter than the metal (rule 27)"
-  },
-  "verdigris": {
-   "default": 0.0,
-   "doc": "green-grey verdigris traced along the creases (grooves, rings, embossing)"
-  },
-  "seed": {
-   "default": 0,
-   "doc": "random seed; changes every noise pattern of the material"
-  },
-  "tone_light_color": {
-   "default": [
-    0.88,
-    0.74,
-    0.58
-   ],
-   "doc": "pale beige of the polished zones between the warm ones, sRGB; the same mottle as tone_warm, inverted, so the two tones alternate (a two-tone spread, not pale clouds on an even metal)"
-  }
+  "color": {"default": [0.96, 0.89, 0.67], "doc": "brass reflectance F0, sRGB-encoded (new brass, linear 0.91, 0.78, 0.42; an old pot about #d2a374)"},
+  "roughness": {"default": 0.24, "doc": "base roughness of the metal (0.15 polished .. 0.3 satin)"},
+  "tone": {"default": 0.5, "doc": "drift between copper, where the zinc has gone, and greenish beige: 0 = one even metal, 1 = an old pot"},
+  "tone_warm": {"default": [0.975, 0.88, 0.83], "doc": "the copper patches: multiplied into the color"},
+  "tone_pale": {"default": [1.04, 1.115, 1.15], "doc": "the beige patches between them: multiplied into the color"},
+  "tarnish": {"default": 0.3, "doc": "a thin darker, duller film, thickest where nothing rubs; 0 = freshly polished"},
+  "flecks": {"default": 0.3, "doc": "small dark crumbs of tarnish, drawn out level round a wall, in clusters and trains"},
+  "fleck_tint": {"default": [0.52, 0.58, 0.58], "doc": "the crumbs: multiplied into the color (dark grey-olive on an old pot)"},
+  "pits": {"default": 0.25, "doc": "scattered pin pricks of corrosion, about 1 mm: in a highlight they catch the light as sparks"},
+  "polish": {"default": 0.5, "doc": "rims and raised places rubbed bright and smooth; the metal keeps its hue"},
+  "lines": {"default": 0.35, "doc": "faint lines of turning and wiping in the gloss, level on walls, along x on top"},
+  "dents": {"default": 0.4, "doc": "slow undulation of the sheet, so that a highlight wavers"},
+  "scratches": {"default": 0.15, "doc": "hairlines from use, in the gloss and a little in the color, never relief (rules 1, 27)"},
+  "verdigris": {"default": 0.0, "doc": "green lines in the grooves and creases, unbroken"},
+  "verdigris_color": {"default": [0.35, 0.42, 0.29], "doc": "color of the verdigris, sRGB"},
+  "seed": {"default": 0, "doc": "random seed; changes every noise pattern of the material"},
+  "fleck_color": {"default": null, "retired": true, "doc": "No longer read: fleck_tint is relative to the color."},
+  "tone_color": {"default": null, "retired": true, "doc": "No longer read: tone_warm is relative to the color."},
+  "tone_light_color": {"default": null, "retired": true, "doc": "No longer read: tone_pale is relative to the color."}
  },
  "layers": [
-  {
-   "name": "base",
-   "fill": {
-    "basecolor": "$color",
-    "roughness": "$roughness",
-    "metallic": 1.0,
-    "height": 0.5
-   }
-  },
-  {
-   "name": "tone_warm",
-   "fill": {
-    "basecolor": "$tone_color"
-   },
+  {"name": "base",
+   "fill": {"basecolor": "$color", "roughness": "$roughness", "metallic": 1.0, "height": 0.5},
+   "detail": {"source": "random", "per": "face", "seed": "$seed", "color": 0.015, "roughness": 0.01, "drift": 1.0}},
+  {"name": "tone_warm",
+   "adjust": {"tint": "$tone_warm"},
    "opacity": "$tone",
-   "mask": {
-    "source": "grunge",
-    "name": "mottle",
-    "scale": 1.0,
-    "contrast": 0.9,
-    "grain": 0.4,
-    "veins": 0.1,
-    "seed": "$seed",
-    "levels": [
-     0.35,
-     0.95
-    ]
-   }
-  },
-  {
-   "name": "tone_light",
-   "fill": {
-    "basecolor": "$tone_light_color"
-   },
+   "mask": {"source": "noise", "size_m": 0.055, "octaves": 5, "gain": 0.8, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [0.45, 0.8]}},
+  {"name": "tone_pale",
+   "adjust": {"tint": "$tone_pale"},
    "opacity": "$tone",
-   "mask": {
-    "source": "grunge",
-    "name": "mottle",
-    "scale": 1.0,
-    "contrast": 0.9,
-    "grain": 0.4,
-    "veins": 0.1,
-    "seed": "$seed",
-    "invert": true,
-    "levels": [
-     0.4,
-     0.95
-    ]
-   }
-  },
-  {
-   "name": "tarnish",
-   "fill": {
-    "basecolor": [
-     0.66,
-     0.48,
-     0.34
-    ],
-    "roughness": 0.32
-   },
+   "mask": {"source": "noise", "size_m": 0.055, "octaves": 5, "gain": 0.8, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [0.52, 0.14]}},
+  {"name": "tarnish",
+   "adjust": {"tint": [0.84, 0.83, 0.82], "roughness": 0.05},
    "opacity": "$tarnish",
-   "mask": {
-    "source": "grunge",
-    "name": "mottle",
-    "scale": 0.12,
-    "contrast": 1.2,
-    "grain": 0.9,
-    "veins": 0.3,
-    "seed": "$seed",
-    "levels": [
-     0.5,
-     0.9
-    ]
-   }
-  },
-  {
-   "name": "polish_cloud",
-   "fill": {
-    "roughness": 0.4
-   },
-   "opacity": 0.12,
-   "mask": {
-    "source": "noise",
-    "scale": 60,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.3,
-     0.8
-    ]
-   }
-  },
-  {
-   "name": "micro_rough",
-   "fill": {
-    "roughness": 0.0
-   },
-   "opacity": 0.2,
-   "mask": {
-    "source": "noise",
-    "scale": 190,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.2,
-     0.9
-    ]
-   }
-  },
-  {
-   "name": "lathe_lines",
-   "fill": {
-    "roughness": 0.45,
-    "height": 0.53
-   },
-   "opacity": 0.15,
-   "mask": {
-    "source": "noise",
-    "scale": [
-     2,
-     1,
-     600
-    ],
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.4,
-     0.95
-    ]
-   }
-  },
-  {
-   "name": "flecks",
-   "fill": {
-    "basecolor": "$fleck_color",
-    "roughness": 0.42
-   },
+   "mask": {"source": "noise", "size_m": 0.035, "octaves": 5, "gain": 0.8, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [0.45, 0.9],
+    "ops": [{"op": "average", "source": "map:shelter"}]}},
+  {"name": "lines",
+   "adjust": {"brightness": 0.0, "roughness": 0.0},
+   "opacity": "$lines",
+   "detail": [
+    {"source": "noise", "size_m": [0.12, 0.0025, 0.12], "octaves": 3, "gain": 0.8, "noise_style": "natural", "seed": "$seed", "roughness": 0.05, "color": 0.04,
+     "where": {"source": {"source": "map:world_space_normals", "channel": "g", "levels": [0.1, 0.2]},
+      "ops": [{"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.9, 0.8]}]}},
+    {"source": "noise", "size_m": [0.12, 0.12, 0.0025], "octaves": 3, "gain": 0.8, "noise_style": "natural", "seed": "$seed", "roughness": 0.05, "color": 0.04,
+     "where": {"source": {"source": "map:world_space_normals", "channel": "g", "levels": [0.1, 0.2]}, "invert": true,
+      "ops": [{"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.9, 0.8]}]}}]},
+  {"name": "polish",
+   "adjust": {"tint": [1.16, 1.17, 1.18], "roughness": -0.02},
+   "opacity": "$polish",
+   "mask": {"source": {"source": "map:curvature", "blur": 2, "levels": [0.52, 0.66]},
+    "ops": [
+     {"op": "max", "source": {"source": "map:curvature_wide", "levels": [0.54, 0.82]}},
+     {"op": "multiply", "source": "noise", "size_m": 0.05, "octaves": 5, "gain": 0.7, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [-0.4, 0.6]}]}},
+  {"name": "undulation",
+   "fill": {"height": 0.5},
+   "opacity": "$dents",
+   "detail": {"source": "noise", "size_m": 0.06, "octaves": 2, "gain": 0.5, "noise_style": "natural", "noise_detail": 0, "seed": "$seed", "height": 0.12}},
+  {"name": "grain",
+   "adjust": {"brightness": 0.0, "roughness": 0.0},
+   "detail": {"source": "spectrum", "of": "brass", "seed": "$seed", "amount": {"color": 1, "roughness": 1, "normal": 5, "hue": 1}}},
+  {"name": "flecks",
+   "adjust": {"tint": "$fleck_tint", "roughness": 0.13},
    "opacity": "$flecks",
+   "mask": {"source": "dissolve", "share": 0.035, "size_m": [0.0036, 0.0014, 0.0022], "keep": 0.95, "uneven": 0.9, "soft": 2.0, "seed": "$seed",
+    "drivers": [
+     {"weight": 1.8, "mask": {"source": "noise", "size_m": 0.05, "octaves": 5, "gain": 0.75, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [0.4, 0.9]}},
+     {"weight": 1.2, "mask": {"source": "noise", "size_m": [0.008, 0.1, 0.008], "octaves": 2, "noise_style": "natural", "noise_detail": 0, "seed": "$seed", "levels": [0.62, 0.85]}},
+     {"weight": -1.5, "mask": {"source": "map:curvature_wide", "levels": [0.56, 0.7]}}]}},
+  {"name": "pits",
+   "adjust": {"roughness": 0.15},
+   "fill": {"height": 0.1},
+   "opacity": "$pits",
    "edge": "crisp",
-   "mask": {
-    "source": "grunge",
-    "name": "scratches",
-    "density": 0.4,
-    "length": 0.004,
-    "width": 0.0016,
-    "seed": "$seed",
-    "levels": [
-     0.3,
-     0.65
-    ]
-   },
-   "mask_ops": [
-    {
-     "op": "multiply",
-     "source": "grunge",
-     "name": "mottle",
-     "scale": 0.5,
-     "contrast": 1.1,
-     "grain": 0.5,
-     "seed": "$seed",
-     "levels": [
-      0.5,
-      0.8
-     ]
-    }
-   ]
-  },
-  {
-   "name": "scratches",
-   "fill": {
-    "basecolor": [
-     0.99,
-     0.92,
-     0.75
-    ],
-    "roughness": 0.3
-   },
+   "mask": {"source": "dissolve", "share": 0.003, "size_m": 0.0014, "keep": 0.6, "uneven": 0.7, "soft": 0.8, "seed": "$seed"}},
+  {"name": "scratches",
+   "adjust": {"brightness": 0.05, "roughness": 0.12},
    "opacity": "$scratches",
    "edge": "crisp",
-   "mask": {
-    "source": "grunge",
-    "name": "scratches",
-    "density": 0.25,
-    "length": 0.03,
-    "width": 0.0007,
-    "seed": "$seed",
-    "levels": [
-     0.0,
-     0.6
-    ]
-   }
-  },
-  {
-   "name": "verdigris",
-   "fill": {
-    "basecolor": [
-     0.38,
-     0.42,
-     0.29
-    ],
-    "roughness": 0.72,
-    "metallic": 0.0
-   },
+   "mask": {"source": "grunge", "name": "scratches", "density": 1.0, "length": 0.03, "width": 0.0004, "noise_style": "natural", "seed": "$seed", "levels": [0.0, 0.5]}},
+  {"name": "verdigris",
+   "fill": {"basecolor": "$verdigris_color", "roughness": 0.68, "metallic": 0.0},
    "opacity": "$verdigris",
-   "mask": {
-    "source": "crease",
-    "width": 2
-   },
-   "mask_ops": [
-    {
-     "op": "multiply",
-     "source": "noise",
-     "scale": 40,
-     "octaves": 3,
-     "gain": 0.5,
-     "seed": "$seed",
-     "levels": [
-      0.15,
-      0.6
-     ]
-    }
-   ]
-  }
+   "crisp": 0.15,
+   "mask": {"source": {"source": "map:curvature", "levels": [0.45, 0.22]},
+    "ops": [
+     {"op": "multiply", "source": "map:shelter", "levels": [0.45, 0.15]},
+     {"op": "multiply", "source": "noise", "size_m": 0.02, "octaves": 4, "noise_style": "natural", "noise_detail": 0.7, "seed": "$seed", "levels": [-0.9, 0.5]}]}}
  ]
 }

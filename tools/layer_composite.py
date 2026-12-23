@@ -2448,6 +2448,17 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
         for warning in lint_spec(layer.get("mask"), name):
             log(f"WARNING {warning}")
         effect = vtd_regions.layer_effect(layer) if story is not None else ""
+        if float(layer.get("opacity", 1.0)) <= 0.0:
+            # Paints nothing, so its mask is not worked out: a material's features that are switched off cost no time.
+            nothing = np.zeros((size, size), np.float32)
+            ctx.anchors[name] = nothing
+            save_mask(name, nothing)
+            report.append({"layer": name, **({"effect": effect} if story is not None else {}), "coverage": 0.0})
+            if on_layer is not None:
+                on_layer(layer, nothing, result, report[-1])
+            if until is not None and name == until:
+                break
+            continue
         # Wear sits on a material; inside a library material (no story) everything above its first layer does.
         wear = effect not in ("base", "decal") if story is not None else number > 0 and "decal" not in layer
         entry = {"layer": name}

@@ -1,538 +1,215 @@
 {
  "name": "ceramic_glazed",
- "description": "Glazed ceramic (stoneware, earthenware, porcelain) aged the way a fired glaze ages: the glaze itself varies by gravity and thickness (vertical runs from the firing, darker and glossier where it pools in creases, thinner and paler where it breaks over rims, faint throwing rings), and use adds soft grey-olive seepage stains that follow the same vertical runs, a fine craze net and a few iron specks. Optional metallic lustre film. Glaze is glass: smooth to the touch, so all of this is color and roughness, never relief (rule 50).",
+ "description": "Glazed stoneware or earthenware, kept and used for years. One glaze that changes with its thickness: paler and glossier where it breaks thin on convex places, darker and warmer where it gathers in hollows. Age shows as a soft haze in grey and ochre with crisp crackle and upright streaks in it, coming from above, and calm glaze below. Asked for: a light torn band round a neck, a second reactive glaze of three colors on what looks up, dark drips, a wet dark lip, crawled black glaze, metallic lustre, a raw clay foot. Every tone but those of the second glaze is worked out from the color. No upright smears of one width, no wood grain (rule 50).",
  "params": {
-  "color": {
-   "default": [
-    0.6,
-    0.5,
-    0.34
-   ],
-   "doc": "glaze color, sRGB 0-1"
-  },
-  "roughness": {
-   "default": 0.45,
-   "doc": "glaze roughness: 0.15 glossy porcelain .. 0.5 satin stoneware .. 0.75 matte or worn glaze"
-  },
-  "tone": {
-   "default": 0.35,
-   "doc": "low-contrast two-tone variation of the glaze (lighter and darker), large scale"
-  },
-  "flow": {
-   "default": 0.5,
-   "doc": "vertical glaze runs from the firing: fine streaks (about 4 mm wide on a 0.66 m pot) along the up axis, darker and lighter; the large bands of a pot run around it (rings, pooling), so wide dark drip columns are wrong (Poly Haven ceramic_pot neck, rule 50)"
-  },
-  "pool": {
-   "default": 0.4,
-   "doc": "glaze pooling where it collects in the firing: in creases and in the occluded steps where a wall meets a shoulder or a lid overhangs (horizontal rings at the foot of the neck, under the lid rim), darker and glossier"
-  },
-  "breaks": {
-   "default": 0.35,
-   "doc": "glaze breaking thin over convex rims and edges: paler, slightly rougher"
-  },
-  "rings": {
-   "default": 0.25,
-   "doc": "faint horizontal throwing rings of a wheel-thrown pot"
-  },
-  "stains": {
-   "default": 0.4,
-   "doc": "aged seepage stains (oil, water and dirt drawn into the crazing): soft grey-olive patches, stretched along the runs, in a few areas with calm glaze between"
-  },
-  "stain_tint": {
-   "default": [
-    0.7,
-    0.68,
-    0.55
-   ],
-   "doc": "multiplied into the glaze inside the stains (grey-olive)"
-  },
-  "crazing": {
-   "default": 0.12,
-   "doc": "fine craze net of the glaze, faint darker lines"
-  },
-  "specks": {
-   "default": 0.25,
-   "doc": "small dark iron specks in the glaze (stoneware)"
-  },
-  "lustre": {
-   "default": 0.0,
-   "doc": "metallic lustre film (raku, lustre or iron-saturated glazes): metallic in a soft mottle; 0.7 reads as the Poly Haven ceramic_pot lid (metallic 0.23-0.57, a quarter of it past 0.5)"
-  },
-  "seed": {
-   "default": 0,
-   "doc": "random seed; changes every noise pattern of the material"
-  },
-  "stain_low": {
-   "default": 0.15,
-   "doc": "stains come from above (rim, lid, handles, spills) and run down: none below this fraction of the part's own height"
-  },
-  "stain_high": {
-   "default": 0.8,
-   "doc": "full stain strength above this fraction of the part's own height (1 puts them anywhere: set stain_low 0 and stain_high 0.01)"
-  },
-  "ring_relief": {
-   "default": 0.0,
-   "doc": "throwing ridges felt through the glaze (wheel-thrown lids and necks): the only relief a glaze has besides the form; give the part a \"relief\" of 4-8 to let it through the glaze's microsurface 0.1"
-  },
-  "unglazed": {
-   "default": 0.0,
-   "doc": "raw fired clay (an unglazed foot ring or base): matte and rougher; add grit for its pores"
-  },
-  "grit": {
-   "default": 0.0,
-   "doc": "mid-scale grit and pores in the relief (an unglazed or thinly glazed foot ring); set by itself or with unglazed"
-  }
+  "color": {"default": [0.6, 0.5, 0.34], "doc": "glaze color where it lies at its normal thickness and is clean, sRGB 0-1"},
+  "roughness": {"default": 0.45, "doc": "glaze roughness: 0.15 glossy porcelain .. 0.5 satin stoneware .. 0.75 matte or worn glaze"},
+  "tone": {"default": 0.35, "doc": "slow low-contrast drift between a warmer grey and a paler, yellower tone"},
+  "rings": {"default": 0.25, "doc": "faint level rings left by the potter's fingers"},
+  "flow": {"default": 0.3, "doc": "sparse upright runs of the glaze, some paler, some darker, each of its own width and length; none on level faces"},
+  "pool": {"default": 0.4, "doc": "darker, warmer glaze gathered in hollows and creases"},
+  "breaks": {"default": 0.35, "doc": "glaze breaking thin over convex places: paler and glossier, with a thin pale line on sharp rims"},
+  "break_color": {"default": [0.8, 0.7, 0.54], "doc": "color of the thin line: the clay that shows through the glaze, sRGB"},
+  "lip": {"default": 0.0, "doc": "a dark wet roll of glaze under an overhanging lip: convex places that look down or out"},
+  "bands": {"default": 0.0, "doc": "a light torn band round a wall, clear of the hollow below and the overhang above (the neck of a jar)"},
+  "band_tint": {"default": [1.29, 1.28, 1.2], "doc": "multiplied into the color inside the bands, once softly and once more in torn patches"},
+  "stains": {"default": 0.4, "doc": "haze of age: oil, water and dirt drawn into the glaze, soft and warm grey"},
+  "stain_tint": {"default": [0.8, 0.75, 0.7], "doc": "multiplied into the color inside the haze (warm grey)"},
+  "stain_warm": {"default": [0.93, 0.86, 0.63], "doc": "multiplied into the color where the haze turns to ochre"},
+  "stain_low": {"default": 0.15, "doc": "stains come from above (rim, lid, handles, spills) and run down: none below this fraction of the part's own height"},
+  "stain_high": {"default": 0.8, "doc": "full stain strength above this fraction of the part's own height (1 puts them anywhere: set stain_low 0 and stain_high 0.01)"},
+  "flakes": {"default": 0.25, "doc": "small crisp flakes and crackle inside the haze, in patches with calm glaze between them"},
+  "flake_share": {"default": 0.1, "doc": "share of the part the grey-brown crackle covers"},
+  "flake_a": {"default": [0.7, 0.67, 0.6], "doc": "crackle of dark grey-brown: multiplied into the color"},
+  "flake_b": {"default": [0.88, 0.82, 0.45], "doc": "upright streaks of yellow-olive: multiplied into the color"},
+  "flake_c": {"default": [0.84, 0.62, 0.4], "doc": "upright streaks of orange to rust, matte: multiplied into the color"},
+  "reactive": {"default": 0.0, "doc": "a second glaze on the convex places that look up (rim, shoulder, handles, knob): crisp splashes of three colors, black crumbs, a warm bleed around them"},
+  "reactive_share": {"default": 0.16, "doc": "share of the part the second glaze covers"},
+  "reactive_a": {"default": [0.45, 0.5, 0.4], "doc": "color of most of it, sRGB (pale grey-green)"},
+  "reactive_b": {"default": [0.52, 0.3, 0.14], "doc": "second color, in larger smears (rust)"},
+  "reactive_c": {"default": [0.4, 0.15, 0.2], "doc": "third color, in small splashes (plum)"},
+  "drips": {"default": 0.0, "doc": "dark drips that run down from the convex places"},
+  "drip_color": {"default": [0.14, 0.13, 0.11], "doc": "color of the drips and of the crumbs in the second glaze, sRGB"},
+  "crawl": {"default": 0.0, "doc": "black glaze crawled into ragged streaks along x, the paler one shows between them: for the bottom of a pot"},
+  "crazing": {"default": 0.12, "doc": "fine craze net of the glaze, faint darker lines"},
+  "specks": {"default": 0.25, "doc": "small dark iron specks in the glaze (stoneware)"},
+  "lustre": {"default": 0.0, "doc": "metallic film (raku, lustre or iron-saturated glazes) in torn patches; 0.7 reads as metallic 0.25 to 0.55"},
+  "ring_relief": {"default": 0.0, "doc": "the rings felt through the glaze; give the part a \"relief\" of 4-8 to let them through the glaze's microsurface 0.1"},
+  "unglazed": {"default": 0.0, "doc": "raw fired clay (a foot ring or base): matte and rougher; add grit for its pores"},
+  "grit": {"default": 0.0, "doc": "grit and pores in the relief of raw or thinly glazed clay; with a part \"relief\" of 10-14"},
+  "seed": {"default": 0, "doc": "random seed; changes every noise pattern of the material"}
  },
  "layers": [
-  {
-   "name": "base",
-   "fill": {
-    "basecolor": "$color",
-    "roughness": "$roughness",
-    "metallic": 0.0,
-    "height": 0.5
-   }
-  },
-  {
-   "name": "tone_dark",
-   "adjust": {
-    "saturation": 0.08,
-    "tint": [
-     0.85,
-     0.85,
-     0.85
-    ]
-   },
+  {"name": "base",
+   "fill": {"basecolor": "$color", "roughness": "$roughness", "metallic": 0.0, "height": 0.5},
+   "detail": {"source": "random", "per": "face", "seed": "$seed", "color": 0.02, "roughness": 0.015, "drift": 1.0}},
+  {"name": "tone_warm",
+   "adjust": {"tint": [0.9, 0.86, 0.84]},
    "opacity": "$tone",
-   "mask": {
-    "source": "grunge",
-    "name": "mottle",
-    "scale": 0.8,
-    "contrast": 0.9,
-    "grain": 0.4,
-    "veins": 0.1,
-    "seed": "$seed",
-    "levels": [
-     0.4,
-     0.95
-    ]
-   }
-  },
-  {
-   "name": "tone_light",
-   "adjust": {
-    "saturation": -0.05,
-    "tint": [
-     1.12,
-     1.12,
-     1.12
-    ]
-   },
+   "mask": {"source": "noise", "size_m": 0.12, "octaves": 6, "gain": 0.7, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [0.45, 0.85]}},
+  {"name": "tone_pale",
+   "adjust": {"tint": [1.07, 1.08, 1.08]},
    "opacity": "$tone",
-   "mask": {
-    "source": "grunge",
-    "name": "mottle",
-    "scale": 0.8,
-    "contrast": 0.9,
-    "grain": 0.4,
-    "veins": 0.1,
-    "seed": "$seed",
-    "invert": true,
-    "levels": [
-     0.45,
-     0.95
-    ]
-   }
-  },
-  {
-   "name": "rings",
-   "adjust": {
-    "roughness": 0.03,
-    "tint": [
-     0.92,
-     0.92,
-     0.92
-    ]
-   },
+   "mask": {"source": "noise", "size_m": 0.12, "octaves": 6, "gain": 0.7, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [0.52, 0.12]}},
+  {"name": "rings",
+   "adjust": {"brightness": 0.0, "roughness": 0.0},
    "opacity": "$rings",
-   "mask": {
-    "source": "noise",
-    "scale": [
-     3,
-     140,
-     3
-    ],
-    "octaves": 3,
-    "gain": 0.55,
-    "seed": "$seed",
-    "levels": [
-     0.45,
-     0.85
-    ]
-   }
-  },
-  {
-   "name": "ring_relief",
-   "fill": {
-    "height": 0.44
-   },
+   "detail": {"source": "noise", "size_m": [4.0, 0.014, 4.0], "octaves": 4, "gain": 0.6, "noise_style": "natural", "seed": "$seed", "color": 0.13, "roughness": 0.05}},
+  {"name": "ring_relief",
+   "fill": {"height": 0.5},
    "opacity": "$ring_relief",
-   "mask": {
-    "source": "noise",
-    "scale": [
-     3,
-     140,
-     3
-    ],
-    "octaves": 3,
-    "gain": 0.55,
-    "seed": "$seed",
-    "levels": [
-     0.45,
-     0.85
-    ]
-   }
-  },
-  {
-   "name": "flow_dark",
-   "adjust": {
-    "saturation": 0.04,
-    "roughness": -0.04,
-    "tint": [
-     0.7,
-     0.7,
-     0.7
-    ]
-   },
-   "opacity": "$flow",
-   "mask": {
-    "source": "noise",
-    "scale": [
-     160,
-     4,
-     160
-    ],
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.42,
-     0.92
-    ]
-   }
-  },
-  {
-   "name": "flow_light",
-   "adjust": {
-    "saturation": -0.06,
-    "tint": [
-     1.18,
-     1.18,
-     1.18
-    ]
-   },
-   "opacity": "$flow",
-   "mask": {
-    "source": "noise",
-    "scale": [
-     130,
-     3.5,
-     130
-    ],
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "invert": true,
-    "levels": [
-     0.5,
-     0.92
-    ]
-   }
-  },
-  {
-   "name": "pool",
-   "adjust": {
-    "saturation": 0.06,
-    "roughness": -0.08,
-    "tint": [
-     0.72,
-     0.72,
-     0.72
-    ]
-   },
+   "detail": {"source": "noise", "size_m": [4.0, 0.014, 4.0], "octaves": 3, "gain": 0.55, "noise_style": "natural", "noise_detail": 0, "seed": "$seed", "height": 0.06}},
+  {"name": "pool",
+   "adjust": {"tint": [0.72, 0.66, 0.58], "roughness": 0.12},
    "opacity": "$pool",
-   "mask": {
-    "source": {
-     "source": "map:curvature",
-     "blur": 4,
-     "levels": [
-      0.49,
-      0.43
-     ],
-     "ops": [
-      {
-       "op": "max",
-       "source": "map:ambient_occlusion",
-       "blur": 3,
-       "levels": [
-        0.93,
-        0.8
-       ]
-      }
-     ]
-    }
-   },
-   "mask_ops": [
-    {
-     "op": "multiply",
-     "source": "noise",
-     "scale": [
-      30,
-      8,
-      30
-     ],
-     "octaves": 3,
-     "gain": 0.5,
-     "seed": "$seed",
-     "levels": [
-      0.1,
-      0.55
-     ]
-    }
-   ]
-  },
-  {
-   "name": "breaks",
-   "adjust": {
-    "saturation": -0.1,
-    "roughness": 0.06,
-    "tint": [
-     1.12,
-     1.12,
-     1.12
-    ]
-   },
-   "opacity": "$breaks",
-   "mask": {
-    "source": "map:curvature",
-    "blur": 2,
-    "levels": [
-     0.515,
-     0.6
-    ],
-    "breakup": {
-     "amount": 0.8,
-     "spread": 12,
-     "scale": 8
-    }
-   }
-  },
-  {
-   "name": "stains",
-   "adjust": {
-    "tint": "$stain_tint",
-    "saturation": -0.12,
-    "roughness": 0.1
-   },
+   "mask": {"source": {"source": "map:curvature_wide", "levels": [0.49, 0.4]},
+    "ops": [{"op": "max", "source": {"source": "map:curvature", "blur": 3, "levels": [0.47, 0.38]}},
+     {"op": "multiply", "source": "noise", "size_m": 0.05, "octaves": 5, "gain": 0.65, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [-0.6, 0.6]}]}},
+  {"name": "bands_soft",
+   "adjust": {"tint": "$band_tint", "roughness": -0.03},
+   "opacity": "$bands",
+   "mask": {"source": {"source": "map:curvature_wide", "levels": [0.41, 0.49]},
+    "ops": [{"op": "multiply", "source": "map:sky", "levels": [0, 0.07]},
+     {"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.86, 0.72]},
+     {"op": "multiply", "source": "noise", "size_m": 0.05, "octaves": 5, "gain": 0.7, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [-0.4, 0.5]}]}},
+  {"name": "bands",
+   "adjust": {"tint": "$band_tint"},
+   "opacity": "$bands",
+   "edge": "crisp",
+   "mask": {"source": {"source": "map:curvature_wide", "levels": [0.43, 0.49]}, "levels": [0.63, 0.74],
+    "ops": [{"op": "multiply", "source": "map:sky", "levels": [0, 0.07]},
+     {"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.86, 0.72]},
+     {"op": "average", "source": "noise", "size_m": [0.03, 0.022, 0.03], "octaves": 7, "gain": 0.8, "noise_style": "natural", "noise_detail": 1.0, "seed": "$seed"}]}},
+  {"name": "flow_dark",
+   "adjust": {"tint": [0.76, 0.71, 0.65]},
+   "opacity": "$flow",
+   "mask": {"source": "dissolve", "share": 0.12, "size_m": [0.01, 0.07, 0.01], "keep": 0.8, "uneven": 0.9, "soft": 1.6, "seed": "$seed",
+    "drivers": [{"weight": -3, "mask": {"source": "map:world_space_normals", "channel": "g", "levels": [0.86, 0.95]}}]}},
+  {"name": "flow_pale",
+   "adjust": {"tint": [1.42, 1.4, 1.2]},
+   "opacity": "$flow",
+   "mask": {"source": "dissolve", "share": 0.1, "size_m": [0.005, 0.06, 0.005], "keep": 0.75, "uneven": 0.9, "soft": 1.0, "seed": "$seed",
+    "drivers": [{"weight": -3, "mask": {"source": "map:world_space_normals", "channel": "g", "levels": [0.86, 0.95]}}]}},
+  {"name": "lip",
+   "adjust": {"tint": [0.42, 0.38, 0.34], "roughness": -0.24},
+   "opacity": "$lip",
+   "mask": {"source": {"source": "map:curvature_wide", "levels": [0.55, 0.68]},
+    "ops": [{"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.62, 0.42]},
+     {"op": "multiply", "source": "noise", "size_m": 0.04, "octaves": 5, "gain": 0.7, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [-0.5, 0.4]}]}},
+  {"name": "haze",
+   "adjust": {"tint": "$stain_tint", "roughness": 0.1},
    "opacity": "$stains",
-   "mask": {
-    "source": {
-     "source": "grunge",
-     "name": "blotches",
-     "scale": 0.35,
-     "density": 0.5,
-     "softness": 0.5,
-     "seed": "$seed",
-     "ops": [
-      {
-       "op": "average",
-       "source": "noise",
-       "scale": [
-        28,
-        7,
-        28
-       ],
-       "octaves": 4,
-       "gain": 0.6,
-       "seed": "$seed"
-      }
-     ]
-    },
-    "levels": [
-     0.25,
-     0.75
-    ]
-   },
-   "mask_ops": [
-    {
-     "op": "multiply",
-     "source": "height",
-     "per": "part",
-     "full": "$stain_low",
-     "zero": "$stain_high",
-     "invert": true
-    },
-    {
-     "op": "multiply",
-     "source": "grunge",
-     "name": "mottle",
-     "scale": 0.12,
-     "contrast": 1.1,
-     "grain": 0.8,
-     "seed": "$seed",
-     "levels": [
-      0.0,
-      0.6
-     ]
-    }
-   ]
-  },
-  {
-   "name": "crazing",
-   "adjust": {
-    "roughness": 0.04,
-    "tint": [
-     0.92,
-     0.92,
-     0.92
-    ]
-   },
+   "mask": {"source": {"source": "noise", "size_m": 0.08, "octaves": 6, "gain": 0.66, "noise_style": "natural", "noise_detail": 0.6, "seed": "$seed", "levels": [-0.35, 0.85]},
+    "ops": [{"op": "multiply", "source": "height", "per": "part", "full": "$stain_low", "zero": "$stain_high", "invert": true}]}},
+  {"name": "haze_warm",
+   "adjust": {"tint": "$stain_warm", "roughness": 0.02},
+   "opacity": "$stains",
+   "mask": {"source": {"source": "noise", "size_m": 0.1, "octaves": 6, "gain": 0.62, "noise_style": "natural", "noise_detail": 0.4, "seed": "$seed", "levels": [0.5, 0.25]},
+    "ops": [{"op": "multiply", "source": "height", "per": "part", "full": "$stain_low", "zero": "$stain_high", "invert": true}]}},
+  {"name": "flakes_a",
+   "adjust": {"tint": "$flake_a", "roughness": 0.02},
+   "opacity": "$flakes",
+   "edge": "crisp",
+   "mask": {"source": "dissolve", "share": "$flake_share", "size_m": [0.006, 0.01, 0.006], "keep": 0.94, "uneven": 0.8, "soft": 0.4, "seed": "$seed",
+    "drivers": [{"weight": 2.2, "mask": {"source": {"source": "noise", "size_m": 0.09, "octaves": 6, "gain": 0.7, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [0.45, 0.75]}, "ops": [{"op": "multiply", "source": "height", "per": "part", "full": "$stain_low", "zero": "$stain_high", "invert": true}]}},
+     {"weight": -2.5, "mask": {"source": "noise", "size_m": 0.09, "octaves": 6, "gain": 0.7, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [0.45, 0.25]}},
+     {"weight": -3.5, "mask": {"source": "height", "per": "part", "full": "$stain_low", "zero": "$stain_high", "levels": [0.65, 0.95]}}]}},
+  {"name": "flakes_b",
+   "adjust": {"tint": "$flake_b"},
+   "opacity": "$flakes",
+   "edge": "crisp",
+   "mask": {"source": "dissolve", "share": 0.07, "size_m": [0.012, 0.045, 0.012], "keep": 0.96, "uneven": 0.6, "soft": 0.5, "seed": "$seed",
+    "drivers": [{"weight": 1.8, "mask": {"source": {"source": "noise", "size_m": 0.11, "octaves": 5, "gain": 0.65, "noise_style": "natural", "noise_detail": 0.6, "seed": "$seed", "levels": [0.5, 0.66]}, "ops": [{"op": "multiply", "source": "height", "per": "part", "full": "$stain_low", "zero": "$stain_high", "invert": true}]}},
+     {"weight": -3, "mask": {"source": "noise", "size_m": 0.11, "octaves": 5, "gain": 0.65, "noise_style": "natural", "noise_detail": 0.6, "seed": "$seed", "levels": [0.52, 0.42]}},
+     {"weight": -3.5, "mask": {"source": "height", "per": "part", "full": "$stain_low", "zero": "$stain_high", "levels": [0.65, 0.95]}}]}},
+  {"name": "flakes_c",
+   "adjust": {"tint": "$flake_c", "roughness": 0.2},
+   "opacity": "$flakes",
+   "edge": "crisp",
+   "mask": {"source": "dissolve", "share": 0.025, "size_m": [0.009, 0.05, 0.009], "keep": 0.96, "uneven": 0.6, "soft": 0.5, "seed": "$seed",
+    "drivers": [{"weight": 1.8, "mask": {"source": {"source": "noise", "size_m": 0.11, "octaves": 5, "gain": 0.65, "noise_style": "natural", "noise_detail": 0.6, "seed": "$seed", "levels": [0.42, 0.28]}, "ops": [{"op": "multiply", "source": "height", "per": "part", "full": "$stain_low", "zero": "$stain_high", "invert": true}]}},
+     {"weight": -3, "mask": {"source": "noise", "size_m": 0.11, "octaves": 5, "gain": 0.65, "noise_style": "natural", "noise_detail": 0.6, "seed": "$seed", "levels": [0.4, 0.5]}},
+     {"weight": -3.5, "mask": {"source": "height", "per": "part", "full": "$stain_low", "zero": "$stain_high", "levels": [0.65, 0.95]}}]}},
+  {"name": "breaks",
+   "adjust": {"tint": [1.14, 1.12, 1.08], "roughness": -0.2},
+   "opacity": "$breaks",
+   "mask": {"source": {"source": "map:curvature_wide", "levels": [0.56, 0.7]},
+    "ops": [{"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.3, 0.5]},
+     {"op": "multiply", "source": "noise", "size_m": 0.05, "octaves": 5, "gain": 0.65, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [-0.5, 0.6]}]}},
+  {"name": "break_line",
+   "fill": {"basecolor": "$break_color"},
+   "opacity": "$breaks",
+   "crisp": 0.4,
+   "mask": {"source": {"source": "map:curvature", "levels": [0.6, 0.85]},
+    "ops": [{"op": "max", "source": {"source": "map:curvature_wide", "levels": [0.58, 0.68]}},
+     {"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.5, 0.72]},
+     {"op": "multiply", "source": "noise", "size_m": [0.05, 0.02, 0.05], "octaves": 6, "gain": 0.7, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [-0.5, 0.45]}]}},
+  {"name": "lustre",
+   "adjust": {"metallic": 0.68, "roughness": -0.04, "tint": [1.2, 1.18, 1.12]},
+   "opacity": "$lustre",
+   "mask": {"source": "noise", "size_m": 0.03, "octaves": 6, "gain": 0.75, "noise_style": "natural", "noise_detail": 0.95, "seed": "$seed", "levels": [0.1, 0.8]}},
+  {"name": "reactive_bleed",
+   "adjust": {"tint": [0.92, 0.66, 0.42], "roughness": -0.04},
+   "opacity": "$reactive",
+   "mask": {"source": {"source": "dissolve", "share": "$reactive_share", "size_m": [0.03, 0.06, 0.03], "keep": 0.93, "uneven": 0.4, "soft": 2.5, "seed": "$seed", "drivers": [{"weight": 5.2, "mask": {"source": {"source": "map:curvature_wide", "levels": [0.55, 0.72]}, "ops": [{"op": "multiply", "source": "map:world_space_normals", "channel": "g", "blur": 18, "levels": [0.4, 0.85]}, {"op": "multiply", "source": "noise", "size_m": 0.05, "octaves": 6, "gain": 0.7, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [-0.3, 0.6]}]}}]},
+    "ops": [{"op": "multiply", "source": "map:curvature_wide", "levels": [0.52, 0.58]},
+     {"op": "multiply", "source": "map:world_space_normals", "channel": "g", "blur": 18, "levels": [0.3, 0.5]}]}},
+  {"name": "reactive_a",
+   "fill": {"basecolor": "$reactive_a", "metallic": 0.0, "roughness": 0.34},
+   "opacity": "$reactive",
+   "edge": "crisp",
+   "mask": {"source": {"source": "dissolve", "share": "$reactive_share", "size_m": [0.03, 0.06, 0.03], "keep": 0.93, "uneven": 0.4, "soft": 0.4, "seed": "$seed", "drivers": [{"weight": 5.0, "mask": {"source": {"source": "map:curvature_wide", "levels": [0.55, 0.72]}, "ops": [{"op": "multiply", "source": "map:world_space_normals", "channel": "g", "blur": 18, "levels": [0.4, 0.85]}, {"op": "multiply", "source": "noise", "size_m": 0.05, "octaves": 6, "gain": 0.7, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [-0.3, 0.6]}]}}]}, "levels": [0.3, 0.6],
+    "ops": [{"op": "multiply", "source": "map:curvature_wide", "levels": [0.52, 0.58]},
+     {"op": "multiply", "source": "map:world_space_normals", "channel": "g", "blur": 18, "levels": [0.3, 0.5]}]}},
+  {"name": "reactive_b",
+   "fill": {"basecolor": "$reactive_b", "metallic": 0.0},
+   "opacity": 0.9,
+   "edge": "crisp",
+   "mask": {"source": "layer:reactive_a",
+    "ops": [{"op": "multiply", "source": "noise", "size_m": 0.06, "octaves": 7, "gain": 0.7, "noise_style": "natural", "noise_detail": 0.85, "seed": "$seed", "levels": [0.5, 0.62]}]}},
+  {"name": "reactive_c",
+   "fill": {"basecolor": "$reactive_c", "metallic": 0.0},
+   "opacity": 0.9,
+   "edge": "crisp",
+   "mask": {"source": "layer:reactive_a",
+    "ops": [{"op": "multiply", "source": "noise", "size_m": [0.05, 0.09, 0.05], "octaves": 7, "gain": 0.75, "noise_style": "natural", "noise_detail": 0.85, "seed": "$seed", "levels": [0.42, 0.32]}]}},
+  {"name": "reactive_crumbs",
+   "fill": {"basecolor": "$drip_color"},
+   "opacity": "$reactive",
+   "edge": "crisp",
+   "mask": {"source": "dissolve", "share": 0.015, "size_m": 0.007, "keep": 0.85, "uneven": 0.7, "soft": 0.4, "seed": "$seed",
+    "drivers": [{"weight": 1.6, "mask": {"source": "layer:reactive_a"}},
+     {"weight": -3, "mask": {"source": "layer:reactive_bleed", "levels": [0.3, 0.0]}}]}},
+  {"name": "drips",
+   "fill": {"basecolor": "$drip_color", "roughness": 0.3},
+   "opacity": "$drips",
+   "edge": "crisp",
+   "mask": {"source": "runs", "from": {"source": {"source": "map:curvature_wide", "levels": [0.56, 0.68]}, "ops": [{"op": "multiply", "source": "map:world_space_normals", "channel": "g", "blur": 18, "levels": [0.55, 0.65]}, {"op": "multiply", "source": "map:world_space_normals", "channel": "g", "blur": 18, "levels": [0.85, 0.75]}]}, "count": 70, "length": 0.07, "width": 0.006, "meander": 0.35, "fade": 0.3, "bulb": 0.6, "seed": "$seed"}},
+  {"name": "crawl",
+   "fill": {"basecolor": "$drip_color", "roughness": 0.5},
+   "opacity": "$crawl",
+   "edge": "crisp",
+   "mask": {"source": "dissolve", "share": 0.38, "size_m": [0.04, 0.02, 0.011], "keep": 0.95, "uneven": 0.5, "soft": 0.5, "seed": "$seed"}},
+  {"name": "crazing",
+   "adjust": {"tint": [0.9, 0.89, 0.86], "roughness": 0.04},
    "opacity": "$crazing",
    "edge": "crisp",
-   "mask": {
-    "source": "grunge",
-    "name": "cracks",
-    "scale": 1.5,
-    "seed": "$seed",
-    "levels": [
-     0.3,
-     0.8
-    ],
-    "width": 0.0008,
-    "density": 0.5,
-    "fine": 0.6
-   },
-   "mask_ops": [
-    {
-     "op": "multiply",
-     "source": "noise",
-     "scale": 8,
-     "octaves": 2,
-     "gain": 0.5,
-     "seed": "$seed",
-     "levels": [
-      0.3,
-      0.7
-     ]
-    }
-   ]
-  },
-  {
-   "name": "specks",
-   "adjust": {
-    "saturation": 0.1,
-    "tint": [
-     0.62,
-     0.62,
-     0.62
-    ]
-   },
+   "mask": {"source": "grunge", "name": "cracks", "scale": 1.5, "seed": "$seed", "levels": [0.3, 0.8], "width": 0.0008, "density": 0.5, "fine": 0.6},
+   "mask_ops": [{"op": "multiply", "source": "noise", "size_m": 0.2, "octaves": 3, "gain": 0.5, "noise_style": "natural", "seed": "$seed", "levels": [0.35, 0.65]}]},
+  {"name": "specks",
+   "adjust": {"tint": [0.56, 0.53, 0.5]},
    "opacity": "$specks",
    "edge": "crisp",
-   "mask": {
-    "source": "grunge",
-    "name": "speckle",
-    "density": 0.15,
-    "seed": "$seed",
-    "levels": [
-     0.5,
-     0.8
-    ]
-   },
-   "mask_ops": [
-    {
-     "op": "multiply",
-     "source": "noise",
-     "scale": 10,
-     "octaves": 2,
-     "gain": 0.5,
-     "seed": "$seed",
-     "levels": [
-      0.35,
-      0.75
-     ]
-    }
-   ]
-  },
-  {
-   "name": "lustre",
-   "adjust": {
-    "metallic": 0.68,
-    "roughness": -0.06,
-    "saturation": 0.1,
-    "tint": [
-     1.25,
-     1.22,
-     1.15
-    ]
-   },
-   "opacity": "$lustre",
-   "mask": {
-    "source": "grunge",
-    "name": "mottle",
-    "scale": 0.5,
-    "contrast": 1.0,
-    "grain": 0.6,
-    "veins": 0.2,
-    "seed": "$seed",
-    "levels": [
-     0.0,
-     0.7
-    ]
-   }
-  },
-  {
-   "name": "unglazed",
-   "adjust": {
-    "roughness": 0.3,
-    "saturation": -0.15,
-    "brightness": 0.03
-   },
-   "opacity": "$unglazed"
-  },
-  {
-   "name": "clay_grit",
-   "fill": {
-    "height": 0.4
-   },
+   "mask": {"source": "dissolve", "share": 0.008, "size_m": 0.0022, "keep": 0.7, "uneven": 0.8, "soft": 0.7, "seed": "$seed"}},
+  {"name": "unglazed",
+   "adjust": {"roughness": 0.3, "saturation": -0.15, "brightness": 0.03},
+   "opacity": "$unglazed"},
+  {"name": "clay_grit",
+   "fill": {"height": 0.4},
    "opacity": "$grit",
-   "mask": {
-    "source": "grunge",
-    "name": "pitting",
-    "seed": "$seed",
-    "levels": [
-     0.2,
-     0.8
-    ]
-   }
-  },
-  {
-   "name": "micro_rough",
-   "adjust": {
-    "roughness": 0.05
-   },
-   "opacity": 0.6,
-   "mask": {
-    "source": "noise",
-    "scale": 150,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.3,
-     0.9
-    ]
-   }
-  }
+   "mask": {"source": "grunge", "name": "pitting", "seed": "$seed", "levels": [0.2, 0.8]}},
+  {"name": "grain",
+   "adjust": {"brightness": 0.0, "roughness": 0.0},
+   "detail": {"source": "spectrum", "of": "glaze", "seed": "$seed", "amount": {"color": 1, "roughness": 1, "normal": 10, "hue": 1}}}
  ]
 }

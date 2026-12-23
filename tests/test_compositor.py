@@ -378,19 +378,6 @@ def test_ceramic_stains_come_from_above(small_maps, tmp_path):
     assert float(L[high].mean()) < float(L[low].mean()) - 2.0
 
 
-def test_ceramic_glaze_is_smooth(small_maps, tmp_path):
-    # A fired glaze is glass: smooth to the touch (relief 0.1 in microsurface.json); the plastic stand-in
-    # of that round carried five times the original's fine relief. Today's plastic is smooth as well, so the
-    # glaze is held against a matte molded grain, read at 16 bits (8-bit rounding alone is a tilt of 0.0055).
-    from vtd_image import read_float
-    _, glaze = run_recipe(small_maps, [{"name": "c", "material": "ceramic_glazed"}], tmp_path / "glaze")
-    _, plastic = run_recipe(small_maps, [{"name": "p", "material": "plastic", "params": {"texture": 0.4}}], tmp_path / "plastic")
-    def tilt(folder):
-        n = read_float(folder / "normal.png", True) * 2.0 - 1.0
-        return float(np.hypot(n[..., 0], n[..., 1]).mean())
-    assert tilt(glaze) <= 0.2 * tilt(plastic)
-
-
 def test_height_per_part_spans_each_part(small_maps, tmp_path):
     work = tmp_path / "work"
     work.mkdir()

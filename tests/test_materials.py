@@ -8,6 +8,7 @@ Run from the repo root:  python -m pytest tests/test_materials.py -q
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -19,7 +20,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import layer_composite as lc  # noqa: E402
+import vtd_form  # noqa: E402
 import vtd_image  # noqa: E402
+import vtd_morph  # noqa: E402
 import vtd_recipe  # noqa: E402
 import vtd_spectrum  # noqa: E402
 
@@ -32,6 +35,8 @@ SHIFT = 2  # octaves of the table that a map of 512 is too coarse for
 # the 2nd and 98th percentiles.
 MATERIALS = {
     "aluminum": {"row": "aluminum", "colors": ("#f0f0f1", "#8c8d90"), "rough": (0.35, 0.14), "tone": (2.0, 5.0)},
+    "brass": {"row": "brass", "colors": ("#eed9a8", "#a8794a"), "rough": (0.24, 0.12), "tone": (2.0, 12.0)},
+    "ceramic_glazed": {"row": "glaze", "colors": ("#a99468", "#54402a"), "rough": (0.45, 0.2), "tone": (4.0, 18.0)},
     "concrete": {"row": "concrete_new", "colors": ("#a8a59e", "#5a5854"), "rough": (0.82, 0.12), "tone": (2.0, 10.0)},
     "copper": {"row": "copper", "colors": ("#edb89e", "#b27359"), "rough": (0.3, 0.12), "tone": (4.0, 12.0)},
     "iron_rusted": {"row": "rust", "colors": ("#8a5230", "#4a2413"), "rough": (0.82, 0.14), "tone": (5.0, 20.0)},
@@ -53,11 +58,9 @@ def lightness(color) -> np.ndarray:
     return vtd_spectrum.to_lab(np.asarray(color, np.float32))[..., 0]
 
 
-@pytest.fixture(scope="module")
-def wall(tmp_path_factory) -> Path:
+def square(folder: Path, meters: float) -> Path:
     """An upright flat square that fills its UV space, with the maps every bake writes and nothing more."""
-    folder = tmp_path_factory.mktemp("wall") / "maps"
-    folder.mkdir()
+    folder.mkdir(parents=True)
     v, u = (np.mgrid[0:SIZE, 0:SIZE] + 0.5) / SIZE
     vtd_image.write_png16(folder / "position.png", np.stack([u, 1.0 - v, np.full_like(u, 0.5)], axis=2).astype(np.float32))
     vtd_image.write_png16(folder / "world_space_normals.png",
@@ -67,8 +70,19 @@ def wall(tmp_path_factory) -> Path:
     island = np.zeros((SIZE, SIZE, 3), np.uint8)
     island[..., 0] = 1
     Image.fromarray(island).save(folder / "island.png")
-    (folder / "mesh_info.json").write_text(json.dumps({"bbox_size_m": [METERS, METERS, 0.02]}))
+    (folder / "mesh_info.json").write_text(json.dumps({"bbox_size_m": [meters, meters, 0.02]}))
     return folder
+
+
+@pytest.fixture(scope="module")
+def wall(tmp_path_factory) -> Path:
+    return square(tmp_path_factory.mktemp("wall") / "maps", METERS)
+
+
+@pytest.fixture(scope="module")
+def close(tmp_path_factory) -> Path:
+    """A quarter of the wall, at the texel size of a 2048 map: marks of a few mm have a shape here."""
+    return square(tmp_path_factory.mktemp("close") / "maps", METERS / 4)
 
 
 def build(wall: Path, work: Path, name: str, **params) -> dict:
@@ -146,3 +160,162 @@ def test_detail_is_what_the_original_has(wall, tmp_path, name):
             limit = 3.0 if k + SHIFT in spec.get("loose", {}).get(channel, ()) else 2.0
             if want[k] >= 0.04:
                 assert want[k] / 2.0 <= got[k] <= want[k] * 2.0, (channel, k + SHIFT, got.round(2), want)
+
+
+# ------------------------------------------------------------------ brass
+def marks(maps: dict, plain: dict, step: float = 2.0) -> np.ndarray:
+    """Where a feature darkened the surface by more than `step` L*."""
+    return lightness(plain["basecolor"]) - lightness(maps["basecolor"]) > step
+
+
+def reach(mask: np.ndarray, axis: int, far: int) -> float:
+    """How likely a texel `far` further along an axis is marked too."""
+    shifted = np.roll(mask, far, axis=axis)
+    return float((mask & shifted).mean() / max(mask.mean(), 1e-9))
+
+
+def test_brass_flecks_are_crumbs_not_dashes(close, tmp_path):
+    """The old flecks were equal little rectangles, "confetti". Those of the original differ in size, gather, and lie level."""
+    quiet = dict(tone=0, tarnish=0, lines=0, dents=0, pits=0, scratches=0, polish=0)
+    plain, spotted = build(close, tmp_path, "brass", flecks=0, **quiet), build(close, tmp_path, "brass", flecks=1, **quiet)
+    mask = marks(spotted, plain, 6.0)
+    assert 0.01 < mask.mean() < 0.12
+    assert reach(mask, 1, 3) > 1.25 * reach(mask, 0, 3)  # drawn out level round a wall
+    labels, count = vtd_morph.label(mask)
+    area = np.bincount(labels.ravel())[1:]
+    assert count > 40 and np.percentile(area, 95) > 6 * np.percentile(area, 40), np.percentile(area, (40, 95))
+    tiles = mask.reshape(8, SIZE // 8, 8, SIZE // 8).mean(axis=(1, 3))
+    assert tiles.max() > 3 * np.median(tiles)  # clusters, and places with hardly any
+
+
+def test_brass_drifts_round_its_own_color(wall, tmp_path):
+    """Copper and beige patches are tints of the color asked for: the old ones were two fixed colors of a new brass."""
+    for code in ("#eed9a8", "#a8794a"):
+        flat, old = build(wall, tmp_path, "brass", color=rgb(code), tone=0, flecks=0), build(wall, tmp_path, "brass", color=rgb(code), tone=1, flecks=0)
+        lab = lambda maps: vtd_spectrum.to_lab(maps["basecolor"].astype(np.float32))
+        smooth = lambda image: image.reshape(16, SIZE // 16, 16, SIZE // 16).mean(axis=(1, 3))
+        red, before = smooth(lab(old)[..., 1]), smooth(lab(flat)[..., 1])
+        assert red.max() - before.max() > 1.5 and before.min() - red.min() > 1.0, code  # some redder, some greener
+        assert abs(lab(old)[..., 0].mean() - lab(flat)[..., 0].mean()) < 1.5, code  # no darker for it
+
+
+def test_verdigris_fills_a_groove_without_gaps(wall, tmp_path):
+    """The old line of verdigris was cut to dashes by a noise."""
+    grooved = tmp_path / "maps"
+    shutil.copytree(wall, grooved)
+    curvature = np.full((SIZE, SIZE), 128, np.uint8)
+    curvature[250:256] = 40  # a level groove, 9 mm wide
+    Image.fromarray(curvature).save(grooved / "curvature.png")
+    green = build(grooved, tmp_path, "brass", color=rgb("#d2a374"), verdigris=1.0, flecks=0)
+    lab = vtd_spectrum.to_lab(green["basecolor"].astype(np.float32))[..., 1]
+    assert (lab[251:255].mean(axis=0) < 0).mean() > 0.95  # green nearly all the way along
+    assert (lab[:230] < 0).mean() < 0.01  # and nowhere else
+
+
+# ------------------------------------------------------------------ ceramic
+@pytest.fixture(scope="module")
+def jar(tmp_path_factory) -> Path:
+    """A round jar 0.4 m wide, analytic: foot, belly, shoulder, a hollow neck under a wide lip. v runs up the wall."""
+    folder = tmp_path_factory.mktemp("jar") / "maps"
+    folder.mkdir(parents=True)
+    knots = np.array([(0.12, 0.0), (0.17, 0.05), (0.2, 0.12), (0.195, 0.19), (0.165, 0.215), (0.14, 0.24), (0.135, 0.29), (0.14, 0.33), (0.165, 0.355), (0.18, 0.37), (0.165, 0.385)])
+    t = np.linspace(0, len(knots) - 1, 4000)
+    r, y = (vtd_morph.gaussian_filter(np.tile(np.interp(t, np.arange(len(knots)), knots[:, k])[:, None], (1, 9)), 90)[:, 4] for k in (0, 1))
+    along = np.concatenate([[0], np.cumsum(np.hypot(np.diff(r), np.diff(y)))])
+    v = (np.arange(SIZE) + 0.5) / SIZE
+    r, y = (np.interp((1 - v) * along[-1], along, q) for q in (r, y))
+    dr, dy = np.gradient(r), np.gradient(y)
+    tilt = -np.stack([dy, -dr]) / np.hypot(dr, dy)  # (outward, up); v runs down, so both turn round
+    turn = 2 * np.pi * (np.arange(SIZE) + 0.5) / SIZE
+    grid = lambda a, f: (a[:, None] * f[None]).astype(np.float32)
+    ones = np.ones(SIZE)
+    place = np.stack([0.5 + grid(r, np.cos(turn)) / 0.4, grid(y, ones) / 0.4, 0.5 + grid(r, np.sin(turn)) / 0.4], axis=2)
+    normal = np.stack([grid(tilt[0], np.cos(turn)), grid(tilt[1], ones), grid(tilt[0], np.sin(turn))], axis=2)
+    vtd_image.write_png16(folder / "position.png", place.astype(np.float32))
+    vtd_image.write_png16(folder / "world_space_normals.png", (normal * 0.5 + 0.5).astype(np.float32))
+    for name, value in (("curvature", 128), ("ambient_occlusion", 255)):
+        Image.fromarray(np.full((SIZE, SIZE), value, np.uint8)).save(folder / f"{name}.png")
+    island = np.zeros((SIZE, SIZE, 3), np.uint8)
+    island[..., 0] = 1
+    Image.fromarray(island).save(folder / "island.png")
+    (folder / "mesh_info.json").write_text(json.dumps({"bbox_size_m": [0.4, 0.4, 0.4]}))
+    return folder
+
+
+CALM = dict(tone=0, rings=0, flow=0, pool=0, breaks=0, stains=0, flakes=0, crazing=0, specks=0)
+
+
+def form(jar: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(how far up a place looks 0-1, how it bulges, how much sky it sees) of every row of the jar."""
+    read = lambda path: vtd_image.read_float(path, True).reshape(SIZE, SIZE, -1)
+    row = lambda name: read(vtd_form.ensure(jar, name))[..., 0].mean(axis=1)
+    return read(jar / "world_space_normals.png")[..., 1].mean(axis=1), row("curvature_wide"), row("sky")
+
+
+def test_a_fired_glaze_is_smooth(close, tmp_path):
+    """A glaze is glass: smooth to the touch, a sixth of the fine relief of a grained plastic (rule 50). It does swell: the body
+    of Poly Haven's pot tilts 0.0113 on average, 0.0015 of it finer than 2 texels of 0.6 mm. (This test used to compare the whole
+    tilt at 5 mm per texel, where the swell counts and the grain of the plastic is gone, and asked for a glaze flatter than the original.)"""
+    slope = lambda name, **params: build(close, tmp_path, name, **params)["normal"][..., :2]
+    fine = lambda n: np.hypot(*(n[..., k] - vtd_morph.gaussian_filter(n[..., k], 2.0) for k in (0, 1))).mean()
+    glaze, plastic = slope("ceramic_glazed"), slope("plastic", texture=0.4)
+    assert fine(glaze) <= 0.2 * fine(plastic)
+    assert np.hypot(glaze[..., 0], glaze[..., 1]).mean() < 0.0125
+
+
+def test_the_second_glaze_lies_on_what_bulges_and_looks_up(jar, tmp_path):
+    maps = build(jar, tmp_path, "ceramic_glazed", reactive=1.0, reactive_share=0.12, **CALM)
+    plain = build(jar, tmp_path, "ceramic_glazed", **CALM)
+    changed = np.abs(maps["basecolor"] - plain["basecolor"]).max(axis=2) > 0.12
+    looks, bulge, _ = form(jar)
+    rows = changed.mean(axis=1)
+    assert rows[(bulge > 0.62) & (looks > 0.55)].mean() > 0.5
+    assert rows[(bulge < 0.51) | (looks < 0.25)].mean() < 0.02  # a share larger than the rim does not spill over the jar
+    seen = maps["basecolor"][changed]
+    for name in ("reactive_a", "reactive_b", "reactive_c"):  # all three colors are there
+        want = json.loads((lc.LIBRARY / "materials/ceramic_glazed.json").read_text())["params"][name]["default"]
+        assert (np.abs(seen - np.array(want)).max(axis=1) < 0.09).mean() > 0.04, name
+
+
+def test_a_band_stands_clear_of_hollow_and_overhang(jar, tmp_path):
+    light = lightness(build(jar, tmp_path, "ceramic_glazed", bands=1.0, **CALM)["basecolor"]) - lightness(build(jar, tmp_path, "ceramic_glazed", **CALM)["basecolor"])
+    looks, bulge, sky = form(jar)
+    rows = light.mean(axis=1)
+    wall = (bulge > 0.495) & (bulge < 0.53) & (looks < 0.7)
+    assert rows[wall & (sky > 0.09)].mean() > 12 and rows[wall & (sky < 0.005)].mean() < 1  # nothing under the lip
+    assert rows[bulge < 0.455].mean() < 7
+    band = light[wall & (sky > 0.09)]
+    assert np.percentile(band, 90) - np.percentile(band, 10) > 4  # torn, not a painted ring
+
+
+def test_glaze_pools_dark_and_breaks_pale(jar, tmp_path):
+    quiet = {k: v for k, v in CALM.items() if k not in ("pool", "breaks")}
+    plain = build(jar, tmp_path, "ceramic_glazed", **CALM)
+    made = build(jar, tmp_path, "ceramic_glazed", pool=1.0, breaks=1.0, **quiet)
+    change = (lightness(made["basecolor"]) - lightness(plain["basecolor"])).mean(axis=1)
+    gloss = (made["roughness"] - plain["roughness"]).mean(axis=1)
+    looks, bulge, _ = form(jar)
+    rim, hollow = (bulge > 0.66) & (looks > 0.6), bulge < 0.455
+    assert change[hollow].mean() < -4 and change[rim].mean() > 8
+    assert gloss[rim].mean() < -0.08 and gloss[hollow].mean() > 0.03
+
+
+def test_drips_run_down_and_flow_has_no_wood_grain(jar, tmp_path):
+    plain = build(jar, tmp_path, "ceramic_glazed", **CALM)
+    drips = marks(build(jar, tmp_path, "ceramic_glazed", drips=1.0, **CALM), plain, 8.0)
+    assert 0.001 < drips.mean() < 0.06 and reach(drips, 0, 12) > 2 * reach(drips, 1, 12)
+    quiet = {k: v for k, v in CALM.items() if k != "flow"}
+    runs = lightness(build(jar, tmp_path, "ceramic_glazed", flow=1.0, **quiet)["basecolor"]) - lightness(plain["basecolor"])
+    strong = np.abs(runs) > 8.0  # over the grain
+    assert 0.05 < strong.mean() < 0.4  # single runs with calm glaze between them: the old ones covered the wall like a veneer
+    tiles = strong.reshape(8, SIZE // 8, 16, SIZE // 16).mean(axis=(1, 3))
+    assert tiles.max() > 1.6 * np.median(tiles)  # more in some places than in others
+
+
+def test_flakes_gather_above_and_leave_calm_glaze(wall, tmp_path):
+    quiet = {k: v for k, v in CALM.items() if k not in ("stains", "flakes")}
+    plain = build(wall, tmp_path, "ceramic_glazed", **CALM)
+    aged = marks(build(wall, tmp_path, "ceramic_glazed", stains=0, flakes=1.0, **quiet), plain, 8.0)
+    assert aged[: SIZE // 3].mean() > 4 * aged[-SIZE // 5:].mean()  # row 0 is the top
+    tiles = aged[: SIZE // 2].reshape(8, SIZE // 16, 8, SIZE // 8).mean(axis=(1, 3))
+    assert tiles.max() > 0.4 and tiles.min() < 0.1
