@@ -28,7 +28,7 @@
    "mask": {"source": "noise", "size_m": 0.006, "octaves": 4, "gain": 0.75, "noise_style": "natural", "seed": "$seed", "levels": [0.4, 0.85]}},
   {"name": "grain",
    "adjust": {"brightness": 0.0, "roughness": 0.0},
-   "detail": {"source": "spectrum", "of": "plaster", "seed": "$seed", "amount": {"color": 1, "roughness": 1, "normal": 0.5, "hue": 1}}},
+   "detail": {"source": "spectrum", "of": "plaster", "seed": "$seed", "amount": {"color": 1, "roughness": 1, "normal": 0.12, "hue": 1}}},
   {"name": "specks",
    "adjust": {"tint": [0.6, 0.57, 0.52]},
    "opacity": "$specks",
