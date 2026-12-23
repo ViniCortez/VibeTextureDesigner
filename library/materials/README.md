@@ -25,4 +25,5 @@ Preview any of them with `python tools/material_sheet.py <id> [--crop 0.3]`.
 | plastic | molded polymer, gloss variation, scuffs | color, roughness 0.32, scuffs 0.5 | albedo sRGB 51-158, rough 0.19-0.62 |
 | concrete | cast concrete, mottling, aggregate, pores, hairline cracks | color, pores 0.8, cracks 0.5 | albedo ~sRGB 130, rough 0.78-0.97 |
 | plaster_painted | satin paint on plaster, roller stipple, uneven sheen | color, roughness 0.62, texture 0.8 | albedo ~sRGB 195, rough 0.43-0.76 |
-| cardboard | kraft paper, fibers, mottled tone, corrugation ripple | color, roughness 0.9, corrugation 0.5 | albedo ~sRGB 160/125/80, rough 0.85-0.98 |
+| cardboard | kraft board: fine paper mottle, fibre flecks and texel grain (no big clouds), faded tops, crushed paler edges, darker folds, wrinkles, optional torn liner and water marks (rule 51) | color, roughness 0.6, fiber 0.5, tone 0.3, fade 0.5, scuffs 0.6, creases 0.4, wrinkles 0.5, peel 0, stains 0, corrugation 0.35 | albedo ~#a58d5f (L* 60), rough 0.56-0.62 |
+| packing_tape | brown packing tape on board: a touch darker and glossier, the board's cockle showing through, wrinkles, trapped air; also a plastic strap with wrinkles 0 (rule 51) | color, roughness 0.45, show 0.7, wrinkles 0.5, air 0.25 | #9b8562 at 0.41-0.49 |

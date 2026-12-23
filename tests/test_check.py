@@ -26,3 +26,17 @@ def test_streak_direction_tells_rings_from_runs():
     assert vtd_check.streak_direction(rings, pos, sel) > 0.8
     assert vtd_check.streak_direction(runs, pos, sel) < 0.2
     assert vtd_check.streak_direction(np.full((n, n), 50.0, np.float32), pos, sel) is None
+
+
+def test_fine_detail_tells_drawn_detail_from_blur():
+    # Check 29 (rule 51): the old cardboard put its variation in soft clouds; the scanned kraft
+    # keeps it in fibre and flecks under 9 texels.
+    import vtd_reference
+    rng = np.random.default_rng(1)
+    n = 128
+    sel = np.zeros((n, n), bool)
+    sel[16:-16, 16:-16] = True
+    sharp = 60.0 + rng.normal(0, 3.0, (n, n)).astype(np.float32)
+    clouds = vtd_reference.box(vtd_reference.box(sharp, 6), 6) * 4.0 - 180.0  # same amplitude, blurred
+    assert vtd_check.fine_detail(sharp, sel) > 2.5
+    assert vtd_check.fine_detail(clouds, sel) < 0.6 * vtd_check.fine_detail(sharp, sel)

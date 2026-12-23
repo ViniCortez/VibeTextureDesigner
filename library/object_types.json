@@ -18,6 +18,7 @@
     {"name": "body", "material": "steel_painted", "color": "#4a4d36", "roughness": 0.55},
     {"name": "hardware", "material": "steel_bare", "color": "#5c5a52", "roughness": 0.55}],
    "decals": "yellow stencil (#c7b25a): contents, caliber, lot"},
+  "cardboard_box": {"keywords": ["cardboard", "carton", "kraft", "corrugated", "box", "parcel", "package", "shipping", "moving", "tape", "papelao", "caixa"], "strong": ["cardboard", "carton", "kraft", "corrugated", "papelao"], "condition": "light", "parts": [{"name": "board", "material": "cardboard", "color": "#a58d5f", "roughness": 0.6, "params": {"fiber": 0.5, "fade": 0.5, "scuffs": 0.6, "creases": 0.4}}], "notes": "Kraft cardboard box (Poly Haven cardboard_box_01, 21/12): an even warm tan board, L* about 60, roughness 0.56-0.62 (satin, not chalk); its look is fine paper mottle and fibre flecks under 1 cm, never big brown clouds or long streaks. Faces turned up fade toward grey-beige (fade), edges are crushed and paler (scuffs), folds darker (creases). Packing tape is a part of its own with packing_tape (#9b8562 at 0.45, glossier than the board) placed with \"where\": {\"band\": ...} along the seams; a strap is a narrow band across \"up\"; a torn seam is a dark narrow band. No dirt layers unless the photo shows them (rule 51)."},
   "toolbox": {"keywords": ["toolbox", "tool", "box", "chest", "case"],
    "condition": "used", "parts": [
     {"name": "body", "material": "steel_painted", "color": "#6c7265", "roughness": 0.4},

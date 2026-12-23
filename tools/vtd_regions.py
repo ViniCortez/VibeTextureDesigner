@@ -3,7 +3,7 @@
 bake_mesh_maps.py writes material_id.png (one flat id per object and material slot) and
 material_ids.json (names plus the source material's own color, metallic, roughness and
 alpha). This module turns them into material classes (paint, metal, chrome, rubber,
-glass, lens, plastic, wood, fabric, ceramic) so the compositor can:
+glass, lens, plastic, wood, fabric, ceramic, paper) so the compositor can:
 
   - clip a layer to some classes or slots ("only" / "except" on a layer, or the mask source
     {"source": "material", "class": "rubber"});
@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 
 LIBRARY = Path(__file__).resolve().parent.parent / "library"
-CLASSES = ("paint", "metal", "chrome", "rubber", "glass", "lens", "plastic", "wood", "fabric", "ceramic", "unknown")
+CLASSES = ("paint", "metal", "chrome", "rubber", "glass", "lens", "plastic", "wood", "fabric", "ceramic", "paper", "unknown")
 EFFECTS = ("chips", "wear", "rust", "dirt", "dust", "fade", "scratches", "stains")
 
 # Words in object or material names (English and Portuguese), checked in this order.
@@ -41,6 +41,7 @@ KEYWORDS = [
     ("chrome", r"chrome|cromo|cromad|piston|pistao|rod|haste|polished|polido|mirror_frame"),
     ("fabric", r"fabric|tecido|cloth|leather|couro|seat|banco|upholster|estofad|canvas|lona"),
     ("ceramic", r"ceramic|ceramica|porcelain|porcelana|stoneware|earthenware|pottery|glaze|esmalte_ceram|terracotta|terracota|faience|clay|barro|louca"),
+    ("paper", r"cardboard|papelao|carton|kraft|paper|papel"),
     ("wood", r"wood|madeira|plank|tabua|timber"),
     ("plastic", r"plastic|plastico|pvc|polymer|polimero|nylon"),
     ("metal", r"steel|aco|iron|ferro|metal|alumin|bolt|parafuso|nut|porca|teeth|dente|track|esteira|chain|corrente|exhaust|escape|pin|pino"),
