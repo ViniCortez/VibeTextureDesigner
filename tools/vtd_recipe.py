@@ -39,7 +39,7 @@ def _words(text: str) -> tuple:
 
 
 NOISE = _words("scale size_m octaves gain seed noise_style noise_detail")
-DETAIL = _words("color roughness height drift where")
+DETAIL = _words("color roughness height drift depth_mm where")
 SOURCES = {  # mask sources and the keys only they read
     "noise": NOISE,
     "grunge": _words("scale seed direction noise_style"),  # and the parameters of the one named
@@ -307,8 +307,8 @@ class Check:
         for i, detail in enumerate(details if isinstance(details, list) else [details]):
             place = f"{where}, detail" + (f" {i + 1}" if isinstance(details, list) and len(details) > 1 else "")
             self.spec(detail, place, detail=True)
-            if isinstance(detail, dict) and detail.get("source") != "spectrum" and not any(k in detail for k in DETAIL[:4]):
-                self.warnings.append(f'{place}: no color, roughness, height or drift: it changes nothing')
+            if isinstance(detail, dict) and detail.get("source") != "spectrum" and not any(k in detail for k in DETAIL[:5]):
+                self.warnings.append(f'{place}: no color, roughness, height, drift or depth_mm: it changes nothing')
         for source in self.names(layer):
             if source not in above:
                 self.errors.append(f'{where}: "layer:{source}": no layer of that name above this one{nearest(source, above)}')
@@ -382,8 +382,12 @@ class Check:
         if self.base is not None and recipe.get("maps") and not (self.base / recipe["maps"]).is_dir():
             self.errors.append(f'recipe: no maps folder {self.base / recipe["maps"]} (bake_mesh_maps.py writes it)')
         for key in ("base_normal", "ambient_occlusion"):
-            if self.base is not None and recipe.get(key) and not (self.base / str(recipe[key])).is_file():
-                self.errors.append(f'recipe: "{key}": no file {self.base / str(recipe[key])}')
+            path = recipe.get(key)
+            if key == "base_normal" and isinstance(path, dict):
+                self.keys(path, ("file", "smooth"), "recipe, base_normal")
+                path = path.get("file")
+            if self.base is not None and path and not (self.base / str(path)).is_file():
+                self.errors.append(f'recipe: "{key}": no file {self.base / str(path)}')
         self.stack(recipe.get("layers"))
 
 

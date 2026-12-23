@@ -15,7 +15,10 @@ Recipe keys:
   normal_bits                 16 (default) or 8, dithered: bits per channel of normal.png (see save_maps)
   base_normal                 the mesh's own tangent normal map (OpenGL; "base_normal_directx":
                               true for DirectX), e.g. baked from a high-poly: kept under every
-                              layer, so retexturing a game-ready asset keeps its bolts and vents
+                              layer, so retexturing a game-ready asset keeps its bolts and vents.
+                              {"file": "ref/normal.png", "smooth": 4} keeps only what is wider than about
+                              that many texels of a 2048 map: the folds of a hide or a cloth stay, the
+                              grain, threads and scratches of the old texture go
   bbox_size                   [x, up, depth] meters of the baked mesh bounds. Optional when the
                               maps folder has mesh_info.json (bake_mesh_maps.py writes it).
   maps                        mesh map folder (position, world_space_normals, ...); needed by
@@ -151,6 +154,9 @@ Recipe keys:
                               A list of such dicts applies each in turn (color from a soft
                               mottle, roughness and height from per-texel grain). "drift": 2 moves the
                               color along its own hue (dE), "where": a mask spec fades the detail out.
+                              "depth_mm": the source as real relief, 0-1 over that many millimeters, taken from
+                              texel to texel straight into the normal map: a crevice one texel wide stays a fine
+                              line (leather grain), where "height" makes it three to four texels wide.
                               {"source": "spectrum"} is the grain of a real surface in one entry: color,
                               gloss and relief from one seed, at every size, as measured on originals
                               (library/spectra.json, keys in tools/vtd_spectrum.py). Use it instead of a
@@ -562,6 +568,25 @@ def normal_from_height(height: np.ndarray, strength: float) -> np.ndarray:
     return n / np.linalg.norm(n, axis=2, keepdims=True)
 
 
+def fine_normal(relief: np.ndarray, labels: np.ndarray | None) -> np.ndarray:
+    """Tangent-space normal of a relief in texels, from each texel to the next one.
+
+    normal_from_height looks two texels apart, so a line of one texel comes out three or four wide and
+    a grain of one texel hardly at all. This one takes the mean of two neighbouring steps, which puts the
+    relief half a texel off its color and keeps it sharp. Nothing crosses from one UV island into another."""
+    right, down = np.roll(relief, -1, 1) - relief, np.roll(relief, -1, 0) - relief
+    below, beside = np.roll(right, -1, 0), np.roll(down, -1, 1)
+    if labels is not None:
+        same = [labels == np.roll(labels, -1, axis) for axis in (0, 1)]
+        right, down = right * same[1], down * same[0]
+        below, beside = np.where(same[0], below, right), np.where(same[1], beside, down)
+        # the step beside this one can still end on another island
+        corner = labels == np.roll(np.roll(labels, -1, 0), -1, 1)
+        below, beside = np.where(corner, below, right), np.where(corner, beside, down)
+    n = np.stack([-0.5 * (right + below), 0.5 * (down + beside), np.ones_like(relief)], axis=2)
+    return (n / np.linalg.norm(n, axis=2, keepdims=True)).astype(np.float32)
+
+
 def to_opengl(normal: np.ndarray, height: np.ndarray | None, name: str) -> np.ndarray:
     """Flip green when the material normal is DirectX, detected against its own height."""
     if height is None:
@@ -615,7 +640,7 @@ class MaskContext:
         self.regions = regions
         self.antialias = antialias
         self.height_strength = 6.0  # the recipe's height_normal_strength
-        self.base_normal = None  # (path, DirectX or not)
+        self.base_normal = None  # (path, DirectX or not, texels to smooth over)
         # The look of procedural noise; a recipe's noise_style, noise_detail and noise_space set them.
         self.noise_style, self.noise_detail, self.isotropic = "classic", 0.0, False
         # Noise "scale" is cells across the bounding box: on a 9 m machine scale 6 made 1.5 m
@@ -759,12 +784,17 @@ class MaskContext:
         if self.base_normal is None:
             return None
         if getattr(self, "_mesh_normal", None) is None:
-            path, directx = self.base_normal
+            path, directx, smooth = self.base_normal
             if not path.is_file():
                 raise SystemExit(f"base_normal: no file {path}")
             normal = decode_normal(self._fit(read_float(path, True)))
             if directx:
                 normal[..., 1] *= -1.0
+            if smooth > 0:  # slopes add up like heights do, normals do not; a thread's sides stand almost upright
+                slope = np.clip(normal[..., :2] / np.maximum(normal[..., 2:3], 0.05), -1.0, 1.0)
+                slope = np.stack([self.island_blur(slope[..., c], smooth) for c in (0, 1)], axis=2)
+                normal = np.concatenate([slope, np.ones_like(slope[..., :1])], axis=2)
+                normal /= np.linalg.norm(normal, axis=2, keepdims=True)
             self._mesh_normal = normal.astype(np.float32)
         return self._mesh_normal
 
@@ -2084,10 +2114,14 @@ def moves_height(detail: dict, material: str | None) -> bool:
     return bool(detail.get("height"))
 
 
+def cuts_normal(detail: dict) -> bool:
+    return detail.get("source") != "spectrum" and bool(detail.get("depth_mm"))
+
+
 def scale_height(detail: dict, share: float) -> dict:
     """The detail with its relief scaled."""
     if detail.get("source") != "spectrum":
-        return {**detail, "height": float(detail.get("height") or 0.0) * share}
+        return {**detail, **{k: float(detail.get(k) or 0.0) * share for k in ("height", "depth_mm")}}
     amount = detail.get("amount", 1.0)
     amounts = dict(amount) if isinstance(amount, dict) else {c: amount for c in vtd_spectrum.CHANNELS}
     return {**detail, "amount": {**amounts, "normal": float(amounts.get("normal", 1.0)) * share}}
@@ -2098,7 +2132,8 @@ def apply_detail(maps: dict, detail: dict, ctx: MaskContext, area: np.ndarray | 
 
     detail = {"source": mask spec (usually a fine grunge such as dust, speckle or pitting),
               "color": brightness swing (0.3 = +-30 %), "roughness": swing, "height": swing,
-              "drift": dE along the color's own hue}
+              "drift": dE along the color's own hue, "depth_mm": relief of the whole range of the source
+              in millimeters, straight into the normal map (fine_normal)}
     or {"source": "spectrum", ...} (tools/vtd_spectrum.py), which drives all of them from one seed.
     The source is centred on its own mean, so the layer keeps its average colour. "where" is a mask
     spec that fades the detail out where it is 0. area: the texels the layer can reach (all of
@@ -2118,9 +2153,11 @@ def apply_detail(maps: dict, detail: dict, ctx: MaskContext, area: np.ndarray | 
     # Centred on the texels on the mesh and 0 off it: the zeros of the empty space pulled the mean
     # down, which made every part 8 to 15 % paler, the more so the looser its UVs.
     mean = float(field[on_mesh].mean()) if on_mesh.any() else 0.5
-    field = np.where(on_mesh, np.clip((field - mean) * 2.0, -1.0, 1.0), 0.0).astype(np.float32)
-    if detail.get("where"):
-        field = field * ctx.evaluate(detail["where"])
+    where = ctx.evaluate(detail["where"]) if detail.get("where") else 1.0
+    if "normal" in maps and "depth_mm" in swings:
+        deep = np.where(on_mesh, field - mean, 0.0) * where * np.float32(swings["depth_mm"] / 1000.0 / max(ctx.texel_m(), 1e-9))
+        maps["normal"] = rnm(maps["normal"], fine_normal(deep.astype(np.float32), labels)).astype(np.float32)
+    field = np.where(on_mesh, np.clip((field - mean) * 2.0, -1.0, 1.0), 0.0).astype(np.float32) * where
     if "basecolor" in maps and "color" in swings:
         maps["basecolor"] = np.clip(maps["basecolor"] * (1.0 + swings["color"] * field[..., None]), 0, 1)
     if "basecolor" in maps and "drift" in swings:
@@ -2133,7 +2170,7 @@ def apply_detail(maps: dict, detail: dict, ctx: MaskContext, area: np.ndarray | 
         maps["height"] = maps["height"] + swings["height"] * field
 
 
-DETAIL_SWINGS = ("color", "roughness", "height", "drift")
+DETAIL_SWINGS = ("color", "roughness", "height", "drift", "depth_mm")
 
 
 def pack_channel(data: np.ndarray, on_mesh: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -2487,13 +2524,15 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
             # The grain of a film is color and gloss: without this the detail of a scratch or dirt layer
             # reached the normal map behind the table's back.
             share_kept = story.film(effect) if "normal_strength" not in layer and "relief" not in layer else float(relief > 0.0)
-            if share_kept != 1.0 and any(moves_height(d, material) for d in details):
+            if share_kept != 1.0 and any(moves_height(d, material) or cuts_normal(d) for d in details):
                 details = [scale_height(d, share_kept) for d in details]
                 if not share_kept:
                     log(f"{name}: the height of its detail is left out ({effect} has no relief in library/microsurface.json; "
                         "a fill \"height\" or a \"relief\" on the layer keeps it)")
         if not own_height and (add is not None or offset or any(moves_height(d, material) for d in details)):
             maps["height"] = result["height"].copy()  # shifts the surface that is there
+        if "normal" not in maps and any(cuts_normal(d) for d in details):
+            maps["normal"] = result["normal"].copy()
         if add is not None:
             maps["height"] = maps["height"] + np.asarray(add, np.float32)
         if offset:
@@ -2764,7 +2803,8 @@ def build_context(recipe: dict, base: Path, work: Path, size: int, px_scale: flo
     ctx.noise_detail = float(np.clip(float(recipe.get("noise_detail") or 0.0), 0.0, 1.0))
     ctx.height_strength = float(recipe.get("height_normal_strength", 6.0))
     if recipe.get("base_normal"):
-        ctx.base_normal = ((base / recipe["base_normal"]).resolve(), bool(recipe.get("base_normal_directx")))
+        own = recipe["base_normal"] if isinstance(recipe["base_normal"], dict) else {"file": recipe["base_normal"]}
+        ctx.base_normal = ((base / str(own.get("file"))).resolve(), bool(recipe.get("base_normal_directx")), float(own.get("smooth", 0)))
     if regions.available:
         for row in regions.report():
             log(f"material {row['id']}: {row['material'] or row['object']}"

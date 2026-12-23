@@ -469,6 +469,84 @@ if AVAILABLE:
                                                     np.float32(jitter), d1, d2, wall, ids, walls, side))
         return d1, d2, wall, ids, walls, side
 
+    @njit(nogil=True, cache=True)
+    def _three_nearest(rx, ry, rz, m, ux, uy, uz, b, h1, h2, sx, sy, sz, n, dx, dy, dz, sm, base, step):
+        """Keeps the three nearest sites after looking at the cell (dx, dy, dz) away."""
+        ax, ay, az, px, py, pz = _U(dx), _U(dy), _U(dz), _F(dx), _F(dy), _F(dz)
+        b1, b2, b3, x1, x2, x3, y1, y2, y3, z1, z2, z3 = b[0], b[1], b[2], sx[0], sx[1], sx[2], sy[0], sy[1], sy[2], sz[0], sz[1], sz[2]
+        xx, yy, zz, xy, xz, yz = m[0], m[1], m[2], m[3], m[4], m[5]
+        for i in range(n):
+            h = _fmix(_U(_U(ux[i] + ax) * _U(0x8DA6B343)) ^ _U(_U(uy[i] + ay) * _U(0xD8163841))
+                      ^ _U(_U(uz[i] + az) * _U(0xCB1AB31F)) ^ sm)
+            x = rx[i] + px + _F(_I(h & _U(1023))) * step + base
+            y = ry[i] + py + _F(_I((h >> _U(10)) & _U(1023))) * step + base
+            z = rz[i] + pz + _F(_I((h >> _U(20)) & _U(1023))) * step + base
+            d = x * (xx[i] * x + xy[i] * y + xz[i] * z) + y * (yy[i] * y + yz[i] * z) + z * (zz[i] * z)
+            first, second, third = d < b1[i], d < b2[i], d < b3[i]
+            b3[i], x3[i] = b2[i] if second else (d if third else b3[i]), x2[i] if second else (x if third else x3[i])
+            y3[i], z3[i] = y2[i] if second else (y if third else y3[i]), z2[i] if second else (z if third else z3[i])
+            b2[i], x2[i] = b1[i] if first else (d if second else b2[i]), x1[i] if first else (x if second else x2[i])
+            y2[i], z2[i] = y1[i] if first else (y if second else y2[i]), z1[i] if first else (z if second else z2[i])
+            h2[i] = h1[i] if first else (h if second else h2[i])
+            b1[i], x1[i], y1[i], z1[i], h1[i] = (d if first else b1[i], x if first else x1[i], y if first else y1[i],
+                                                 z if first else z1[i], h if first else h1[i])
+
+    @njit(nogil=True, cache=True)
+    def _surface_cells_range(points, normals, metric, lo, hi, inv_cell, r, sm, jitter, order, near, far, wall, ids, walls, site, beside):
+        """The three nearest sites of every point, by its own way to measure distances (vtd_grunge.surface_cells)."""
+        base, step, tiny, half = _F(0.5) * (_F(1.0) - jitter), jitter / _F(1024.0), _F(1e-6), _F(0.5)
+        w, u, m = np.empty((3, BLOCK), np.float32), np.empty((5, BLOCK), np.uint32), np.empty((6, BLOCK), np.float32)
+        b, sx, sy, sz = (np.empty((3, BLOCK), np.float32), np.empty((3, BLOCK), np.float32), np.empty((3, BLOCK), np.float32),
+                         np.empty((3, BLOCK), np.float32))
+        for start in range(lo, hi, BLOCK):
+            n = min(BLOCK, hi - start)
+            for i in range(n):
+                p, q, s = points[start + i, 0], points[start + i, 1], points[start + i, 2]
+                x = (p * r[0, 0] + q * r[0, 1] + s * r[0, 2]) * inv_cell
+                y = (p * r[1, 0] + q * r[1, 1] + s * r[1, 2]) * inv_cell
+                z = (p * r[2, 0] + q * r[2, 1] + s * r[2, 2]) * inv_cell
+                fx, fy, fz = np.floor(x), np.floor(y), np.floor(z)
+                w[0, i], w[1, i], w[2, i] = fx - x, fy - y, fz - z
+                u[0, i], u[1, i], u[2, i], u[3, i], u[4, i] = _U(_I(fx)), _U(_I(fy)), _U(_I(fz)), _U(0), _U(0)
+                for c in range(6):  # the cross terms count twice
+                    m[c, i] = metric[start + i, c] if c < 3 else metric[start + i, c] + metric[start + i, c]
+            b[:], sx[:], sy[:], sz[:] = _F(1e9), _F(0.0), _F(0.0), _F(0.0)
+            for k in range(order.shape[0]):
+                _three_nearest(w[0], w[1], w[2], m, u[0], u[1], u[2], b, u[3], u[4], sx, sy, sz, n,
+                               order[k, 0], order[k, 1], order[k, 2], sm, base, step)
+            for i in range(n):
+                k = start + i
+                nx, ny, nz = normals[k, 0], normals[k, 1], normals[k, 2]
+                for other in (1, 2):
+                    x, y, z = sx[other, i] - sx[0, i], sy[other, i] - sy[0, i], sz[other, i] - sz[0, i]
+                    # how fast the two distances part along the surface
+                    gx = metric[k, 0] * x + metric[k, 3] * y + metric[k, 4] * z
+                    gy = metric[k, 3] * x + metric[k, 1] * y + metric[k, 5] * z
+                    gz = metric[k, 4] * x + metric[k, 5] * y + metric[k, 2] * z
+                    off = gx * nx + gy * ny + gz * nz
+                    gx, gy, gz = gx - off * nx, gy - off * ny, gz - off * nz
+                    length = np.sqrt(gx * gx + gy * gy + gz * gz) + tiny
+                    away = half * (b[other, i] - b[0, i]) / length
+                    if other == 1 or away < near[k]:
+                        far[k] = near[k]
+                        near[k], wall[k, 0], wall[k, 1], wall[k, 2] = away, gx / length, gy / length, gz / length
+                        beside[k, 0], beside[k, 1], beside[k, 2] = sx[other, i], sy[other, i], sz[other, i]
+                    else:
+                        far[k] = away
+                site[k, 0], site[k, 1], site[k, 2] = sx[0, i], sy[0, i], sz[0, i]
+                ids[k], walls[k] = u[3, i], _fmix(_U(u[3, i] + u[4, i]))
+
+    def surface_cells(points, normals, metric, inv_cell, rotation, seedmix, jitter, order):
+        """(distance along the surface to the nearest wall and to the next, wall normal, site id, wall id, way to the own
+        site and to the one behind the wall), in cells and in the lattice's frame, as normals and metric
+        (xx, yy, zz, xy, xz, yz) are."""
+        n = points.shape[0]
+        near, far, ids, walls = np.empty(n, np.float32), np.empty(n, np.float32), np.empty(n, np.uint32), np.empty(n, np.uint32)
+        wall, site, beside = np.empty((n, 3), np.float32), np.empty((n, 3), np.float32), np.empty((n, 3), np.float32)
+        run_ranges(n, lambda lo, hi: _surface_cells_range(points, normals, metric, lo, hi, np.float32(inv_cell), rotation, np.uint32(seedmix),
+                                                          np.float32(jitter), order, near, far, wall, ids, walls, site, beside))
+        return near, far, wall, ids, walls, site, beside
+
     # ------------------------------------------------------------ blur
     @njit(nogil=True, cache=True)
     def _blur_rows(data, out, lo, hi, radius, edge):

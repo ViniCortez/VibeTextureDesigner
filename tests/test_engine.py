@@ -26,6 +26,7 @@ import vtd_fast  # noqa: E402
 import vtd_form  # noqa: E402
 import vtd_grunge  # noqa: E402
 import vtd_image  # noqa: E402
+import vtd_morph  # noqa: E402
 import vtd_spectrum  # noqa: E402
 
 GREY = {"name": "base", "effect": "base", "fill": {"basecolor": [0.5, 0.5, 0.5], "roughness": 0.5, "height": 0.5}}
@@ -144,6 +145,63 @@ def test_the_grain_of_a_film_stays_out_of_the_height(flat, tmp_path):
     assert height(film, "a") == 0.0
     assert height({**film, "relief": 1.0}, "b") > 0.01, "a relief on the layer asks for it"
     assert height({**film, "fill": {**film["fill"], "height": 0.5}}, "c") > 0.01, "so does a height"
+
+
+def lean(maps: dict) -> np.ndarray:
+    """How steep the normal map says the surface is, as rise over run."""
+    x, y, z = np.moveaxis(maps["normal"], 2, 0)
+    return np.hypot(x, y) / z
+
+
+def test_a_detail_in_millimeters_is_as_deep_as_it_says_and_as_fine_as_a_texel(tmp_path):
+    line = np.zeros((128, 128, 3), np.float32)
+    line[:, 40] = 1.0  # one texel of 1 mm
+    vtd_image.write_png16(tmp_path / "line.png", line)
+    maps = plate(tmp_path / "maps")
+    cut = lambda **swing: compose(maps, [{**GREY, "detail": {"source": "line.png", **swing}}], tmp_path)[0]
+    deep = cut(depth_mm=0.5)
+    assert lean(deep)[:, 39:41] == pytest.approx(0.5, abs=0.01), "half a millimeter over a millimeter"
+    assert lean(deep)[:, [38, 41, 42]].max() < 0.01, "a line of one texel has two sides, and nothing beside them"
+    assert deep["normal"][64, 39, 0] < 0 < deep["normal"][64, 40, 0], "raised: it leans away on both sides"
+    assert np.ptp(deep["height"]) < 1e-3, "height.png does not carry it"
+    wide = lean(cut(height=0.02))
+    assert wide[64, [39, 41]].min() > 100 * wide[64, 40], "a height looks two texels apart and leaves the line itself flat"
+
+
+def test_a_fine_relief_stops_at_the_border_of_an_island():
+    relief, labels = np.zeros((32, 32), np.float32), np.ones((32, 32), np.int32)
+    relief[:, 16:], labels[:, 16:] = 5.0, 2
+    assert np.abs(lc.fine_normal(relief, labels)[..., :2]).max() == 0.0
+    assert np.abs(lc.fine_normal(relief, None)[..., :2]).max() > 0.9
+    assert np.abs(lc.fine_normal(np.where(labels == 1, relief, 0) + np.eye(32, dtype=np.float32), labels)[:, 15:17, 0]).max() < 0.8
+
+
+def test_a_smoothed_base_normal_keeps_the_folds_and_loses_the_grain(flat, tmp_path):
+    along = np.arange(128)[None].repeat(128, 0)
+    slope = 0.15 * np.sin(2 * np.pi * along / 64) + 0.3 * np.where(along % 2, 1, -1)
+    normal = np.stack([-slope, np.zeros_like(slope), np.ones_like(slope)], axis=2)
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    vtd_image.write_png16(tmp_path / "own.png", (normal * 0.5 + 0.5).astype(np.float32))
+    kept = {smooth: compose(flat, [GREY], tmp_path, base_normal={"file": "own.png", "smooth": smooth})[0]["normal"][64, 8:120, 0] for smooth in (0, 48)}
+    assert np.abs(np.diff(kept[0])).mean() > 0.4 > 0.02 > np.abs(np.diff(kept[48])).mean()
+    assert np.corrcoef(-kept[48], np.sin(2 * np.pi * along[0, 8:120] / 64))[0, 1] > 0.9 and np.ptp(kept[48]) > 0.12
+
+
+@pytest.mark.parametrize("direction", ["down", "around"])
+def test_folds_are_soft_waves_along_their_direction(direction):
+    meters, normals = sheet(256, 0.002, SIDE)
+    field = vtd_grunge.generate("folds", meters, np.ones((256, 256), bool), {"direction": direction, "slant": 0, "seed": 3}, normals=normals, style="natural")
+    assert field.mean() == pytest.approx(0.5, abs=0.08) and field.std() > 0.05
+    down, across = (np.abs(np.diff(field, axis=axis)).mean() for axis in (0, 1))
+    assert (across > 1.4 * down) if direction == "down" else (down > 1.4 * across)
+    assert max(np.abs(np.diff(field, 2, axis=axis)).max() for axis in (0, 1)) < 0.04, "no edge or kink anywhere"
+
+
+def test_the_fine_relief_of_a_film_is_left_out(flat, tmp_path):
+    film = {"name": "dirt", "effect": "dirt", "fill": {"basecolor": [0.2, 0.15, 0.1]},
+            "detail": {"source": "grunge", "name": "texel_grain", "color": 0.3, "depth_mm": 0.5}}
+    assert lean(compose(flat, [GREY, film], tmp_path / "a")[0]).max() < 0.02
+    assert lean(compose(flat, [GREY, {**film, "relief": 1.0}], tmp_path / "b")[0]).mean() > 0.05
 
 
 def test_contrast_turns_around_the_part_not_the_picture(box, tmp_path):
@@ -516,6 +574,70 @@ def test_small_marks_sit_in_the_same_places_at_every_size(tmp_path, name, params
     assert shrunk.std() > 0.01
     assert np.corrcoef(shrunk.ravel(), image[512].ravel())[0, 1] > 0.85
     assert image[512].mean() == pytest.approx(shrunk.mean(), rel=0.25)
+
+
+# ------------------------------------------------------------------ leather grain
+def sheet(size: int = 320, texel: float = 0.0009, normal=UP) -> tuple[np.ndarray, np.ndarray]:
+    """(meters, normals) of a flat piece away from the origin, first axis down the map."""
+    down, along = np.mgrid[0:size, 0:size].astype(np.float32) * texel
+    still = np.zeros_like(down)
+    meters = np.stack([along, still, down] if normal == UP else [along, down, still], axis=2) + np.float32((0.31, 0.12, 0.07))
+    return meters, np.broadcast_to(np.float32(normal), meters.shape)
+
+
+@pytest.mark.parametrize("normal", [UP, SIDE, (0.48, 0.6, 0.64)])
+def test_surface_cells_share_the_surface_evenly(normal):
+    """A cut through 3D cells has slivers and smeared walls; these lie in the surface."""
+    n = np.float32(normal)
+    a = np.cross(n, (0.0, 0.0, 1.0) if normal != SIDE else (0.0, 1.0, 0.0))
+    a /= np.linalg.norm(a)
+    b = np.cross(n, a)
+    size, texel, cell = 400, 0.0005, 0.01
+    rows, cols = np.mgrid[0:size, 0:size] * texel
+    points = (rows[..., None] * a + cols[..., None] * b + 0.2).reshape(-1, 3).astype(np.float32)
+    normals = np.broadcast_to(n, points.shape)
+    even = vtd_grunge.surface_cells(points, normals, cell, 3)
+    ids, areas = np.unique(even["site_id"], return_counts=True)
+    assert len(ids) == pytest.approx((size * texel / cell) ** 2, rel=0.35), "about one cell on each cell x cell"
+    # an honest distance to the wall: it grows by a meter per meter, whatever the surface faces
+    near = even["near"].reshape(size, size)
+    steep = np.hypot(np.diff(near, axis=0)[:, :-1], np.diff(near, axis=1)[:-1]) / texel
+    assert np.median(steep) == pytest.approx(1.0, abs=0.05) and (steep < 0.5).mean() < 0.08
+    assert (even["far"] >= even["near"]).all()
+    assert np.abs((even["wall_dir"] * normals).sum(1)).max() < 1e-3, "walls stand upright on the surface"
+    # pulled along a: longer that way
+    pulled = vtd_grunge.surface_cells(points, normals, cell, 3, pulls=[np.broadcast_to(np.float32(a), points.shape)], stretch=2.0)
+    names = pulled["site_id"].reshape(size, size)
+    crossings = [(np.diff(names.astype(np.int64), axis=axis) != 0).mean() for axis in (0, 1)]
+    assert crossings[1] / crossings[0] == pytest.approx(2.0, rel=0.3)
+
+
+@pytest.mark.parametrize("normal", [UP, SIDE])
+@pytest.mark.parametrize("style", ["classic", "natural"])
+def test_the_crevices_of_leather_are_one_net(normal, style):
+    """Loose worms and brick courses were the leather of the first round: a hide's crevices join up."""
+    meters, normals = sheet(normal=normal)
+    crevice, relief, cells = (vtd_grunge.generate("pebble", meters, np.ones(meters.shape[:2], bool), {"size": 0.0056, "seed": 2, "output": o},
+                                                  normals=normals, style=style) for o in ("crevice", "relief", "cells"))
+    line = crevice > 0.2
+    pieces, _ = vtd_morph.label(line)
+    assert np.bincount(pieces[line]).max() > 0.97 * line.sum(), "one piece"
+    assert 0.3 < line.mean() < 0.55
+    closed, count = vtd_morph.label(~line)
+    assert count > 0.4 * (320 * 0.0009 / 0.0056) ** 2, "it goes round the cells"
+    assert np.corrcoef(crevice.ravel(), relief.ravel())[0, 1] < -0.8 and np.corrcoef(crevice.ravel(), cells.ravel())[0, 1] < -0.5
+    # it runs level: walls are crossed more often on the way up than along
+    crossed = [(np.diff(line.astype(np.int8), axis=axis) != 0).mean() for axis in (0, 1)]
+    assert crossed[0] > 1.15 * crossed[1]
+
+
+def test_leather_cells_never_get_too_small_to_draw():
+    meters, normals = sheet()
+    count = {}
+    for size in (0.0005, 0.005):
+        line = vtd_grunge.generate("pebble", meters, np.ones(meters.shape[:2], bool), {"size": size, "seed": 1}, normals=normals) > 0.3
+        count[size] = vtd_morph.label(~line)[1]
+    assert count[0.0005] == pytest.approx(count[0.005], rel=0.25), "5 texels of 0.9 mm are 4.5 mm"
 
 
 # ------------------------------------------------------------------ spectrum

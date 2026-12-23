@@ -37,8 +37,12 @@ MATERIALS = {
     "aluminum": {"row": "aluminum", "colors": ("#f0f0f1", "#8c8d90"), "rough": (0.35, 0.14), "tone": (2.0, 5.0)},
     "brass": {"row": "brass", "colors": ("#eed9a8", "#a8794a"), "rough": (0.24, 0.12), "tone": (2.0, 12.0)},
     "ceramic_glazed": {"row": "glaze", "colors": ("#a99468", "#54402a"), "rough": (0.45, 0.2), "tone": (4.0, 18.0)},
+    "cardboard": {"row": "cardboard", "colors": ("#c9b48a", "#8a6f45"), "rough": (0.6, 0.1), "tone": (1.5, 8.0), "scale": {"normal": 0.5}},
+    "packing_tape": {"row": "tape", "colors": ("#9b8562", "#d8d8d2"), "rough": (0.45, 0.1), "tone": (1.5, 7.0), "scale": {"normal": 0.5}},
     "concrete": {"row": "concrete_new", "colors": ("#a8a59e", "#5a5854"), "rough": (0.82, 0.12), "tone": (2.0, 10.0)},
     "copper": {"row": "copper", "colors": ("#edb89e", "#b27359"), "rough": (0.3, 0.12), "tone": (4.0, 12.0)},
+    "leather": {"row": "leather", "colors": ("#8a5936", "#2b2420"), "rough": (0.4, 0.12), "tone": (1.5, 9.0),
+                "until": {"normal": 5}},  # from there on the original's relief is the folds of the cushion, which wear brings
     "iron_rusted": {"row": "rust", "colors": ("#8a5230", "#4a2413"), "rough": (0.82, 0.14), "tone": (5.0, 20.0)},
     "plaster_painted": {"row": "plaster", "colors": ("#e6e0d2", "#4a5d52"), "rough": (0.7, 0.12), "tone": (1.5, 5.0)},
     "plastic": {"row": "plastic_new", "colors": ("#e8e6e0", "#141414"), "rough": (0.35, 0.12), "tone": (1.0, 2.5)},
@@ -124,7 +128,7 @@ def test_no_scratch_has_relief(name):
     for layer in layers_of(name):
         details = layer.get("detail") or []
         for detail in details if isinstance(details, list) else [details]:
-            assert not (any("scratch" in n for n in sources(detail)) and detail.get("height")), layer["name"]
+            assert not (any("scratch" in n for n in sources(detail)) and (detail.get("height") or detail.get("depth_mm"))), layer["name"]
         if any("scratch" in str(n) for n in [layer["name"], *sources(layer.get("mask"))]):
             assert "height" not in (layer.get("fill") or {}) and not layer.get("height_offset"), layer["name"]
 
@@ -151,14 +155,16 @@ def test_color_and_gloss_are_the_ones_asked_for(wall, tmp_path, name):
 def test_detail_is_what_the_original_has(wall, tmp_path, name):
     spec = MATERIALS[name]
     row = vtd_spectrum.row_of(spec["row"], None)
+    row = row.get("whole", row)  # a material that draws a pattern is measured with it
     maps = build(wall, tmp_path, name, color=rgb(spec["colors"][1]), roughness=spec["rough"][0])
     planes = {"color": lightness(maps["basecolor"]), "roughness": maps["roughness"] * 100.0, "normal": maps["normal"][..., 0] * 100.0}
     for channel, image in planes.items():
-        want = np.array(row[channel])[SHIFT:]
+        # "scale": the clean board is flat; half of the relief of the old box is its folds and dents
+        want = np.array(row[channel])[SHIFT:] * spec.get("scale", {}).get(channel, 1.0)
         got = octaves(image, 5)
         for k in range(1, 4):  # the first octave of a small map is cut short, the last ones have few patches
             limit = 3.0 if k + SHIFT in spec.get("loose", {}).get(channel, ()) else 2.0
-            if want[k] >= 0.04:
+            if want[k] >= 0.04 and k + SHIFT < spec.get("until", {}).get(channel, 99):
                 assert want[k] / 2.0 <= got[k] <= want[k] * 2.0, (channel, k + SHIFT, got.round(2), want)
 
 
@@ -319,3 +325,10 @@ def test_flakes_gather_above_and_leave_calm_glaze(wall, tmp_path):
     assert aged[: SIZE // 3].mean() > 4 * aged[-SIZE // 5:].mean()  # row 0 is the top
     tiles = aged[: SIZE // 2].reshape(8, SIZE // 16, 8, SIZE // 8).mean(axis=(1, 3))
     assert tiles.max() > 0.4 and tiles.min() < 0.1
+def test_the_warm_patches_of_kraft_are_not_darker(wall, tmp_path):
+    """Darker and more orange at once reads as rust on a cardboard box: "tone" turns the hue and leaves the lightness."""
+    plain, toned = (build(wall, tmp_path / str(tone), "cardboard", tone=tone)["basecolor"] for tone in (0.0, 1.0))
+    lift = lightness(toned) - lightness(plain)
+    warmth = (toned[..., 0] - toned[..., 2]) - (plain[..., 0] - plain[..., 2])
+    assert np.percentile(warmth, 95) - np.percentile(warmth, 5) > 0.03, "warmer here, yellower there"
+    assert np.abs(lift).max() < 1.5, "L*"

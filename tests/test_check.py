@@ -268,6 +268,8 @@ def test_scratches_in_a_material_file_must_not_have_a_height():
         assert not vtd_check.scratched_materials([{**layers[0], "params": {"scratches": 0}}])
         entry["layers"][0]["fill"].pop("height")
         assert not vtd_check.scratched_materials(layers)
+        entry["layers"][0]["detail"] = {"source": "grunge", "name": "scratches", "roughness": 0.1, "depth_mm": 0.05}
+        assert vtd_check.scratched_materials(layers) == ["steel_bare: scratches detail with relief"]
     finally:
         lc.library_entry = keep
 

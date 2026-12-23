@@ -606,7 +606,7 @@ def films_have_no_relief(job: Job) -> None:
         fill, details = layer.get("fill") or {}, layer.get("detail") or []
         details = details if isinstance(details, list) else [details]
         return (isinstance(fill, dict) and abs(float(fill.get("height", 0.5)) - 0.5) > 1e-3) or \
-            any(float(d.get("height", 0)) > 0 for d in details if isinstance(d, dict))
+            any(float(d.get("height", 0)) > 0 or d.get("depth_mm") for d in details if isinstance(d, dict))
     cover = None
     for layer in job.layers:
         if layer.get("effect") != "base" and own_relief(layer) and (m := job.mask(layer["name"])) is not None:
@@ -1257,8 +1257,11 @@ def scratched_materials(layers: list) -> list:
         for part in lc.substitute(entry["layers"], params):
             fill, opacity = part.get("fill"), part.get("opacity", 1)
             height = fill.get("height", 0.5) if isinstance(fill, dict) else 0.5
-            if re.search("scratch|scuff|hairline", part.get("name", "")) and height != 0.5 and opacity != 0:
-                found[f"{name}: {part['name']} height {height}"] = True
+            details = part.get("detail") or []
+            details = details if isinstance(details, list) else [details]
+            cut = height != 0.5 or any(isinstance(d, dict) and (d.get("height") or d.get("depth_mm")) for d in details)
+            if re.search("scratch|scuff|hairline", part.get("name", "")) and cut and opacity != 0:
+                found[f"{name}: {part['name']} height {height}" if height != 0.5 else f"{name}: {part['name']} detail with relief"] = True
     return list(found)
 
 

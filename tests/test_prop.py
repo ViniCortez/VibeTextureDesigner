@@ -189,8 +189,9 @@ def test_stitches_are_dashed_along_the_seam(tmp_path):
 
 
 def test_pebble_grain_is_a_crevice_network():
-    # Rule 52: leather grain is a network of narrow crevices (about 12 % of the surface on the
-    # ottoman's scan) between raised cells, not round dots or clouds.
+    # Rule 52: leather grain is a net of narrow crevices between flat, raised cells, not round dots or
+    # clouds. On the ottoman's scan the crevices take about a fifth of the surface and join up everywhere:
+    # tests/test_engine.py holds the net itself, this one the shares a recipe counts on.
     import vtd_grunge
     n = 192
     rows, cols = np.mgrid[0:n, 0:n].astype(np.float32)
@@ -198,5 +199,6 @@ def test_pebble_grain_is_a_crevice_network():
     valid = np.ones((n, n), bool)
     crev = vtd_grunge.generate("pebble", meters, valid, {"size": 0.008, "seed": 1})
     cells = vtd_grunge.generate("pebble", meters, valid, {"size": 0.008, "seed": 1, "output": "cells"})
-    assert 0.02 < (crev > 0.5).mean() < 0.25 and 0.08 < (crev > 0.15).mean() < 0.4   # broken, not every wall
+    assert 0.12 < (crev > 0.5).mean() < 0.32 and 0.25 < (crev > 0.15).mean() < 0.55
+    assert (cells > 0.9).mean() > 0.3, "flat on top"
     assert np.corrcoef(crev.ravel(), cells.ravel())[0, 1] < -0.3   # domes sit between the crevices
