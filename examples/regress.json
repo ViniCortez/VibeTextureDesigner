@@ -40,5 +40,11 @@
   "asset": "life_jacket",
   "bake": ["--bevel-radius 0.002 --curvature-distance 0.004 --samples 12 --only curvature --only position --only world_space_normals --only bevel_normal",
            "--ao-distance 0.05 --ao-far 0.3 --samples 48 --only ambient_occlusion --only ambient_occlusion_far --only island --only material_id"]
+ },
+ "planter_pot": {
+  "asset": "planter_pot_clay",
+  "bake": ["--bevel-radius 0.002 --curvature-distance 0.004 --samples 12 --only curvature --only position --only world_space_normals --only bevel_normal",
+           "--ao-distance 0.06 --ao-far 0.4 --samples 48 --only ambient_occlusion --only ambient_occlusion_far --only island --only material_id"],
+  "clean": 0.05
  }
 }

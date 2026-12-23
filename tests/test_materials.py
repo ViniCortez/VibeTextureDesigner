@@ -47,6 +47,7 @@ MATERIALS = {
                 "until": {"normal": 5}},  # from there on the original's relief is the folds of the cushion, which wear brings
     "fabric": {"row": "cloth", "colors": ("#e4633f", "#42493f"), "rough": (0.8, 0.12), "tone": (4.0, 14.0),
                "until": {"normal": 3}},  # beyond the threads the originals' relief is their folds, which wear brings
+    "terracotta": {"row": "terracotta", "colors": ("#9b604d", "#b99b74"), "rough": (0.6, 0.12), "tone": (3.0, 10.0), "until": {"normal": 1}},  # relief: its own test
     "iron_rusted": {"row": "rust", "colors": ("#8a5230", "#4a2413"), "rough": (0.82, 0.14), "tone": (5.0, 20.0)},
     "plaster_painted": {"row": "plaster", "colors": ("#e6e0d2", "#4a5d52"), "rough": (0.7, 0.12), "tone": (1.5, 5.0)},
     "plastic": {"row": "plastic_new", "colors": ("#e8e6e0", "#141414"), "rough": (0.35, 0.12), "tone": (1.0, 2.5)},

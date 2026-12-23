@@ -18,7 +18,7 @@ import json
 
 import numpy as np
 
-from vtd_brief import FINISH, library, material, part_class, part_only, resolve, rusts, shift_seeds, substrate_class, where_ops
+from vtd_brief import FINISH, library, material, part_class, part_only, resolve, rusts, shift_seeds, srgb, substrate_class, where_ops
 from vtd_reference import hex_srgb
 
 PLAIN = {"rules": False, "intensity": False, "thin": False}  # not wear: the form decides, nothing else
@@ -26,7 +26,7 @@ META = ("classes", "over", "rusts", "not_on", "feature", "amount", "why")  # key
 # Rows of library/spectra.json: what a surface of this class looks like once it is old. The library material brings the
 # grain it has when new; the condition says how far a part has gone from there. Paint and plastic were measured both new and
 # old ("aging" in conditions.json), so they go from one row to the other.
-GRAIN_OF = {"metal": "steel", "rubber": "rubber", "wood": "wood_varnished", "ceramic": "glaze", "leather": "leather", "fabric": "cloth", "paper": "cardboard", "stone": "concrete"}
+GRAIN_OF = {"metal": "steel", "rubber": "rubber", "wood": "wood_varnished", "ceramic": "glaze", "leather": "leather", "fabric": "cloth", "clay": "terracotta", "paper": "cardboard", "stone": "concrete"}
 
 
 def number(value, default=1.0) -> float:
@@ -115,7 +115,7 @@ def inside_parts(brief: dict, parts: list) -> list:
         return []
     only = spec.get("only") if isinstance(spec, dict) else None
     only = [only] if isinstance(only, str) else only
-    return [p["name"] for p in parts if (p["name"] in only if only else part_class(p) in ("metal", "chrome", "ceramic"))]
+    return [p["name"] for p in parts if (p["name"] in only if only else part_class(p) in ("metal", "chrome", "ceramic", "clay"))]
 
 
 def has_own_shelter(part: dict) -> bool:
@@ -216,6 +216,57 @@ def interior(brief: dict, parts: list) -> list:
             layers.append({"name": "interior_floor" + label, "effect": "fade", **PLAIN, "crisp": 0.15, "only": part_only(part["name"]),
                            "adjust": {"tint": deep}, "opacity": floor,
                            "mask": {"source": inside, "ops": [{"op": "multiply", "source": "map:position", "channel": "g", "invert": True, "levels": [0.35, 0.95]}]}})
+    return layers
+
+
+HELD = {  # what a vessel held for years: the stain below its line, the line, and how rough each is
+    "soil": {"color": "#866b4d", "roughness": 0.83, "amount": 0.96, "line_color": "#4f4a2b", "line_roughness": 1.0, "line": 0.8},
+    "water": {"color": "#8f8a78", "roughness": 0.7, "amount": 0.25, "line_color": "#c4bda9", "line_roughness": 0.8, "line": 0.8},
+}
+
+
+def filled(brief: dict, parts: list, seed: int) -> list:
+    """What a vessel held has marked its inside up to a line (rule 61). On Poly Haven's planter_pot_clay the wall below the soil is
+    one calm brown, as light as the clay and hardly red, rough (0.83 against 0.51) and even; along the line stands a band of green
+    algae, 5 to 20 mm high and gone in places; above it salts creep up the wall. The line follows the soil, not the horizon."""
+    spec = brief.get("filled")
+    if not spec:
+        return []
+    spec = {"with": "soil", **(spec if isinstance(spec, dict) else {})}
+    if spec["with"] not in HELD:
+        raise SystemExit(f"brief: \"filled\" knows {' and '.join(HELD)}, not {spec['with']!r}")
+    held = {**HELD[spec["with"]], **{k: v for k, v in spec.items() if k not in ("with", "only", "level")}}
+    level = number(spec.get("level"), 0.7)
+    only = {"only": part_only(*spec["only"]) if isinstance(spec.get("only"), list) else part_only(spec["only"])} if spec.get("only") else {}
+    inside = {"op": "multiply", "source": "map:enclosed", "levels": [0.04, 0.12]}
+
+    def height(low: float, high: float, wobble: float = 0.05) -> dict:  # 1 at `low` of the object's height, 0 at `high`, or the other way round
+        return {"source": "map:position", "channel": "g", "wobble": wobble, "levels": [high, low]}
+    def torn(source: dict, low: float = 0.4, high: float = 0.6) -> dict:  # solid where the source is full, bare where it is 0, torn between
+        noise = {"op": "average", "source": "noise", "size_m": [0.05, 0.02, 0.05], "octaves": 7, "gain": 0.75, "noise_detail": 1.0, "seed": seed + 61, "levels": [-0.4, 1.4]}
+        return {"source": {"source": source, "ops": [noise], "levels": [low, high]}, "ops": [dict(inside)]}
+    common = {**PLAIN, **only, "crisp": 0, "soften": False}
+    grain = [{"source": "spectrum", "of": "terracotta", "amount": {"color": 0.7, "roughness": 0.7, "normal": 0, "hue": 0.3}, "seed": seed + 62, "top_up": False},
+             {"source": "noise", "size_m": [3.0, 0.012, 3.0], "octaves": 3, "gain": 0.6, "seed": seed + 65, "color": 0.045, "roughness": 0.01}]  # it dried level by level
+    layers = [{"name": "held_damp", "effect": "stains", **common, "adjust": {"tint": [0.98, 1.02, 0.92], "saturation": -0.3, "roughness": 0.14}, "opacity": 0.85,
+               "mask": torn(height(level + 0.02, level + 0.3))},
+              {"name": "held", "effect": "stains", **common, "fill": {"basecolor": srgb(held["color"]), "roughness": float(held["roughness"])},
+               "opacity": float(held["amount"]), "detail": grain, "mask": torn(height(level - 0.03, level + 0.05))}]
+    if number(held["line"]) > 0:
+        def band(low: float, top: float, reach: float) -> dict:
+            return {"source": height(level + low, level + top), "ops": [{"op": "multiply", "source": height(level - low, level - reach)}]}
+        thick = {"op": "multiply", "source": "noise", "size_m": 0.09, "octaves": 3, "seed": seed + 64, "levels": [0.0, 0.7]}
+        layers += [{"name": "held_line_dull", "effect": "stains", **common, "adjust": {"roughness": 0.12, "tint": [0.98, 1.0, 0.92]}, "opacity": number(held["line"]),
+                    "mask": torn(band(0.01, 0.05, 0.12))},
+                   {"name": "held_line", "effect": "stains", **common, "fill": {"basecolor": srgb(held["line_color"]), "roughness": float(held["line_roughness"])},
+                    "opacity": number(held["line"]), "mask": torn({**(b := band(0.0, 0.02, 0.035)), "ops": [*b["ops"], thick]}, 0.3, 0.8)}]
+    for name, share, size, color, opacity, crumb in (("held_salts", 0.02, 0.02, "#a59176", 0.55, False), ("held_crystals", 0.008, 0.0025, "#b9a997", 0.85, True)):
+        drivers = [{"weight": 2.2, "mask": {"source": height(level + 0.05, level + 0.26), "ops": [{"op": "multiply", "source": height(level + 0.05, level + 0.02)}]}}]
+        drivers += [{"weight": 1.4, "mask": {"source": "layer:held_salts"}}] if crumb else []
+        layers += [{"name": name, "effect": "stains", **common, "fill": {"basecolor": srgb(color), "roughness": 0.72}, "opacity": opacity,
+                    **({"edge": "crisp"} if crumb else {"detail": {"source": "spectrum", "of": "terracotta_film", "seed": seed + 67}}),
+                    "mask": {"source": {"source": "dissolve", "share": share, "size_m": size, "keep": 0.8 if crumb else 0.93, "uneven": 0.9, "soft": 0.5 if crumb else 0.9,
+                                        "seed": seed + 63, "drivers": drivers}, "ops": [dict(inside), {"op": "multiply", "source": height(level + 0.04, level)}]}}]
     return layers
 
 
@@ -332,7 +383,7 @@ def wear(brief: dict, parts: list, condition: str, seed: int, protect: list, fea
                 layer["only"] = part_only(names)
             if sum(other["name"].split(" ")[0] == layer["name"] for other, _ in made) > 1:
                 layer["name"] = f"{layer['name']} {'+'.join(names)}"[:60]
-            layers.append(shift_seeds(layer, seed))
+            layers.append(shift_seeds(linked(layer, layers), seed))
         full = [n for n, most in drawn.items() if most < 0.99 * amount[n]]
         if full and effect in asked:
             notes.append(f'"{effect}" at {amount[full[0]]:g} times a used object is more than it can draw: it stops at {drawn[full[0]]:.3g} (a layer of your own in "layers" can go further)')
@@ -340,6 +391,24 @@ def wear(brief: dict, parts: list, condition: str, seed: int, protect: list, fea
             skipped = effect in {lib["names"].get(k, k) for k in brief.get("skip", [])}
             notes.append(f'"{effect}" does nothing here: {why_nothing(rows, [p for p in parts if p["name"] in amount], skipped, features)}')
     return layers, notes
+
+
+def linked(layer: dict, above: list) -> dict:
+    """A row whose marks gather in those of another ("drivers" with "layer:film") finds that layer under the name it got: one per
+    group of parts, or none where the brief leaves it out. Without it the marks place themselves."""
+    mask = layer.get("mask")
+    if not isinstance(mask, dict) or "drivers" not in mask:
+        return layer
+    drivers = []
+    for driver in mask["drivers"]:
+        source = driver.get("mask", {}).get("source")
+        if isinstance(source, str) and source.startswith("layer:"):
+            wanted = source[6:]
+            drivers += [{**driver, "mask": {**driver["mask"], "source": f"layer:{other['name']}"}} for other in above
+                        if other["name"] == wanted or other["name"].startswith(wanted + " ")]
+        else:
+            drivers.append(driver)
+    return {**layer, "mask": {**mask, "drivers": drivers}}
 
 
 def why_nothing(rows: list, parts: list, skipped: bool, features: bool) -> str:

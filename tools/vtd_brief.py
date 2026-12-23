@@ -28,7 +28,7 @@ MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic
                   "rubber": "rubber", "steel_bare": "metal", "steel_galvanized": "metal",
                   "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal", "cast_iron": "metal",
                   "chrome": "chrome", "wood_varnished": "wood", "cardboard": "paper", "packing_tape": "plastic", "concrete": "stone",
-                  "ceramic_glazed": "ceramic", "leather": "leather", "fabric": "fabric"}
+                  "ceramic_glazed": "ceramic", "leather": "leather", "fabric": "fabric", "terracotta": "clay"}
 # Which class a scan has when the part does not say (library/scans.json, "category").
 SCAN_CLASS = {"wood": "wood", "metal": "metal", "concrete_plaster": "stone", "brick_stone": "stone", "ground": "stone",
               "tiles_roof": "ceramic", "fabric_leather": "fabric"}
@@ -43,7 +43,7 @@ RUSTS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted", "cast
 
 
 KEYS = {  # where a key may stand -> the keys known there
-    "brief": _words("object condition look seed size parts decals stitches skip tweak wear exposure rest occlusion interior underside "
+    "brief": _words("object condition look seed size parts decals stitches skip tweak wear exposure rest occlusion interior filled underside "
                     "layers crisp base_normal material_rules bevel relief finish grain effect_relief"),
     "part": _words("name material color roughness metallic params fill class where finish grain mottle mottle_scale relief wear "
                    "imperfections substrate exposure seed") + SCAN_KEYS,
@@ -58,6 +58,7 @@ KEYS = {  # where a key may stand -> the keys known there
     "wear, where": _words("x up depth fade cavity"),
     "exposure": _words("shelter touch ground face"),
     "interior": _words("color amount roughness levels only floor floor_color"),
+    "filled": _words("with level color roughness line_color line amount only"),
     "underside": _words("color amount levels shelter only"),
     "rest": PLACES["rest"],
     "decal": _words("text shape points image color font stencil align opacity under_wear cap_m text_m at at_m normal size_m up rotate "
@@ -594,7 +595,7 @@ class Check:
                     if key not in PLACES["layer"] and not key.startswith("_"):
                         self.warnings.append(f'tweak, {name}: unknown key "{key}"{nearest(key, PLACES["layer"])}, it changes nothing')
         self.exposure(brief.get("exposure"), "exposure")
-        for key in ("interior", "underside", "rest"):
+        for key in ("interior", "filled", "underside", "rest"):
             if isinstance(brief.get(key), dict):
                 self.keys(brief[key], key, key)
                 self.names(brief[key].get("only"), f"{key}, only")

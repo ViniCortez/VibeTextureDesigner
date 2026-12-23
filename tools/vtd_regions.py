@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 
 LIBRARY = Path(__file__).resolve().parent.parent / "library"
-CLASSES = ("paint", "metal", "chrome", "rubber", "glass", "lens", "plastic", "wood", "fabric", "leather", "ceramic", "paper", "stone", "unknown")
+CLASSES = ("paint", "metal", "chrome", "rubber", "glass", "lens", "plastic", "wood", "fabric", "leather", "ceramic", "clay", "paper", "stone", "unknown")
 EFFECTS = ("chips", "wear", "rust", "dirt", "dust", "fade", "scratches", "stains")
 
 # Whole words in object or material names (English and Portuguese, a plural "s" or "es" allowed), checked in this order. By
@@ -43,7 +43,8 @@ KEYWORDS = [
     ("chrome", r"chrome|chromed|cromo|cromad[oa]|piston|pistao|pistoes|rod|haste|polished|polid[oa]|mirror_frame"),
     ("leather", r"leather|leatherette|couro|suede|camurca|hide"),
     ("paper", r"cardboard|papelao|carton|kraft|paper|papel"),
-    ("ceramic", r"ceramic|ceramica|porcelain|porcelana|stoneware|earthenware|pottery|glaze|glazed|esmalte_ceramico|terracotta|terracota|faience|faianca|clay|barro|louca"),
+    ("ceramic", r"ceramic|ceramica|porcelain|porcelana|stoneware|earthenware|pottery|glaze|glazed|esmalte_ceramico|faience|faianca|louca"),
+    ("clay", r"terracotta|terracota|clay|barro|argila|unglazed|roof_?tiles?|telhas?"),
     ("wood", r"wood|wooden|madeira|plank|tabua|timber|oak|pine|walnut|plywood|carvalho|pinho|compensado"),
     ("plastic", r"plastic|plastico|plastica|pvc|polymer|polimero|nylon|acrylic|acrilico|bakelite"),
     ("paint", r"paint|painted|painting|pintura|pintad[oa]|tinta|enamel|enamell?ed|esmalte"),

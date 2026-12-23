@@ -20,7 +20,7 @@ here in working order, then every rule the owner has given, then the known limit
 | bare, rusty or polished metal | bare-metal.md | | reading a photo, colors, text | photo.md |
 | wood, painted wood | wood.md | | matching original textures | original-textures.md |
 | plastic, rubber, glass, a screen | plastic-rubber-glass.md | | layers and masks of your own | recipe.md |
-| glazed ceramic | ceramic.md | | judging a result, any failed check | measuring.md |
+| glazed ceramic, terracotta | ceramic.md | | judging a result, any failed check | measuring.md |
 | cardboard, paper, tape | cardboard.md | | **dirt, dust, mud, stains: nearly always** | dirt.md |
 | leather, cloth | leather.md | | | |
 | concrete, plaster, stone | stone.md | | | |
@@ -103,10 +103,11 @@ the others; `palette` reads colors and a gloss hint from the photo.
 | `parts` | the biggest has no `where`; later parts win. `material` with `color`, `roughness`, `params`, or `fill`, or `textures` (`"scan:rough_wood"`, `tile`). Also `class`, `metallic`, `substrate` (what is under the paint), `finish`, `relief`, `mottle`, `imperfections` |
 | `where` | `islands`, `position`, `band` (a strip across the object), `mask` (an image), `map`, and `and` to cut two of them |
 | `wear` | effect by effect, times the condition: 0 none, 1 as drawn, 2 double. `on`, `off`, `where`, `color`. The same key in a part multiplies on top |
-| effects | `dents creases wrinkles folds tarnish fade handling edge_wear chips rust_edges rust_spots rub_marks scratches stains drips rim_dirt grime ground_dirt dust` |
+| effects | `dents creases wrinkles folds tarnish fade handling edge_wear chips rust_edges rust_spots rub_marks scratches stains salts drips rim_dirt grime ground_dirt dust` |
 | `exposure` | 1: color and gloss follow the shape (sheltered darker and duller, touched smoother, the foot duller, each side its own tone). 0 off, or `{"shelter": 1, "touch": 0.5, "ground": 0, "face": 1}`; `ground` 0 for what hangs on a wall |
 | `occlusion` | 0.2-0.35 darkens deep recesses; from 0.5 it replaces the shelter tone |
 | `interior`, `underside` | `true` ages the inside of vessels, and faces that look down under an overhang. `interior` needs `--ao-far` |
+| `filled` | what a vessel held left its color inside, a line and salts above it: `{"with": "soil", "level": 0.7}` or `"water"`. Needs `--ao-far` |
 | `decals`, `stitches` | printed or molded text and signs; rows of thread along islands, a band or `points`, `pull_mm` for a quilted seam |
 | `base_normal` | the original's cleaned normal map; the baked bevels are taken without it |
 | `tweak`, `skip` | change or drop a layer the build writes, by its name in the recipe: `"tweak": {"grime": {"opacity": 0.3}}` |
@@ -271,6 +272,7 @@ day/month of December 2026; "owner" marks what Vini said himself.
 | 58 | Relief is features (creases, dents, folds) with calm between, not bumps all over. | A board read as felt though its numbers fit (22/12). | 12, by eye | cardboard.md, measuring.md |
 | 59 | A library material is a clean surface; age is layers on top of it. | The old ones brought camouflage and white dashes to every prop (22/12). | 2, by eye | recipe.md |
 | 60 | Cloth is threads: straight, evenly spaced, felt at one or two texels, and smooth between them and the folds. It fades in color, not in lightness, and damp marks it without a brown film. | Life jacket: as plastic it had grain and no thread (23/12). | 38 | leather.md |
+| 61 | Bare clay is porous: water and soil change its red and its gloss together and leave its lightness. What it held left a level line inside; what passed through the wall dried outside, with salts. | Flower pot: as glaze it had dark blotches and one gloss (23/12). | 39 | ceramic.md |
 
 The research behind 22-27 and its sources: `docs/texturing_concepts.md`.
 
