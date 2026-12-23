@@ -198,8 +198,8 @@ def row(name: str, new: dict, old: dict | None, verdict: str) -> str:
 
 
 def check_prop(prop: str, spec: dict, a: argparse.Namespace) -> tuple:
-    """(lines to print, True when something got worse or broke) of one prop."""
-    lines, bad = [], False
+    """(lines to print, True when something got worse or broke, builds without stored numbers) of one prop."""
+    lines, bad, new_ones = [], False, 0
     baked = (a.baked / spec["asset"] / "ref", a.baked / spec["asset"] / a.baked_maps) if a.baked else None
     home = a.manifest.resolve().parent / prop  # the briefs, the swatches and the stored numbers
     store = home / "baseline.json"
@@ -208,7 +208,7 @@ def check_prop(prop: str, spec: dict, a: argparse.Namespace) -> tuple:
         w = Work((a.work / prop).resolve())
         prepare(home, spec, w, tuple(p.expanduser().resolve() for p in baked) if baked else None)
     except (RuntimeError, OSError, StopIteration) as error:
-        return [f"{'BROKEN':<8}{prop}: {error}"], True
+        return [f"{'BROKEN':<8}{prop}: {error}"], True, 0
     for brief in sorted(home.glob("brief*.json")):
         name, old = f"{brief.stem}@{a.size}", None
         try:
@@ -223,13 +223,13 @@ def check_prop(prop: str, spec: dict, a: argparse.Namespace) -> tuple:
         lines += [f"          {line}" for line in worse] + [f"          better: {line}" for line in better]
         if worse or better or not old:
             lines.append(f"          look: {w.dir / f'board_{brief.stem}' / 'worst_places.jpg'}")
-        bad = bad or bool(worse)
+        bad, new_ones = bad or bool(worse), new_ones + (not old)
         if a.accept:
             base[name] = new
     if a.accept:
         store.write_text(json.dumps(base, indent=1) + "\n", encoding="utf-8")
         lines.append(f"          stored in {store}")
-    return lines, bad and not a.accept
+    return lines, bad and not a.accept, new_ones
 
 
 def main(argv: list | None = None) -> int:
@@ -248,12 +248,14 @@ def main(argv: list | None = None) -> int:
     if unknown := [p for p in a.props if p not in manifest]:
         ap.error(f"not in {a.manifest.name}: {', '.join(unknown)} (it has {', '.join(manifest)})")
     print(f"{'':<8}{'prop and brief':<30}{'character':<13}{'match':<13}{'checks failed':<17}{'old score':<11}build    (baseline)", flush=True)
-    bad = False
+    bad, fresh = False, 0
     with ThreadPoolExecutor(max(1, a.jobs)) as pool:
-        for lines, worse in pool.map(lambda p: check_prop(p, manifest[p], a), a.props or manifest):
+        for lines, worse, new_ones in pool.map(lambda p: check_prop(p, manifest[p], a), a.props or manifest):
             print("\n".join(lines), flush=True)
-            bad = bad or worse
-    print("something got worse: look at the boards named above" if bad else "stored" if a.accept else "nothing got worse")
+            bad, fresh = bad or worse, fresh + new_ones
+    print("something got worse: look at the boards named above" if bad else "stored" if a.accept else
+          f"nothing to say about the builds marked new: no numbers are stored for them at {a.size} px (--accept stores these)" if fresh else
+          "nothing got worse")
     return 1 if bad else 0
 
 

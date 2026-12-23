@@ -77,6 +77,22 @@ def test_pale_clouds_in_the_wrong_place_are_critical(tmp_path):
     assert json.loads((tmp_path / "wrong" / "report.json").read_text())["verdict"].startswith("critical")
 
 
+def test_a_result_made_from_a_photo_is_not_judged_by_places(tmp_path):
+    # Every photo-only build ended in "critical differences: not done": nobody can put a fleck where only the original's maps have it.
+    def elsewhere(yy, xx):  # as many, in two rings on the open panel
+        ring = np.maximum(np.abs(yy - S / 2), np.abs(xx - S / 2))
+        return ((np.abs(ring - 60) < 8) | (np.abs(ring - 90) < 8)) & (np.random.default_rng(3).random((S, S)) < 0.25)
+    ref = save(tmp_path / "ref.png", painted_object(1, rim_flecks))
+    res = save(tmp_path / "res.png", painted_object(2, elsewhere))
+    judge = lambda name, **more: vc.compare_render(res, ref, tmp_path / name, **more)["differences"]  # noqa: E731
+    assert any(d["severity"] == "critical" and "pale" in d["what"] for d in judge("by place"))
+    fair = judge("by amount", photo_only=True)
+    assert not [d for d in fair if d["severity"] == "critical"] and {d["region"] for d in fair} <= {"whole object"}, fair[:3]
+    assert "not by their places" in (tmp_path / "by amount/report.md").read_text()
+    res = save(tmp_path / "res.png", painted_object(2, centre_clouds))  # clouds in place of flecks are still wrong
+    assert any(d["severity"] == "critical" and "pale clouds" in d["what"] for d in judge("clouds", photo_only=True))
+
+
 def round_dots(yy, xx):
     """White-ish round dots of 3 px on the panel: salt."""
     rng = np.random.default_rng(5)
@@ -185,3 +201,4 @@ def test_the_summary_starts_with_the_scores_and_the_pictures_to_look_at(tmp_path
         picture.unlink()
     text = review(monkeypatch, out, prop.result("flat"), prop.ref, "--skip-render")
     assert "Not made: low_light.jpg" in text and not (out / "low_light.jpg").exists() and "character: " not in text
+    assert vc.PHOTO_ONLY not in text and vc.PHOTO_ONLY in review(monkeypatch, out, prop.result("flat"), prop.ref, "--skip-render", "--photo-only")

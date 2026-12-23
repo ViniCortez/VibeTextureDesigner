@@ -30,6 +30,10 @@ differences and a verdict. Rule 39 in skills/vtd-texturing/SKILL.md makes it man
       The renders rank nothing: a flat fill can be closer to the reference per pixel than a drawn
       texture. Their pictures are for the eye, the scores come from the textures.
 
+With --photo-only (every command) the places of the marks do not count: a result made from a photo or a
+sentence cannot have each scuff where the original has it, and no such result ever passed. The amounts,
+colors and gloss are then judged on the whole object.
+
 Every command writes numbered boards (result left, reference right) and report.md/report.json:
   01_board        result | reference | difference heat map
   02_saturation   saturation x2.5: hue drift (pink vs orange) and tinted dirt stand out
@@ -90,6 +94,7 @@ LIMITS = {
     "white": 1.3, "white_mid": 1.15,   # result flecks this many times greyer than the reference's
 }
 SEVERITY = {"critical": 3, "medium": 2, "small": 1}
+PHOTO_ONLY = "Made from a photo: the marks are judged by their amount, strength and shape on the whole object, not by their places."
 
 
 # ---------------------------------------------------------------- image helpers
@@ -430,6 +435,16 @@ def differences(rs: dict, fs: dict, places: dict, where: str) -> list:
     return diffs
 
 
+def ranked(ra: dict, fa: dict, regions: dict, places: dict, scale: float, where: str, photo_only: bool = False) -> tuple:
+    """(the differences, worst first, and the shapes of the flecks) of two analysed images. photo_only: who worked from a
+    photo never saw where the original has its marks, so places do not count and amounts are judged on the whole object."""
+    if photo_only:
+        regions, places = {"whole object": ra["mask"] & fa["mask"]}, {}
+    diffs = differences(region_stats(ra, regions), region_stats(fa, regions), places, where)
+    more, shapes = shape_differences(ra, fa, scale, where)
+    return sorted(diffs + more, key=lambda d: (-SEVERITY[d["severity"]], -d["score"])), shapes
+
+
 BOARD_HINT = {
     "too many small pale flecks": "06_pale", "too few small pale flecks": "06_pale",
     "too many large pale clouds": "06_pale", "too few large pale clouds": "06_pale",
@@ -591,7 +606,7 @@ def load_rgb(path: Path, size: int | None = None) -> np.ndarray:
     return np.asarray(im, np.float32) / 255.0
 
 
-def compare_render(res_path: Path, ref_path: Path, out: Path, label: str = "") -> dict:
+def compare_render(res_path: Path, ref_path: Path, out: Path, label: str = "", photo_only: bool = False) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     res, ref = load_rgb(res_path), load_rgb(ref_path)
     if res.shape != ref.shape:
@@ -605,11 +620,9 @@ def compare_render(res_path: Path, ref_path: Path, out: Path, label: str = "") -
     regions = render_regions(mask, scale)
     rs, fs = region_stats(ra, regions), region_stats(fa, regions)
     places = {k: placement(ra, fa, k, scale) for k in SPOT_KINDS}
-    diffs = differences(rs, fs, places, label or res_path.stem)
-    sd, shapes = shape_differences(ra, fa, scale, label or res_path.stem)
-    diffs = sorted(diffs + sd, key=lambda d: (-SEVERITY[d["severity"]], -d["score"]))
+    diffs, shapes = ranked(ra, fa, regions, places, scale, label or res_path.stem, photo_only)
     write_boards(out, "", res, ref, ra, fa, regions, rs, fs, (f"result ({res_path.name})", f"reference ({ref_path.name})"))
-    notes = [f"Renders: {res_path} vs {ref_path}. Both must come from the same camera, HDRI and exposure."]
+    notes = [f"Renders: {res_path} vs {ref_path}. Both must come from the same camera, HDRI and exposure."] + [PHOTO_ONLY] * photo_only
     return write_report(out, f"Render comparison {label or res_path.stem}", diffs, {"result": rs, "reference": fs}, places, notes,
                         shapes)
 
@@ -627,10 +640,10 @@ def cmd_render(args) -> None:
         if not a.is_file() or not b.is_file():
             raise SystemExit(f"missing {a if not a.is_file() else b}")
         sub = args.out / v if len(pairs) > 1 else args.out
-        reports.append(compare_render(a, b, sub, v))
+        reports.append(compare_render(a, b, sub, v, args.photo_only))
         print(f"{v}: {reports[-1]['verdict']} -> {sub}/report.md")
     if len(pairs) > 1:
-        summary(args.out, reports, "Render comparison, all views")
+        summary(args.out, reports, "Render comparison, all views", photo_only=args.photo_only)
 
 
 # ---------------------------------------------------------------- maps mode
@@ -704,15 +717,13 @@ def measure_maps(res_dir: Path, ref_dir: Path, maps: Path, work: Path, recipe=No
 
 
 def compare_maps(res_dir: Path, ref_dir: Path, maps: Path, out: Path, recipe: Path | None = None,
-                 size: int = 1024) -> dict:
+                 size: int = 1024, photo_only: bool = False) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     m = measure_maps(res_dir, ref_dir, maps, out, recipe, size)
     res, ref, ra, fa, regions = m["res"], m["ref"], m["ra"], m["fa"], m["regions"]
     creases, edges, mask, rs, fs, places = m["creases"], m["edges"], m["mask"], m["rs"], m["fs"], m["places"]
     have_rough = m["have_rough"]
-    diffs = differences(rs, fs, places, "texture (UV)")
-    sd, shapes = shape_differences(ra, fa, size, "texture (UV)")
-    diffs = sorted(diffs + sd, key=lambda d: (-SEVERITY[d["severity"]], -d["score"]))
+    diffs, shapes = ranked(ra, fa, regions, places, size, "texture (UV)", photo_only)
 
     def extra(o, prefix):
         lo, hi = np.percentile(fa["plain"][mask], [2, 98])
@@ -739,12 +750,12 @@ def compare_maps(res_dir: Path, ref_dir: Path, maps: Path, out: Path, recipe: Pa
                                                           ("reference", np.where(mask, 0.5 + fa["rough_hp"] * 4, 0))],
                   "Roughness high-pass: fine streaks and grain")
     write_boards(out, "", res, ref, ra, fa, regions, rs, fs, ("result basecolor (UV)", "reference basecolor (UV)"), extra)
-    notes = [f"Texture sets: {res_dir} vs {ref_dir}, {size} px, regions from {maps}."]
+    notes = [f"Texture sets: {res_dir} vs {ref_dir}, {size} px, regions from {maps}."] + [PHOTO_ONLY] * photo_only
     return write_report(out, "Texture comparison (UV)", diffs, {"result": rs, "reference": fs}, places, notes, shapes)
 
 
 def cmd_maps(args) -> None:
-    rep = compare_maps(args.res, args.ref, args.maps, args.out, args.recipe, args.size)
+    rep = compare_maps(args.res, args.ref, args.maps, args.out, args.recipe, args.size, args.photo_only)
     print(f"maps: {rep['verdict']} -> {args.out}/report.md")
 
 
@@ -842,12 +853,13 @@ def look_first(out: Path, args) -> tuple:
     return lines, r
 
 
-def summary(out: Path, reports: list, title: str, top: list | None = None, look: dict | None = None) -> None:
+def summary(out: Path, reports: list, title: str, top: list | None = None, look: dict | None = None, photo_only: bool = False) -> None:
     allf = [d for r in reports for d in r["differences"]]
     allf.sort(key=lambda d: (-SEVERITY[d["severity"]], -d["score"]))
     crit = [d for d in allf if d["severity"] == "critical"]
     verdict = "critical differences: not done" if crit else ("medium differences only" if allf else "no visible difference found")
-    lines = [f"# {title}", "", f"**Verdict: {verdict}** ({len(crit)} critical, {sum(d['severity'] == 'medium' for d in allf)} medium)", ""] + (top or [])
+    lines = [f"# {title}", "", f"**Verdict: {verdict}** ({len(crit)} critical, {sum(d['severity'] == 'medium' for d in allf)} medium)", ""]
+    lines += [PHOTO_ONLY, ""] * photo_only + (top or [])
     # group: the same difference seen in several views counts once, with its views listed
     groups = {}
     for d in allf:
@@ -873,17 +885,17 @@ def cmd_review(args) -> None:
     for v in SIDES:
         a, b = renders / f"result_{v}.png", renders / f"reference_{v}.png"
         if a.is_file() and b.is_file():
-            reports.append(compare_render(a, b, out / v, v))
+            reports.append(compare_render(a, b, out / v, v, args.photo_only))
             print(f"{v}: {reports[-1]['verdict']}")
         else:
             print(f"{v}: not compared, no render of {'both' if not a.is_file() and not b.is_file() else 'one side'}")
     if args.maps:
-        reports.append(compare_maps(args.tex, args.ref, args.maps, out / "uv", args.recipe))
+        reports.append(compare_maps(args.tex, args.ref, args.maps, out / "uv", args.recipe, photo_only=args.photo_only))
         print(f"uv: {reports[-1]['verdict']}")
     if not reports:
         raise SystemExit(f"nothing to compare: no renders in {renders} and no --maps")
     top, look = look_first(out, args)
-    summary(out, reports, "Visual review: result vs reference", top, look)
+    summary(out, reports, "Visual review: result vs reference", top, look, args.photo_only)
     print("\n".join(["", *top]))
 
 
@@ -920,6 +932,9 @@ def main() -> None:
     p.add_argument("--blender", default="blender")
     p.add_argument("--skip-render", action="store_true", help="reuse OUT/renders/{result,reference}_<view>.png")
     p.set_defaults(fn=cmd_review)
+    for p in sub.choices.values():
+        p.add_argument("--photo-only", action="store_true", help="the result was made from a photo or a description: judge how many marks "
+                       "of each kind there are, not where they are")
     args = ap.parse_args()
     args.fn(args)
 

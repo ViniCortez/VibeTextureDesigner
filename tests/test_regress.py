@@ -63,6 +63,7 @@ def test_a_whole_run_stores_a_baseline_and_sees_a_regression(tmp_path, capsys):
     assert vtd_regress.main(run) == 0  # no baseline yet: nothing to be worse than
     out = capsys.readouterr().out
     assert "new     toy brief" in out and "worst_places.jpg" in out
+    assert "no numbers are stored for them at 256 px" in out and "nothing got worse" not in out
     store = home / "baseline.json"
     assert not store.exists()  # only --accept writes it
     assert vtd_regress.main([*run, "--accept"]) == 0
@@ -71,8 +72,9 @@ def test_a_whole_run_stores_a_baseline_and_sees_a_regression(tmp_path, capsys):
     # The stored prop was better, and had a check this one does not run any more.
     base["brief@256"]["character"]["color"] += 10
     base["brief@256"]["ran"].append("a check that is gone")
+    kept = store.read_text()
+    assert vtd_regress.main(run) == 0 and "nothing got worse" in capsys.readouterr().out
     store.write_text(json.dumps(base))
-    capsys.readouterr()
     assert vtd_regress.main(run) == 1
     out = capsys.readouterr().out
     assert "WORSE" in out and "character of the color" in out and "no longer checked: a check that is gone" in out

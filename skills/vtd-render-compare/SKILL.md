@@ -26,6 +26,8 @@ vtd-texturing references); without it the regions are the result's own.
 - `--hdri courtyard` is the old warm light. It turns black plastic brown and olive gold: never judge color in it.
 - If one side is much darker, look at its maps before the light: a metallic or roughness map that is white everywhere is a broken
   download.
+- `--photo-only` for a prop made from a photo or a sentence, checked against an original it never saw: marks are judged by amount, strength
+  and shape on the whole object, not by place. Without it such a prop always ends in "critical differences: not done".
 - `--skip-render` takes the renders that are already there.
 - Only textures: `python tools/vtd_compare.py maps <tex> <ref> --maps <job>/maps --out <dir>`. An earlier version works as `--ref` too.
 
