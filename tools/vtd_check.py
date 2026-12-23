@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from functools import cached_property
@@ -362,6 +363,7 @@ class Job:
 
 
 CHECKS = []
+NO_PARTS = "no part has a mask, or a region of its name in the baked maps"
 
 
 def check(number: int, topic: str, rule: str, needs: tuple = (), also: dict | None = None):
@@ -395,9 +397,18 @@ def run(recipe: dict, out: Path, maps: Path | None, ref: Path | None = None, ref
             for n, rule in wanted.items():
                 job.rep.number = n
                 job.rep.skip(rule, missing)
-        else:
-            job.rep.number = next(iter(rules))
+            continue
+        job.rep.number = next(iter(rules))
+        try:
             function(job)
+        except Exception as error:  # one check that breaks does not take the other thirty with it, and never passes in silence
+            if os.environ.get("VTD_DEBUG"):
+                raise
+            job.rep.add(next(iter(wanted.values())), False, f"this check broke, a bug of its own: {type(error).__name__}: {error} (VTD_DEBUG=1 shows where)")
+        for n, rule in wanted.items() if not job.part_sel else ():  # it looked at every part, and there was none
+            if all(r["check"] != n for r in job.rep.rows):
+                job.rep.number = n
+                job.rep.skip(rule, NO_PARTS)
     if only:
         job.rep.rows = [r for r in job.rep.rows if r["check"] in only]
     return job.rep
@@ -1206,10 +1217,11 @@ def large_tone(job: Job) -> None:
     (height, shelter, edges, the side a face looks to), of random clouds none. Vini, twice: dirt "scattered
     without logic". Measured in blocks of 32 texels inside each part, against the reference's share. And no
     more large tone than the reference has: soft clouds over an even leather."""
-    labels = sum((i + 1) * blocks for i, blocks in enumerate(job.part_blocks.values()))
+    side = job.size >> vtd_look.TONE
+    labels = sum(((i + 1) * blocks for i, blocks in enumerate(job.part_blocks.values())), np.zeros((side, side), int))
     ok = labels > 0
     if ok.sum() < 200:
-        job.rep.skip("large tone follows the shape", "under 200 blocks of 32 texels")
+        job.rep.skip("large tone follows the shape", "under 200 blocks of 32 texels in the parts" if job.part_sel else NO_PARTS)
         return
     up, ao = job.map("world_space_normals", None)[..., :3] * 2 - 1, job.map("ambient_occlusion")
     far = job.map("ambient_occlusion_far")

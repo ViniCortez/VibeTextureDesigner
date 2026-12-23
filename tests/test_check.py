@@ -66,6 +66,55 @@ def test_a_layer_without_a_mask_is_named(prop):
     assert "late_dirt" in rep.text()
 
 
+def absent(prop, tmp_path):
+    """(what is missing, the arguments of vtd_check.run) for every input a run reads, one at a time, and for what an agent forgets."""
+    out, recipe = prop.result("same"), prop.recipe
+    for kind, folder in (("maps", prop.maps), ("ref", prop.ref), ("out", out), ("masks", out / "masks")):
+        for file in sorted(p for p in folder.iterdir() if p.is_file()):
+            copy = tmp_path / kind
+            shutil.rmtree(copy, ignore_errors=True)
+            shutil.copytree(out if kind == "masks" else folder, copy)
+            (copy / "masks" / file.name if kind == "masks" else copy / file.name).unlink()
+            yield f"{kind}/{file.name}", (recipe, copy if kind in ("out", "masks") else out, copy if kind == "maps" else prop.maps, copy if kind == "ref" else prop.ref)
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    yield "all baked maps", (recipe, out, empty, prop.ref)
+    yield "the baked maps' folder", (recipe, out, tmp_path / "nowhere", prop.ref)
+    yield "all of the result", (recipe, empty, prop.maps, prop.ref)
+    yield "all of the reference", (recipe, out, prop.maps, empty)
+    yield "everything", (recipe, empty, empty, empty)
+    yield "the recipe's layers", ({"layers": []}, out, prop.maps, prop.ref)
+    other = json.loads(json.dumps(recipe))
+    for layer in other["layers"]:
+        layer["name"] = "other " + layer["name"]
+    yield "the masks of these parts", (other, out, prop.maps, prop.ref)
+
+
+def test_whatever_is_missing_is_said_and_nothing_breaks(prop, tmp_path, monkeypatch):
+    # The jerrycan's check ended in "'bool' object has no attribute 'sum'": no part had a mask or a region of its name.
+    monkeypatch.setenv("VTD_DEBUG", "1")
+    stands_in = ("maps/coverage.png", "maps/material_id.png", "maps/material_ids.json", "maps/mesh_info.json", "the recipe's layers")
+    usual = vtd_check.run(prop.recipe, prop.result("same"), prop.maps, prop.ref, size=mp.N // 2).count("skip")
+    for what, given in absent(prop, tmp_path):
+        assert vtd_check.run(*given[:3], None, size=mp.N // 2).text(everything=True), what
+        rep = vtd_check.run(*given, size=mp.N // 2)
+        assert rep.text(), what
+        assert what in stands_in or rep.count("FAIL") or rep.count("skip") > usual, f"nothing says that {what} is missing"
+        if what == "the masks of these parts":
+            assert {r["check"] for r in rep.rows} == set(vtd_check.numbers()), "a check that finds no part says so"
+
+
+def test_a_check_that_breaks_fails_alone(prop, monkeypatch):
+    monkeypatch.delenv("VTD_DEBUG", raising=False)
+
+    def broken(job):
+        raise ValueError("no such thing")
+    checks = [({99: "a broken one"}, "files", (), broken), *vtd_check.CHECKS]
+    monkeypatch.setattr(vtd_check, "CHECKS", checks)
+    rep = check(prop, prop.result("same"))
+    assert failed(rep) == ["a broken one"] and "no such thing" in rep.text() and len(rep.rows) > 20
+
+
 def test_missing_maps_fail(prop, tmp_path):
     out = prop.result("same")
     assert "the baked maps are there" in failed(check(prop, out, maps=tmp_path / "nowhere"))
