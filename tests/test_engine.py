@@ -817,6 +817,18 @@ def test_dissolve_covers_the_share_it_is_asked_for(box, tmp_path, share):
     assert mask[edges].mean() > 2 * mask[(ctx.labels() > 0) & ~edges].mean(), "more marks where the driver is"
 
 
+@pytest.mark.parametrize("weight", [12.0, 40.0, -30.0])
+def test_dissolve_takes_drivers_of_any_weight(box, tmp_path, weight):
+    # A field beyond 8 was clipped, its cut lay outside, and the mask came out empty.
+    ctx = masks(box, tmp_path, 192)
+    driver = {"weight": weight, "mask": {"source": "map:position", "channel": "g", "wobble": 0}}
+    mask, up = ctx.evaluate({"source": "dissolve", "share": 0.1, "size_m": 0.03, "drivers": [driver]}), ctx.position()[0][..., 1]
+    here = ctx.labels() > 0
+    assert (mask[here] > 0.5).mean() == pytest.approx(0.1, rel=0.1)
+    marked = up[here & (mask > 0.5)].mean()
+    assert marked > 0.7 if weight > 0 else marked < 0.3
+
+
 def test_dissolve_counts_its_share_on_the_layers_own_part(box, tmp_path):
     chips = {"name": "chips", "effect": "chips", "only": {"class": "paint"}, "fill": {"basecolor": [0, 0, 0]},
              "mask": {"source": "dissolve", "share": 0.2, "size_m": 0.02}, "crisp": 0}

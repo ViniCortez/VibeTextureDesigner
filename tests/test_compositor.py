@@ -348,6 +348,26 @@ def test_crease_traces_the_step_not_the_dents(tmp_path):
     assert (crease[away] > 0.5).mean() < 0.005, "dents and grain stay clean"
 
 
+@pytest.mark.parametrize("bend", [0.12, -0.12])
+def test_the_border_of_a_wide_curve_is_no_crease(tmp_path, bend):
+    # The flat strip beside a rounded edge lies "below" the edge: the stool got a row of smudges down the middle of every leg.
+    size = 1024
+    maps = tmp_path / "maps"
+    synthetic_maps.build(maps, size, (1.0, 1.0, 1.0), 0.003)
+    pad = max(2, size // 64)
+    w = size // 3 - 2 * pad
+    yy, xx = np.mgrid[0:size, 0:size]
+    band = np.clip((30 - np.abs(xx - (pad + w // 2))) / 3 + 0.5, 0, 1)  # 60 texels wide with soft borders
+    inside = (yy >= pad) & (yy < pad + w) & (xx >= pad) & (xx < pad + w)
+    curv = np.where(inside, 0.5 + bend * band, 0.5)
+    synthetic_maps.write_png16(maps / "curvature.png", np.repeat(curv[..., None], 3, axis=2))
+    ctx, _ = layer_composite.build_context({"maps": str(maps)}, tmp_path, tmp_path / "work", size)
+    flat = inside & (band == 0)
+    for side in ("step", "concave", "convex", "both"):
+        assert ctx.crease({"width": 1, "side": side})[flat].max() < 0.05, side
+    assert bend > 0 and ctx.crease({"width": 1})[inside].max() < 0.05 or bend < 0, "a rounded edge has no foot"
+
+
 def test_brass_ages_without_large_blotches(small_maps, tmp_path):
     # Rule 48 (Poly Haven brass pot, 20/12): the old brass drew its tarnish as object-scale noise,
     # olive-brown camouflage blotches (large-scale L* std 4.8 on this box); real aged brass varies

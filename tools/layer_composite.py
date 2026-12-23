@@ -1052,8 +1052,9 @@ class MaskContext:
                 driver.get("mask") or {k: v for k, v in driver.items() if k != "weight"})
         cut = float(np.quantile(out[scope], 1.0 - min(share, 1.0)))
         half = 0.5 * max(float(spec.get("soft", 0.15)), 1e-3)
-        out = np.clip(out / 16.0 + 0.5, 0.0, 1.0)  # into the range levels() works in
-        return np.where(valid, self.levels(out, False, [(cut - half) / 16.0 + 0.5, (cut + half) / 16.0 + 0.5]), 0.0).astype(np.float32)
+        wide = max(16.0, 2.0 * float(np.abs(out[scope]).max()) + 2.0 * half)  # into the 0-1 that levels() works in
+        out = np.clip(out / wide + 0.5, 0.0, 1.0)
+        return np.where(valid, self.levels(out, False, [(cut - half) / wide + 0.5, (cut + half) / wide + 0.5]), 0.0).astype(np.float32)
 
     def crumbs(self, size_m, keep: float, seed: int, uneven: float = 0.5) -> np.ndarray:
         """Noise with every size from size_m down to two texels, each octave at `keep` of the one before,
@@ -1320,15 +1321,14 @@ class MaskContext:
         smooth = self.island_blur(curvature, scale(pre_blur)) if pre_blur > 0 else curvature
         local = self.island_blur(curvature, radius)
         side = params["side"] or "step"
-        if side == "concave":
-            response = local - smooth
-        elif side == "convex":
-            response = smooth - local
-        elif side in ("both", "step"):
-            response = np.abs(local - smooth)
-        else:
+        # Beside a wide rounded edge the flat surface is lower than its surroundings, and beside a wide hollow higher: that is
+        # no fold. On a curvature map (0.5 is flat) a place must also turn that way itself.
+        flat = 0.5 if (params["from"] or "curvature").startswith("curvature") else local
+        inward = np.clip(np.minimum(local, flat) - smooth, 0.0, None) * valid
+        outward = np.clip(smooth - np.maximum(local, flat), 0.0, None) * valid
+        if side not in ("step", "concave", "convex", "both"):
             raise SystemExit(f"crease side {side!r}: use step, concave, convex or both")
-        response = (np.clip(response, 0.0, None) * valid).astype(np.float32)
+        response = (inward if side == "concave" else outward if side == "convex" else inward + outward).astype(np.float32)
         half = max(2, scale(params["length"] or 64) // 2)
         # 16 directions (every ~11 degrees) and a response widened by one texel, so a line at
         # any angle (the diagonal arms of a stamped X) stays inside one of the test segments.
@@ -1365,7 +1365,7 @@ class MaskContext:
             # and the bake often resolves only one of the two on a given side; the dirt sits on
             # the step between them. A lone convex line (a rounded outer edge, a bevel) has no
             # foot next to it and is where paint wears, not where dirt gathers: drop it.
-            foot = np.clip((local - smooth - 0.012) / 0.02, 0.0, 1.0) * valid
+            foot = np.clip((inward - 0.012) / 0.02, 0.0, 1.0)
             line = line * np.clip(local_max(foot, max(2, radius // 2)) * 1.5, 0.0, 1.0)
         width = scale(params["width"] if params["width"] is not None else 6)
         if width > 1:

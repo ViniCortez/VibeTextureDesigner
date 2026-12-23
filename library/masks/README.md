@@ -7,7 +7,7 @@ Where an eye counts marks (worn edges, chips, flakes, rust) the amount is `share
 any object (`dissolve` in `tools/layer_composite.py`). The recipe's `wear` level scales it. The other presets are soft fields of the form, ended by
 `levels_low` / `levels_high`: raise `levels_low` for less coverage, bring `levels_high` close to it for harder edges. `size` values are in meters.
 `edges` and `creases` are drivers, not wear: painted as they are they draw an even line. Two layers with the same preset, `seed` and `size` and another
-`share` lie inside each other (rust in the heart of a chip, a stain round it). The sum of a `dissolve`'s weights should stay under 7: above that its field clips.
+`share` lie inside each other (rust in the heart of a chip, a stain round it).
 
 The presets read baked maps (curvature, ambient_occlusion, world_space_normals, position) and the maps of the form that the compositor makes on demand
 (shelter, sky, curvature_wide). They were redrawn in December 2026; `library/look1.json` holds the versions before that, for briefs with `"look": 1`.
