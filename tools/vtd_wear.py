@@ -72,7 +72,7 @@ def grain(part: dict, brief: dict, condition: str, seed: int, faces: float = 1.0
     k = 0.0 if own_maps and "grain" not in part else number(part.get("grain")) * number(brief.get("grain"))
     if row and k > 0:
         ages = lib["ages"].get(cls, 0.7)
-        amount = {c: k * (1.0 - ages * (1.0 - v)) for c, v in lib["conditions"][condition]["grain"].items()}
+        amount = {c: k * max(1.0 - ages * (1.0 - v), 0.0) for c, v in lib["conditions"][condition]["grain"].items()}
         finish = part.get("finish", brief.get("finish", "satin"))
         amount["normal"] *= FINISH[finish] if isinstance(finish, str) else float(finish)
         if "textures" in part:

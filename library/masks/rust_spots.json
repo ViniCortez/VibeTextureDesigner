@@ -13,7 +13,7 @@
  "spec": {
   "source": "dissolve", "share": "$share", "size_m": "$size", "keep": 0.75, "uneven": 0.7, "soft": "$soft", "seed": "$seed",
   "drivers": [
-   {"weight": 2.4, "mask": {"source": "noise", "size_m": 0.13, "octaves": 2, "seed": "$seed", "levels": [0.5, 0.8]}},
+   {"weight": 3.0, "mask": {"source": "noise", "size_m": 0.16, "octaves": 2, "seed": "$seed", "levels": [0.45, 0.7]}},
    {"weight": 0.7, "mask": {"source": "height", "full": 0.05, "zero": 0.6}},
    {"weight": 0.6, "mask": {"source": "map:sky", "levels": [0.5, 1.0]}},
    {"weight": -1.5, "mask": {"source": "preset", "name": "edges"}}

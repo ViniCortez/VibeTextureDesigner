@@ -75,7 +75,7 @@ Wear (copy it from the reference, effect by effect; the condition is only the st
            "grime": {"amount": 0.8, "where": {"up": [0.3, 0.85], "cavity": true}, "color": "#3a3a2e"}}
   The numbers multiply what the condition draws: 0 drops an effect, 2 doubles it (chips, rust, edge wear, scratches: the share of the
   surface; the rest: the strength), and an effect the condition lacks starts from that of a used object. "on"/"off" name parts,
-  a part's own "wear": {"grime": 0.3} multiplies on top. Effects: dents, creases, wrinkles, folds, fade, handling, edge_wear, chips,
+  a part's own "wear": {"grime": 0.3} multiplies on top. Effects: dents, creases, wrinkles, folds, tarnish, fade, handling, edge_wear, chips,
   rust_edges, rust_spots, scratches, stains, drips, rim_dirt, grime, ground_dirt, dust. Only steel and iron rust. "effect_relief": {"rust": 1.4} gives an effect
   more microsurface (pitted rust). "crisp" (default 0.6) breaks soft transitions with crisp
   noise so nothing reads blurred.
