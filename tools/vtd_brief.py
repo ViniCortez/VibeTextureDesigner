@@ -300,7 +300,7 @@ def paint(main: dict, sentence: str, lib: dict) -> None:
         main["material"], main["roughness"] = "steel_painted", 0.45
     if cls == "wood" and (painted or name not in (None, "brown", "tan", "beige", "orange")):
         under = {"material": "wood_varnished", "color": "#7a5b46", "roughness": 0.8, "varnish": 0.0, "direction": "grain"}
-        main.update(material="plaster_painted", params={"texture": 0.15, "cracks": 0, "specks": 0}, roughness=0.55, substrate=under, color="#cfcabb")
+        main.update(material="plaster_painted", params={"texture": 0, "cracks": 0, "specks": 0}, roughness=0.55, substrate=under, color="#cfcabb")
         main["class"] = "paint"
     if name:
         entry = lib["colors"][name]

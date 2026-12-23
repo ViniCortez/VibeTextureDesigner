@@ -9,9 +9,9 @@
   "seed": {"default": 0, "doc": "Random seed."}
  },
  "spec": {
-  "source": "dissolve", "share": "$share", "size_m": 0.05, "keep": 0.35, "uneven": 0, "soft": 0.12, "seed": "$seed",
+  "source": "dissolve", "share": "$share", "size_m": 0.05, "keep": 0.25, "uneven": 0, "soft": 0.1, "seed": "$seed",
   "drivers": [
-   {"weight": 6, "mask": {"source": "grunge", "name": "peel", "direction": "grain", "size": "$size", "stretch": "$stretch", "gain": 0.42, "bend": 0.35, "seed": "$seed", "blur": 1.5}},
+   {"weight": 6, "mask": {"source": "grunge", "name": "peel", "direction": "grain", "size": "$size", "stretch": "$stretch", "gain": 0.36, "bend": 0.35, "seed": "$seed", "noise_style": "classic", "blur": 3}},
    {"weight": 1.4, "mask": {"source": "noise", "size_m": "$region", "octaves": 3, "seed": "$seed", "levels": [0.35, 0.65]}},
    {"weight": 1.0, "mask": {"source": "preset", "name": "edges"}},
    {"weight": 0.6, "mask": {"source": "height", "full": 0.02, "zero": 0.2}}

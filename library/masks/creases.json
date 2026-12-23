@@ -10,8 +10,8 @@
    "ops": [{"op": "multiply", "source": {
      "source": {"source": "map:curvature", "levels": [0.495, 0.42], "blur": 3},
      "ops": [
-      {"op": "max", "source": {"source": "map:shelter", "levels": [0.03, 0.2], "blur": 3}},
-      {"op": "max", "source": {"source": "map:ambient_occlusion", "levels": [0.96, 0.75], "blur": 3}}
+      {"op": "max", "source": {"source": "map:shelter", "levels": [0.15, 0.4], "blur": 3}},
+      {"op": "max", "source": {"source": "map:ambient_occlusion", "levels": [0.8, 0.55], "blur": 3}}
      ]}}]
   },
   "ops": [{"op": "max", "source": {"source": {"source": "map:curvature", "levels": [0.45, 0.2]},

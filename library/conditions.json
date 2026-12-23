@@ -86,7 +86,10 @@
    {"classes": ["plastic"], "effect": "fade", "why": "plastic goes chalky where the sun reaches it",
     "adjust": {"brightness": 0.09, "saturation": -0.24, "roughness": 0.14}, "opacity": 0.8, "crisp": 0, "thin": false,
     "mask": {"source": "preset", "name": "sun_fade", "params": {"seed": 21}}},
-   {"classes": ["paint", "wood", "fabric", "paper", "rubber", "leather"], "effect": "fade", "why": "sun and rain bleach what looks up at the sky first, the walls less",
+   {"classes": ["wood"], "effect": "fade", "why": "old wood greys and dries out",
+    "adjust": {"brightness": 0.05, "saturation": -0.42, "roughness": 0.14}, "opacity": 0.85, "crisp": 0, "thin": false,
+    "mask": {"source": "preset", "name": "sun_fade", "params": {"levels_high": 0.55, "seed": 21}}},
+   {"classes": ["paint", "fabric", "paper", "rubber", "leather"], "effect": "fade", "why": "sun and rain bleach what looks up at the sky first, the walls less",
     "adjust": {"brightness": 0.055, "saturation": -0.22, "roughness": 0.06}, "opacity": 0.8, "crisp": 0, "thin": false,
     "mask": {"source": "preset", "name": "sun_fade", "params": {"seed": 21}}}
   ],
