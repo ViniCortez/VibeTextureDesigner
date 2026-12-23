@@ -20,6 +20,17 @@ def test_distance_transform_matches_brute_force():
     assert not MASK[row, col].any() and np.allclose(np.hypot(gy - row, gx - col), distance)
 
 
+def test_steps_match_brute_force():
+    few = RNG.random((40, 52)) > 0.97
+    gy, gx = np.mgrid[0:40, 0:52]
+    ys, xs = np.nonzero(few)
+    brute = (abs(gy[..., None] - ys) + abs(gx[..., None] - xs)).min(-1)
+    steps, index = m.steps_to(few)
+    row, col = np.divmod(index, 52)
+    assert np.array_equal(steps, brute) and few[row, col].all() and np.array_equal(abs(gy - row) + abs(gx - col), steps)
+    assert (m.steps_to(np.zeros((6, 9), bool))[0] >= 15).all(), "nothing to lead to"
+
+
 def test_label_matches_flood_fill():
     labels, count = m.label(MASK)
     seen, n = np.zeros(MASK.shape, int), 0

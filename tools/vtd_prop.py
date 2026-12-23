@@ -94,6 +94,7 @@ import argparse
 import colorsys
 import hashlib
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -104,6 +105,7 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtd_brief  # noqa: E402
 import vtd_look1  # noqa: E402
+import vtd_morph  # noqa: E402
 import vtd_recipe  # noqa: E402
 import vtd_wear  # noqa: E402
 from vtd_brief import FINISH, LIBRARY, MATERIAL_CLASS, SCAN_KEYS, part_class, part_only, resolve, shade, srgb  # noqa: E402, F401
@@ -271,7 +273,7 @@ def cmd_defaults(args) -> None:
 
 
 # ---------------------------------------------------------------- parts, straps, stitches, decals
-def pad_part_ids(ids: np.ndarray, maps: Path, size: int, ids_cache: dict, max_steps: int = 4096) -> float:
+def pad_part_ids(ids: np.ndarray, maps: Path, size: int, ids_cache: dict) -> float:
     """UV padding for the parts (rule 48). The default part ("rest", no "where") also takes the
     gutter between the UV islands, so a small part kept the material of the big one all round
     it: on the Poly Haven brass pot the wooden knob's islands sat in a gutter of brass, metallic
@@ -284,31 +286,13 @@ def pad_part_ids(ids: np.ndarray, maps: Path, size: int, ids_cache: dict, max_st
     if "ids" not in ids_cache:
         ids_cache["ids"] = island_ids(maps, size)
     covered = ids_cache["ids"] > 0
-    if covered.all() or not covered.any():
+    known = covered & (ids > 0)
+    if covered.all() or not known.any():
         return 0.0
-    out = np.where(covered, ids, 0)
-    todo = ~covered
-    for _ in range(max_steps):
-        if not todo.any():
-            break
-        grown = out.copy()
-        for axis, shift in ((0, 1), (0, -1), (1, 1), (1, -1)):
-            moved = np.roll(out, shift, axis=axis)
-            # no wrap-around: the rolled-in edge row or column carries nothing
-            edge = [slice(None), slice(None)]
-            edge[axis] = slice(0, 1) if shift == 1 else slice(-1, None)
-            moved[tuple(edge)] = 0
-            take = (grown == 0) & (moved > 0)
-            grown[take] = moved[take]
-        new = todo & (grown > 0)
-        if not new.any():
-            break
-        out[new] = grown[new]
-        todo &= ~new
-    changed = ~covered & (out > 0) & (out != ids)
-    ids[~covered & (out > 0)] = out[~covered & (out > 0)]
+    nearest = ids.ravel()[vtd_morph.steps_to(known)[1]]
+    changed = ~covered & (nearest != ids)
+    ids[~covered] = nearest[~covered]
     return float(changed.mean())
-
 
 
 AXES = {"x": 0, "up": 1, "depth": 2}
@@ -562,32 +546,27 @@ def texel_mm(maps: Path, size: int) -> float | None:
     return float(data["meters_per_px"]) * 1000.0 * data.get("bake_size", size) / size
 
 
+def save_map(path: Path, values: np.ndarray) -> None:
+    """An 8-bit map (values 0-1) under a temporary name first: another job may be reading the same folder."""
+    part = path.with_name(f"{path.name}.{os.getpid()}.part")
+    try:
+        Image.fromarray((np.clip(values, 0, 1) * 255).astype(np.uint8)).save(part, "PNG")
+        os.replace(part, path)
+    finally:
+        part.unlink(missing_ok=True)
+
+
 def island_edge_map(maps: Path, size: int, reach: int = 96) -> None:
     """island_edge.png: 1 on the border of each UV island, fading to 0 `reach` px inside (2048
     map). Dust along a screen's frame, grime where a panel meets its rim: "map:island_edge"."""
-    out = maps / "island_edge.png"
-    if out.is_file():
-        return
     ids = island_ids(maps, size)
     border = np.zeros(ids.shape, bool)
     for axis in (0, 1):
         for step in (1, -1):
             border |= ids != np.roll(ids, step, axis)
-    border &= ids > 0
     reach = max(4, reach * size // 2048)
-    dist = np.full(ids.shape, reach, np.float32)
-    front = border.copy()
-    dist[front] = 0
-    for k in range(1, reach):
-        grown = front.copy()
-        for axis in (0, 1):
-            for step in (1, -1):
-                grown |= np.roll(front, step, axis) & (np.roll(ids, step, axis) == ids)
-        new = grown & ~front & (ids > 0)
-        dist[new] = k
-        front = grown
-    value = np.where(ids > 0, 1.0 - dist / reach, 0.0).astype(np.float32)
-    Image.fromarray((value * 255).astype(np.uint8)).save(out)
+    steps = np.minimum(vtd_morph.steps_to(border & (ids > 0))[0], reach).astype(np.float32)
+    save_map(maps / "island_edge.png", np.where(ids > 0, 1.0 - steps / np.float32(reach), np.float32(0)))
 
 
 def fold_edge_map(maps: Path, size: int, band_m: float = 0.04) -> None:
@@ -595,8 +574,7 @@ def fold_edge_map(maps: Path, size: int, band_m: float = 0.04) -> None:
     a UV island), fading out over about band_m. island_edge only knows island borders, and an
     island usually wraps round the edge of a board, so a door's front edge is no border at all;
     the curvature bake can saturate on small separate objects. Masks read it as map:fold_edge."""
-    out = maps / "fold_edge.png"
-    if out.is_file() or not (maps / "world_space_normals.png").is_file():
+    if not (maps / "world_space_normals.png").is_file():
         return
     ids = island_ids(maps, size)
     n = read_image(maps / "world_space_normals.png", size)[..., :3] * 2 - 1
@@ -606,11 +584,9 @@ def fold_edge_map(maps: Path, size: int, band_m: float = 0.04) -> None:
         same = (np.roll(ids, 1, axis) == ids) & (np.roll(ids, -1, axis) == ids) & (ids > 0)
         turn = np.maximum(turn, np.where(same, np.linalg.norm(a - b, axis=-1), 0))
     fold = (turn > 0.25).astype(np.float32)
-    info = mesh_info(maps)
-    r = max(2, int(round(band_m / float(info.get("meters_per_px", 0.002)) * 2048 / size)))
+    r = max(2, int(round(band_m * 1000.0 / (texel_mm(maps, size) or 2.0 * 2048 / size))))  # texels in band_m
     near = (box(fold, r) > 1e-3).astype(np.float32)  # within r texels of a fold
-    band = np.clip(box(near, max(1, r // 2)), 0, 1) * (ids > 0)
-    Image.fromarray((band * 255).astype(np.uint8)).save(out)
+    save_map(maps / "fold_edge.png", np.clip(box(near, max(1, r // 2)), 0, 1) * (ids > 0))
 
 
 def grain_dir_map(maps: Path, size: int, part_ids: np.ndarray) -> None:
@@ -691,7 +667,7 @@ def grain_dir_map(maps: Path, size: int, part_ids: np.ndarray) -> None:
         t3 = t3 / np.maximum(ln, 1e-12)[..., None]
         t3 *= np.sign(np.take_along_axis(t3, np.abs(t3).argmax(-1)[..., None], -1))
         grain = np.where((ok & (edge > 0.675))[..., None], t3, grain).astype(np.float32)  # two boards meet in a joint, not in a curve
-    Image.fromarray(((grain + 1) * 127.5).clip(0, 255).astype(np.uint8)).save(maps / "grain_dir.png")
+    save_map(maps / "grain_dir.png", (grain + 1) * 0.5)
 
 
 # ---------------------------------------------------------------- the pieces of a recipe

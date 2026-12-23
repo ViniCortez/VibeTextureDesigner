@@ -3,7 +3,7 @@
 The same names and defaults as scipy.ndimage for the few functions VTD uses, so scipy is not needed:
 binary_erosion, binary_dilation, binary_opening, binary_closing, binary_fill_holes (4-neighbour cross,
 `iterations`), label, find_objects, distance_transform_edt (exact), gaussian_filter, uniform_filter.
-2D arrays only.
+2D arrays only. steps_to is VTD's own.
 """
 from __future__ import annotations
 
@@ -149,6 +149,20 @@ def distance_transform_edt(mask: np.ndarray, return_distances: bool = True, retu
     near_y = near_y.T
     indices = np.stack([near_y, np.take_along_axis(near_x, near_y.astype(np.int64), 0)])
     return (distance, indices) if return_distances else indices
+
+
+def steps_to(mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(steps, index): how many steps along rows and columns lead from each texel to the nearest True one, and that
+    one's index in the flat map. Two sweeps per axis, however far it is (growing the mask texel by texel took minutes
+    on a 4096 map). Where nothing is True, the steps are more than the map is wide and high."""
+    h, w = mask.shape
+    n = h * w
+    key = np.where(mask, 0, (h + w) * n) + np.arange(n, dtype=np.int64).reshape(h, w)  # steps first, then who they lead to
+    for axis, ramp in ((1, np.arange(w, dtype=np.int64)[None] * n), (0, np.arange(h, dtype=np.int64)[:, None] * n)):
+        ahead = np.minimum.accumulate(key - ramp, axis) + ramp
+        back = np.flip(np.minimum.accumulate(np.flip(key + ramp, axis), axis), axis) - ramp
+        key = np.minimum(ahead, back)
+    return key // n, key % n
 
 
 def _convolve(data: np.ndarray, kernel: np.ndarray, axis: int) -> np.ndarray:

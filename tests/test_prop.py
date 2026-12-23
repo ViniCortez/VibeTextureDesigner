@@ -70,6 +70,46 @@ def test_parts_pad_into_the_gutter_from_the_nearest_island(tmp_path):
     assert (ids[isl == 1] == 1).all() and (ids[isl == 2] == 2).all()  # islands untouched
 
 
+def test_a_wide_gutter_is_padded_to_its_end(tmp_path):
+    # It grew by one texel a round, 4096 rounds at most: an oil drum of 4096 px was still in it after eleven minutes.
+    isl = np.zeros((4, 10000), np.int64)
+    isl[1:3, :8], isl[1:3, 9980:9990] = 1, 2
+    ids = np.where(isl == 2, 3, 2).astype(np.int32)
+    ids[isl == 1] = 1
+    (tmp_path / "island.png").write_bytes(b"")
+    vtd_prop.pad_part_ids(ids, tmp_path, 10000, {"ids": isl})
+    assert ids[0, 4900] == 1 and ids[3, 5100] == 3 and ids[0, -1] == 3, "each texel takes the nearest island, however far"
+    ids = np.where(isl == 1, 0, 2).astype(np.int32)  # an island no part has: the gutter takes the nearest one that has
+    vtd_prop.pad_part_ids(ids, tmp_path, 10000, {"ids": isl})
+    assert (ids[isl == 1] == 0).all() and ids[0, 20] == 2
+
+
+def folded_board(folder: Path, n: int, baked: int) -> float:
+    """fold_edge.png of one island of 1 m with a fold down its middle, and how wide its band is, in m."""
+    pos, facing = np.zeros((n, n, 3), np.float32), np.full((n, n, 3), (0.5, 0.5, 1.0), np.float32)
+    rows, cols = np.mgrid[0:n, 0:n]
+    pos[:] = np.stack([cols / n, 1 - rows / n, np.full((n, n), 0.5)], -1)
+    facing[:, n // 2:] = (1.0, 0.5, 0.5)
+    ids = np.zeros((n, n, 3), np.uint8)
+    ids[2:-2, 2:-2, 0] = 1
+    write_png16(folder / "position.png", pos)
+    write_png16(folder / "world_space_normals.png", facing)
+    Image.fromarray(ids).save(folder / "island.png")
+    (folder / "mesh_info.json").write_text(json.dumps({"bbox_size_m": [1, 1, 0.1], "bake_size": baked, "meters_per_px": 1.0 / baked}))
+    vtd_prop.fold_edge_map(folder, n)
+    band = np.asarray(Image.open(folder / "fold_edge.png"))
+    assert band.shape == (n, n)
+    return float((band[n // 2] > 127).mean())
+
+
+def test_the_band_of_a_fold_is_as_wide_in_meters_at_every_size(tmp_path):
+    # The texels in 4 cm were multiplied by 2048 / size: a build at a quarter of the size drew a band 16 times too wide.
+    # And a second build in the same folder drew nothing: the map of the first one stayed.
+    wide = [folded_board(tmp_path, n, baked) for n, baked in ((512, 512), (1024, 1024), (512, 2048))]
+    assert max(wide) < 1.15 * min(wide), wide
+    assert 0.06 < wide[0] < 0.13, wide
+
+
 def test_a_grey_16_bit_image_is_a_mask_like_any_other(tmp_path):
     # Its first column was read as the whole picture: the boards of a bucket got 4 % of the texels in place of 91 %.
     gray = np.zeros((32, 32), np.uint16)
