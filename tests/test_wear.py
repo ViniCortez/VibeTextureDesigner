@@ -309,9 +309,11 @@ def test_plastic_is_smooth_until_it_is_old():
     # The mottle was measured on one can that stood outdoors for years. A used cleaner jug has 0.11 to 0.18 L* per octave and 0.4 to 0.5 in gloss.
     for name in ("plastic", "unknown"):
         color, gloss, relief = np.moveaxis(np.stack([grain(c, **GRAINY[name]) for c in CONDITIONS]), 1, 0)
-        assert color[:3, 1:5].max() < 0.3 and gloss[:3, 1:5].max() < 0.6 and relief[:3].max() < 0.5, "clean, light and used"
+        assert color[:3, 1:5].max() < 0.21 and gloss[:3, 1:5].max() < 0.6 and relief[:3].max() < 0.5, "clean, light and used"
         assert color[4, 1:5].min() > 0.7 and gloss[4, 1:5].min() > 3.0, "heavy: the old can"
         assert all((b >= a - 1e-9).all() for v in (color, gloss, relief) for a, b in zip(v, v[1:])), "every condition has more than the one before"
+    black = grain("used", material="plastic", color="#161616")[0]
+    assert black[2:6].mean() > 1.3 * grain("used", **GRAINY["plastic"])[0][2:6].mean(), "a black console shows more of it"
 
 
 def test_used_enamel_is_even_over_a_hand():

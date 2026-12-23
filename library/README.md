@@ -21,7 +21,7 @@ What the tools draw with, and what they know. All of it is plain JSON; the files
 |---|---|---|
 | `object_types.json` | what a sentence means: 34 kinds of object with their parts, materials, colors and condition, in English and Portuguese | `vtd_prop.py defaults`, one-sentence briefs |
 | `conditions.json` | what clean, light, used, worn and heavy look like: every kind of wear once, its share, place and cause per material class, and how color and gloss follow the shape | `tools/vtd_wear.py` |
-| `spectra.json` | how strong the grain of 25 real surfaces is at every size, in color, gloss and relief | the `spectrum` detail |
+| `spectra.json` | how strong the grain of 26 real surfaces is at every size, in color, gloss and relief | the `spectrum` detail |
 | `imperfections.json` | marks that live in the gloss: smudges, fingerprints, dust at the edge of a screen, worn metal grain | a part's `imperfections` |
 | `material_rules.json` | which wear each material class takes (no chips on rubber, no rust on glass) | the compositor |
 | `microsurface.json` | how much fine relief each material and each kind of wear has: scratches, dirt and dust none | the compositor |

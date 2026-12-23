@@ -65,11 +65,13 @@ def grain_row(part: dict, condition: str) -> dict | None:
     if not aging or part.get("material") == "packing_tape":
         row = library("spectra")["materials"].get(part.get("material")) or GRAIN_OF.get(cls)
         return {"of": row} if row else None
-    old = aging["old"]
+    between = lambda row, other, share: {row: round(1.0 - share, 2), other: share} if 0.0 < share < 1.0 else other if share else row
+    old, new, light = aging["old"], aging["new"], sum(hex_srgb(color_of(part))) / 3.0
     if "pale" in aging:  # scuffs and dirt hardly show on white plastic: the paler, the more of the row measured on it
-        pale = round(float(np.clip((sum(hex_srgb(color_of(part))) / 3.0 - 0.5) / 0.4, 0.0, 1.0)), 2)
-        old = {old: round(1.0 - pale, 2), aging["pale"]: pale} if 0.0 < pale < 1.0 else aging["pale"] if pale else old
-    return {"of": old, "from": aging["new"], "age": aging[condition]}
+        old = between(old, aging["pale"], round(float(np.clip((light - 0.5) / 0.4, 0.0, 1.0)), 2))
+    if "black" in aging:  # and dust shows most on black: twice the mottle of a colored one, new or used
+        new = between(new, aging["black"], round(float(np.clip((0.3 - light) / 0.15, 0.0, 1.0)), 2))
+    return {"of": old, "from": new, "age": aging[condition]}
 
 
 def grain(part: dict, brief: dict, condition: str, seed: int, faces: float = 1.0) -> list:

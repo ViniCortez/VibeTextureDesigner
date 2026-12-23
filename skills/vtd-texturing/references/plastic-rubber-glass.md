@@ -20,6 +20,7 @@ Classes `plastic`, `rubber`, `glass`, `lens`. Rules 8, 13, 15, 34, 43, 44.
   `exposure`), not with patches. Keep `dull` and `smudge` near 0 and `scuffs` 0; old recipes had them on.
 - How grainy plastic is depends on its age, not on its gloss: smooth when clean, light or used, a mottle and a felt-like relief when worn and heavy (a can that
   stood outdoors for years, on dark plastic more than on white). A used cleaner jug has 0.11 to 0.18 L* per octave, that can 0.8.
+  Black plastic shows its dust, so it gets twice the color mottle of a colored one (`plastic_gloss`, from a black console, against `plastic_colored`).
 - Check 10 holds both sides: a median off by more than 0.08, and a spread over 1.6 times or under half
   of the original's. Too even fails as well.
 

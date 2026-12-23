@@ -36,9 +36,9 @@
   "paint":   {"new": "paint_new", "old": "paint_aged",
    "clean": 0, "light": {"color": 0.05, "roughness": 0.2, "normal": 0.1}, "used": {"color": 0.2, "roughness": 0.45, "normal": 0.3}, "worn": {"color": 0.6, "roughness": 0.75, "normal": 0.55}, "heavy": {"color": 1, "roughness": 1, "normal": 0.8},
    "mottle": {"light": 0.5, "used": 0.5}},
-  "plastic": {"new": "plastic_gloss", "old": "plastic_matte", "pale": "plastic_white",
+  "plastic": {"new": "plastic_colored", "black": "plastic_gloss", "old": "plastic_matte", "pale": "plastic_white",
    "clean": 0, "light": {"color": 0, "roughness": 0.04, "normal": 0}, "used": {"color": 0.05, "roughness": 0.1, "normal": 0.1}, "worn": {"color": 0.4, "roughness": 0.5, "normal": 0.35}, "heavy": {"color": 1, "roughness": 1, "normal": 0.75}},
-  "unknown": {"new": "plastic_gloss", "old": "plastic_matte", "pale": "plastic_white",
+  "unknown": {"new": "plastic_colored", "black": "plastic_gloss", "old": "plastic_matte", "pale": "plastic_white",
    "clean": 0, "light": {"color": 0, "roughness": 0.04, "normal": 0}, "used": {"color": 0.05, "roughness": 0.1, "normal": 0.1}, "worn": {"color": 0.4, "roughness": 0.5, "normal": 0.35}, "heavy": {"color": 1, "roughness": 1, "normal": 0.75}}
  },
  "calm": {
