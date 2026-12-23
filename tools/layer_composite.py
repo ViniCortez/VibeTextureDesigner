@@ -15,7 +15,10 @@ Recipe keys:
   normal_bits                 16 (default) or 8, dithered: bits per channel of normal.png (see save_maps)
   base_normal                 the mesh's own tangent normal map (OpenGL; "base_normal_directx":
                               true for DirectX), e.g. baked from a high-poly: kept under every
-                              layer, so retexturing a game-ready asset keeps its bolts and vents
+                              layer, so retexturing a game-ready asset keeps its bolts and vents.
+                              {"file": "ref/normal.png", "smooth": 4} keeps only what is wider than about
+                              that many texels of a 2048 map: the folds of a hide or a cloth stay, the
+                              grain, threads and scratches of the old texture go
   bbox_size                   [x, up, depth] meters of the baked mesh bounds. Optional when the
                               maps folder has mesh_info.json (bake_mesh_maps.py writes it).
   maps                        mesh map folder (position, world_space_normals, ...); needed by
@@ -637,7 +640,7 @@ class MaskContext:
         self.regions = regions
         self.antialias = antialias
         self.height_strength = 6.0  # the recipe's height_normal_strength
-        self.base_normal = None  # (path, DirectX or not)
+        self.base_normal = None  # (path, DirectX or not, texels to smooth over)
         # The look of procedural noise; a recipe's noise_style, noise_detail and noise_space set them.
         self.noise_style, self.noise_detail, self.isotropic = "classic", 0.0, False
         # Noise "scale" is cells across the bounding box: on a 9 m machine scale 6 made 1.5 m
@@ -781,12 +784,17 @@ class MaskContext:
         if self.base_normal is None:
             return None
         if getattr(self, "_mesh_normal", None) is None:
-            path, directx = self.base_normal
+            path, directx, smooth = self.base_normal
             if not path.is_file():
                 raise SystemExit(f"base_normal: no file {path}")
             normal = decode_normal(self._fit(read_float(path, True)))
             if directx:
                 normal[..., 1] *= -1.0
+            if smooth > 0:  # slopes add up like heights do, normals do not; a thread's sides stand almost upright
+                slope = np.clip(normal[..., :2] / np.maximum(normal[..., 2:3], 0.05), -1.0, 1.0)
+                slope = np.stack([self.island_blur(slope[..., c], smooth) for c in (0, 1)], axis=2)
+                normal = np.concatenate([slope, np.ones_like(slope[..., :1])], axis=2)
+                normal /= np.linalg.norm(normal, axis=2, keepdims=True)
             self._mesh_normal = normal.astype(np.float32)
         return self._mesh_normal
 
@@ -2784,7 +2792,8 @@ def build_context(recipe: dict, base: Path, work: Path, size: int, px_scale: flo
     ctx.noise_detail = float(np.clip(float(recipe.get("noise_detail") or 0.0), 0.0, 1.0))
     ctx.height_strength = float(recipe.get("height_normal_strength", 6.0))
     if recipe.get("base_normal"):
-        ctx.base_normal = ((base / recipe["base_normal"]).resolve(), bool(recipe.get("base_normal_directx")))
+        own = recipe["base_normal"] if isinstance(recipe["base_normal"], dict) else {"file": recipe["base_normal"]}
+        ctx.base_normal = ((base / str(own.get("file"))).resolve(), bool(recipe.get("base_normal_directx")), float(own.get("smooth", 0)))
     if regions.available:
         for row in regions.report():
             log(f"material {row['id']}: {row['material'] or row['object']}"

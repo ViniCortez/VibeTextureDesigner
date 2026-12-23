@@ -382,8 +382,12 @@ class Check:
         if self.base is not None and recipe.get("maps") and not (self.base / recipe["maps"]).is_dir():
             self.errors.append(f'recipe: no maps folder {self.base / recipe["maps"]} (bake_mesh_maps.py writes it)')
         for key in ("base_normal", "ambient_occlusion"):
-            if self.base is not None and recipe.get(key) and not (self.base / str(recipe[key])).is_file():
-                self.errors.append(f'recipe: "{key}": no file {self.base / str(recipe[key])}')
+            path = recipe.get(key)
+            if key == "base_normal" and isinstance(path, dict):
+                self.keys(path, ("file", "smooth"), "recipe, base_normal")
+                path = path.get("file")
+            if self.base is not None and path and not (self.base / str(path)).is_file():
+                self.errors.append(f'recipe: "{key}": no file {self.base / str(path)}')
         self.stack(recipe.get("layers"))
 
 
