@@ -67,8 +67,9 @@ Measured on a used blue steel drum (barrel_03, 23/12), which came out as felt wi
 
 ## Gloss (rules 26, 30, 54)
 
-- Read it from the photo's highlights: none = matte, 0.7 and more, and even; soft = satin, 0.4-0.6;
-  sharp = glossy, 0.1-0.35. `palette` prints this hint per color.
+- Read it from the photo's highlights: soft = satin, 0.4-0.6; sharp = glossy, 0.1-0.35; none = matte, 0.7 and more, and even,
+  but only where the same photo has highlights on something else. A soft light has none: a barrel of 0.36 looked matte in it.
+  `palette` prints this hint per color, and says when it cannot tell.
 - New and matte paint is even. The rack's paint spreads over 0.06-0.09 (10-90 %).
 - Paint aged outdoors is not: one face of the jerrycan runs from 0.34 to 0.88 (5-95 %), at the scale of
   centimeters. Exposure (sheltered rough, rubbed smooth) and the aged grain carry most of it. If check

@@ -183,10 +183,10 @@ def cmd_palette(args) -> None:
     print(f"background {to_hex(background)} left out; {len(pixels)} pixels")
     shares = np.bincount(near, minlength=args.k) / len(near)
     # Gloss hint: specular highlights are near-white, low-chroma texels much brighter than a
-    # color and touching it. None means a matte surface (roughness 0.7+, even): the rack's paint
-    # and its oxidised shelves showed none, and reading them as satin was the photo-only
-    # version's biggest roughness error (16/12). Artists judge roughness from reflections, never
-    # from the color's value.
+    # color and touching it. None means a matte surface (roughness 0.7+, even) where the same photo
+    # shows highlights on something else: under a soft light nothing has any, and a barrel of
+    # roughness 0.36 and a jug of 0.48 read as matte. Artists judge roughness from reflections,
+    # never from the color's value.
     small = Image.open(args.photo).convert("RGB")
     small.thumbnail((700, 700))
     srgb = np.asarray(small, np.float32) / 255.0
@@ -195,14 +195,16 @@ def cmd_palette(args) -> None:
     if args.texture:
         sback[:] = True
     label = np.argmin(((slab[..., None, :] - centers[None, None]) ** 2).sum(-1), 2)
-    chroma = np.hypot(slab[..., 1], slab[..., 2])
-    for c in np.argsort(-shares):
+    chroma, lit, itself = np.hypot(slab[..., 1], slab[..., 2]), np.zeros(args.k), np.zeros(args.k, bool)
+    owned = [(label == c) & sback for c in range(args.k)]
+    for c, own in enumerate(owned):
+        spec = box_any(own, 3) & ~own & sback & (slab[..., 0] > max(centers[c][0] + 28, 72)) & (chroma < 12)
+        lit[c] = min(spec.sum() / max(own.sum(), 1) * 100, 99.9)
+        itself[c] = spec.any() and shares[np.bincount(label[spec], minlength=args.k).argmax()] > 0.08  # a pale part of the object
+    hard = ((lit >= 2.5) & ~itself & (np.array([o.sum() for o in owned]) >= 400)).any()
+    for c in np.argsort(-shares)[:int((shares > 0).sum())]:  # a flat picture has fewer colors than --k
         # Median in sRGB: the mean of a cluster is pulled by its highlights and shadows.
-        col = np.median(pixels[near == c], 0)
-        own = (label == c) & sback
-        grown = box_any(own, 3)
-        spec = grown & ~own & sback & (slab[..., 0] > max(centers[c][0] + 28, 72)) & (chroma < 12)
-        share = min(spec.sum() / max(own.sum(), 1) * 100, 99.9)
+        col, own, share = np.median(pixels[near == c], 0), owned[c], lit[c]
         if centers[c][0] + 28 > 92:
             # A highlight on a light color is barely brighter than the color itself (the
             # alarm's white panel is glossy, 0.14, yet showed none): judge it by eye.
@@ -213,6 +215,10 @@ def cmd_palette(args) -> None:
             # A satin highlight on a dark color stays far under L* 72: the ottoman's leather
             # (roughness 0.40) showed none and read as "matte 0.7+" (rule 52).
             hint = "dark: highlights too faint to judge, look for reflections by eye"
+        elif share >= 0.4 and itself[c]:
+            hint = "cannot tell: what is pale beside it is a color of the object, not a highlight"
+        elif share < 0.4 and not hard:
+            hint = "cannot tell: no highlight on anything in this light; look at how sharp the reflections are"
         else:
             hint = ("no highlights: matte, roughness 0.7+ and even" if share < 0.4 else
                     "soft highlights: satin, roughness 0.4-0.6" if share < 2.5 else "sharp highlights: glossy, roughness 0.1-0.35")
@@ -231,9 +237,12 @@ def sheen_free(col: np.ndarray, sheen: float = 0.03) -> np.ndarray:
     same +0.031 in linear on all three channels, a white sheen, which made the photo-only
     version 14 delta E too light. Subtracting it in linear light gives the albedo. Assumes the
     photo is exposed so that a mid grey reads mid grey (the neutral render is); only clusters
-    under L* 45 print it, where it matters."""
+    under L* 45 print it, where it matters. The sheen is white, so it comes off all three channels
+    alike, as far as the darkest one goes: cut one by one, green and blue of a dark brown stool
+    ended at the same floor and it came out wine red (16 delta E off, now 5)."""
     lin = srgb_to_linear(np.asarray(col, np.float64))
-    lin = np.clip(lin - float(sheen), 0.0115, 1.0)  # sRGB 30: the darkest real non-metal (charcoal ~50)
+    lin = lin - min(float(sheen), max(float(lin.min()) - 0.0115, 0.0))  # sRGB 28: the darkest real non-metal (charcoal ~50)
+    lin = lin + max(0.0115 - float(lin.max()), 0.0)
     return np.where(lin <= 0.0031308, lin * 12.92, 1.055 * np.power(lin, 1 / 2.4) - 0.055)
 
 

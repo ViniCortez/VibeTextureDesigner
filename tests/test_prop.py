@@ -1,6 +1,7 @@
 """vtd_prop.py: briefs for props with only a photo or a description."""
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ from PIL import Image
 TOOLS = Path(__file__).resolve().parent.parent / "tools"
 sys.path.insert(0, str(TOOLS))
 import vtd_prop  # noqa: E402
+import vtd_reference  # noqa: E402
 from vtd_maps import write_png16  # noqa: E402
 
 
@@ -246,6 +248,28 @@ def test_leather_is_its_own_class():
     out = subprocess.run([sys.executable, str(TOOLS / "vtd_prop.py"), "defaults", "dark brown leather ottoman"],
                          capture_output=True, text=True, check=True).stdout
     assert json.loads(out)["type"] == "leather_furniture"
+
+
+def test_the_albedo_keeps_the_hue_of_a_dark_color():
+    # Green and blue of a dark brown stool were both cut at 28, and the brown came out wine red: #473024 gave #331c1c for #422918.
+    lab = lambda c: vtd_reference.srgb_to_lab(np.asarray(c)[None])[0]  # noqa: E731
+    for photo, true, most in (("#473024", "#422918", 4), ("#3f2a21", "#422918", 6), ("#2b5087", "#2a437c", 5), ("#433f3d", "#2c2521", 4)):
+        off = np.linalg.norm(lab(vtd_prop.sheen_free(vtd_reference.hex_srgb(photo))) - lab(vtd_reference.hex_srgb(true)))
+        assert off < most, f"{photo}: {off:.1f} delta E"
+
+
+def test_the_palette_does_not_call_a_soft_light_matte(tmp_path, capsys):
+    # A barrel of roughness 0.36 and a jug of 0.48 read as "matte, roughness 0.7+": the light had no highlight for anything.
+    picture = np.full((300, 300, 3), 0.15, np.float32)
+    picture[60:240, 60:150], picture[60:240, 150:240] = (0.28, 0.42, 0.53), (0.6, 0.3, 0.2)
+    def hints(name):
+        Image.fromarray((picture * 255).astype(np.uint8)).save(tmp_path / name)
+        vtd_prop.cmd_palette(argparse.Namespace(photo=str(tmp_path / name), k=3, texture=False, metal=False, sheen=0.03))
+        return capsys.readouterr().out
+    assert "matte" not in hints("soft.png") and "cannot tell: no highlight on anything" in hints("soft.png")
+    picture[80:220:8, 180:210] = 0.98  # strips of light on one of them
+    lit = hints("hard.png")
+    assert "glossy" in lit and "matte" in lit
 
 
 def test_palette_takes_the_sheen_off_dark_colors():
