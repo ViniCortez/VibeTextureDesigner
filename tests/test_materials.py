@@ -23,17 +23,18 @@ import vtd_image  # noqa: E402
 import vtd_recipe  # noqa: E402
 import vtd_spectrum  # noqa: E402
 
-SIZE, METERS = 512, 0.82  # a wall that a 2048 map would show at 0.4 mm per texel
+METERS = 0.82  # a wall that a 2048 map would show at 0.4 mm per texel
+SIZE = 512
 SHIFT = 2  # octaves of the table that a map of 512 is too coarse for
 
 # "row": of library/spectra.json. "colors": a light and a dark one. "rough": what to ask for and how far the
 # 2nd and 98th percentiles may be from it. "tone": how far L* may be from the color asked for, on average and at
-# the 2nd and 98th percentiles. "loose": octaves of a channel that carry a pattern of the material on top.
+# the 2nd and 98th percentiles.
 MATERIALS = {
+    "iron_rusted": {"row": "rust", "colors": ("#8a5230", "#4a2413"), "rough": (0.82, 0.14), "tone": (5.0, 20.0)},
     "plastic": {"row": "plastic_new", "colors": ("#e8e6e0", "#141414"), "rough": (0.35, 0.12), "tone": (1.0, 2.5)},
     "steel_bare": {"row": "steel_new", "colors": ("#c4c6c7", "#4a4c50"), "rough": (0.35, 0.12), "tone": (1.0, 4.0)},
-    "steel_painted": {"row": "paint_new", "colors": ("#e6e2d6", "#1f4a30"), "rough": (0.35, 0.12), "tone": (1.0, 4.0),
-                      "loose": {"normal": (3, 4)}},  # orange peel, 6 mm cells
+    "steel_painted": {"row": "paint_new", "colors": ("#e6e2d6", "#1f4a30"), "rough": (0.35, 0.12), "tone": (1.0, 4.0)},
 }
 
 
@@ -130,11 +131,11 @@ def test_detail_is_what_the_original_has(wall, tmp_path, name):
     spec = MATERIALS[name]
     row = vtd_spectrum.row_of(spec["row"], None)
     maps = build(wall, tmp_path, name, color=rgb(spec["colors"][1]), roughness=spec["rough"][0])
-    planes = {"color": lightness(maps["basecolor"]), "roughness": maps["roughness"] * 100.0, "normal": (maps["normal"][..., 0] * 2 - 1) * 100.0}
+    planes = {"color": lightness(maps["basecolor"]), "roughness": maps["roughness"] * 100.0, "normal": maps["normal"][..., 0] * 100.0}
     for channel, image in planes.items():
         want = np.array(row[channel])[SHIFT:]
         got = octaves(image, 5)
         for k in range(1, 4):  # the first octave of a small map is cut short, the last ones have few patches
             limit = 3.0 if k + SHIFT in spec.get("loose", {}).get(channel, ()) else 2.0
             if want[k] >= 0.04:
-                assert want[k] / limit <= got[k] <= want[k] * limit, (channel, k + SHIFT, got.round(2), want)
+                assert want[k] / 2.0 <= got[k] <= want[k] * 2.0, (channel, k + SHIFT, got.round(2), want)
