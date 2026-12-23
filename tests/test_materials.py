@@ -31,7 +31,9 @@ SHIFT = 2  # octaves of the table that a map of 512 is too coarse for
 # 2nd and 98th percentiles may be from it. "tone": how far L* may be from the color asked for, on average and at
 # the 2nd and 98th percentiles.
 MATERIALS = {
+    "concrete": {"row": "concrete_new", "colors": ("#a8a59e", "#5a5854"), "rough": (0.82, 0.12), "tone": (2.0, 10.0)},
     "iron_rusted": {"row": "rust", "colors": ("#8a5230", "#4a2413"), "rough": (0.82, 0.14), "tone": (5.0, 20.0)},
+    "plaster_painted": {"row": "plaster", "colors": ("#e6e0d2", "#4a5d52"), "rough": (0.7, 0.12), "tone": (1.5, 5.0)},
     "plastic": {"row": "plastic_new", "colors": ("#e8e6e0", "#141414"), "rough": (0.35, 0.12), "tone": (1.0, 2.5)},
     "rubber": {"row": "rubber_new", "colors": ("#7a4a3a", "#1c1c1c"), "rough": (0.75, 0.12), "tone": (1.0, 4.0)},
     "steel_bare": {"row": "steel_new", "colors": ("#c4c6c7", "#4a4c50"), "rough": (0.35, 0.12), "tone": (1.0, 4.0)},
