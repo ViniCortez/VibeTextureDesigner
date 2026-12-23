@@ -362,7 +362,8 @@ def directions(direction: str, ctx, index: np.ndarray, asked: bool) -> np.ndarra
             raise SystemExit(f"\"stretch\" along the grain needs {path} (vtd_prop.py build writes it); or set \"direction\"")
         return None
     along = (ctx._fit(read_float(path, True)) * 2.0 - 1.0).reshape(-1, 3)[index]
-    return along / np.maximum(np.linalg.norm(along, axis=1, keepdims=True), 1e-6)
+    along = along / np.maximum(np.linalg.norm(along, axis=1, keepdims=True), 1e-6)
+    return vtd_grunge.board_directions(along, along)  # one per board: a noise squashed along a turning direction draws bars
 
 
 def squashed(points: np.ndarray, stretch: float, direction: str, ctx, index: np.ndarray, asked: bool) -> np.ndarray | None:

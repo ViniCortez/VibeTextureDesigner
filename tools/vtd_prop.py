@@ -692,9 +692,7 @@ def grain_dir_map(maps: Path, size: int, part_ids: np.ndarray) -> None:
         ok = same & door & (ln > 1e-9) & (np.hypot(gx, gy) > 1e-4)
         t3 = t3 / np.maximum(ln, 1e-12)[..., None]
         t3 *= np.sign(np.take_along_axis(t3, np.abs(t3).argmax(-1)[..., None], -1))
-        w = np.clip((edge - 0.55) / 0.25, 0.0, 1.0)[..., None] * ok[..., None]
-        mixed = (1 - w) * grain + w * t3
-        grain = (mixed / np.maximum(np.linalg.norm(mixed, axis=-1, keepdims=True), 1e-9)).astype(np.float32)
+        grain = np.where((ok & (edge > 0.675))[..., None], t3, grain).astype(np.float32)  # two boards meet in a joint, not in a curve
     Image.fromarray(((grain + 1) * 127.5).clip(0, 255).astype(np.uint8)).save(maps / "grain_dir.png")
 
 

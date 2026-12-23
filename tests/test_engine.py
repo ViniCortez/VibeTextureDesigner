@@ -841,6 +841,20 @@ def test_dissolve_takes_drivers_of_any_weight(box, tmp_path, weight):
     assert marked > 0.7 if weight > 0 else marked < 0.3
 
 
+def test_a_noise_along_the_grain_draws_no_bars_where_the_grain_map_turns(tmp_path):
+    # The grain of a wide panel turned over a few centimeters beside its edge: the noise ran together into parallel bars.
+    maps = plate(tmp_path / "maps", 192, 0.384)
+    turn = np.radians(np.interp(np.arange(192), (90, 100, 110), (0, 45, 90)))  # over 4 cm
+    grain = np.zeros((192, 192, 3), np.float32)
+    grain[..., 0], grain[..., 2] = np.cos(turn), np.sin(turn)
+    Image.fromarray(((grain + 1) * 127.5).round().astype(np.uint8)).save(maps / "grain_dir.png")
+    ctx = masks(maps, tmp_path, 192)
+    index = np.arange(192 * 192)
+    points = vtd_spectrum.squashed(ctx.meters().reshape(-1, 3), 2.0, "grain", ctx, index, True).reshape(192, 192, 3)
+    step = np.linalg.norm(np.diff(points, axis=1), axis=2) / 0.002  # how far the noise moves from texel to texel, 1 = as on the surface
+    assert np.percentile(step, 99.9) > 1.2 and (step > 1.2).mean() < 0.06, "it jumps at a few joints and keeps its size between them"
+
+
 def test_a_line_is_as_wide_as_it_says_and_runs_over_the_edge_of_a_box(box, tmp_path):
     ctx = masks(box, tmp_path, 192)
     line = {"source": "line", "points": [[0.5, 1.0, 0.5], [1.0, 1.0, 0.5], [1.0, 0.5, 0.5]], "width_m": 0.06}
