@@ -33,6 +33,7 @@ SHIFT = 2  # octaves of the table that a map of 512 is too coarse for
 MATERIALS = {
     "iron_rusted": {"row": "rust", "colors": ("#8a5230", "#4a2413"), "rough": (0.82, 0.14), "tone": (5.0, 20.0)},
     "plastic": {"row": "plastic_new", "colors": ("#e8e6e0", "#141414"), "rough": (0.35, 0.12), "tone": (1.0, 2.5)},
+    "rubber": {"row": "rubber_new", "colors": ("#7a4a3a", "#1c1c1c"), "rough": (0.75, 0.12), "tone": (1.0, 4.0)},
     "steel_bare": {"row": "steel_new", "colors": ("#c4c6c7", "#4a4c50"), "rough": (0.35, 0.12), "tone": (1.0, 4.0)},
     "steel_painted": {"row": "paint_new", "colors": ("#e6e2d6", "#1f4a30"), "rough": (0.35, 0.12), "tone": (1.0, 4.0)},
     "wood_varnished": {"row": "wood_varnished", "colors": ("#c08a52", "#6b3f22"), "rough": (0.4, 0.24), "tone": (3.5, 16.0)},
