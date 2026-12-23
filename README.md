@@ -104,7 +104,7 @@ For full control write recipe layers by hand; `tools/vtd_recipe.py` checks them 
 ```json
 {
  "size": 4096, "wear": "medium", "material_classes": {"*": "paint"},
- "noise_style": "natural", "noise_detail": 0.9, "noise_space": "isotropic",
+ "look": 2, "noise_style": "natural", "noise_detail": 0.9, "noise_space": "isotropic",
  "story": "Carried by the handles, dragged on its base, left in the sun.",
  "layers": [
   {"name": "paint", "effect": "base", "material": "steel_painted", "params": {"color": "#4b5134"},

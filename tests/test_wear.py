@@ -16,6 +16,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 import synthetic_maps  # noqa: E402
 import vtd_brief  # noqa: E402
 import vtd_image  # noqa: E402
+import vtd_look1  # noqa: E402
 import vtd_spectrum  # noqa: E402
 import vtd_wear  # noqa: E402
 
@@ -65,9 +66,49 @@ def test_look_1_still_gives_the_old_recipe(tmp_path):
     assert made == json.loads((DATA / "look1_recipe.json").read_text())
 
 
+# Coverage (% of the mesh) of each preset in a recipe from before the review, composited with the code of that time.
+OLD_COVERAGE = {"rust_edges": 10.99, "edge_chips": 1.84, "cavity_dirt": 12.17, "ground_dirt": 21.98, "top_dust": 7.08, "water_stains": 14.03,
+                "rust_spots": 6.44, "handling_wear": 5.55, "sun_fade": 11.2, "surface_scratches": 6.42}
+
+
+def test_an_old_recipe_keeps_the_wear_it_was_made_with(tmp_path):
+    # The presets were redrawn under the same names: the rust on the brackets of the example crate went from 5 % to nothing, without a word.
+    from vtd_reference import coverage
+    folder = tmp_path / "maps"
+    synthetic_maps.build(folder, 512, (1.2, 0.8, 0.6), 0.01)
+    layers = [{"name": "paint", "effect": "base", "fill": {"basecolor": [0.29, 0.32, 0.2], "roughness": 0.5}},
+              *({"name": n, "fill": {"basecolor": [0.5, 0.38, 0.25]}, "mask": {"source": "preset", "name": n, "params": {"seed": 3}}} for n in OLD_COVERAGE)]
+    drawn = {}
+    for look in (None, 2):
+        recipe = {"size": 512, "maps": str(folder), "wear": "medium", "crisp": 0.6, "layers": layers, **({"look": look} if look else {})}
+        path, out = tmp_path / f"{look}.json", tmp_path / f"out{look}"
+        path.write_text(json.dumps(recipe))
+        run = subprocess.run([sys.executable, str(ROOT / "tools/layer_composite.py"), str(path), "--out", str(out), "--save-masks"], capture_output=True, text=True)
+        assert run.returncode == 0, run.stderr[-800:]
+        assert ("drawn as then" in run.stderr) == (look is None)
+        mesh = coverage(folder, 512)
+        drawn[look] = {n: float(np.asarray(Image.open(out / "masks" / f"{n}.png").convert("L"))[mesh].mean() / 2.55) for n in OLD_COVERAGE}
+    off = {n: (round(drawn[None][n], 2), old) for n, old in OLD_COVERAGE.items() if abs(drawn[None][n] - old) > 0.2 * old}
+    assert not off, off
+    assert drawn[2]["rust_edges"] < 3, "today's preset, as a share of the surface"
+
+
+def test_which_recipes_are_old():
+    def made(**extra):
+        recipe = {"layers": [{"name": "a", "fill": {"roughness": 1}, "mask": {"source": "preset", "name": "rust_edges"}}], **extra}
+        return vtd_look1.keep(recipe), recipe
+    kept, recipe = made()
+    assert kept == ["rust_edges"] and recipe["look"] == 1 and recipe["layers"][0]["effect"] == "rust" and "preset" not in json.dumps(recipe["layers"])
+    assert recipe["material_rules"]["stone"]["chips"] == 1, "concrete had no class then, and crumbled where a layer said so"
+    for extra in ({"look": 2}, {"noise_style": "natural"}):
+        assert made(**extra)[0] == [] and "material_rules" not in made(**extra)[1]
+    with pytest.raises(SystemExit, match='"rust_edges" of look 1 has no share .*"look": 2'):
+        vtd_look1.keep({"layers": [{"name": "a", "mask": {"source": "preset", "name": "rust_edges", "params": {"share": 0.1}}}]})
+
+
 def test_a_new_build_uses_look_2(maps):
     recipe, run = build(maps, {"parts": [STEEL], "object": "used jerrycan"})
-    assert recipe["noise_style"] == "natural" and recipe["noise_space"] == "isotropic" and recipe["dirt_soften"] == {"style": "torn"}
+    assert recipe["look"] == 2 and recipe["noise_style"] == "natural" and recipe["noise_space"] == "isotropic" and recipe["dirt_soften"] == {"style": "torn"}
     assert "WARNING" not in run.stderr and "ERROR" not in run.stderr
     assert recipe["layers"][0]["detail"][0]["source"] == "spectrum"
     rest = next(layer["rest"] for layer in recipe["layers"] if "rest" in layer)

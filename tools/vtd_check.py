@@ -37,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtd_look  # noqa: E402
 from vtd_reference import (box, broken_maps, coverage, find_map, gray, island_ids, lines, material_ids, read_image,  # noqa: E402
                            read_map, region_names, srgb_to_lab)
+import vtd_recipe  # noqa: E402
 import vtd_regions  # noqa: E402
 
 SIZE = 2048
@@ -1458,7 +1459,7 @@ def main() -> None:
     ap.add_argument("--all", action="store_true", help="print the numbers of what passed too")
     ap.add_argument("--json", action="store_true", help="print every row as JSON")
     a = ap.parse_args()
-    recipe = json.loads(a.recipe.read_text(encoding="utf-8"))
+    recipe, _ = vtd_recipe.read(a.recipe)
     rep = run(recipe, a.out, a.maps or recipe_maps(a.recipe, recipe), a.ref, a.ref_clean, a.size, tuple(a.only))
     print(json.dumps(rep.rows, indent=1) if a.json else rep.text(a.all))
     if a.only and not a.json:

@@ -7,6 +7,7 @@ when you read or fix a recipe. All keys: `python tools/vtd_recipe.py --keys laye
 Work from what the build wrote: open `<job>/recipe.json`, copy the nearest layer into the brief's
 `"layers"`, change it, build again. Layers written there go on top of the wear. `python tools/vtd_recipe.py <job>/recipe.json`
 checks a recipe written by hand; `--strict` makes the compositor stop at an unknown key instead of warning.
+Give a recipe of your own `"look": 2`: one without it, and without `noise_style`, is taken for one from before December 2026 and keeps the mask presets of then.
 
 ```json
 {"name": "oil_run", "effect": "stains", "only": {"name": "body"},

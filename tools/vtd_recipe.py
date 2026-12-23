@@ -59,7 +59,7 @@ SOURCES = {  # mask sources and the keys only they read
 PLACES = {
     "recipe": _words("size maps layers bbox_size base_normal base_normal_directx ambient_occlusion height_normal_strength normal_bits "
                      "wear microsurface physical_scale material_classes material_rules ground_m antialias crisp dirt_soften "
-                     "noise_style noise_detail noise_space"),
+                     "noise_style noise_detail noise_space look"),
     "layer": _words("name material params textures fill decal adjust detail rest mask mask_ops mask_invert mask_levels mask_blur "
                     "mask_channel opacity only except effect rules intensity thin shading soften edge crisp halo blend channels "
                     "height_blend height_offset step_mm height_edge normal_strength relief uv_rotate part_offset part_variation "
@@ -87,6 +87,18 @@ OF_SURFACES = _words("tint saturation brightness part_variation")
 ALSO = {"colour": "color", "color": "basecolor", "albedo": "basecolor", "diffuse": "basecolor", "rough": "roughness",
         "metalness": "metallic", "metal": "metallic", "strength": "opacity", "alpha": "opacity", "type": "source", "clip": "only",
         "exclude": "except"}
+
+
+def maps_read(data) -> set:
+    """The names of every "map:<name>" inside a library file, the presets it uses included."""
+    if isinstance(data, dict):
+        source, found = data.get("source", data.get("mask")), set()
+        if isinstance(source, str) and source.startswith("map:"):
+            found.add(source[4:])
+        if source == "preset" and (LIBRARY / "masks" / f"{data.get('name')}.json").is_file():
+            found |= maps_read(json.loads((LIBRARY / "masks" / f"{data['name']}.json").read_text(encoding="utf-8")).get("spec"))
+        return found.union(*(maps_read(v) for v in data.values()))
+    return set().union(*(maps_read(v) for v in data)) if isinstance(data, list) else set()
 
 
 def nearest(word: str, known) -> str:
@@ -248,7 +260,11 @@ class Check:
             self.errors.append(f'{where}: ' + (f'unknown {one} "{name}"{nearest(name, known)}' if name else f'no name of a {one}')
                                + f'; the library has {", ".join(known)}')
             return
-        given = json.loads((LIBRARY / kind / f"{name}.json").read_text(encoding="utf-8")).get("params", {})
+        entry = json.loads((LIBRARY / kind / f"{name}.json").read_text(encoding="utf-8"))
+        given = entry.get("params", {})
+        if self.maps and (lost := sorted(maps_read(entry.get("spec")) - self.maps)):  # a material may read one in a layer it leaves out
+            built = " (vtd_prop.py build writes it)" if set(lost) <= {"island_edge", "fold_edge", "grain_dir"} else ""
+            self.errors.append(f'{where}: {one} "{name}" reads {", ".join(f"{m}.png" for m in lost)}, not in the maps folder{built}')
         for key in params or {}:
             if key not in given and not key.startswith("_"):
                 self.errors.append(f'{where}: {one} "{name}" has no parameter "{key}"{nearest(key, given)}; '
@@ -370,6 +386,8 @@ class Check:
                 self.errors.append(f'recipe, wear: unknown level "{level}"{nearest(level, vtd_regions.LEVELS)}; '
                                    f'use {", ".join(vtd_regions.LEVELS)} or 0-1')
         self.options(recipe, "dirt_soften", "recipe", "soften")
+        if recipe.get("look", 2) not in (1, 2):
+            self.errors.append(f'recipe: "look" is 2 (the mask presets of today) or 1 (those from before December 2026), got {json.dumps(recipe["look"])[:60]}')
         classes = recipe.get("material_classes") if isinstance(recipe.get("material_classes"), dict) else {}
         rules = recipe.get("material_rules") if isinstance(recipe.get("material_rules"), dict) else {}
         for key, name in [("material_classes", c) for c in classes.values()] + [("material_rules", c) for c in rules]:
@@ -422,8 +440,15 @@ def check_library() -> tuple[list, list]:
     return errors, warnings
 
 
+def read(path: Path) -> tuple[dict, list]:
+    """(recipe, presets): a recipe file, with the mask presets it was made with when it is from before December 2026, and their names."""
+    import vtd_look1  # it reads the briefs' module, which reads this one
+    recipe = load(path)
+    return recipe, vtd_look1.keep(recipe)
+
+
 def load(path: Path) -> dict:
-    """A recipe file, or one line that says why it cannot be read."""
+    """A recipe or brief file as it is, or one line that says why it cannot be read."""
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except OSError as error:
@@ -449,7 +474,7 @@ def main() -> None:
         parser.error("name a recipe, or use --library or --keys")
     wrong = 0
     for path in args.recipes:
-        errors, warnings = check(load(path), path.resolve().parent)
+        errors, warnings = check(read(path)[0], path.resolve().parent)
         for line in [f"ERROR {e}" for e in errors] + warnings:
             print(f"{path.name}: {line}")
         wrong += len(errors) + len(warnings)

@@ -25,6 +25,6 @@ What the tools draw with, and what they know. All of it is plain JSON; the files
 | `imperfections.json` | marks that live in the gloss: smudges, fingerprints, dust at the edge of a screen, worn metal grain | a part's `imperfections` |
 | `material_rules.json` | which wear each material class takes (no chips on rubber, no rust on glass) | the compositor |
 | `microsurface.json` | how much fine relief each material and each kind of wear has: scratches, dirt and dust none | the compositor |
-| `look1.json` | the wear, the presets and the relief numbers as they were before December 2026; frozen | briefs with `"look": 1` |
+| `look1.json` | the wear, the presets and the relief numbers as they were before December 2026; frozen | briefs with `"look": 1`, and recipes from before then (no `look`) |
 
 Change one of these and every prop changes with it: run `python tools/vtd_regress.py` afterwards.

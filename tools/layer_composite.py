@@ -38,6 +38,8 @@ Recipe keys:
                               steel 0.15, rust 0.6...). false keeps every layer's relief as
                               drawn; {"materials": {"plastic": 0.4}, "effects": {"chips": 1}}
                               overrides entries.
+  look                        2: the mask presets of today; vtd_prop.py build writes it. 1, and a recipe with neither
+                              "look" nor "noise_style": those from before December 2026 (vtd_look1.py)
   physical_scale              true (default): presets and noise keep their real size in meters
                               on any object. A preset tuned on a 1.6 m prop gets the same
                               centimeter-sized patches on a 9 m machine instead of patches 6x
@@ -323,6 +325,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtd_grunge  # noqa: E402
+import vtd_look1  # noqa: E402
 import vtd_fast  # noqa: E402
 import vtd_morph  # noqa: E402
 import vtd_scans  # noqa: E402
@@ -2170,6 +2173,9 @@ def crisp_field(ctx: MaskContext) -> np.ndarray:
     cached = getattr(ctx, "_crisp_field", None)
     if cached is not None:
         return cached
+    if getattr(ctx, "look", 2) == 1:
+        ctx._crisp_field = vtd_look1.crisp_field(ctx)
+        return ctx._crisp_field
     size = ctx.size
     position, valid = ctx.position()
     octaves = max(2, 5 + int(round(np.log2(size / 2048.0))))  # the largest crumbs keep their size on the surface
@@ -2714,6 +2720,9 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
             entry["runoff_coverage"] = round(share(stain - alpha), 4)
         report.append(entry)
         log(f"{name}: coverage {share(alpha):.3f}" + (f" ({entry['effect']})" if "effect" in entry else ""))
+        if entry.get("effect") == "base" and "only" in layer and entry["coverage"] == 0 and share(alpha) == 0:
+            log(f"WARNING {name}: a base layer that covers nothing: no texel answers to its \"only\". vtd_prop.py build writes "
+                "the parts of a brief into the maps folder (material_id.png); run it before this")
         if on_layer is not None:
             on_layer(layer, shown, result, entry)
         ctx.scope, ctx.share_gain = saved_scope, saved_gain
@@ -2878,6 +2887,7 @@ def build_context(recipe: dict, base: Path, work: Path, size: int, px_scale: flo
     ctx.noise_style = one_of(recipe, "noise_style", ("classic", "natural"))
     ctx.isotropic = one_of(recipe, "noise_space", ("bounds", "isotropic")) == "isotropic"
     ctx.noise_detail = float(np.clip(float(recipe.get("noise_detail") or 0.0), 0.0, 1.0))
+    ctx.look = int(recipe.get("look", 2))
     ctx.height_strength = float(recipe.get("height_normal_strength", 6.0))
     if recipe.get("base_normal"):
         own = recipe["base_normal"] if isinstance(recipe["base_normal"], dict) else {"file": recipe["base_normal"]}
@@ -2920,7 +2930,9 @@ def main() -> None:
     parser.add_argument("--strict", action="store_true", help="stop on unknown and ignored keys instead of warning")
     args = parser.parse_args()
 
-    recipe = vtd_recipe.load(args.recipe)
+    recipe, kept = vtd_recipe.read(args.recipe)
+    if kept:
+        log(f"a recipe from before December 2026 (no \"look\"): {', '.join(kept)} drawn as then; \"look\": 2 takes the presets of today")
     base = args.recipe.resolve().parent
     errors, warnings = vtd_recipe.check(recipe, base)
     if args.strict:

@@ -2,13 +2,15 @@
 
 vtd_prop.py builds look 2 (tools/vtd_wear.py). This module keeps the old grain, wear stack and inside faces, with
 the numbers and the mask presets of that time (library/look1.json), so an old brief can still give the recipe it
-always gave. Nothing here is to be improved. Library materials are not pinned: a material that was rebuilt since
-looks as it does now.
+always gave, and an old recipe the wear it was made with. Nothing here is to be improved. Library materials are not
+pinned: a material that was rebuilt since looks as it does now.
 """
 from __future__ import annotations
 
 import json
 from pathlib import Path
+
+import numpy as np
 
 from vtd_brief import FINISH, LIBRARY, MATERIAL_CLASS, part_only, resolve, substrate_class, where_ops
 from vtd_regions import layer_effect
@@ -153,9 +155,9 @@ def interior(spec: dict, parts: list) -> list:
     return out
 
 
-def pin(layers: list) -> None:
-    """Writes the mask presets of that time into the layers in place of their names."""
-    masks = load()["masks"]
+def pin(layers: list) -> list:
+    """Writes the mask presets of that time into the layers in place of their names, and returns those names."""
+    masks, pinned = load()["masks"], set()
 
     def fill_in(value, params):
         if isinstance(value, str) and value.startswith("$") and value[1:] in params:
@@ -164,21 +166,53 @@ def pin(layers: list) -> None:
             return {k: fill_in(v, params) for k, v in value.items()}
         return [fill_in(v, params) for v in value] if isinstance(value, list) else value
 
-    def walk(value):
+    def walk(value, where):
         if isinstance(value, list):
-            return [walk(v) for v in value]
+            return [walk(v, where) for v in value]
         if not isinstance(value, dict):
             return value
-        value = {k: walk(v) for k, v in value.items()}
+        value = {k: walk(v, where) for k, v in value.items()}
         if value.get("source") == "preset" and value.get("name") in masks:
-            old = masks[value["name"]]
-            spec = fill_in(old["spec"], {**old["params"], **value.get("params", {})})
-            return {"source": walk(spec), **{k: v for k, v in value.items() if k not in ("source", "name", "params")}}
+            name, given = value["name"], value.get("params") or {}
+            old, unknown = masks[name], sorted(k for k in given if k not in masks[name]["params"] and not k.startswith("_"))
+            if unknown:
+                raise SystemExit(f'layer "{where}": the preset "{name}" of look 1 has no {", ".join(unknown)} (it takes '
+                                 f'{", ".join(sorted(old["params"]))}); "look": 2 in the recipe takes the presets of today')
+            pinned.add(name)
+            spec = fill_in(old["spec"], {**old["params"], **given})
+            return {"source": walk(spec, where), **{k: v for k, v in value.items() if k not in ("source", "name", "params")}}
         return value
 
     for layer in layers:
+        if not isinstance(layer, dict):
+            continue  # vtd_recipe.py says so
         if "mask" in layer and "effect" not in layer and layer_effect(layer) != "base":
             layer["effect"] = layer_effect(layer)  # the name of its preset said so, and is about to go
         for key in ("mask", "mask_ops", "detail"):
             if key in layer:
-                layer[key] = walk(layer[key])
+                layer[key] = walk(layer[key], layer.get("name"))
+    return sorted(pinned)
+
+
+def keep(recipe) -> list:
+    """A recipe from before the review, back to what it was made with: its mask presets, redrawn since under the same names,
+    took the rust off the brackets of a crate (5 % of the object, then nothing). Such a recipe has no "look" and none of the noise
+    keys every build writes since. It is marked "look": 1, and the names of the presets it pinned are returned."""
+    if not isinstance(recipe, dict) or not isinstance(recipe.get("layers"), list):
+        return []
+    if recipe.get("look", 2 if "noise_style" in recipe or "noise_space" in recipe else 1) != 1:
+        return []
+    recipe["look"] = 1
+    rules = json.loads((LIBRARY / "material_rules.json").read_text(encoding="utf-8"))["classes"]
+    if isinstance(recipe.setdefault("material_rules", {}), dict):  # concrete had no class then: the crumbled edges of a barrier went
+        recipe["material_rules"].setdefault("stone", rules["unknown"])
+    return pin(recipe["layers"])
+
+
+def crisp_field(ctx) -> np.ndarray:
+    """The grain that soft edges got: a quarter per texel, the rest 1.5 mm. Its mean was taken with the gutter, so it
+    widened every soft mask by up to a third, and the old recipes were tuned on that."""
+    white = np.random.default_rng(1234).random((ctx.size, ctx.size), dtype=np.float32) * 2.0 - 1.0
+    fine = np.where(ctx.position()[1], ctx.noise({"size_m": 0.0015, "octaves": 2, "gain": 0.5, "seed": 991}), 0.0)
+    fine = (fine - float(fine.mean())) / max(float(fine.std()), 1e-6) * 0.5
+    return np.clip(0.25 * white + 0.75 * fine, -1.0, 1.0).astype(np.float32)

@@ -1,6 +1,7 @@
 # Mask presets
 
 Use from a recipe layer: `"mask": {"source": "preset", "name": "edge_wear", "params": {"share": 0.03, "seed": 4}}`.
+A recipe with neither `"look": 2` nor `noise_style` is one from before December 2026: its presets are drawn as they were then, and the compositor says so.
 Keys such as `levels`, `invert`, `ops`, `blur` placed next to it apply on top of the preset.
 
 Where an eye counts marks (worn edges, chips, flakes, rust) the amount is `share`: the part of the surface that is covered, the same on

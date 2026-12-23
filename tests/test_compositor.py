@@ -135,6 +135,20 @@ def test_only_clips_layer_to_material(big_maps, tmp_path):
 
 # ------------------------------------------------------------------ physical scale
 
+def test_a_part_that_is_not_there_is_said(small_maps, tmp_path):
+    # A crate composited before its parts were painted came out all wood, and the drum stopped after 82 s for a map the check had passed.
+    def run(layers, folder):
+        folder.mkdir()
+        (folder / "r.json").write_text(json.dumps({"size": SIZE, "look": 2, "maps": str(small_maps), "layers": layers}))
+        return subprocess.run([sys.executable, str(TOOLS / "layer_composite.py"), str(folder / "r.json"), "--out", str(folder / "out")], capture_output=True, text=True)
+    body = {"name": "body", "effect": "base", "fill": {"roughness": 0.5}}
+    made = run([body, {"name": "brackets", "effect": "base", "only": {"name": "brackets"}, "fill": {"roughness": 0.4}}], tmp_path / "a")
+    assert "WARNING brackets: a base layer that covers nothing" in made.stderr and "WARNING body" not in made.stderr
+    made = run([body, {"name": "grime", "fill": {"roughness": 0.9}, "mask": {"source": "preset", "name": "rim_dirt"}}], tmp_path / "b")
+    assert made.returncode and "coverage" not in made.stderr
+    assert 'ERROR layer "grime", mask: preset "rim_dirt" reads island_edge.png, not in the maps folder (vtd_prop.py build writes it)' in made.stderr
+
+
 def test_small_objects_keep_cell_scale(small_maps, tmp_path):
     ctx, _ = layer_composite.build_context({"maps": str(small_maps), "bbox_size": [1.2, 0.8, 0.6]},
                                            tmp_path, tmp_path / "work", SIZE)

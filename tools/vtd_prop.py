@@ -1020,7 +1020,7 @@ def cmd_build(args) -> None:
               "wear": {"default": "medium", **levels}, "crisp": float(brief.get("crisp", 0.6)),
               "story": brief.get("object", ""), "layers": layers}
     if look > 1:  # noise with every size in it, the same on every side of the object, and torn dirt edges
-        recipe.update(noise_style="natural", noise_detail=0.9, noise_space="isotropic", dirt_soften={"style": "torn"})
+        recipe.update(look=2, noise_style="natural", noise_detail=0.9, noise_space="isotropic", dirt_soften={"style": "torn"})
     if (maps / "ambient_occlusion.png").is_file():
         recipe["ambient_occlusion"] = str(maps / "ambient_occlusion.png")
     for key in ("base_normal", "material_rules"):
