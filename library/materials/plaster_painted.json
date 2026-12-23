@@ -1,256 +1,44 @@
 {
  "name": "plaster_painted",
- "description": "Painted plaster wall: satin emulsion over rendered plaster, roller stipple, soft waviness, uneven sheen and hairline cracks.",
+ "description": "Painted plaster or render, clean: one coat of wall paint over rounded bumps of a few millimeters left by roller and trowel, on a slightly wavy wall.",
  "params": {
-  "color": {
-   "default": [
-    0.78,
-    0.76,
-    0.7
-   ],
-   "doc": "paint albedo (sRGB 0-1)"
-  },
-  "roughness": {
-   "default": 0.62,
-   "doc": "paint roughness (0.45 satin .. 0.85 flat matt)"
-  },
-  "texture": {
-   "default": 0.8,
-   "doc": "roller stipple and plaster waviness, 0 = smooth"
-  },
-  "seed": {
-   "default": 0,
-   "doc": "random seed; changes every noise pattern of the material"
-  },
-  "cracks": {
-   "default": 0.5,
-   "min": 0,
-   "max": 1,
-   "doc": "hairline plaster cracks; 0 for paint on wood or metal"
-  },
-  "specks": {
-   "default": 0.7,
-   "min": 0,
-   "max": 1,
-   "doc": "dark specks in the paint"
-  }
+  "color": {"default": [0.78, 0.76, 0.7], "doc": "paint albedo (sRGB 0-1)"},
+  "roughness": {"default": 0.7, "doc": "paint roughness (0.45 satin .. 0.9 flat matt)"},
+  "texture": {"default": 0.6, "doc": "bumps and waviness, 0 = smooth, 0.3 = rolled wall, 0.6 = rendered wall, 1 = stucco"},
+  "seed": {"default": 0, "doc": "random seed; changes every noise pattern of the material"},
+  "cracks": {"default": 0.0, "min": 0, "max": 1, "doc": "hairline plaster cracks, 0 = none"},
+  "specks": {"default": 0.0, "min": 0, "max": 1, "doc": "dark specks in the paint, 0 = none"}
  },
  "layers": [
-  {
-   "name": "base",
-   "fill": {
-    "basecolor": "$color",
-    "roughness": "$roughness",
-    "metallic": 0.0,
-    "height": 0.5
-   }
-  },
-  {
-   "name": "tone_dark",
-   "fill": {
-    "basecolor": [
-     0,
-     0,
-     0
-    ]
-   },
-   "opacity": 0.06,
-   "mask": {
-    "source": "noise",
-    "scale": 5,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.3,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "tone_light",
-   "fill": {
-    "basecolor": [
-     1,
-     1,
-     0.95
-    ]
-   },
-   "opacity": 0.05,
-   "mask": {
-    "source": "noise",
-    "scale": 5,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "invert": true,
-    "levels": [
-     0.55,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "sheen_var",
-   "fill": {
-    "roughness": 0.0
-   },
-   "opacity": 0.3,
-   "mask": {
-    "source": "noise",
-    "scale": 5,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.4,
-     0.95
-    ]
-   }
-  },
-  {
-   "name": "dull_var",
-   "fill": {
-    "roughness": 1.0
-   },
-   "opacity": 0.2,
-   "mask": {
-    "source": "noise",
-    "scale": 5,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "invert": true,
-    "levels": [
-     0.5,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "waviness",
-   "fill": {
-    "height": 0.58
-   },
+  {"name": "base",
+   "fill": {"basecolor": "$color", "roughness": "$roughness", "metallic": 0.0, "height": 0.5},
+   "detail": [
+    {"source": "random", "per": "face", "seed": "$seed", "color": 0.012, "roughness": 0.01},
+    {"source": "noise", "size_m": 0.35, "octaves": 5, "gain": 0.6, "noise_style": "natural", "seed": "$seed", "color": 0.025, "roughness": 0.03, "drift": 0.5}]},
+  {"name": "waviness",
+   "fill": {"height": 0.6},
    "opacity": "$texture",
-   "mask": {
-    "source": "noise",
-    "scale": 5,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.1,
-     0.9
-    ]
-   }
-  },
-  {
-   "name": "stipple",
-   "fill": {
-    "height": 0.57
-   },
+   "mask": {"source": "noise", "size_m": 0.12, "octaves": 2, "gain": 0.4, "noise_style": "natural", "seed": "$seed", "levels": [0.1, 0.9]}},
+  {"name": "bumps",
+   "adjust": {"brightness": 0.025},
+   "fill": {"height": 0.62},
    "opacity": "$texture",
-   "mask": {
-    "source": "noise",
-    "scale": 150,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.1,
-     0.9
-    ]
-   }
-  },
-  {
-   "name": "stipple_rough",
-   "fill": {
-    "roughness": 1.0
-   },
-   "opacity": 0.15,
-   "mask": {
-    "source": "noise",
-    "scale": 150,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.5,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "roller",
-   "fill": {
-    "height": 0.55
-   },
-   "opacity": "$texture",
-   "mask": {
-    "source": "noise",
-    "scale": [
-     30,
-     3,
-     6
-    ],
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.2,
-     0.9
-    ]
-   }
-  },
-  {
-   "name": "specks",
-   "fill": {
-    "basecolor": [
-     0.3,
-     0.27,
-     0.22
-    ],
-    "height": 0.3
-   },
+   "blend": {"height": "add"},
+   "crisp": 0,
+   "mask": {"source": "noise", "size_m": 0.006, "octaves": 4, "gain": 0.75, "noise_style": "natural", "seed": "$seed", "levels": [0.4, 0.85]}},
+  {"name": "grain",
+   "adjust": {"brightness": 0.0, "roughness": 0.0},
+   "detail": {"source": "spectrum", "of": "plaster", "seed": "$seed", "amount": {"color": 1, "roughness": 1, "normal": 0.12, "hue": 1}}},
+  {"name": "specks",
+   "adjust": {"tint": [0.6, 0.57, 0.52]},
    "opacity": "$specks",
-   "mask": {
-    "source": "noise",
-    "scale": 150,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "invert": true,
-    "levels": [
-     0.88,
-     0.95
-    ]
-   }
-  },
-  {
-   "name": "hairline",
-   "fill": {
-    "basecolor": [
-     0.25,
-     0.23,
-     0.2
-    ],
-    "roughness": 0.9,
-    "height": 0.3
-   },
+   "edge": "crisp",
+   "mask": {"source": "grunge", "name": "speckle", "density": 0.25, "clustering": 0.6, "noise_style": "natural", "seed": "$seed", "levels": [0.4, 0.8]}},
+  {"name": "hairline",
+   "adjust": {"tint": [0.55, 0.53, 0.5], "roughness": 0.05},
+   "fill": {"height": 0.45},
    "opacity": "$cracks",
-   "mask": {
-    "source": "noise",
-    "scale": 11,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.5,
-     0.515
-    ],
-    "border": 3
-   }
-  }
+   "edge": "crisp",
+   "mask": {"source": "grunge", "name": "cracks", "density": 0.35, "width": 0.0006, "fine": 0.3, "noise_style": "natural", "seed": "$seed"}}
  ]
 }

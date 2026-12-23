@@ -1,241 +1,44 @@
 {
  "name": "steel_painted",
- "description": "Enamel paint over steel: orange-peel film with soft tone and gloss variation; optional built-in chips and edge wear (dirt belongs to placed story layers).",
+ "description": "Factory enamel or powder coat over steel, clean: an even color, a hint of orange peel, gloss that shifts a little in torn patches, and the fine grain measured on new paint. Chips, edge wear and dirt belong to the wear layers.",
  "params": {
-  "color": {
-   "default": [
-    0.62,
-    0.12,
-    0.09
-   ],
-   "doc": "paint albedo (sRGB 0-1)"
-  },
-  "roughness": {
-   "default": 0.38,
-   "doc": "paint roughness (0.2 high gloss .. 0.6 satin)"
-  },
-  "seed": {
-   "default": 0,
-   "doc": "random seed; changes every noise pattern of the material"
-  },
-  "wear": {
-   "default": 0.0,
-   "doc": "built-in chips and edge wear, 0 = clean paint (use mask presets for placed wear) .. 1 = worn"
-  },
-  "gloss_patches": {
-   "default": 0.45,
-   "doc": "opacity of glossier patches; matte old paint (roughness 0.7+) is even: vtd_prop sets 0.08"
-  },
-  "dull_patches": {
-   "default": 0.22,
-   "doc": "opacity of duller patches; vtd_prop sets 0.08 on matte paint"
-  }
+  "color": {"default": [0.62, 0.12, 0.09], "doc": "paint albedo (sRGB 0-1)"},
+  "roughness": {"default": 0.38, "doc": "paint roughness (0.2 high gloss .. 0.6 satin)"},
+  "seed": {"default": 0, "doc": "random seed; changes every noise pattern of the material"},
+  "gloss_patches": {"default": 0.1, "doc": "opacity of glossier patches, where the paint was wiped and touched"},
+  "dull_patches": {"default": 0.08, "doc": "opacity of duller patches, where a film stayed"},
+  "orange_peel": {"default": 0.3, "min": 0, "max": 1, "doc": "ripple of the sprayed film: 0 = flat, 0.3 = factory enamel, 1 = thick powder coat"},
+  "wear": {"default": 0.0, "doc": "built-in chips and edge wear, 0 = clean paint (use mask presets for placed wear) .. 1 = worn"}
  },
  "layers": [
-  {
-   "name": "base",
-   "fill": {
-    "basecolor": "$color",
-    "roughness": "$roughness",
-    "metallic": 0.0,
-    "height": 0.5
-   }
-  },
-  {
-   "name": "tone_dark",
-   "fill": {
-    "basecolor": [
-     0,
-     0,
-     0
-    ]
-   },
-   "opacity": 0.08,
-   "mask": {
-    "source": "noise",
-    "scale": 6,
-    "octaves": 4,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.25,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "tone_light",
-   "fill": {
-    "basecolor": [
-     0.9,
-     0.88,
-     0.85
-    ]
-   },
-   "opacity": 0.05,
-   "mask": {
-    "source": "noise",
-    "scale": 18,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.4,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "gloss_patches",
-   "fill": {
-    "roughness": 0.0
-   },
+  {"name": "base",
+   "fill": {"basecolor": "$color", "roughness": "$roughness", "metallic": 0.0, "height": 0.5},
+   "detail": {"source": "random", "per": "face", "seed": "$seed", "color": 0.02, "roughness": 0.015, "drift": 0.6}},
+  {"name": "orange_peel",
+   "fill": {"height": 0.54},
+   "opacity": "$orange_peel",
+   "mask": {"source": "noise", "size_m": 0.006, "octaves": 2, "gain": 0.4, "noise_style": "natural", "seed": "$seed", "levels": [0.1, 0.9]}},
+  {"name": "gloss_patches",
+   "fill": {"roughness": 0.0},
    "opacity": "$gloss_patches",
-   "mask": {
-    "source": "noise",
-    "scale": 45,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.2,
-     0.9
-    ]
-   }
-  },
-  {
-   "name": "dull_patches",
-   "fill": {
-    "roughness": 1.0
-   },
+   "mask": {"source": "noise", "size_m": 0.05, "octaves": 3, "gain": 0.7, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [0.4, 0.7]}},
+  {"name": "dull_patches",
+   "fill": {"roughness": 1.0},
    "opacity": "$dull_patches",
-   "mask": {
-    "source": "noise",
-    "scale": 6,
-    "octaves": 4,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.5,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "orange_peel",
-   "fill": {
-    "height": 0.545
-   },
-   "mask": {
-    "source": "noise",
-    "scale": 230,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.1,
-     0.9
-    ]
-   }
-  },
-  {
-   "name": "orange_peel_rough",
-   "fill": {
-    "roughness": 1.0
-   },
-   "opacity": 0.12,
-   "mask": {
-    "source": "noise",
-    "scale": 230,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.6,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "chips",
-   "fill": {
-    "basecolor": [
-     0.5,
-     0.5,
-     0.52
-    ],
-    "roughness": 0.42,
-    "metallic": 1.0,
-    "height": 0.4
-   },
-   "mask": {
-    "source": {
-     "source": "noise",
-     "scale": 45,
-     "octaves": 3,
-     "gain": 0.5,
-     "seed": "$seed",
-     "levels": [
-      0.3,
-      0.9
-     ],
-     "gamma": 3.5
-    },
-    "levels": [
-     0.4,
-     0.5
-    ],
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "noise",
-      "scale": 230,
-      "octaves": 2,
-      "gain": 0.5,
-      "seed": "$seed",
-      "levels": [
-       0.15,
-       0.55
-      ]
-     }
-    ]
-   },
-   "opacity": "$wear"
-  },
-  {
-   "name": "edge_wear",
-   "fill": {
-    "basecolor": [
-     0.5,
-     0.5,
-     0.52
-    ],
-    "roughness": 0.4,
-    "metallic": 1.0,
-    "height": 0.42
-   },
-   "mask": {
-    "source": "map:curvature",
-    "levels": [
-     0.58,
-     0.72
-    ],
-    "ops": [
-     {
-      "op": "multiply",
-      "source": "noise",
-      "scale": 45,
-      "octaves": 3,
-      "gain": 0.5,
-      "seed": "$seed",
-      "levels": [
-       0.3,
-       0.8
-      ]
-     }
-    ]
-   },
-   "opacity": "$wear"
-  }
+   "mask": {"source": "noise", "size_m": 0.14, "octaves": 4, "gain": 0.6, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "invert": true, "levels": [0.45, 0.75]}},
+  {"name": "grain",
+   "adjust": {"brightness": 0.0, "roughness": 0.0},
+   "detail": {"source": "spectrum", "of": "paint_new", "seed": "$seed", "amount": {"color": 1, "roughness": 1, "normal": 4, "hue": 1},
+    "color": [0.29, 0.22, 0.21, 0.19, 0.17, 0.18, 0.21, 0.26], "roughness": [0.40, 0.40, 0.42, 0.40, 0.40, 0.40, 0.40, 0.40]}},
+  {"name": "chips",
+   "fill": {"basecolor": [0.5, 0.5, 0.52], "roughness": 0.42, "metallic": 1.0, "height": 0.44},
+   "opacity": "$wear",
+   "height_edge": "sharp",
+   "mask": {"source": "noise", "size_m": 0.05, "octaves": 3, "gain": 0.7, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [0.74, 0.77]}},
+  {"name": "edge_wear",
+   "fill": {"basecolor": [0.5, 0.5, 0.52], "roughness": 0.4, "metallic": 1.0, "height": 0.45},
+   "opacity": "$wear",
+   "mask": {"source": "map:curvature", "levels": [0.58, 0.72],
+    "ops": [{"op": "multiply", "source": "noise", "size_m": 0.05, "octaves": 3, "gain": 0.7, "noise_style": "natural", "noise_detail": 0.9, "seed": "$seed", "levels": [0.4, 0.6]}]}}
  ]
 }
