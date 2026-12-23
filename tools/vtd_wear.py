@@ -16,15 +16,17 @@ from __future__ import annotations
 import copy
 import json
 
+import numpy as np
+
 from vtd_brief import FINISH, library, material, part_class, part_only, resolve, rusts, shift_seeds, substrate_class, where_ops
 from vtd_reference import hex_srgb
 
 PLAIN = {"rules": False, "intensity": False, "thin": False}  # not wear: the form decides, nothing else
 META = ("classes", "over", "rusts", "not_on", "feature", "amount", "why")  # keys of conditions.json that are not a layer's
 # Rows of library/spectra.json: what a surface of this class looks like once it is old. The library material brings the
-# grain it has when new; the condition says how far a part has gone from there.
-GRAIN_OF = {"paint": "paint_aged", "metal": "steel", "rubber": "rubber", "wood": "wood_varnished", "ceramic": "glaze", "leather": "leather",
-            "paper": "cardboard", "stone": "concrete", "unknown": "plastic_matte"}
+# grain it has when new; the condition says how far a part has gone from there. Paint and plastic were measured both new and
+# old ("aging" in conditions.json), so they go from one row to the other.
+GRAIN_OF = {"metal": "steel", "rubber": "rubber", "wood": "wood_varnished", "ceramic": "glaze", "leather": "leather", "paper": "cardboard", "stone": "concrete"}
 
 
 def number(value, default=1.0) -> float:
@@ -50,39 +52,44 @@ def color_of(part: dict) -> str:
 
 
 # ---------------------------------------------------------------- grain and faces
-def grain_row(part: dict) -> str | None:
-    """The row of library/spectra.json that fits a part (None: a surface without grain, like glass)."""
+def grain_row(part: dict, condition: str) -> dict | None:
+    """The keys of a "spectrum" detail that fit a part: the row of library/spectra.json it has when old, and for paint and plastic
+    the one it has when new and how far it is from there (None: a surface without grain, like glass). It depends on what the
+    part is and on its age. It once depended on its gloss, by a limit at 0.45: plastic turned to stone from 0.44 to 0.45."""
     cls = part_class(part)
     if cls in ("glass", "lens", "chrome"):
         return None
     if part.get("material") == "plaster_painted" or (cls == "paint" and substrate_class(part) == "wood"):
-        return "paint_wood"
-    if cls == "plastic" and part.get("material", "plastic") != "packing_tape":
-        light = sum(hex_srgb(color_of(part))) / 3.0
-        return "plastic_white" if light > 0.72 else "plastic_gloss" if roughness_of(part) < 0.45 else "plastic_matte"
-    return "paint_aged" if cls == "paint" else library("spectra")["materials"].get(part.get("material")) or GRAIN_OF.get(cls)
+        return {"of": "paint_wood"}
+    aging = library("conditions")["aging"].get(cls)
+    if not aging or part.get("material") == "packing_tape":
+        row = library("spectra")["materials"].get(part.get("material")) or GRAIN_OF.get(cls)
+        return {"of": row} if row else None
+    old = aging["old"]
+    if "pale" in aging:  # scuffs and dirt hardly show on white plastic: the paler, the more of the row measured on it
+        pale = round(float(np.clip((sum(hex_srgb(color_of(part))) / 3.0 - 0.5) / 0.4, 0.0, 1.0)), 2)
+        old = {old: round(1.0 - pale, 2), aging["pale"]: pale} if 0.0 < pale < 1.0 else aging["pale"] if pale else old
+    return {"of": old, "from": aging["new"], "age": aging[condition]}
 
 
 def grain(part: dict, brief: dict, condition: str, seed: int, faces: float = 1.0) -> list:
     """The "detail" of a part's base layer in look 2: grain at every size from one seed, and each face's own tone."""
     lib, cls = library("conditions"), part_class(part)
-    out, row = [], grain_row(part)
+    out, row = [], grain_row(part, condition)
     own_maps = "textures" in part and not str(part["textures"]).startswith("scan:")
     # The object's own texture set already carries its fine detail (rule 34).
     k = 0.0 if own_maps and "grain" not in part else number(part.get("grain")) * number(brief.get("grain"))
     if row and k > 0:
-        ages = lib["ages"].get(cls, 0.7)
+        ages = lib["ages"].get(cls, 0.7) if "from" not in row else 0.0
         amount = {c: k * max(1.0 - ages * (1.0 - v), 0.0) for c, v in lib["conditions"][condition]["grain"].items()}
         finish = part.get("finish", brief.get("finish", "satin"))
         amount["normal"] *= FINISH[finish] if isinstance(finish, str) else float(finish)
         if "textures" in part or "skin" in material(part.get("material", "")).get("params", {}):
             amount["normal"] = 0.0  # a scan has the relief it was scanned with, a casting the one its "skin" says
-        spec = {"source": "spectrum", "of": row, "amount": {c: round(v, 3) for c, v in amount.items()}, "seed": seed}
-        mottle = number(part.get("mottle"))
-        if mottle != 1.0:  # the patches over about 5 texels; the fine grain stays
-            fine = library("spectra")["rows"][row]["color"]
-            spec["color"] = [round(v if i < 3 else v * mottle if i < 6 else 0.0, 3) for i, v in enumerate(fine)]
-        out.append(spec)
+        amount = {c: round(v, 3) for c, v in amount.items()}
+        out.append({"source": "spectrum", **row, **({"amount": amount} if set(amount.values()) != {1.0} else {}), "seed": seed})
+        if (mottle := round(number(part.get("mottle")) * lib["aging"].get(cls, {}).get("mottle", {}).get(condition, 1.0), 3)) != 1.0:
+            out[0]["mottle"] = mottle
     face = lib["exposure"].get(cls, {}).get("face")
     if face and faces > 0:
         out.append({"source": "random", "per": "face", "seed": seed, **{c: round(v * faces, 4) for c, v in face.items()}})
@@ -248,16 +255,25 @@ def fits(row: dict, part: dict) -> bool:
     return True
 
 
-def scale(layer: dict, what: str, amount: float) -> None:
-    """The amount on the number it stands for: a parameter of the mask (share, count, area), else the opacity."""
+MOST = 0.6  # of the surface: more of a share or an area is no longer marks on it
+
+
+def scale(layer: dict, what: str, amount: float) -> float:
+    """The amount on the number it stands for: a parameter of the mask (share, count, area), else the opacity. What is over the most
+    a mask covers goes into the opacity. Returns the amount that is drawn: less than asked for when both are full."""
     mask = layer.get("mask") if isinstance(layer.get("mask"), dict) else {}
     home = mask.get("params", {}) if what in mask.get("params", {}) else mask if what in mask else None
-    if what == "opacity" or home is None:
-        layer["opacity"] = round(min(float(layer.get("opacity", 1.0)) * amount, 1.0), 4)
-    elif what == "count":
+    if what == "count" and home is not None:
         home[what] = int(round(home[what] * amount))
-    else:
-        home[what] = round(min(float(home[what]) * amount, 0.6), 5)
+        return amount
+    strength, over, full = float(layer.get("opacity", 1.0)), amount, 1.0
+    if what != "opacity" and home is not None:
+        full = MOST / float(home[what])
+        over = max(amount / full, 1.0)
+        home[what] = round(min(float(home[what]) * amount, MOST), 5)
+    if over != 1.0:
+        layer["opacity"] = round(min(strength * over, 1.0), 4)
+    return min(amount, full / strength)
 
 
 def opened(layer: dict, part: dict) -> dict:
@@ -281,7 +297,7 @@ def wear(brief: dict, parts: list, condition: str, seed: int, protect: list, fea
     lib, layers, notes = library("conditions"), [], []
     tweak, asked = canonical(brief.get("tweak")), canonical(brief.get("wear"))
     for effect, rows in lib["effects"].items():
-        amount, made = amounts(brief, parts, condition, effect), []
+        amount, made, drawn = amounts(brief, parts, condition, effect), [], {}
         spec = asked.get(effect) if isinstance(asked.get(effect), dict) else {}
         for row in rows:
             if row.get("feature") and not features:
@@ -295,7 +311,7 @@ def wear(brief: dict, parts: list, condition: str, seed: int, protect: list, fea
                 layer.update(copy.deepcopy(change))
                 if layer.get("effect") == "chips" and "material" in layer and "material" not in change:
                     layer = opened(layer, part)
-                scale(layer, row.get("amount", "opacity"), amount[part["name"]])
+                drawn[part["name"]] = max(drawn.get(part["name"], 0.0), scale(layer, row.get("amount", "opacity"), amount[part["name"]]))
                 groups.setdefault(json.dumps(layer, sort_keys=True), (layer, []))[1].append(part["name"])
             made += groups.values()
         for layer, names in made:
@@ -313,6 +329,9 @@ def wear(brief: dict, parts: list, condition: str, seed: int, protect: list, fea
             if sum(other["name"].split(" ")[0] == layer["name"] for other, _ in made) > 1:
                 layer["name"] = f"{layer['name']} {'+'.join(names)}"[:60]
             layers.append(shift_seeds(layer, seed))
+        full = [n for n, most in drawn.items() if most < 0.99 * amount[n]]
+        if full and effect in asked:
+            notes.append(f'"{effect}" at {amount[full[0]]:g} times a used object is more than it can draw: it stops at {drawn[full[0]]:.3g} (a layer of your own in "layers" can go further)')
         if not made and (number(asked.get(effect), 0.0) > 0 or any(number(canonical(p.get("wear")).get(effect), 0.0) > 0 for p in parts)):
             skipped = effect in {lib["names"].get(k, k) for k in brief.get("skip", [])}
             notes.append(f'"{effect}" does nothing here: {why_nothing(rows, [p for p in parts if p["name"] in amount], skipped, features)}')

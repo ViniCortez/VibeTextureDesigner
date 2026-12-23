@@ -11,7 +11,7 @@ any object (`dissolve` in `tools/layer_composite.py`). The recipe's `wear` level
 
 The presets read baked maps (curvature, ambient_occlusion, world_space_normals, position) and the maps of the form that the compositor makes on demand
 (shelter, sky, curvature_wide). They were redrawn in December 2026; `library/look1.json` holds the versions before that, for briefs with `"look": 1`.
-Dirt, dust and stains get the recipe's `dirt_soften` on top. A mask can name its own in its file: thin lines (`cavity_dirt`, `drips`, `water_stains`) a narrow one (`"soften": {"style": "torn", "width": 10}`),
+Dirt, dust and stains get the recipe's `dirt_soften` on top. A mask can name its own in its file: thin lines (`drips`, `water_stains`) a narrow one (`"soften": {"style": "torn", "width": 10}`, `cavity_dirt` with `"tear": 0.35`),
 or they would swell into blotches, the band of `rim_dirt` a wide one; a `soften` on the layer wins over both.
 
 | id | what it does | main params (default) |
@@ -20,7 +20,7 @@ or they would swell into blotches, the band of `rim_dirt` a wide one; a `soften`
 | `edge_chips` | Chipped paint | `share` 0.012, `size` 0.016, `crumbs` 0.8, `scrapes` 2.0, `soft` 0.15 |
 | `wood_flakes` | Paint coming off wood in whole flakes from the edges and ends of the boards | `share` 0.05, `size` 0.1, `stretch` 3.5, `facet` 0.011, `keep` 0.5, `region` 0.25 |
 | `handling_wear` | Where hands, sleeves and cloths rub | `size` 0.11, `levels_low` 0.0 |
-| `surface_scratches` | Thin use scratches, crossing in a few rubbed places and nearly absent elsewhere | `area` 0.3, `length` 0.07, `width` 0.0005, `density` 0.9 |
+| `surface_scratches` | Thin use scratches, crossing in a few rubbed places and nearly absent elsewhere; with `"direction": "around"`, short `length` and small `size` the clusters of level ones on a used drum | `area` 0.3, `length` 0.07, `width` 0.0005, `density` 0.9, `spread` 20, `size` 0.12, `soft` 1.6 |
 | `cavity_dirt` | Grime where a cloth does not reach | `levels_low` 0.05, `levels_high` 0.7, `width` 5 |
 | `rim_dirt` | Dirt that stays along the rims and in the corners of upward faces (shelves, table tops, lids), where nothing rubs it off, while the middle, where things are put down and slid, stays cleaner and lighter. | `reach` 0.45 |
 | `ground_dirt` | Dirt splashed and rubbed up from the ground | `reach` 0.3, `reach_m` 0.35 |

@@ -18,6 +18,8 @@ Classes `plastic`, `rubber`, `glass`, `lens`. Rules 8, 13, 15, 34, 43, 44.
   so write that much less.
 - **Molded plastic is one sheen.** Its gloss changes with the shape (sheltered duller, handled smoother:
   `exposure`), not with patches. Keep `dull` and `smudge` near 0 and `scuffs` 0; old recipes had them on.
+- How grainy plastic is depends on its age, not on its gloss: smooth when clean, light or used, a mottle and a felt-like relief when worn and heavy (a can that
+  stood outdoors for years, on dark plastic more than on white). A used cleaner jug has 0.11 to 0.18 L* per octave, that can 0.8.
 - Check 10 holds both sides: a median off by more than 0.08, and a spread over 1.6 times or under half
   of the original's. Too even fails as well.
 

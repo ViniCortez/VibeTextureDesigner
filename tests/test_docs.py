@@ -166,7 +166,7 @@ def known_keys() -> frozenset:
               vtd_recipe.vtd_regions.CLASSES, vtd_recipe.vtd_regions.EFFECTS, vtd_recipe.NOTES, ("op", "source", "map", "mask")]
     library = vtd_brief.library("conditions")
     groups += [library["effects"], library["names"], [row["name"] for rows in library["effects"].values() for row in rows if "name" in row],
-               vtd_brief.library("imperfections")["kinds"], vtd_brief.materials()]
+               vtd_brief.library("imperfections")["kinds"], vtd_brief.materials(), vtd_brief.library("spectra")["rows"]]
     groups += [vtd_brief.material(name).get("params", {}) for name in vtd_brief.materials()]
     groups += [json.loads(read(p)).get("params", {}) for p in (ROOT / "library/masks").glob("*.json")]
     groups += [fn[0].__code__.co_varnames[:fn[0].__code__.co_argcount + fn[0].__code__.co_kwonlyargcount] for fn in vtd_grunge.REGISTRY.values()]

@@ -18,7 +18,7 @@ Measured on Poly Haven originals (tool chest and welding cart, five panels; ring
 
 - **How much.** Chips cover 0.7-2.8 % of real painted metal. Most are crumbs of 2-3 mm; half of the
   chipped area is in chips over 3.5-12 mm, the largest are 6-35 mm. They sit in clusters and scrapes, often
-  away from the edges. `chips` draws 1.2 % when used, 2.5 % worn, 6 % heavy; a number in `"wear"`
+  away from the edges. `chips` draws 0.8 % when used, 2.5 % worn, 6 % heavy; a number in `"wear"`
   multiplies that. The stack before December painted 8.7 % of a used can in brown slabs up to 63 mm.
 - **Outline.** Ragged at every size, with islands of paint left inside. Round grunge spots read as
   stickers. The amount is cut from a noise with crumbs of every size (`dissolve`), pulled to edges, corners
@@ -37,6 +37,18 @@ Measured on Poly Haven originals (tool chest and welding cart, five panels; ring
 **Damage comes from the reference (rule 5).** The TV once got rust it never had. Copy each effect from what
 the photo shows, effect by effect; a rusty prop is not a rule for the next one. Rust blooms on open
 faces (`rust_spots`) are a strong statement: leave them out unless the reference has them.
+
+## A used enamel is even, and marked (rules 27, 53, 58)
+
+Measured on a used blue steel drum (barrel_03, 23/12), which came out as felt with a few chips:
+
+- Its color is flat over a hand's width: 0.12 L* in patches of 2 to 5 cm, where an old can has 0.5. Only the finest grain and the gloss are those
+  of used paint. The condition does it (`aging` in `library/conditions.json`); `"mottle"` on the part turns the patches further down or up.
+- What makes it used is small marks. `scratches`: clusters of short ones side by side, 5 to 16 mm long, three quarters of them level
+  because things slid past, pale grey where they reach the steel (0.2 % of the wall is over 20 L* paler), and a few long ones that cross.
+- `rub_marks`: thin pale films in lacy patches, 3 L* paler, on 1 to 2 % of the wall, and brown smears that run level, 1 L* darker and warmer.
+- Both are in color and gloss only. More of them: `"wear": {"scratches": 2, "rub_marks": 1.5}`. An amount grows in area first, then in strength, and
+  the build says where it stops.
 
 ## Edges: thin, broken, subtle (rules 23, 25)
 

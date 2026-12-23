@@ -103,10 +103,12 @@ The library materials bring their own grain and the build adds the aged one, so 
 fill or your own material use one `spectrum` detail, never a mottle plus a texel grain:
 
 ```json
-{"source": "spectrum", "of": "paint_aged", "amount": {"color": 0.65, "roughness": 0.45, "normal": 0.25, "hue": 0.5}, "seed": 3}
+{"source": "spectrum", "of": "paint_aged", "from": "paint_new", "age": {"color": 0.2, "roughness": 0.45, "normal": 0.3}, "mottle": 0.5, "seed": 3}
 ```
 
-These amounts are a used object's. 1 is the measured original itself, a can left outdoors for years: on a green paint it reads as moss.
+This is a used steel drum: a fifth of the way from new enamel to a can left outdoors for years, in color; half of it in gloss. The old can at full
+strength reads as moss on green paint. `mottle` scales the color patches over 5 texels and leaves the fine grain. A row without `from` is
+scaled by `amount`, for all channels or `{"color": 0.65, "roughness": 0.45, "normal": 0.25, "hue": 0.5}`. `of` also takes a mix: `{"source": "spectrum", "of": {"plastic_matte": 0.3, "plastic_white": 0.7}}`.
 
 - One seed drives color, gloss and relief, because on real surfaces a darker fleck is also rougher and
   a little lower. `of` names a row of `library/spectra.json`, measured on originals.

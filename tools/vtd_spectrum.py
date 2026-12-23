@@ -8,8 +8,10 @@ set of noises drives the three channels, each octave weighted from what was meas
 
   {"source": "spectrum", "of": "brass", "seed": 3}
 
-  of          a row of library/spectra.json, or a material of the library. Default: the layer's
-              own "material"
+  of          a row of library/spectra.json, or a material of the library, or a mix of rows
+              ({"plastic_matte": 0.3, "plastic_white": 0.7}). Default: the layer's own "material"
+  from, age   the row of the same surface when new, and how far it has gone from there to "of": 0-1, or per
+              channel {"color": 0.2, "roughness": 0.45, "normal": 0.3}. Everything between the two is smooth
   amount      1 = as measured, or per channel {"color": 1, "roughness": 1, "normal": 0.5, "hue": 1}
   color       eight numbers instead of the row's: L* per octave (finest first, see spectra.json)
   roughness   the same, x 100
@@ -17,6 +19,7 @@ set of noises drives the three channels, each octave weighted from what was meas
   chroma      how much more saturated a lighter mark is, dE per L* (glaze 0.5: gold on black; leather
               -0.2: the darker, the more saturated). Default: the row's
   hue         drift of the saturation on its own, as a share of the L* values (0 = none)
+  mottle      1; scales the color patches over about 5 texels and leaves the fine grain (0: no patches)
   uneven      0-1, how much the grain gathers in places and leaves others calm (default: the row's,
               about 0.5; 0 is the same everywhere, like felt)
   stretch     how many times longer than wide the marks are (1; wood 6), along "direction": "grain" (default,
@@ -47,8 +50,8 @@ import vtd_grunge  # noqa: E402
 from vtd_image import NATURAL_ROTATIONS, read_float  # noqa: E402
 
 TABLE = Path(__file__).resolve().parent.parent / "library" / "spectra.json"
-KEYS = ("source", "of", "amount", "color", "roughness", "normal", "chroma", "hue", "uneven", "stretch", "direction", "top_up",
-        "link", "seed")
+KEYS = ("source", "of", "from", "age", "amount", "mottle", "color", "roughness", "normal", "chroma", "hue", "uneven", "stretch", "direction",
+        "top_up", "link", "seed")
 AXES = {"x": 0, "up": 1, "depth": 2}
 CHANNELS = ("color", "roughness", "normal", "hue")
 OCTAVES = 8
@@ -99,7 +102,19 @@ def table() -> dict:
     return json.loads(TABLE.read_text(encoding="utf-8"))
 
 
-def row_of(name: str | None, material: str | None) -> dict:
+def mixed(rows: list, shares: dict) -> dict:
+    """Several rows as one, channel by channel: what lies between two measured surfaces. shares: {channel: a share for each row}."""
+    def one(key, default, channel):
+        return float(np.dot([row.get(key, default) for row in rows], shares[channel]))
+    out = {c: np.dot(np.array([np.array(row.get(c, (0.0,) * OCTAVES)) * (row.get("grain", 1.0) if c == "normal" else 1.0) for row in rows]).T, shares[c]).tolist()
+           for c in ("color", "roughness", "normal")}
+    return {**out, **{key: one(key, default, "color") for key, default in (("chroma", 0.0), ("hue", 0.0), ("uneven", 0.5), ("stretch", 1.0))}}
+
+
+def row_of(name: str | dict | None, material: str | None) -> dict:
+    if isinstance(name, dict):
+        parts = np.array([float(v) for v in name.values()]) / max(sum(map(float, name.values())), 1e-9)
+        return mixed([row_of(n, None) for n in name], dict.fromkeys(CHANNELS, parts))
     rows, materials = table()["rows"], table()["materials"]
     for key in (name, materials.get(name), materials.get(material) if name is None else None):
         if key in rows:
@@ -120,6 +135,10 @@ def resolve(detail: dict, material: str | None) -> dict:
     given = {c: detail[c] for c in ("color", "roughness", "normal") if detail.get(c) is not None}
     known = detail.get("of") is not None or material in table()["materials"]
     row = row_of(detail.get("of"), material) if known or not given else {}
+    if detail.get("from") is not None:
+        age = detail.get("age", 1.0)
+        age = {c: float(np.clip(age.get(c, 1.0) if isinstance(age, dict) else age, 0.0, 1.0)) for c in CHANNELS}
+        row = mixed([row_of(detail["from"], None), row], {c: np.array([1.0 - v, v]) for c, v in age.items()})
     amount = detail.get("amount", 1.0)
     amounts = {c: float(amount.get(c, 1.0) if isinstance(amount, dict) else amount) for c in CHANNELS}
     out = {c: np.array(numbers(given.get(c, row.get(c, (0.0,) * OCTAVES)), c)) for c in ("color", "roughness", "normal")}
@@ -131,6 +150,8 @@ def resolve(detail: dict, material: str | None) -> dict:
             out[c][5] = min(out[c][5], 1.2 * np.median(out[c][:5]))
             out[c][6:] = 0.0
         out[c] *= amounts[c]
+    if (mottle := float(detail.get("mottle", 1.0))) != 1.0:
+        out["color"] = np.array([*out["color"][:3], *(out["color"][3:6] * mottle), 0.0, 0.0])
     out["normal"] *= amounts["normal"] * (1.0 if "normal" in given else row.get("grain", 1.0))
     one = lambda key, default: float(detail[key] if detail.get(key) is not None else row.get(key, default))
     # Color drift is measured from the second octave on; below it a photo has little of its own.

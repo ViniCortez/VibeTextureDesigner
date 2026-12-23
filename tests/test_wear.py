@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 import synthetic_maps  # noqa: E402
 import vtd_brief  # noqa: E402
+import vtd_image  # noqa: E402
+import vtd_spectrum  # noqa: E402
 import vtd_wear  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
@@ -100,6 +102,47 @@ def test_amounts_multiply_and_split_by_part():
     assert "scratches" not in stack("light", STEEL, wear={"fine_scratches": 0})[0], "the old name still counts"
 
 
+@pytest.mark.parametrize("part, effect", [(STEEL, "scratches"), ({"name": "body", "material": "plastic"}, "scratches"), (STEEL, "chips"), (STEEL, "dust")])
+def test_an_amount_grows_until_the_build_says_it_is_full(part, effect):
+    # "scratches": 2.4 and 50 gave the same layer, at opacity 0.25, and no line said so.
+    def drawn(amount):
+        layers, notes = stack("used", part, wear={effect: amount})
+        layer = layers[effect]
+        home = next((layer["mask"]["params"][k] for k in ("share", "area") if k in layer["mask"]["params"]), 1.0)
+        return home * layer.get("opacity", 1.0), [n for n in notes if "more than it can draw" in n]
+    steps = [drawn(a) for a in (0.5, 1, 2.4, 4, 7, 12, 50, 100)]
+    for (little, _), (more, said) in zip(steps, steps[1:]):
+        assert more > 1.05 * little or said, (little, more)
+    assert steps[-1][1] and not steps[1][1] and steps[-1][0] <= 1.0
+
+
+def test_a_used_drum_has_clusters_of_short_level_scratches(maps, tmp_path):
+    """Poly Haven's barrel_03: most of the scratched area lies in marks 5 to 16 mm long, three quarters of them within 10 degrees of level, 0.2 %
+    of the wall over 20 L* paler. Ours were a few long ones, 0.14 % of the surface at an opacity of 0.25."""
+    size, wide = 512, 0.36
+    wall = tmp_path / "wall"
+    synthetic_maps.build(wall, size, (wide, wide, 0.02))
+    v, u = (np.mgrid[0:size, 0:size] + 0.5) / size
+    vtd_image.write_png16(wall / "position.png", np.stack([u, 1.0 - v, np.full_like(u, 0.5)], axis=2).astype(np.float32))
+    vtd_image.write_png16(wall / "world_space_normals.png", np.broadcast_to(np.float32([0.5, 0.5, 1.0]), (size, size, 3)).astype(np.float32))
+    for name, value in (("curvature", 128), ("ambient_occlusion", 255)):
+        Image.fromarray(np.full((size, size), value, np.uint8)).save(wall / f"{name}.png")
+    layers, _ = stack("used", STEEL)
+    assert all("height" not in json.dumps(layers[n].get("fill")) for n in ("scratches", "scratches_long"))
+    recipe = {"size": size, "maps": str(wall), "noise_style": "natural", "noise_detail": 0.9, "noise_space": "isotropic",
+              "wear": "medium", "layers": [{"name": "grey", "effect": "base", "fill": {"basecolor": [0.24, 0.34, 0.45], "roughness": 0.35}}, layers["scratches"]]}
+    (tmp_path / "r.json").write_text(json.dumps(recipe))
+    subprocess.run([sys.executable, str(ROOT / "tools/layer_composite.py"), str(tmp_path / "r.json"), "--out", str(tmp_path / "out")], check=True, capture_output=True)
+    light = vtd_spectrum.to_lab(np.asarray(Image.open(tmp_path / "out/basecolor.png").convert("RGB"), np.float32) / 255.0)[..., 0]
+    marks = light - np.median(light) > 4.0
+    assert 0.0015 < marks.mean() < 0.02 and 0.0003 < (light - np.median(light) > 20.0).mean() < 0.006
+    along, across = (np.mean([(marks & np.roll(marks, k, axis)).sum() / marks.sum() for k in (4, 5, 6)]) for axis in (1, 0))
+    assert along > 3.0 * across, "they run level"
+    assert (marks & np.roll(marks, 34, 1)).sum() < 0.12 * marks.sum(), "and are short: 2.4 cm on there is another one at most"
+    tiles = marks.reshape(8, size // 8, 8, size // 8).mean(axis=(1, 3))
+    assert np.median(tiles) < 0.3 * tiles.max(), "in clusters"
+
+
 def test_two_effects_of_one_kind_keep_their_own_amounts():
     layers, _ = stack("heavy", STEEL, wear={"rust_spots": 0.2, "rust_edges": 2})
     plain, _ = stack("heavy", STEEL)
@@ -176,6 +219,59 @@ def test_relief_features_stay_off_beside_the_objects_own_normal_map(maps):
     shutil.copy(maps / "world_space_normals.png", maps.parent / "own.png")
     recipe, run = build(maps, {"parts": [box], "base_normal": "own.png", "wear": {"creases": 1}})
     assert not {"creases", "wrinkles"} & names(recipe) and "own normal map" in run.stderr
+
+
+CONDITIONS = ("clean", "light", "used", "worn", "heavy")
+GRAINY = {"plastic": {"material": "plastic", "color": "#1c4e8f"}, "unknown": {"fill": {"basecolor": "#1c4e8f"}}, "paint": {"material": "steel_painted"}, "wood": {"material": "wood_varnished"},
+          "metal": {"material": "steel_bare"}, "metal fill": {"fill": {"metallic": 1}, "class": "metal"}, "rubber": {"material": "rubber"}, "leather": {"material": "leather"}}
+
+
+def grain(condition, **part):
+    """L*, gloss and relief per octave that a part's base layer asks for."""
+    return np.stack([vtd_spectrum.resolve(vtd_wear.grain({"name": "body", **part}, {}, condition, 1)[0], part.get("material"))[c] for c in ("color", "roughness", "normal")])
+
+
+@pytest.mark.parametrize("name", GRAINY)
+def test_the_grain_has_no_step_in_gloss_or_color(name):
+    # Blue plastic was smooth at roughness 0.44 and stone at 0.45: four times the mottle, from a limit in the gloss. White plastic had one in its lightness.
+    part = GRAINY[name]
+    given = lambda key, value: {**part, "fill": {**part["fill"], "basecolor" if key == "color" else key: value}} if "fill" in part else {**part, key: value}
+    for condition in CONDITIONS:
+        for key, values in (("roughness", np.arange(0.05, 0.95, 0.01).round(2).tolist()), ("color", [f"#{v:02x}{v:02x}{v:02x}" for v in range(4, 256, 3)])):
+            rows = [grain(condition, **given(key, v)) for v in values]
+            step = max(np.abs(b - a).max() for a, b in zip(rows, rows[1:]))
+            assert step <= (0.0 if key == "roughness" else 0.05 * max(r.max() for r in rows)), (condition, key, step)
+
+
+def test_plastic_is_smooth_until_it_is_old():
+    # The mottle was measured on one can that stood outdoors for years. A used cleaner jug has 0.11 to 0.18 L* per octave and 0.4 to 0.5 in gloss.
+    for name in ("plastic", "unknown"):
+        color, gloss, relief = np.moveaxis(np.stack([grain(c, **GRAINY[name]) for c in CONDITIONS]), 1, 0)
+        assert color[:3, 1:5].max() < 0.3 and gloss[:3, 1:5].max() < 0.6 and relief[:3].max() < 0.5, "clean, light and used"
+        assert color[4, 1:5].min() > 0.7 and gloss[4, 1:5].min() > 3.0, "heavy: the old can"
+        assert all((b >= a - 1e-9).all() for v in (color, gloss, relief) for a, b in zip(v, v[1:])), "every condition has more than the one before"
+
+
+def test_used_enamel_is_even_over_a_hand():
+    # A used steel drum: 0.17, 0.13 and 0.12 L* in the octaves of 5 to 20 texels, where the old jerrycan has 0.5. As a used can's it read as felt.
+    color, gloss, _ = grain("used", **GRAINY["paint"])
+    assert color[3:6].max() < 0.2 < 0.25 < color[0] and 1.2 < gloss[1:5].mean() < 1.7
+    assert grain("worn", **GRAINY["paint"])[0][3:6].min() > 0.35
+
+
+def test_a_hundredth_of_roughness_changes_the_maps_by_a_hundredth(maps):
+    made = []
+    for rough in (0.44, 0.45):
+        build(maps, {"parts": [{"name": "body", "material": "plastic", "color": "#1c4e8f", "roughness": rough}], "condition": "used", "object": "jug"}, f"gloss{rough}")
+        composite(maps, f"gloss{rough}")
+        made.append([np.asarray(Image.open(maps.parent / f"gloss{rough}" / f"{n}.png"), np.float32) for n in ("basecolor", "roughness")])
+    (color, gloss), (color2, gloss2) = made
+    assert np.abs(color - color2).mean() < 0.3 and 0 < (gloss2 - gloss).mean() < 4 and np.abs(gloss - gloss2).max() < 8
+
+
+def test_the_mottle_of_a_part_leaves_its_fine_grain():
+    calm, plain = grain("worn", **GRAINY["paint"], mottle=0), grain("worn", **GRAINY["paint"])
+    assert (calm[0][3:] == 0).all() and (calm[0][:3] == plain[0][:3]).all() and (calm[1:] == plain[1:]).all()
 
 
 def exposed(condition="used", part=STEEL, **brief):

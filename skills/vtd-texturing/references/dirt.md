@@ -72,7 +72,9 @@ Check 18: the rim is darker than the middle, or at least not lighter.
   source 0.06; the limit is 0.6).
 - `grime` draws it (preset `cavity_dirt`). For a layer of your own drive it with the preset `creases`, not with
   the bare `crease` source, which also outlines wide bends: it put a row of smudges down every leg of
-  the stool. Break it with noise, keep the opacity round 0.4-0.6.
+  the stool. Keep the opacity round 0.3-0.5.
+- The line goes on all along the crease; noise makes it fainter here and there, it does not cut it. Cut to stretches with a torn edge it read as
+  smudges above every rib of a drum, whose original has one soft band (23/12). So this fade tears little: `"tear": 0.35`.
 - Keep the gloss of a crease line near that of the surface round it: a step in roughness shows as a bright line.
 - Letters stamped beside a rib are not the rib. The old way to keep them clean (rule 29) was a curvature
   band ([0.488, 0.45] after a 3 px blur) whose thin shapes a second blur (10 px, levels [0.7, 0.95]) erased.

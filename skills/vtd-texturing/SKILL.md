@@ -103,7 +103,7 @@ the others; `palette` reads colors and a gloss hint from the photo.
 | `parts` | the biggest has no `where`; later parts win. `material` with `color`, `roughness`, `params`, or `fill`, or `textures` (`"scan:rough_wood"`, `tile`). Also `class`, `metallic`, `substrate` (what is under the paint), `finish`, `relief`, `mottle`, `imperfections` |
 | `where` | `islands`, `position`, `band` (a strip across the object), `mask` (an image), `map`, and `and` to cut two of them |
 | `wear` | effect by effect, times the condition: 0 none, 1 as drawn, 2 double. `on`, `off`, `where`, `color`. The same key in a part multiplies on top |
-| effects | `dents creases wrinkles folds tarnish fade handling edge_wear chips rust_edges rust_spots scratches stains drips rim_dirt grime ground_dirt dust` |
+| effects | `dents creases wrinkles folds tarnish fade handling edge_wear chips rust_edges rust_spots rub_marks scratches stains drips rim_dirt grime ground_dirt dust` |
 | `exposure` | 1: color and gloss follow the shape (sheltered darker and duller, touched smoother, the foot duller, each side its own tone). 0 off, or `{"shelter": 1, "touch": 0.5, "ground": 0, "face": 1}`; `ground` 0 for what hangs on a wall |
 | `occlusion` | 0.2-0.35 darkens deep recesses; from 0.5 it replaces the shelter tone |
 | `interior`, `underside` | `true` ages the inside of vessels, and faces that look down under an overhang. `interior` needs `--ao-far` |
@@ -113,7 +113,7 @@ the others; `palette` reads colors and a gloss hint from the photo.
 | `layers` | recipe layers of your own, on top (recipe.md) |
 | `seed`, `look` | every `object` gets its own stains, `"seed": 1` others; `"look": 1` gives a recipe as before December 2026 |
 
-- The wear is a share of the surface, on any object: chips 1.2 % used, 2.5 worn, 6 heavy; rubbed edges 3.5, 6.3, 9; rust
+- The wear is a share of the surface, on any object: chips 0.8 % used, 2.5 worn, 6 heavy; rubbed edges 3.5, 6.3, 9; rust
   along chips 0, 0.9, 4. Only steel and iron rust.
 - **Natural surfaces come from scans first** (raw wood, stone, brick, ground, cloth, old rusty sheet): `python tools/vtd_scans.py list`,
   then `python tools/fetch_material.py search "<words>"`. Made surfaces (paint, plastic, metal, rubber, glaze, leather, board) come

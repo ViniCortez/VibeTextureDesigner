@@ -29,7 +29,7 @@
   {"name": "grain",
    "adjust": {"brightness": 0.0, "roughness": 0.0},
    "detail": {"source": "spectrum", "of": "paint_new", "seed": "$seed", "amount": {"color": 1, "roughness": 1, "normal": 4, "hue": 1},
-    "color": [0.29, 0.22, 0.21, 0.19, 0.17, 0.18, 0.21, 0.26], "roughness": [0.40, 0.40, 0.42, 0.40, 0.40, 0.40, 0.40, 0.40]}},
+    "color": [0.29, 0.22, 0.21, 0.15, 0.11, 0.09, 0.06, 0.05], "roughness": [0.40, 0.40, 0.42, 0.40, 0.40, 0.40, 0.40, 0.40]}},
   {"name": "chips",
    "fill": {"basecolor": [0.5, 0.5, 0.52], "roughness": 0.42, "metallic": 1.0, "height": 0.44},
    "opacity": "$wear",

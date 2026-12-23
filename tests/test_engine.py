@@ -689,6 +689,20 @@ def test_spectrum_gives_the_measured_detail(tmp_path, row):
     assert light.mean() == pytest.approx(vtd_spectrum.to_lab(np.full(3, 0.5))[0], abs=0.3)
 
 
+def test_a_surface_ages_from_one_row_to_the_other():
+    row = lambda **detail: vtd_spectrum.resolve(detail, None)
+    new, old = row(of="paint_new"), row(of="paint_aged")
+    half = row(**{"of": "paint_aged", "from": "paint_new", "age": 0.5})
+    for channel in ("color", "roughness", "normal"):
+        assert np.allclose(half[channel], (new[channel] + old[channel]) / 2, atol=0.03), channel
+        assert np.allclose(row(**{"of": "paint_aged", "from": "paint_new", "age": 0})[channel], new[channel])
+    split = row(**{"of": "paint_aged", "from": "paint_new", "age": {"color": 0, "roughness": 1, "normal": 0}, "amount": 0.5})
+    assert np.allclose(split["color"], new["color"] / 2) and np.allclose(split["roughness"], old["roughness"] / 2)
+    both = row(of={"plastic_matte": 1, "plastic_white": 3})
+    assert np.allclose(both["color"][:5], ((row(of="plastic_matte")["color"] + 3 * row(of="plastic_white")["color"]) / 4)[:5])
+    assert (row(of="paint_aged", mottle=0)["color"][3:] == 0).all() and (row(of="paint_aged", mottle=0)["color"][:3] == old["color"][:3]).all()
+
+
 def test_spectrum_shares_its_marks_between_sizes(tmp_path):
     maps = plate(tmp_path / "maps", 512, 0.256)
     height = {}
@@ -1054,8 +1068,8 @@ def test_a_preset_names_its_own_fade():
     # A line of a few texels under the 96 px of the recipe swelled into blotches unless every layer asked for less.
     layer = lambda mask, **more: {"name": "x", "effect": "dirt", "mask": mask, **more}  # noqa: E731
     lines, film, recipe = {"source": "preset", "name": "cavity_dirt"}, {"source": "preset", "name": "ground_dirt"}, {"style": "torn", "width": 80}
-    assert lc.dirt_soften(layer(lines), recipe) == {"style": "torn", "width": 10}
-    assert lc.dirt_soften(layer({"source": lines, "levels": [0.1, 0.9]}), recipe)["width"] == 10, "also inside another mask"
+    assert lc.dirt_soften(layer(lines), recipe) == {"style": "torn", "width": 12, "tear": 0.35}
+    assert lc.dirt_soften(layer({"source": lines, "levels": [0.1, 0.9]}), recipe)["width"] == 12, "also inside another mask"
     assert lc.dirt_soften(layer(film), recipe)["width"] == 80
     assert lc.dirt_soften(layer(lines, soften={"style": "torn", "width": 30}), recipe)["width"] == 30, "the layer has the last word"
     assert lc.dirt_soften(layer(lines, soften=False), recipe) is None and lc.dirt_soften(layer(lines), False) is None

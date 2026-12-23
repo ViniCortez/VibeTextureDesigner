@@ -1,19 +1,19 @@
 {
  "name": "cavity_dirt",
- "description": "Grime where a cloth does not reach: a thin line along the creases (the foot of a stamped panel, a seam, both feet of a groove) and a film in the deep corners, broken along their length. It traces the crease and leaves the floor of the groove cleaner (rule 38).",
- "soften": {"style": "torn", "width": 10},
+ "description": "Grime where a cloth does not reach: a thin line along the creases (the foot of a stamped panel, a seam, both feet of a groove) and a film in the deep corners, stronger here and fainter there. It traces the crease and leaves the floor of the groove cleaner (rule 38).",
+ "soften": {"style": "torn", "width": 12, "tear": 0.35},
  "params": {
   "levels_low": {"default": 0.05, "min": 0, "max": 1, "doc": "Raise for less coverage."},
   "levels_high": {"default": 0.7, "min": 0, "max": 1, "doc": "Lower for harder edges."},
   "width": {"default": 5, "min": 1, "max": 30, "doc": "Width of the crease line in px of a 2048 map."},
-  "scale": {"default": 24, "min": 2, "max": 60, "doc": "Noise cells across the object: length of the clean and dirty stretches."},
+  "scale": {"default": 24, "min": 2, "max": 60, "doc": "Noise cells across the object: length of the fainter and dirtier stretches."},
   "seed": {"default": 0, "doc": "Random seed."}
  },
  "spec": {
   "source": {"source": "preset", "name": "creases", "params": {"width": "$width"}},
   "ops": [
    {"op": "max", "source": {"source": "map:ambient_occlusion", "blur": 2, "levels": [0.4, 0.08]}},
-   {"op": "multiply", "source": "noise", "scale": "$scale", "octaves": 4, "gain": 0.6, "seed": "$seed", "levels": [0.2, 0.62]}
+   {"op": "multiply", "source": "noise", "scale": "$scale", "octaves": 4, "gain": 0.6, "seed": "$seed", "levels": [-0.3, 0.75]}
   ],
   "levels": ["$levels_low", "$levels_high"]
  }
