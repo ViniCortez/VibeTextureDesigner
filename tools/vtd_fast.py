@@ -492,7 +492,7 @@ if AVAILABLE:
                                                  z if first else z1[i], h if first else h1[i])
 
     @njit(nogil=True, cache=True)
-    def _surface_cells_range(points, normals, metric, lo, hi, inv_cell, r, sm, jitter, order, near, far, wall, ids, walls):
+    def _surface_cells_range(points, normals, metric, lo, hi, inv_cell, r, sm, jitter, order, near, far, wall, ids, walls, site, beside):
         """The three nearest sites of every point, by its own way to measure distances (vtd_grunge.surface_cells)."""
         base, step, tiny, half = _F(0.5) * (_F(1.0) - jitter), jitter / _F(1024.0), _F(1e-6), _F(0.5)
         w, u, m = np.empty((3, BLOCK), np.float32), np.empty((5, BLOCK), np.uint32), np.empty((6, BLOCK), np.float32)
@@ -530,19 +530,22 @@ if AVAILABLE:
                     if other == 1 or away < near[k]:
                         far[k] = near[k]
                         near[k], wall[k, 0], wall[k, 1], wall[k, 2] = away, gx / length, gy / length, gz / length
+                        beside[k, 0], beside[k, 1], beside[k, 2] = sx[other, i], sy[other, i], sz[other, i]
                     else:
                         far[k] = away
+                site[k, 0], site[k, 1], site[k, 2] = sx[0, i], sy[0, i], sz[0, i]
                 ids[k], walls[k] = u[3, i], _fmix(_U(u[3, i] + u[4, i]))
 
     def surface_cells(points, normals, metric, inv_cell, rotation, seedmix, jitter, order):
-        """(distance along the surface to the nearest wall and to the next, wall normal in the lattice's frame,
-        site id, wall id), in cells. normals and metric (xx, yy, zz, xy, xz, yz) in the lattice's frame."""
+        """(distance along the surface to the nearest wall and to the next, wall normal, site id, wall id, way to the own
+        site and to the one behind the wall), in cells and in the lattice's frame, as normals and metric
+        (xx, yy, zz, xy, xz, yz) are."""
         n = points.shape[0]
-        near, far, wall = np.empty(n, np.float32), np.empty(n, np.float32), np.empty((n, 3), np.float32)
-        ids, walls = np.empty(n, np.uint32), np.empty(n, np.uint32)
+        near, far, ids, walls = np.empty(n, np.float32), np.empty(n, np.float32), np.empty(n, np.uint32), np.empty(n, np.uint32)
+        wall, site, beside = np.empty((n, 3), np.float32), np.empty((n, 3), np.float32), np.empty((n, 3), np.float32)
         run_ranges(n, lambda lo, hi: _surface_cells_range(points, normals, metric, lo, hi, np.float32(inv_cell), rotation, np.uint32(seedmix),
-                                                          np.float32(jitter), order, near, far, wall, ids, walls))
-        return near, far, wall, ids, walls
+                                                          np.float32(jitter), order, near, far, wall, ids, walls, site, beside))
+        return near, far, wall, ids, walls, site, beside
 
     # ------------------------------------------------------------ blur
     @njit(nogil=True, cache=True)

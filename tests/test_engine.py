@@ -161,6 +161,27 @@ def test_a_fine_relief_stops_at_the_border_of_an_island():
     assert np.abs(lc.fine_normal(np.where(labels == 1, relief, 0) + np.eye(32, dtype=np.float32), labels)[:, 15:17, 0]).max() < 0.8
 
 
+def test_a_smoothed_base_normal_keeps_the_folds_and_loses_the_grain(flat, tmp_path):
+    along = np.arange(128)[None].repeat(128, 0)
+    slope = 0.15 * np.sin(2 * np.pi * along / 64) + 0.3 * np.where(along % 2, 1, -1)
+    normal = np.stack([-slope, np.zeros_like(slope), np.ones_like(slope)], axis=2)
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    vtd_image.write_png16(tmp_path / "own.png", (normal * 0.5 + 0.5).astype(np.float32))
+    kept = {smooth: compose(flat, [GREY], tmp_path, base_normal={"file": "own.png", "smooth": smooth})[0]["normal"][64, 8:120, 0] for smooth in (0, 48)}
+    assert np.abs(np.diff(kept[0])).mean() > 0.4 > 0.02 > np.abs(np.diff(kept[48])).mean()
+    assert np.corrcoef(-kept[48], np.sin(2 * np.pi * along[0, 8:120] / 64))[0, 1] > 0.9 and np.ptp(kept[48]) > 0.12
+
+
+@pytest.mark.parametrize("direction", ["down", "around"])
+def test_folds_are_soft_waves_along_their_direction(direction):
+    meters, normals = sheet(256, 0.002, SIDE)
+    field = vtd_grunge.generate("folds", meters, np.ones((256, 256), bool), {"direction": direction, "slant": 0, "seed": 3}, normals=normals, style="natural")
+    assert field.mean() == pytest.approx(0.5, abs=0.08) and field.std() > 0.05
+    down, across = (np.abs(np.diff(field, axis=axis)).mean() for axis in (0, 1))
+    assert (across > 1.4 * down) if direction == "down" else (down > 1.4 * across)
+    assert max(np.abs(np.diff(field, 2, axis=axis)).max() for axis in (0, 1)) < 0.04, "no edge or kink anywhere"
+
+
 def test_the_fine_relief_of_a_film_is_left_out(flat, tmp_path):
     film = {"name": "dirt", "effect": "dirt", "fill": {"basecolor": [0.2, 0.15, 0.1]},
             "detail": {"source": "grunge", "name": "texel_grain", "color": 0.3, "depth_mm": 0.5}}
@@ -601,7 +622,7 @@ def test_leather_cells_never_get_too_small_to_draw():
     for size in (0.0005, 0.005):
         line = vtd_grunge.generate("pebble", meters, np.ones(meters.shape[:2], bool), {"size": size, "seed": 1}, normals=normals) > 0.3
         count[size] = vtd_morph.label(~line)[1]
-    assert count[0.0005] == pytest.approx(count[0.005], rel=0.15), "5.5 texels of 0.9 mm are 5 mm"
+    assert count[0.0005] == pytest.approx(count[0.005], rel=0.25), "5 texels of 0.9 mm are 4.5 mm"
 
 
 # ------------------------------------------------------------------ spectrum

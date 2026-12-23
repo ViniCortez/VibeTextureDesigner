@@ -371,7 +371,8 @@ def surface_cells(p: np.ndarray, normals: np.ndarray, cell: float, seed: int = 0
     the sites stay where they are, and nothing shifts with the distance to the origin.
 
     Returns near and far (meters along the surface to the nearest wall and to the next), wall_dir
-    (its unit normal in the surface, (N, 3)), site_id and wall_id."""
+    (its unit normal in the surface, (N, 3)), site_id, wall_id, and the way from the point to its own site and to the
+    one behind the wall (site and beside, meters, (N, 3))."""
     rotation, sm, inv = NATURAL_ROTATIONS[0], _seedmix(seed), _F32(1.0 / cell)
     p = np.ascontiguousarray(p, np.float32)
     turned = lambda v: np.stack([v[:, 0] * r[0] + v[:, 1] * r[1] + v[:, 2] * r[2] for r in rotation], axis=1)  # noqa: E731
@@ -382,7 +383,7 @@ def surface_cells(p: np.ndarray, normals: np.ndarray, cell: float, seed: int = 0
         for c, (i, j) in enumerate(((0, 0), (1, 1), (2, 2), (0, 1), (0, 2), (1, 2))):
             metric[:, c] += _F32(weight) * v[:, i] * v[:, j]
     if vtd_fast.AVAILABLE:
-        near, far, wall, ids, walls = vtd_fast.surface_cells(p, n, metric, inv, rotation, sm, jitter, _AROUND)
+        near, far, wall, ids, walls, site, beside = vtd_fast.surface_cells(p, n, metric, inv, rotation, sm, jitter, _AROUND)
     else:
         q, count = turned(p) * inv, len(p)
         fl = np.floor(q)
@@ -413,7 +414,10 @@ def surface_cells(p: np.ndarray, normals: np.ndarray, cell: float, seed: int = 0
         other = far < near  # the second site can stand further behind its wall than the third
         wall = np.stack([np.where(other, b / length3, a / length) for a, b in zip(g, g3)], axis=1)
         near, far, ids, walls = np.where(other, far, near), np.where(other, near, far), h[0], _fmix(h[0] + h[1])
-    return {"near": near * _F32(cell), "far": far * _F32(cell), "wall_dir": wall @ rotation, "site_id": ids, "wall_id": walls}
+        site, beside = s[0].T, np.where(other, s[2], s[1]).T
+    turned_back = lambda v: np.stack([v[:, 0] * rotation[0, c] + v[:, 1] * rotation[1, c] + v[:, 2] * rotation[2, c] for c in range(3)], axis=1)  # noqa: E731
+    return {"near": near * _F32(cell), "far": far * _F32(cell), "wall_dir": turned_back(wall), "site_id": ids, "wall_id": walls,
+            "site": turned_back(site) * _F32(cell), "beside": turned_back(beside) * _F32(cell)}
 
 
 # ---------------------------------------------------------------- feature scattering
@@ -551,6 +555,15 @@ class _Ctx:
             ln = np.sqrt((g * g).sum(-1, keepdims=True))
             e1 = np.where(ln > 0.2, g / np.maximum(ln, 1e-8), _reference_tangent(n, "random")).astype(np.float32)
             return n, e1, np.cross(n, e1).astype(np.float32)
+        if direction in ("around", "down"):
+            # level on the walls; on top in rings round the middle, which is the same thing at the edges
+            level = np.stack([n[:, 2], np.zeros(self.n, np.float32), -n[:, 0]], axis=1)
+            out = self.pts - (0.5 * (self.pts.min(0) + self.pts.max(0)) if self.n else _F32(0.0))
+            ring = _normalize(np.stack([out[:, 2], np.zeros(self.n, np.float32), -out[:, 0]], axis=1) * np.where(n[:, 1:2] < 0, -1, 1))
+            e1 = level + ring * (1.0 - smoothstep(0.2, 0.7, np.sqrt((level * level).sum(-1, keepdims=True))))
+            e1 = _normalize(e1 - n * (e1 * n).sum(-1, keepdims=True)).astype(np.float32)
+            e2 = np.cross(n, e1).astype(np.float32)
+            return (n, e1, e2) if direction == "around" else (n, e2, -e1)
         e1 = _reference_tangent(n, direction)
         return n, e1, np.cross(n, e1).astype(np.float32)
 
@@ -644,7 +657,7 @@ def _reference_tangent(n, direction):
 
 
 def _is_random(direction) -> bool:
-    return isinstance(direction, str) and direction != "grain"
+    return isinstance(direction, str) and direction not in ("grain", "around", "down")
 
 
 def _seed(rng) -> int:
@@ -922,34 +935,36 @@ def _pulled(ctx, direction) -> list:
 
 
 @grunge("pebble", "leather grain: a connected net of fine crevices round rounded, uneven cells")
-def pebble(meters, valid, rng, scale=1.0, size=0.004, width=0.17, irregular=0.5, fine=0.0,
-           stretch=1.5, broken=0.3, direction="across", output="crevice", grain=None, **_):
-    """Grain of finished leather: convex cells with rounded corners, flat on top, and between them a net of
-    narrow crevices that never breaks into pieces. Measured on Poly Haven's Ottoman_01 (texels of 0.9 mm):
-    cells of about 10 x 6 mm, crevices 1 mm wide over a fifth of the surface, all of about the same
-    strength, opened wider in chains of several cells that run across the pull of the hide.
+def pebble(meters, valid, rng, scale=1.0, size=0.004, width=0.2, irregular=0.4, fine=0.0,
+           stretch=1.8, broken=0.3, direction="across", output="crevice", grain=None, **_):
+    """Grain of finished leather: small domed cells with rounded corners, and between them a net of narrow crevices
+    that never breaks into pieces. Measured on Poly Haven's Ottoman_01 (texels of 0.9 mm): cells of about 7 x 3.5 mm,
+    crevices 1 mm wide over a fifth of the surface; the walls along the pull of the hide are thin and faint, the ones across
+    it wide and strong, opened further in chains of several cells; no cell has a flat top.
 
-    size       typical cell in meters, the root of its area (upholstery 0.002-0.004, tumbled and pebbled hide
-               0.004-0.008; times scale). Never under 5.5 texels of a 2048 map: smaller cells cannot be drawn,
+    size       typical cell in meters, the root of its area (fine hide 0.002-0.003, upholstery 0.004-0.006, pebbled bags
+               0.006-0.01; times scale). Never under 5 texels of a 2048 map: smaller cells cannot be drawn,
                and a hide without its net reads as plastic.
-    width      width of a crevice as a share of the cell (0.17; 0.1 fine, 0.3 open), never under a texel.
+    width      width of a crevice as a share of the cell (0.2; 0.12 fine, 0.35 open), never under a texel.
     irregular  0-1: how much the walls bend and the cells differ in size (0 = an even net, like a print).
     fine       0-1: strength of a second, shallow net of cells half the size inside the large ones.
-    stretch    cells this many times longer along the pull (1.5; up to 3).
+    stretch    cells this many times longer along the pull (1.8; 1 = even, up to 3).
     broken     0-1: how unequal the crevices are along their length (0.3). 1 leaves faint stretches, still joined.
     direction  the pull: "across" (level round the walls, along the longer side on top), "grain" (along the long side
                of every panel, maps/grain_dir.png from vtd_prop.py: straps, belts) or degrees round the up axis.
     output     "crevice" (1 in the crevice, 0 on the cells: color and gloss), "cells" (0 in the crevice, 1 on
-               the crown: sheen) or "relief" (the surface itself, for a "detail" with "depth_mm": 0.8 gives
+               the crown: sheen) or "relief" (the surface itself, for a "detail" with "depth_mm": 1 gives
                crevices a twentieth of the cell deep, whatever its size).
     """
     ctx = _Ctx(meters, valid, grain)
     seed = _seed(rng)
-    cell = max(float(size) * float(scale), 5.5 * ctx.lattice)
+    typical = max(float(size) * float(scale), 5.0 * ctx.lattice)
+    cell = typical * float(stretch) ** (-1.0 / 6.0)  # longer cells are fewer: this keeps their area
     depth = min(cell / 0.01, 1.0)
     real = 0.6 * float(width) * cell  # half width at 1/e
     thin = 0.6 * ctx.texel
     pulls = _pulled(ctx, direction)
+    relief = output == "relief"
 
     def net(p, n, e, c, half, number):
         # large waves crowd the cells here and spread them there, small ones bend their walls; both along the surface
@@ -961,13 +976,16 @@ def pebble(meters, valid, rng, scale=1.0, size=0.004, width=0.17, irregular=0.5,
         # a joint of three crevices is wider than they are: that rounds the corners of the cells
         near = np.maximum(v["near"], _F32(1e-7))
         d = near * (_F32(1.0) + (near / np.maximum(v["far"], _F32(1e-7))) ** 3) ** _F32(-1.0 / 3.0)
-        open_ = sum((v["wall_dir"] * tangent).sum(-1) ** 2 for tangent in e)  # 1 for a wall straight across the pull
+        across = sum((v["wall_dir"] * tangent).sum(-1) ** 2 for tangent in e)  # 1 for a wall straight across the pull
         chain = p * np.array([1.0, 0.4, 1.0], np.float32)
         chain = _F32(0.65) * noise3(chain * _F32(1.0 / (2.2 * c)), number + 9) + _F32(0.35) * noise3(chain * _F32(1.0 / (0.9 * c)), number + 10)
-        chain = smoothstep(0.45, 0.75, chain)
+        chain = smoothstep(0.45, 0.75, chain) * (0.2 + 0.8 * across)
         kept = (0.6 + 0.4 * _u(v["wall_id"], 5)) * (0.35 + 0.65 * smoothstep(0.2, 0.6, noise3(p * _F32(1.0 / (1.5 * c)), number + 12)))
-        strength = (1.0 - broken * (1.0 - kept)) * (1.0 + 0.35 * chain * open_)
-        wide = np.maximum(half * (1.0 + 0.8 * chain * (0.35 + 0.65 * open_) + 0.25 * open_), thin)
+        lean = 0.2 if relief else 0.4  # the faint walls show in the light more than in the color
+        strength = (1.0 - broken * (1.0 - kept)) * (1.0 - lean + lean * across) * (1.0 + 0.7 * chain)
+        wide = np.maximum(half * (1.0 + 0.9 * chain + 0.4 * across), thin)
+        if relief:  # a pore where crevices meet
+            strength = strength * (1.0 + 0.8 * np.exp(-(v["far"] / (1.3 * max(half, thin))) ** 2))
         return d, wide, strength * min(half / thin, 1.0), v["site_id"]
 
     def fn(p, n, *e):
@@ -979,10 +997,12 @@ def pebble(meters, valid, rng, scale=1.0, size=0.004, width=0.17, irregular=0.5,
         if fine > 0:
             d2, wide2, strength2, _site = net(p, n, e, 0.52 * cell, 0.5 * real, seed + 77)
             second = fine * np.exp(-(d2 / wide2) ** 2) * strength2
-        if output == "relief":
-            t = 1.0 - np.clip(d / (0.3 * cell), 0.0, 1.0)
-            groove = np.maximum(0.6 * np.exp(-(d / (0.85 * wide)) ** 2) * strength, 0.2 * second)
-            return 0.9 - depth * (groove + 0.09 * t * t - 0.05 * (_u(site, 6) - 0.5))
+        if relief:
+            t = 1.0 - np.clip(d * _F32(2.0 * stretch ** 0.5 / cell), 0.0, 1.0)
+            along = sum((p * tangent).sum(-1, keepdims=True) * tangent for tangent in e)
+            grit = noise3((p - _F32(1.0 - 1.0 / stretch) * along) * _F32(1.0 / (2.2 * ctx.lattice)), seed + 22) - 0.5
+            groove = np.maximum(0.6 * np.exp(-(d / (0.85 * wide)) ** 2) * strength, 0.25 * second)
+            return 0.85 - depth * (groove + 0.32 * t * t - 0.1 * (_u(site, 6) - 0.5) - 0.4 * grit)
         return np.maximum(0.85 * np.exp(-(d / wide) ** 2) * strength, 0.45 * second)
     return ctx.image(ctx.map(fn, ctx.normals, *pulls))
 
@@ -1523,6 +1543,34 @@ def wrinkles(meters, valid, rng, scale=1.0, length=0.03, width=0.0014, density=0
             total[idx] += depth * _fold(np.abs(b), own_width) * smoothstep(reach, 0.8 * reach, np.sqrt(dx * dx + dy * dy + dz * dz))
         return total
     return ctx.image(0.5 + 0.5 * np.clip(ctx.map(fn, n, e1, e2), -1.0, 1.0))
+
+
+@grunge("folds", "soft folds of hide or cloth over padding, as relief")
+def folds(meters, valid, rng, scale=1.0, size=0.09, length=2.2, slant=0.6, puff=0.3, direction="down", **_):
+    """The wide, shallow waves of a cover that is stretched over a cushion and stitched down: rounded swells side by side,
+    longer than wide, leaning here and there. Signed relief around 0.5 for a layer's "detail" ("depth_mm": 3 to 6)
+    whose mask keeps it near the seams; its "levels" from 0.65 up are the crests, where a hide is rubbed pale.
+
+    size       meters from one swell to the next (0.09 on a sofa, 0.04 on a bag or a glove).
+    length     times longer than wide.
+    slant      0-1: how far they lean and bend away from their direction.
+    puff       0-1: 0 = even waves, 1 = full swells with narrow valleys between, as in a down cushion.
+    direction  "down": up and down the walls, the gathers under a seam, and free dimples on top. "around": level rolls
+               round the walls, the sagging of a seat; the top stays calm.
+    """
+    ctx = _Ctx(meters, valid)
+    seed = _seed(rng)
+    gap = float(size) * float(scale)
+    long = 1.0 / max(float(length), 0.1)
+    shape = np.array([1.0, long, 1.0] if direction != "around" else [long, 1.0, long], np.float32) * _F32(2.0 / gap)
+
+    def fn(p):
+        lean = np.stack([noise3(p * _F32(0.25 / gap) + _F32(9.1 * k), seed + 20 + k) - _F32(0.5) for k in range(3)], axis=1) * _F32(3.0 * slant * gap)
+        q = (p + lean) * shape
+        wave = 1.7 * (noise3(q, seed) - 0.5) + 0.3 * (noise3(q * _F32(2.0) + _F32(3.7), seed + 1) - 0.5)
+        swell = 2.0 * (np.sqrt(wave * wave + 0.09) - 0.3) - 0.5
+        return 0.5 + 0.5 * ((1.0 - puff) * wave + puff * swell)
+    return ctx.image(ctx.map(fn))
 
 
 def generate(name: str, meters: np.ndarray, valid: np.ndarray, params: dict, normals=None,
