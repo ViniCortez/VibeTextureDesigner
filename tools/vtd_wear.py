@@ -308,10 +308,23 @@ def wear(brief: dict, parts: list, condition: str, seed: int, protect: list, fea
             if sum(other["name"].split(" ")[0] == layer["name"] for other, _ in made) > 1:
                 layer["name"] = f"{layer['name']} {'+'.join(names)}"[:60]
             layers.append(shift_seeds(layer, seed))
-        if not made and features and (number(asked.get(effect), 0.0) > 0 or any(number(canonical(p.get("wear")).get(effect), 0.0) > 0 for p in parts)):
-            why = "only steel and iron rust" if all(r.get("rusts") for r in rows) else "it is for " + ", ".join(sorted({c for r in rows for c in r.get("classes", [])}))
-            notes.append(f'"{effect}" does nothing here: {why}')
+        if not made and (number(asked.get(effect), 0.0) > 0 or any(number(canonical(p.get("wear")).get(effect), 0.0) > 0 for p in parts)):
+            skipped = effect in {lib["names"].get(k, k) for k in brief.get("skip", [])}
+            notes.append(f'"{effect}" does nothing here: {why_nothing(rows, amount, skipped, features)}')
     return layers, notes
+
+
+def why_nothing(rows: list, amount: dict, skipped: bool, features: bool) -> str:
+    """Why an effect that the brief asks for draws nothing."""
+    if skipped:
+        return 'the brief\'s own "skip" drops it'
+    if not amount:
+        return '"on", "off" and the amounts leave no part to it'
+    if not features and all(row.get("feature") for row in rows):
+        return "the object's own normal map (\"base_normal\") has this relief already"
+    if all(row.get("rusts") for row in rows):
+        return "only steel and iron rust"
+    return "it is for " + ", ".join(sorted({c for row in rows for c in row.get("classes", [])})) + (" over metal" if all(row.get("over") == "metal" for row in rows) else "")
 
 
 def imperfections(parts: list, seeds: dict) -> list:

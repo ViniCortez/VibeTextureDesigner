@@ -120,6 +120,22 @@
     {"name": "body", "material": "plastic", "color": "#2d5f93", "roughness": 0.45}],
    "notes": "Blow- or injection-molded (Poly Haven plastic_jerrycan): scuffed pale on edges and the foot, dust in the ribs, no chips."
   },
+  "wooden_bucket": {
+   "keywords": ["bucket", "pail", "tub", "washtub", "hoop", "stave", "balde", "tina", "aro", "aduela"],
+   "strong": ["wood", "wooden", "oak", "pine", "timber", "madeira", "carvalho", "pinho"],
+   "condition": "used",
+   "parts": [
+    {"name": "staves", "material": "wood_varnished", "color": "#5b371f", "roughness": 0.6},
+    {"name": "hoops", "material": "steel_bare", "color": "#50443e", "roughness": 0.6}],
+   "notes": "Boards held by hoops of dark iron (Poly Haven wooden_bucket_02): the grain runs up and down every stave, each a little apart in tone; dark gaps between them and a dark line under each hoop, the rim rubbed smooth."
+  },
+  "metal_bucket": {
+   "keywords": ["bucket", "pail", "tub", "watering can", "balde", "tina", "regador"],
+   "strong": ["metal", "steel", "tin", "zinc", "galvanized", "galvanised", "metalico", "aco", "lata", "zinco", "zincado", "galvanizado"],
+   "condition": "used",
+   "parts": [
+    {"name": "body", "material": "steel_galvanized", "color": "#a5a8a6", "roughness": 0.45}]
+  },
   "cardboard_box": {
    "keywords": ["cardboard", "carton", "kraft", "corrugated", "box", "parcel", "package", "shipping", "moving", "tape", "papelao", "caixa", "caixa de papelao", "encomenda", "pacote"],
    "strong": ["cardboard", "carton", "kraft", "corrugated", "papelao"],

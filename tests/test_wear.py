@@ -125,6 +125,19 @@ def test_only_steel_and_iron_rust(part, rust):
     assert bool(notes) != rust, "a brief that asks for rust on brass hears why nothing came"
 
 
+@pytest.mark.parametrize("part, brief, why", [
+    (STEEL, {"wear": {"dust": 1}, "skip": ["dust"]}, 'the brief\'s own "skip" drops it'),
+    (STEEL, {"wear": {"dust": {"amount": 1, "off": ["body"]}}}, '"on", "off" and the amounts leave no part to it'),
+    ({"material": "brass"}, {"wear": {"rust_edges": 1}}, "only steel and iron rust"),
+    ({"material": "brass"}, {"wear": {"chips": 1}}, "it is for paint"),
+    ({"material": "steel_painted", "substrate": {"material": "wood_varnished"}}, {"wear": {"dents": 1}}, "it is for metal, paint over metal")])
+def test_an_effect_that_was_asked_for_and_draws_nothing_says_why(part, brief, why):
+    # An effect in "wear" and in "skip" printed an empty reason.
+    layers, notes = stack("used", {"name": "body", **part}, **brief)
+    effect = next(iter(brief["wear"]))
+    assert effect not in layers and notes == [f'"{effect}" does nothing here: {why}']
+
+
 def test_a_chip_shows_what_is_under_the_paint():
     assert stack("used", STEEL)[0]["chips"]["material"] == "steel_bare"
     wood = stack("used", {**STEEL, "substrate": {"material": "wood_varnished", "color": "#7a5b46"}})[0]["chips"]
@@ -147,7 +160,8 @@ def test_relief_features_stay_off_beside_the_objects_own_normal_map(maps):
     names = lambda recipe: {layer["name"] for layer in recipe["layers"]}
     assert {"creases", "wrinkles"} <= names(build(maps, {"parts": [box]})[0])
     shutil.copy(maps / "world_space_normals.png", maps.parent / "own.png")
-    assert not {"creases", "wrinkles"} & names(build(maps, {"parts": [box], "base_normal": "own.png"})[0])
+    recipe, run = build(maps, {"parts": [box], "base_normal": "own.png", "wear": {"creases": 1}})
+    assert not {"creases", "wrinkles"} & names(recipe) and "own normal map" in run.stderr
 
 
 def exposed(condition="used", part=STEEL, **brief):

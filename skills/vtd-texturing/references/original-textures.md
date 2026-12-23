@@ -56,9 +56,8 @@ islands one of the original's maps often is that image; this picks everything th
 python -c "import numpy as np; from PIL import Image; a = np.asarray(Image.open('<job>/ref/metallic.png')); Image.fromarray(((a > a.max() / 2) * 255).astype('uint8')).save('<job>/metal.png')"
 ```
 
-- Save masks in 8 bits, as this does. A 16-bit grey image (Poly Haven's roughness and metallic maps) is read wrong at the moment and paints
-  stripes over both parts. The shares that the build prints show it at once.
-- Give images in a brief their full path: `mask` is read from the folder you run in, all others from the recipe's folder.
+- The build prints the share of every part: a wrong mask shows there at once.
+- Images that a brief names are looked for beside the recipe, then beside the brief, then in the folder you run in.
 - For several regions write one mask each, as `examples/gaming_console/make_masks.py` does.
 
 ## 3. The shape detail

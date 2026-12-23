@@ -69,6 +69,7 @@ ranges, "up", "depth"}, "except": [..]}}, {"position": ...}, {"mask": file}, {"m
 "depth" | [x, up, depth], "at": 0.5 or "at_m", "width_m": 0.05, "along": {"axis": "up", "min": 0.8,
 "max": 1.0}}} (a strip across the object: packing tape, a strap, a torn seam; a list for several),
 and "and": [where, ...] to intersect (the TV's speaker grille is island 6 inside a box).
+Images and texture folders a brief names are looked for beside the recipe, then beside the brief, then in the current folder.
 
 Wear (copy it from the reference, effect by effect; the condition is only the start):
   "wear": {"chips": 0.6, "rust_spots": 0, "fine_scratches": {"amount": 0.6, "off": ["screen"]},
@@ -105,12 +106,14 @@ import vtd_look1  # noqa: E402
 import vtd_recipe  # noqa: E402
 import vtd_wear  # noqa: E402
 from vtd_brief import FINISH, LIBRARY, MATERIAL_CLASS, SCAN_KEYS, part_class, part_only, resolve, shade, srgb  # noqa: E402, F401
-from vtd_reference import box, hex_srgb, island_ids, read_image, srgb_to_lab, srgb_to_linear, to_hex, write_png16  # noqa: E402
+from vtd_reference import box, gray, hex_srgb, island_ids, read_image, srgb_to_lab, srgb_to_linear, to_hex, write_png16  # noqa: E402
 
 FONTS = {"bold": "DejaVuSans-Bold.ttf", "condensed": "DejaVuSans-Bold.ttf", "stencil": "DejaVuSans-Bold.ttf",
          "regular": "DejaVuSans.ttf", "serif": "DejaVuSerif-Bold.ttf", "mono": "DejaVuSansMono-Bold.ttf"}
 FONT_DIRS = [Path("/usr/share/fonts/truetype/dejavu"), Path("/usr/share/fonts/TTF"),
              Path("/Library/Fonts"), Path("C:/Windows/Fonts")]
+DOOR_M = 0.3  # a standing board wider than this is a door or a panel with a frame round it
+IMAGES = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".bmp", ".tga")
 
 
 # ---------------------------------------------------------------- islands
@@ -449,11 +452,12 @@ def part_mask(where, maps: Path, size: int, ids_cache: dict) -> np.ndarray:
             names = [value] if isinstance(value, str) else value
             mask |= np.isin(baked, [e["id"] for e in entries if e.get("material") in names])
         elif key == "mask":
-            mask |= read_image(Path(value), size)[..., 0] > 0.5
+            mask |= gray(read_image(Path(value), size)) > 0.5
         elif key == "map":  # a baked attribute: {"map": "part_kind", "channel": "g"} (crate brackets)
             spec = {"name": value} if isinstance(value, str) else value
             data = read_image(maps / f"{spec['name']}.png", size)
-            mask |= data[..., "rgb".index(spec.get("channel", "r"))] > float(spec.get("above", 0.5))
+            data = data if data.ndim == 2 else data[..., "rgb".index(spec.get("channel", "r"))]
+            mask |= data > float(spec.get("above", 0.5))
         else:
             raise SystemExit(f"unknown \"where\" key {key!r}: islands, position, band, mesh_material, map, mask or and")
     if "and" in where:
@@ -606,17 +610,14 @@ def fold_edge_map(maps: Path, size: int, band_m: float = 0.04) -> None:
     Image.fromarray((band * 255).astype(np.uint8)).save(out)
 
 
-def grain_dir_map(maps: Path, size: int, part_ids: np.ndarray | None = None) -> None:
+def grain_dir_map(maps: Path, size: int, part_ids: np.ndarray) -> None:
     """grain_dir.png: per texel, the direction of the wood grain (unit vector in the x, up, depth
     frame of position.png, stored as (v + 1) / 2). Each UV island of a wooden piece is a board
     or a panel, and its grain runs along its longest side: the principal axis of the island's
     3D texels. A near-square island (a door panel) takes the up axis on a standing face and
     the object's longest horizontal axis on a lying one. Masks read it with
     `"direction": "grain"` (grunges peel, fibers, scratches): paint peels along the grain,
-    vertical on stiles, horizontal on rails."""
-    out = maps / "grain_dir.png"
-    if out.is_file():
-        return
+    vertical on stiles, horizontal on rails. The parts of the brief split it, so every build draws it anew."""
     ids = island_ids(maps, size)
     pos = read_image(maps / "position.png", size)[..., :3].astype(np.float64)
     info = json.loads((maps / "mesh_info.json").read_text(encoding="utf-8")) if (maps / "mesh_info.json").is_file() else {}
@@ -625,8 +626,8 @@ def grain_dir_map(maps: Path, size: int, part_ids: np.ndarray | None = None) -> 
     wn = read_image(maps / "world_space_normals.png", size)[..., :3] * 2 - 1 \
         if (maps / "world_space_normals.png").is_file() else None
     flat_axis = np.array([1.0, 0, 0]) if extent[0] >= extent[2] else np.array([0, 0, 1.0])
-    grain = np.zeros(ids.shape + (3,), np.float32)
-    pu_all, pv_all = np.gradient(meters, axis=1), np.gradient(meters, axis=0)
+    grain, door = np.zeros(ids.shape + (3,), np.float32), np.zeros(ids.shape, bool)
+    pu, pv = np.gradient(meters, axis=1), np.gradient(meters, axis=0)
     vv, uu = np.mgrid[0:size, 0:size]
     # One UV island can fold over several faces (a side panel and the top in one piece), each
     # its own board: split islands by the dominant axis of the world normal.
@@ -635,19 +636,21 @@ def grain_dir_map(maps: Path, size: int, part_ids: np.ndarray | None = None) -> 
         ax = np.abs(wn).argmax(-1)
         sgn = np.take_along_axis(wn, ax[..., None], -1)[..., 0] > 0
         seg = np.where(ids > 0, seg + ax * 2 + sgn, 0)
-    if part_ids is not None:  # and by part: a painted panel and a varnished board can share one
-        seg = np.where(seg > 0, seg * 64 + part_ids, 0)
+    seg = np.where(seg > 0, seg * 64 + part_ids, 0)  # and by part: a painted panel and a varnished board can share one
     # The texels of every piece in one sort: a mask of the whole map per piece took 108 s on the gaming console (6400 islands).
     flat = seg.ravel()
     order = np.argsort(flat, kind="stable")
     pieces = np.split(order, np.flatnonzero(np.diff(flat[order])) + 1)
     for piece in pieces:
-        if flat[piece[0]] <= 0:
+        if flat[piece[0]] <= 0 or len(piece) < 64:
             continue
         sel = np.unravel_index(piece, seg.shape)
         pts = meters[sel]
-        if len(pts) < 64:
-            continue
+        w, v = np.linalg.eigh(np.cov((pts - pts.mean(0)).T))
+        n = wn[sel].mean(0) if wn is not None else v[:, 0]
+        n /= max(np.linalg.norm(n), 1e-9)
+        thick, short, _ = np.sqrt(12.0 * np.maximum(w, 0.0))  # the sides of a board with this spread
+        door[sel] = abs(n[1]) < 0.7 and short > DOOR_M and thick < 0.08 * short
         # First choice: the island's long side in UV. Artists lay a board out along its grain,
         # and one island can wrap several faces (a drawer front with its edges), which blurs
         # the 3D principal axis; the UV layout does not.
@@ -655,7 +658,7 @@ def grain_dir_map(maps: Path, size: int, part_ids: np.ndarray | None = None) -> 
         wu, vu = np.linalg.eigh(np.cov((uvp - uvp.mean(0)).T))
         if wu[1] >= 4.0 * wu[0]:
             au, av = vu[:, 1]
-            t3 = pu_all[sel] * au + pv_all[sel] * av
+            t3 = pu[sel] * au + pv[sel] * av
             t3 = t3[np.linalg.norm(t3, axis=-1) < 0.05]  # drop UV seams
             if len(t3) > 16:
                 axis = t3.mean(0)
@@ -663,39 +666,31 @@ def grain_dir_map(maps: Path, size: int, part_ids: np.ndarray | None = None) -> 
                     axis /= np.linalg.norm(axis)
                     grain[sel] = axis * np.sign(axis[np.argmax(np.abs(axis))])
                     continue
-        cov = np.cov((pts - pts.mean(0)).T)
-        w, v = np.linalg.eigh(cov)
         axis = v[:, 2]
         if w[2] < 2.25 * w[1]:  # no clear long side: a panel
-            n = wn[sel].mean(0) if wn is not None else v[:, 0]
-            n /= max(np.linalg.norm(n), 1e-9)
             axis = np.array([0, 1.0, 0]) if abs(n[1]) < 0.7 else flat_axis
             axis = axis - n * (n @ axis)
             axis /= max(np.linalg.norm(axis), 1e-9)
         grain[sel] = axis * np.sign(axis[np.argmax(np.abs(axis))])
-    # Near a board's edge the grain runs along the edge: one UV island is often a whole door
-    # (two stiles and two rails round a panel), and the rails' grain is horizontal. The island
-    # edge field (island_edge.png) gives the direction to the nearest border in UV; its
-    # tangent, carried to 3D through the position map's UV derivatives, is the local grain.
-    edge_file = maps / "island_edge.png"
-    if edge_file.is_file():
-        edge = read_image(edge_file, size)
-        edge = edge[..., 0] if edge.ndim == 3 else edge
+    # Near a door's edge the grain runs along the edge: one UV island is often a whole door
+    # (two stiles and two rails round a panel), and the rails' grain is horizontal. A single board
+    # keeps its grain to its end: turned there, it drew a chevron. The island edge field
+    # (island_edge.png) gives the direction to the nearest border in UV; its tangent, carried to
+    # 3D through the position map's UV derivatives, is the local grain.
+    if door.any():
+        edge = gray(read_image(maps / "island_edge.png", size))
         soft = box(box(edge, 6), 6)
         gy, gx = np.gradient(soft)
-        tu, tv = -gy, gx
-        pu = np.gradient(meters, axis=1)
-        pv = np.gradient(meters, axis=0)
         same = (ids == np.roll(ids, 1, 1)) & (ids == np.roll(ids, -1, 1)) & (ids == np.roll(ids, 1, 0)) & (ids == np.roll(ids, -1, 0))
-        t3 = pu * tu[..., None] + pv * tv[..., None]
+        t3 = pv * gx[..., None] - pu * gy[..., None]
         ln = np.linalg.norm(t3, axis=-1)
-        ok = same & (ids > 0) & (ln > 1e-9) & (np.hypot(gx, gy) > 1e-4)
+        ok = same & door & (ln > 1e-9) & (np.hypot(gx, gy) > 1e-4)
         t3 = t3 / np.maximum(ln, 1e-12)[..., None]
         t3 *= np.sign(np.take_along_axis(t3, np.abs(t3).argmax(-1)[..., None], -1))
         w = np.clip((edge - 0.55) / 0.25, 0.0, 1.0)[..., None] * ok[..., None]
         mixed = (1 - w) * grain + w * t3
         grain = (mixed / np.maximum(np.linalg.norm(mixed, axis=-1, keepdims=True), 1e-9)).astype(np.float32)
-    Image.fromarray(((grain + 1) * 127.5).clip(0, 255).astype(np.uint8)).save(out)
+    Image.fromarray(((grain + 1) * 127.5).clip(0, 255).astype(np.uint8)).save(maps / "grain_dir.png")
 
 
 # ---------------------------------------------------------------- the pieces of a recipe
@@ -712,6 +707,35 @@ def read_brief(path: str) -> dict:
         print(f"WARNING {line}", file=sys.stderr)
     if errors:
         raise SystemExit("\n".join(f"ERROR {line}" for line in errors))
+    return brief
+
+
+def find_files(brief: dict, folders: list) -> dict:
+    """The brief with every image and texture folder it names found: beside the recipe first (where layer_composite.py
+    looks), then beside the brief, then in the current folder. What is not beside the recipe gets its full path, and so
+    does the "mask" of a "where", which only this build reads."""
+    lost = []
+
+    def found(name: str, always: bool) -> str:
+        for folder in folders:
+            if (folder / name).exists():
+                return str((folder / name).resolve()) if always or folder != folders[0] else name
+        if always:
+            lost.append(name)
+        return name  # vtd_recipe.py names the others
+
+    def walk(data, key: str = "", where: bool = False):
+        if isinstance(data, dict):
+            return {k: walk(v, k, where or k in ("where", "and")) for k, v in data.items()}
+        if isinstance(data, list):
+            return [walk(v, key, where) for v in data]
+        if not isinstance(data, str) or data.startswith(("scan:", "map:", "layer:", "stack:")):
+            return data
+        image = where and key == "mask" or key in ("mask", "source", "image", "base_normal", "file") and Path(data).suffix.lower() in IMAGES
+        return found(data, where) if image or key == "textures" else data
+    brief = walk(brief)
+    if lost:
+        raise SystemExit("\n".join(f"ERROR no file {name}: looked in {', '.join(map(str, dict.fromkeys(folders)))}" for name in lost))
     return brief
 
 
@@ -869,9 +893,10 @@ def stitch_layers(brief: dict, maps: Path, size: int, cache: dict) -> list:
     return layers
 
 
-def decal_layers(brief: dict, decal_dir: Path) -> tuple[list, list]:
-    """(layers of the printed words and signs, mask ops that keep the wear off those with "under_wear": false)."""
-    layers, protect = [], []
+def decal_layers(brief: dict, folder: Path) -> tuple[list, list]:
+    """(layers of the printed words and signs, mask ops that keep the wear off those with "under_wear": false).
+    folder: the recipe's; drawn words go to its decals/."""
+    layers, protect, decal_dir = [], [], folder / "decals"
     for d in brief.get("decals", []):
         decal_dir.mkdir(exist_ok=True)
         spec = {k: v for k, v in d.items()
@@ -882,7 +907,7 @@ def decal_layers(brief: dict, decal_dir: Path) -> tuple[list, list]:
             # Width and letter height of the printed words measured on the reference: fits the
             # glyphs exactly, narrower or wider than the font (the alarm's lettering is condensed
             # well past DejaVu's condensed face).
-            image = Image.open(spec["image"])
+            image = Image.open(folder / spec["image"])
             ys, xs = np.nonzero(np.asarray(image)[..., 3] > 127)
             glyph_w, glyph_h = xs.max() - xs.min() + 1, ys.max() - ys.min() + 1
             if "text" in d:
@@ -892,7 +917,7 @@ def decal_layers(brief: dict, decal_dir: Path) -> tuple[list, list]:
         elif "cap_m" in d and "text" in d:
             # Letter height measured on the reference (e.g. 10 mm): the width follows from the font,
             # so the words land at the reference's size instead of a guessed overall width.
-            spec["size_m"] = round(Image.open(spec["image"]).size[0] * float(d["cap_m"]) / cap_height_px(d), 5)
+            spec["size_m"] = round(Image.open(folder / spec["image"]).size[0] * float(d["cap_m"]) / cap_height_px(d), 5)
         spec.setdefault("roughness", d.get("roughness", 0.45))
         layers.append({"name": "decal " + (d.get("text") or d.get("shape") or Path(spec["image"]).stem)[:20], "decal": spec,
                        "opacity": d.get("opacity", 0.95)})
@@ -979,10 +1004,10 @@ def rest_layers(brief: dict, look: int, seed: int) -> list:
 
 # ---------------------------------------------------------------- build
 def cmd_build(args) -> None:
-    brief = read_brief(args.brief)
     maps = Path(args.maps).resolve()
     out = Path(args.out).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
+    brief = find_files(read_brief(args.brief), [out.parent, Path(args.brief).resolve().parent, Path.cwd()])
     size, look = int(brief.get("size", 2048)), int(brief.get("look", 2))
     if look not in (1, 2):
         raise SystemExit(f"brief: \"look\" is 2 (the default) or 1 (props built before the review of December 2026), got {look}")
@@ -991,7 +1016,7 @@ def cmd_build(args) -> None:
     seeds = {p["name"]: int(p["seed"]) if p.get("seed") is not None else vtd_brief.part_seed(seed, p["name"]) for p in parts}
 
     layers = base_layers(brief, look, condition, seeds, out.parent) + stitch_layers(brief, maps, size, cache)
-    printed, protect = decal_layers(brief, out.parent / "decals")
+    printed, protect = decal_layers(brief, out.parent)
     layers += printed
     inside = brief.get("interior")
     if inside and not (maps / "ambient_occlusion_far.png").is_file():

@@ -6,10 +6,13 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
+from PIL import Image
 
 TOOLS = Path(__file__).resolve().parent.parent / "tools"
 sys.path.insert(0, str(TOOLS))
 import vtd_prop  # noqa: E402
+from vtd_maps import write_png16  # noqa: E402
 
 
 def test_every_wear_layer_names_a_known_effect_and_class():
@@ -65,6 +68,58 @@ def test_parts_pad_into_the_gutter_from_the_nearest_island(tmp_path):
     assert ids[14, 14] == 2 and ids[9, 11] == 2      # next to the knob: knob
     assert ids[0, 0] == 1 and ids[7, 3] == 1         # next to the brass: brass
     assert (ids[isl == 1] == 1).all() and (ids[isl == 2] == 2).all()  # islands untouched
+
+
+def test_a_grey_16_bit_image_is_a_mask_like_any_other(tmp_path):
+    # Its first column was read as the whole picture: the boards of a bucket got 4 % of the texels in place of 91 %.
+    gray = np.zeros((32, 32), np.uint16)
+    gray[:, 8:] = 65535
+    Image.fromarray(gray).save(tmp_path / "boards.png")
+    Image.fromarray((gray > 0).astype(np.uint8) * 255).save(tmp_path / "grey8.png")
+    for where in ({"mask": str(tmp_path / "boards.png")}, {"mask": str(tmp_path / "grey8.png")}, {"map": "boards"}, {"map": {"name": "boards", "channel": "g"}}):
+        assert np.array_equal(vtd_prop.part_mask(where, tmp_path, 32, {}), gray > 0), where
+
+
+def test_images_are_found_beside_the_recipe_the_brief_or_here(tmp_path):
+    recipe, brief, here = (tmp_path / n for n in ("work", "briefs", "here"))
+    for folder, names in ((recipe, ["both.png", "own.png"]), (brief, ["both.png", "mask.png", "scan"]), (here, ["old.png"])):
+        folder.mkdir()
+        for name in names:
+            (folder / name).write_bytes(b"") if "." in name else (folder / name).mkdir()
+    found = vtd_prop.find_files({
+        "base_normal": {"file": "own.png", "smooth": 2}, "decals": [{"image": "mask.png"}],
+        "parts": [{"name": "a", "where": {"mask": "both.png", "and": [{"mask": "old.png"}]}}, {"name": "b", "textures": "scan"},
+                  {"name": "c", "textures": "scan:rough_wood"}],
+        "layers": [{"name": "x", "mask": {"source": "map:sky", "ops": [{"op": "max", "source": "mask.png"}]}}, {"name": "y", "mask": "noise"}]},
+        [recipe, brief, here])
+    assert found["base_normal"] == {"file": "own.png", "smooth": 2}, "beside the recipe, as layer_composite.py looks for it"
+    assert found["parts"][0]["where"] == {"mask": str(recipe / "both.png"), "and": [{"mask": str(here / "old.png")}]}
+    assert found["parts"][1]["textures"] == str(brief / "scan") and found["parts"][2]["textures"] == "scan:rough_wood"
+    assert found["decals"][0]["image"] == found["layers"][0]["mask"]["ops"][0]["source"] == str(brief / "mask.png")
+    assert found["layers"][1]["mask"] == "noise"
+    with pytest.raises(SystemExit, match="no file gone.png: looked in .*work, .*briefs"):
+        vtd_prop.find_files({"parts": [{"name": "a", "where": {"mask": "gone.png"}}]}, [recipe, brief])
+
+
+def test_a_board_keeps_its_grain_to_its_end_and_a_door_has_rails(tmp_path):
+    # The grain turned along the edge at the end of every board, which drew a chevron on the staves of a bucket.
+    n = 256
+    pos, facing, ids = np.zeros((n, n, 3), np.float32), np.full((n, n, 3), (0.5, 0.5, 1.0), np.float32), np.zeros((n, n), np.uint8)
+    rows, cols = np.mgrid[0:n, 0:n]
+    for number, (left, wide) in enumerate(((16, 24), (80, 140)), 1):  # on 1 m: a board of 9 cm and a door of 55 cm, both 86 cm tall
+        s = np.s_[18:n - 18, left:left + wide]
+        ids[s] = number
+        pos[s] = np.stack([cols / n, 1 - rows / n, np.full((n, n), 0.5)], -1)[s]
+    write_png16(tmp_path / "position.png", pos)
+    write_png16(tmp_path / "world_space_normals.png", facing)
+    Image.fromarray(np.stack([ids, ids * 0, ids * 0], -1)).save(tmp_path / "island.png")
+    (tmp_path / "mesh_info.json").write_text(json.dumps({"bbox_size_m": [1.0, 1.0, 0.1]}))
+    Image.new("RGB", (n, n)).save(tmp_path / "grain_dir.png")  # left there by a build with other parts
+    vtd_prop.island_edge_map(tmp_path, n)
+    vtd_prop.grain_dir_map(tmp_path, n, np.zeros((n, n), np.int32))
+    grain = np.asarray(Image.open(tmp_path / "grain_dir.png"), np.float32) / 127.5 - 1
+    assert (grain[ids == 1][:, 1] > 0.98).all(), "up and down to its end"
+    assert grain[n // 2, 90, 1] > 0.98 and grain[20, 150, 0] > 0.9, "a door: stiles up, rails across"
 
 
 def test_metal_f0_skips_reflections_and_highlights():
