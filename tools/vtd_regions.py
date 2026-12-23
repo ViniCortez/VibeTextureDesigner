@@ -268,7 +268,7 @@ def apply_intensity(mask: np.ndarray, level: float, blur=None, noise=None) -> np
 
 # ---------------------------------------------------------------- effects
 PRESET_EFFECTS = {
-    "edge_chips": "chips", "edge_wear": "wear", "handling_wear": "wear", "rust_edges": "rust",
+    "edge_chips": "chips", "edge_wear": "wear", "handling_wear": "wear", "varnish_wear": "wear", "rust_edges": "rust",
     "rust_spots": "rust", "drips": "stains", "water_stains": "stains", "cavity_dirt": "dirt",
     "ground_dirt": "dirt", "top_dust": "dust", "sun_fade": "fade", "surface_scratches": "scratches",
 }

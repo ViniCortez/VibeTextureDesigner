@@ -8,7 +8,7 @@ What the tools draw with, and what they know. All of it is plain JSON; the files
 |---|---|---|
 | `scans.json` | 48 scans of real surfaces from Poly Haven (CC0), downloaded on first use into `.cache/scans` | `{"textures": "scan:rough_wood"}` |
 | [`materials/`](materials/README.md) | 17 materials, clean surfaces to age | `{"material": "steel_painted"}` with `params` |
-| [`masks/`](masks/README.md) | 18 mask presets for wear and dirt | `{"source": "preset", "name": "edge_wear"}` |
+| [`masks/`](masks/README.md) | 19 mask presets for wear and dirt | `{"source": "preset", "name": "edge_wear"}` |
 | `../tools/vtd_grunge.py` | 18 grunges, evaluated in 3D | `{"source": "grunge", "name": "leaks"}` |
 
 `python tools/vtd_scans.py list` shows the scans with their real size in meters; `just fetch-scans` downloads all of them (about

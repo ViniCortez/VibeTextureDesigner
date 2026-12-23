@@ -106,6 +106,27 @@ def test_which_recipes_are_old():
         vtd_look1.keep({"layers": [{"name": "a", "mask": {"source": "preset", "name": "rust_edges", "params": {"share": 0.1}}}]})
 
 
+def test_worn_varnish_follows_the_grain_and_the_size_of_the_board(tmp_path):
+    # Round, flat, orange patches of 25 mm sat on the 40 mm legs of a bar stool.
+    from test_engine import masks, plate
+    oak = {"name": "legs", "material": "wood_varnished", "color": "#432a1c"}
+    plain, colored = (stack("worn", oak, wear={"edge_wear": spec})[0]["edge_wear"] for spec in ({}, {"color": "#9a6236"}))
+    assert plain["mask"]["name"] == "varnish_wear" and "fill" not in plain
+    assert colored["fill"]["basecolor"] and colored["opacity"] <= 0.6, "the grain and tone of the wood stay under the color"
+    folder = plate(tmp_path / "maps", 256, 0.128)  # half a millimeter per texel, its grain along x
+    along = np.zeros((256, 256, 3), np.float32)
+    along[..., 0] = 1
+    Image.fromarray(((along + 1) * 127.5).astype(np.uint8)).save(folder / "grain_dir.png")
+    vtd_image.write_png16(folder / "curvature.png", np.repeat(np.where(abs(np.arange(256) - 128) < 3, 0.8, 0.5)[:, None, None], 256, 1).repeat(3, 2).astype(np.float32))
+    Image.new("RGB", (256, 256), (255, 255, 255)).save(folder / "ambient_occlusion.png")
+    worn = masks(folder, tmp_path, 256).evaluate({"source": "preset", "name": "varnish_wear", "params": {"share": 0.05, "gaps": 0.3}}) > 0.5
+    across, length = (float(np.abs(np.diff(worn.astype(float), axis=k)).mean()) for k in (0, 1))
+    assert across > 2 * length, "slivers along the grain"
+    assert worn[125:132].mean() > 6 * worn[np.r_[0:110, 146:256]].mean(), "on the edge first"
+    widest = max(len(run) for column in worn.T for run in "".join("x" if v else " " for v in column).split())
+    assert widest * 0.5 < 12, f"{widest * 0.5} mm wide"
+
+
 def test_a_new_build_uses_look_2(maps):
     recipe, run = build(maps, {"parts": [STEEL], "object": "used jerrycan"})
     assert recipe["look"] == 2 and recipe["noise_style"] == "natural" and recipe["noise_space"] == "isotropic" and recipe["dirt_soften"] == {"style": "torn"}

@@ -133,7 +133,7 @@ Big assets with many materials (vehicles, machines) are handled for you:
 |---|---|---|
 | Scans | 48 scans of real surfaces (wood, metal, rust, concrete, plaster, brick, stone, ground, asphalt, tiles, roofing, fabric, leather), downloaded on first use and cached | `{"textures": "scan:rough_wood"}` |
 | Materials | 17 procedural materials (bare, painted and galvanized steel, cast iron, rusted iron, aluminum, copper, brass, rubber, plastic, varnished wood, concrete, painted plaster, glazed ceramic, leather, cardboard, packing tape) | `{"material": "steel_painted"}` |
-| Mask presets | 18 mask presets for wear and dirt (edge wear, chips, flakes, handling, scratches, creases, rims, ground dirt, dust, water, drips, rust, sun fade, peeling paint) | `{"source": "preset", "name": "edge_wear"}` |
+| Mask presets | 19 mask presets for wear and dirt (edge wear, chips, flakes, handling, scratches, creases, rims, ground dirt, dust, water, drips, rust, sun fade, peeling paint) | `{"source": "preset", "name": "edge_wear"}` |
 | Grunges | 18 grunges (spots, speckle, pitting, blotches, mottle, scratches, fibers, smudges, cracks, leaks, dust, splatter, peel, pebble, creases, wrinkles, folds, texel grain) | `{"source": "grunge", "name": "leaks"}` |
 
 See [`library/README.md`](library/README.md).

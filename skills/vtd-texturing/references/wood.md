@@ -37,6 +37,12 @@ With a wooden `substrate` the chips show that wood and rust leaves the part alon
 stool got steel chips and orange rust (score 51.8, then 8.6 with this one key). `plaster_painted` at `texture`
 0-0.05 is matte paint on boards; at 0.15 its relief was twice the original's, at 0.4 it drew blobs.
 
+## Worn varnish
+
+`edge_wear` on varnished wood draws thin, broken lines on the edges of the boards and slivers and flecks along the grain, a few
+millimeters wide (preset `varnish_wear`): 2 % of the surface when used, 4 % worn. It lightens the wood that is there. With
+`"edge_wear": {"color": "#9a6236"}` it takes that color, and the grain still shows through. Never round patches as wide as a leg.
+
 ## Paint on wood is not paint on metal (rule 33)
 
 - Metal: a darker, crumbling halo. Wood: it **peels**. The paint edge is crisp, flakes run 3-10 times

@@ -318,6 +318,8 @@ def wear(brief: dict, parts: list, condition: str, seed: int, protect: list, fea
             if "color" in spec and layer["name"] == effect:
                 home, key = (layer.setdefault("params", {}), "color") if "material" in layer else (layer.setdefault("fill", {}), "basecolor")
                 home[key] = spec["color"]
+                if part_class(next(p for p in parts if p["name"] == names[0])) == "wood":
+                    layer["opacity"] = round(0.7 * float(layer.get("opacity", 1.0)), 4)  # the grain and tone of the wood stay under it
             for home in ("fill", "params"):
                 if home in layer:
                     layer[home] = {k: resolve(v, None) for k, v in layer[home].items()}

@@ -20,6 +20,7 @@ or they would swell into blotches, the band of `rim_dirt` a wide one; a `soften`
 | `edge_wear` | Rubbed edges | `share` 0.035, `gaps` 0.5, `size` 0.02, `soft` 0.5 |
 | `edge_chips` | Chipped paint | `share` 0.012, `size` 0.016, `crumbs` 0.8, `scrapes` 2.0, `soft` 0.15 |
 | `wood_flakes` | Paint coming off wood in whole flakes from the edges and ends of the boards | `share` 0.05, `size` 0.1, `stretch` 3.5, `facet` 0.011, `keep` 0.5, `region` 0.25 |
+| `varnish_wear` | Varnish or oil rubbed off wood | `share` 0.02, `size` 0.02, `stretch` 5, `gaps` 0.5, `soft` 0.7 |
 | `handling_wear` | Where hands, sleeves and cloths rub | `size` 0.11, `levels_low` 0.0 |
 | `surface_scratches` | Thin use scratches, crossing in a few rubbed places and nearly absent elsewhere; with `"direction": "around"`, short `length` and small `size` the clusters of level ones on a used drum | `area` 0.3, `length` 0.07, `width` 0.0005, `density` 0.9, `spread` 20, `size` 0.12, `soft` 1.6 |
 | `cavity_dirt` | Grime where a cloth does not reach | `levels_low` 0.05, `levels_high` 0.7, `width` 5 |
