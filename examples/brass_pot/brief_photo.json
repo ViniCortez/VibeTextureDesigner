@@ -7,7 +7,7 @@
    "name": "brass",
    "material": "brass",
    "color": "#d4a474",
-   "roughness": 0.2,
+   "roughness": 0.18,
    "params": {"tone": 0.85, "flecks": 0.35, "verdigris": 0.9, "dents": 0.5, "polish": 0.85, "pits": 0.6},
    "wear": {"edge_wear": 2}
   },
