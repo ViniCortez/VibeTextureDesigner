@@ -1,7 +1,7 @@
 # From a photo, or from a sentence
 
 Photo-only mode: a mesh and a photo (or only words), no textures to measure against. Rules 5, 10, 14, 18, 20, 26.
-Worked examples: `examples/jerrycan`, `examples/ottoman/brief_photo.json`, `examples/props_from_photo`.
+Worked examples: `examples/ottoman/brief_photo.json`, `examples/brass_pot/brief_photo.json`, `examples/props_from_photo`.
 
 ## 1. Read the photo before you write a number
 

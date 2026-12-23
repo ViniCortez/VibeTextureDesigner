@@ -4,7 +4,7 @@ Class `wood`, and class `paint` with wood under it. Rules 31, 32, 33, 36.
 
 ## Bare wood
 
-- **A scan first**: `"textures": "scan:rough_wood"`, `"scan:plywood"`, `"scan:brown_planks_05"` ... (`python tools/vtd_scans.py list`).
+- **A scan first**: `"textures": "scan:rough_wood"`, `"scan:plywood"`, `"scan:weathered_brown_planks"` ... (`python tools/vtd_scans.py list`).
   Boards need the grain along their length: `uv_rotate`, `part_offset`, and for crates `strips` and
   `part_variation` with a baked `part_id`, so no two planks match (`examples/wooden_crate`).
 - **`wood_varnished`** when nothing fits: growth bands, fine streaks, short pores, varnish. Always set

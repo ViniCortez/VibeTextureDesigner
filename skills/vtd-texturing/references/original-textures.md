@@ -14,6 +14,8 @@ python tools/fetch_material.py get polyhaven:<id> --out <job>/ref --format png
 blender -b --factory-startup -P tools/blender/convert_textures.py -- <folder with EXR or JPG> <job>/ref
 ```
 
+- The first line is all a Poly Haven asset needs (its geometry comes with `model polyhaven:<id> --out <job>/model`); the second
+  turns any other folder of EXR, JPG or TIFF into PNG with the names the tools read.
 - PNG, not JPG, for anything you measure against.
 - **Look at each map before you trust it (rule 11).** A roughness or metallic map that is white
   everywhere is a broken download: Poly Haven's ammo can came that way and rendered as black matte
@@ -47,7 +49,17 @@ metal, and all of it went to the plastic round it. Take them from the original's
 roughness 0.2, the metal round the ports #2e2e2d. One swatch for both rendered the logo dull grey. Check 14
 compares the light end of every metal part.
 
-In the brief, `"where"` takes the islands, or a mask image per region (`examples/gaming_console/make_masks.py`).
+In the brief, `"where"` takes the islands, or `{"mask": "<job>/metal.png"}`, an image that is white where the part is. On a mesh of a hundred
+islands one of the original's maps often is that image; this picks everything that is metal:
+
+```
+python -c "import numpy as np; from PIL import Image; a = np.asarray(Image.open('<job>/ref/metallic.png')); Image.fromarray(((a > a.max() / 2) * 255).astype('uint8')).save('<job>/metal.png')"
+```
+
+- Save masks in 8 bits, as this does. A 16-bit grey image (all of Poly Haven's) is read wrong at the moment and paints stripes over both parts. Read
+  the shares that the build prints: they show it at once.
+- Give images in a brief their full path: `mask` is read from the folder you run in, all others from the recipe's folder.
+- For several regions write one mask each, as `examples/gaming_console/make_masks.py` does.
 
 ## 3. The shape detail
 

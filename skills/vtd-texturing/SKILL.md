@@ -48,6 +48,9 @@ several searches (whole object, condition, close-ups, each face). Every layer mu
 
 ## 3. Bake the mesh
 
+First the same command with `--only coverage` in place of all options after `--size`: seconds, and `mesh_info.json` says how big the object
+and one texel are.
+
 ```
 blender -b --factory-startup -P tools/blender/bake_mesh_maps.py -- --mesh <asset> --out <job>/maps --size 2048 --bevel-radius 0.0015 --curvature-distance 0.004 --ao-distance 0.05 --ao-far 0.45 --samples 64
 ```
@@ -207,7 +210,7 @@ day/month of December 2026; "owner" marks what Vini said himself.
 |---|---|---|---|---|
 | 1 | Scratches, rubbed edges, dirt, dust, stains and fade have no relief: gloss and color only. | Owner, 14/12, the first feedback of all. | 2, 35 | recipe.md |
 | 2 | Relief fits the material and its condition; never one texture for everything. | Owner, 14/12. | 3, 32 | recipe.md |
-| 3 | Nothing looks blurred: grain at single texels, soft edges broken by crisp noise. | "orange peel, blur and low-res" (owner, 15/12). | 3, 29, 31, 33 | recipe.md, painted-metal.md |
+| 3 | Nothing looks blurred: grain at single texels, soft edges broken by crisp noise. | Blurred speckle read as orange peel and low resolution (owner, 15/12). | 3, 29, 31, 33 | recipe.md, painted-metal.md |
 | 4 | Worn paint is torn: ragged outline, islands of paint inside, a darker crumbling halo, a small step. | Round spots read as stickers (owner, 14/12). | 5, by eye | painted-metal.md |
 | 5 | Damage comes from the reference, effect by effect, not from the condition's name. | The TV got rust it never had (owner, 15/12). | 5 | photo.md, painted-metal.md |
 | 6 | Rust has a surface: rougher in relief than what is round it. | Flat rust on the ammo box (owner, 15/12). | 6 | bare-metal.md |
@@ -269,8 +272,8 @@ The research behind 22-27 and its sources: `docs/texturing_concepts.md`.
 
 ## Known limits
 
-- Check 19 fails the default `grime` and `rim_dirt` of any used prop by a few texels: it does not know that these presets are
-  thin on purpose. Look at the fade; if it is soft and has crumbs, go on.
+- Check 19 fails the default `grime`, `rim_dirt` and sometimes `dust` of a used prop by a few texels: it does not know that these
+  presets are thin on purpose. Look at the fade; if it is soft and has crumbs, go on.
 - Without a reference the checks are loose, and nothing replaces your eyes.
 - A photo-only prop has no dents, folds or panel lines that the mesh lacks, beyond what `dents`, `creases`, `wrinkles` and `folds` draw.
 - No fabric material, no knots or cathedral grain in the procedural wood, no crystals with straight borders on zinc, no

@@ -8,8 +8,8 @@ Rules 22, 25, 39, 54, 55, 57, 58 and all the check numbers.
 ## The order
 
 1. **The pictures.** `vtd_compare.py review` (skill `vtd-render-compare`): `worst_places.jpg`, `low_light.jpg`, `all_sides.jpg` first, the
-   original beside or above. Without an original: `render_preview.py` with `--hdri neutral --low-light hero` and the same
-   three questions: where does my eye stop, what has no cause, what is missing?
+   original beside or above. Without an original: `render_preview.py` with `--hdri neutral --low-light hero`. Ask three
+   things: where does my eye stop, what has no cause, what is missing?
 2. **What the eye sees, in numbers.** `vtd_look.py <ref> <tex> <maps_ref> --board <dir>`.
 3. **The rules.** `vtd_check.py <recipe> <tex> --ref <ref>`.
 4. Change one thing, and look again. A number that gets better while the picture gets worse is wrong (rule 25).
@@ -106,7 +106,8 @@ Several checks print two lines (a level and a spread, a recipe and a map).
 
 After any change to a material, mask, preset, rule or the compositor:
 `python tools/vtd_regress.py [prop] [--size 2048]`. It builds the 11 briefs of seven trained props and prints what
-moved against the stored numbers. `--accept` stores new ones, once you have looked. Then the related tests.
+moved against the stored numbers. `--accept` stores new ones, once you have looked. A prop marked `new` has no stored numbers at that size
+yet, and then "nothing got worse" says nothing. Then run the related tests.
 
 ## Where the trained props stand
 

@@ -69,8 +69,7 @@ faces (`rust_spots`) are a strong statement: leave them out unless the reference
   color too: 0.4-2.8 (x100) on 13 originals. Until 22/12 this page said color has almost none, and the
   limit that came from it kept every photo-only texture soft. The grain is now measured (`paint_new`,
   `paint_aged` in `library/spectra.json`).
-- A blurred speckle puts the relief at 2-8 texels, "which reads as orange peel, blur and low-res" (Vini,
-  15/12).
+- A blurred speckle puts the relief at 2-8 texels, which reads as orange peel, blur and low-res (Vini, 15/12).
 - Old paint is still nearly flat in the normal map (the rack: fine relief 0.13 on the paint, 0.62 on
   bare shelves). Its life is in color and gloss.
 - `"finish"` scales the grain's relief: `smooth` (ammo can and TV, 0.1-0.3 measured), `satin` (cart tubes, 1.0),
@@ -99,8 +98,9 @@ faces (`rust_spots`) are a strong statement: leave them out unless the reference
 - Pale areas are scuffs where the can is handled: a few soft `blotches` (scale 0.2, density 0.18, softness 0.3,
   opacity 0.2) times the rims band (curvature levels [0.53, 0.6], grow 12), faces turned up, away from
   the ground (up over 0.12-0.32) and out of the occlusion.
-- Pale flecks only inside those patches, and a few on the crests of the stamped ribs, as short faint scuffs: `scratches` (scale 1.2, density 0.7, length
-  0.015, width 0.0014), `"edge": "crisp"`, opacity 0.5, in a pale tint of the paint (#d8a090 on red), never grey-white.
+- Pale flecks only inside those patches, and a few on the crests of the stamped ribs, as short faint scuffs:
+  `scratches` (scale 1.2, density 0.7, length 0.015, width 0.0014), `"edge": "crisp"`, opacity 0.5, in a pale tint of
+  the paint (#d8a090 on red), never grey-white.
   Round near-white `speckle` matched the amount (0.9 against 0.8 %) and read as rows of salt; long white
   scratches (0.03) read as gouges; a `dust` grunge covered whole rims (17 %).
 - Cavity grime there is a smooth falloff: noise on it leaves clean gaps that read as pale clouds.

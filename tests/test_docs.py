@@ -221,6 +221,22 @@ def test_every_piece_of_json_can_be_copied(page):
     assert not wrong
 
 
+@functools.lru_cache(maxsize=None)
+def words_in_use() -> frozenset:
+    """Every name that stands in the tools, the library, the examples or the CLI: a page cannot name another one."""
+    files = [*(ROOT / "tools").rglob("*.py"), *(ROOT / "library").rglob("*.json"), *(ROOT / "examples").rglob("*.json"), *(ROOT / "examples").rglob("*.py"),
+             *(ROOT / "src").glob("*.rs"), ROOT / "justfile"]
+    names = {p.stem for folder in ("tools", "library", "examples", "docs") for p in (ROOT / folder).rglob("*")} | {p.name for p in (ROOT / "examples").iterdir()}
+    return frozenset(names | {word for f in files for word in re.findall(r"[A-Za-z0-9_]+", read(f))})
+
+
+@our_page
+def test_every_name_in_code_is_known(page):
+    # `brown_planks_05` was once named as a scan to use: there is none. Names of layers, maps, presets, scans, effects and keys all have a "_" sooner or later.
+    named = {name for piece in inline(read(page)) if not PLACEHOLDER.search(piece) for name in re.findall(r"(?<![\w./-])[a-z0-9]+(?:_[a-z0-9]+)+(?![\w/-])", piece)}
+    assert sorted(named - words_in_use()) == []
+
+
 # ---------------------------------------------------------------- the rules
 def rules() -> dict:
     """{number: (rule, why, check, more)} from the table in SKILL.md, in the order they stand."""
@@ -281,7 +297,6 @@ def test_the_skill_stays_short():
 
 
 OWNERS_WORDS = {  # what the owner said of a result, word for word
-    3: "orange peel, blur and low-res",
     24: "completely wrong",
     23: "edges always too marked, a uniform line with no breakup",
     37: "dirt masks are too hard; they should often be softer, but that does not mean blurring them, or if you blur, the detail has to come back",

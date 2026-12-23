@@ -20,8 +20,15 @@ whenever a mask lands in the wrong place. Rules 12, 15, 45 and part of 48.
 
 ## The bake
 
+**Size first.** `--only coverage` takes seconds, and `mesh_info.json` then says how big the object is (`bbox_size_m`) and how big a texel is
+(`meters_per_px`). The other distances follow from those two, and a wrong scale shows here and not after the bake.
+
+```
+blender -b --factory-startup -P tools/blender/bake_mesh_maps.py -- --mesh <asset> --out <job>/maps --size 2048 --only coverage
+```
+
 With a GPU one command does it all in seconds; without one it falls back to the CPU by itself, and
-curvature is the slow map (at 2048 px, 64 samples took over 25 minutes on a CPU). There bake twice:
+curvature is the slow map (at 2048 px, 64 samples took over 25 minutes on a CPU). There bake twice, 6 and 2.5 minutes on four cores:
 12 samples are enough for curvature, occlusion needs 48 to 64 (a 12-sample occlusion is speckle, and
 showed as dark red blotches round the fire alarm's lever, rule 16).
 
