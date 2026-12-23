@@ -1,218 +1,46 @@
 {
  "name": "packing_tape",
- "description": "Brown packing tape (polypropylene film with glue) stuck on cardboard: a little darker and more saturated than the board, glossier, the paper's cockle showing through, a few wrinkles and trapped-air streaks. Place it as a part with \"where\": {\"band\": ...} (rule 51).",
+ "description": "Brown packing tape (polypropylene film) stuck on cardboard, clean: a little darker and warmer than the board and glossier, the paper showing through, a few folds and streaks of trapped air. Place it as a part with \"where\": {\"band\": ...}.",
  "params": {
-  "color": {
-   "default": [
-    0.61,
-    0.52,
-    0.38
-   ],
-   "doc": "tape over kraft, sRGB 0-1 (cardboard_box_01: #9b8563, 3.5 L* below its board)"
-  },
-  "roughness": {
-   "default": 0.45,
-   "doc": "film roughness: 0.41-0.49 on the scan, clearly glossier than the board"
-  },
-  "show": {
-   "default": 0.7,
-   "doc": "the board's fine mottle seen through the film (low contrast: tape L* std under 5 mm is 1.4 against 3.6 for bare kraft)"
-  },
-  "wrinkles": {
-   "default": 0.5,
-   "doc": "creases in the film: thin raised lines, a touch glossier"
-  },
-  "air": {
-   "default": 0.25,
-   "doc": "trapped air under the film: slightly paler, glossier streaks"
-  },
-  "seed": {
-   "default": 0,
-   "doc": "random seed"
-  }
+  "color": {"default": [0.6, 0.5, 0.35], "doc": "tape over kraft, sRGB 0-1: 3 to 5 L* below its board and warmer (#9b8562 on kraft #a69164)"},
+  "roughness": {"default": 0.45, "doc": "of the film: 0.41-0.49 on the scan, clearly glossier than the board"},
+  "show": {"default": 0.7, "doc": "the board's mottle and tooth seen through the film, calmer than on bare kraft"},
+  "wrinkles": {"default": 0.5, "doc": "creases of the film: a few long folds across it and short ones where it was pressed down"},
+  "air": {"default": 0.25, "doc": "trapped air: streaks a little paler and glossier"},
+  "seed": {"default": 0, "doc": "random seed"}
  },
  "layers": [
-  {
-   "name": "base",
-   "fill": {
-    "basecolor": "$color",
-    "roughness": "$roughness",
-    "metallic": 0.0,
-    "height": 0.5
-   }
-  },
-  {
-   "name": "show_dark",
-   "adjust": {
-    "tint": [
-     0.95,
-     0.95,
-     0.95
-    ]
-   },
+  {"name": "base",
+   "fill": {"basecolor": "$color", "roughness": "$roughness", "metallic": 0.0, "height": 0.5}},
+  {"name": "show_warm",
    "opacity": "$show",
-   "mask": {
-    "source": "grunge",
-    "name": "mottle",
-    "scale": 0.06,
-    "contrast": 1.1,
-    "grain": 0.8,
-    "veins": 0.1,
-    "seed": "$seed",
-    "levels": [
-     0.5,
-     0.95
-    ]
-   }
-  },
-  {
-   "name": "show_light",
-   "adjust": {
-    "tint": [
-     1.05,
-     1.05,
-     1.05
-    ]
-   },
+   "crisp": 0,
+   "adjust": {"tint": [1.0, 0.965, 0.92]},
+   "mask": {"source": "noise", "size_m": 0.05, "octaves": 6, "gain": 0.7, "noise_style": "natural", "seed": "$seed", "levels": [0.45, 0.8]}},
+  {"name": "show_pale",
    "opacity": "$show",
-   "mask": {
-    "source": "grunge",
-    "name": "mottle",
-    "scale": 0.06,
-    "contrast": 1.1,
-    "grain": 0.8,
-    "veins": 0.1,
-    "seed": "$seed",
-    "invert": true,
-    "levels": [
-     0.5,
-     0.95
-    ]
-   }
-  },
-  {
-   "name": "grain_dark",
-   "adjust": {
-    "tint": [
-     0.94,
-     0.94,
-     0.935
-    ]
-   },
+   "crisp": 0,
+   "adjust": {"tint": [1.03, 1.035, 1.04]},
+   "mask": {"source": "noise", "size_m": 0.05, "octaves": 6, "gain": 0.7, "noise_style": "natural", "seed": "$seed", "invert": true, "levels": [0.45, 0.8]}},
+  {"name": "show_tooth",
    "opacity": "$show",
-   "mask": {
-    "source": "grunge",
-    "name": "texel_grain",
-    "mix": 0.6,
-    "seed": 31,
-    "levels": [
-     0.45,
-     0.9
-    ]
-   }
-  },
-  {
-   "name": "grain_light",
-   "adjust": {
-    "tint": [
-     1.06,
-     1.06,
-     1.055
-    ]
-   },
-   "opacity": "$show",
-   "mask": {
-    "source": "grunge",
-    "name": "texel_grain",
-    "mix": 0.6,
-    "seed": 32,
-    "levels": [
-     0.45,
-     0.9
-    ]
-   }
-  },
-  {
-   "name": "show_relief",
-   "fill": {
-    "height": 0.53
-   },
-   "opacity": "$show",
-   "mask": {
-    "source": "grunge",
-    "name": "mottle",
-    "scale": 0.04,
-    "contrast": 1.0,
-    "grain": 1.0,
-    "veins": 0.3,
-    "seed": "$seed",
-    "levels": [
-     0.3,
-     0.9
-    ]
-   }
-  },
-  {
-   "name": "wrinkles",
-   "adjust": {
-    "roughness": -0.03,
-    "tint": [
-     1.04,
-     1.04,
-     1.04
-    ]
-   },
+   "crisp": 0,
+   "relief": 1,
+   "detail": {"source": "grunge", "name": "texel_grain", "mix": 0.4, "seed": "$seed", "depth_mm": 0.24}},
+  {"name": "wrinkles",
    "opacity": "$wrinkles",
-   "edge": "crisp",
-   "mask": {
-    "source": "grunge",
-    "name": "scratches",
-    "density": 0.5,
-    "length": 0.03,
-    "width": 0.0012,
-    "seed": "$seed",
-    "levels": [
-     0.2,
-     0.7
-    ]
-   }
-  },
-  {
-   "name": "wrinkle_relief",
-   "opacity": "$wrinkles",
-   "detail": {
-    "source": "grunge",
-    "name": "wrinkles",
-    "length": 0.04,
-    "width": 0.0012,
-    "density": 0.5,
-    "seed": "$seed",
-    "height": 0.1
-   }
-  },
-  {
-   "name": "air",
-   "adjust": {
-    "roughness": -0.05,
-    "tint": [
-     1.06,
-     1.06,
-     1.05
-    ],
-    "saturation": -0.05
-   },
+   "crisp": 0,
+   "relief": 1,
+   "detail": [{"source": "grunge", "name": "creases", "spacing": 0.06, "length": 0.1, "width": 0.0011, "density": 0.4, "stray": 0.8, "seed": "$seed", "height": 0.12, "color": -0.04, "roughness": -0.02},
+    {"source": "grunge", "name": "wrinkles", "length": 0.03, "width": 0.001, "density": 0.35, "seed": "$seed", "height": 0.08, "color": -0.02}]},
+  {"name": "air",
    "opacity": "$air",
-   "mask": {
-    "source": "grunge",
-    "name": "smudges",
-    "density": 0.3,
-    "length": 0.05,
-    "seed": "$seed",
-    "levels": [
-     0.3,
-     0.8
-    ]
-   }
-  }
+   "crisp": 0.2,
+   "adjust": {"roughness": -0.04, "tint": [1.05, 1.05, 1.04]},
+   "mask": {"source": "grunge", "name": "smudges", "density": 0.3, "length": 0.05, "noise_style": "natural", "seed": "$seed", "levels": [0.3, 0.9]}},
+  {"name": "grain",
+   "opacity": "$show",
+   "adjust": {"brightness": 0.0, "roughness": 0.0},
+   "detail": {"source": "spectrum", "of": "packing_tape", "seed": "$seed", "top_up": false, "amount": {"color": 1, "roughness": 1, "normal": 3}}}
  ]
 }

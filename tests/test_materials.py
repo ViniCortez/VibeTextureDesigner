@@ -32,6 +32,8 @@ SHIFT = 2  # octaves of the table that a map of 512 is too coarse for
 # the 2nd and 98th percentiles.
 MATERIALS = {
     "aluminum": {"row": "aluminum", "colors": ("#f0f0f1", "#8c8d90"), "rough": (0.35, 0.14), "tone": (2.0, 5.0)},
+    "cardboard": {"row": "cardboard", "colors": ("#c9b48a", "#8a6f45"), "rough": (0.6, 0.1), "tone": (1.5, 8.0), "scale": {"normal": 0.5}},
+    "packing_tape": {"row": "tape", "colors": ("#9b8562", "#d8d8d2"), "rough": (0.45, 0.1), "tone": (1.5, 7.0), "scale": {"normal": 0.5}},
     "concrete": {"row": "concrete_new", "colors": ("#a8a59e", "#5a5854"), "rough": (0.82, 0.12), "tone": (2.0, 10.0)},
     "copper": {"row": "copper", "colors": ("#edb89e", "#b27359"), "rough": (0.3, 0.12), "tone": (4.0, 12.0)},
     "leather": {"row": "leather", "colors": ("#8a5936", "#2b2420"), "rough": (0.4, 0.12), "tone": (1.5, 9.0),
@@ -143,7 +145,8 @@ def test_detail_is_what_the_original_has(wall, tmp_path, name):
     maps = build(wall, tmp_path, name, color=rgb(spec["colors"][1]), roughness=spec["rough"][0])
     planes = {"color": lightness(maps["basecolor"]), "roughness": maps["roughness"] * 100.0, "normal": maps["normal"][..., 0] * 100.0}
     for channel, image in planes.items():
-        want = np.array(row[channel])[SHIFT:]
+        # "scale": the clean board is flat; half of the relief of the old box is its folds and dents
+        want = np.array(row[channel])[SHIFT:] * spec.get("scale", {}).get(channel, 1.0)
         got = octaves(image, 5)
         for k in range(1, 4):  # the first octave of a small map is cut short, the last ones have few patches
             limit = 3.0 if k + SHIFT in spec.get("loose", {}).get(channel, ()) else 2.0
