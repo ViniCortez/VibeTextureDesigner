@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "library"
 MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic": "plastic",
                   "rubber": "rubber", "steel_bare": "metal", "steel_galvanized": "metal",
-                  "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal",
+                  "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal", "cast_iron": "metal",
                   "chrome": "chrome", "wood_varnished": "wood", "cardboard": "paper", "packing_tape": "plastic", "concrete": "stone",
                   "ceramic_glazed": "ceramic", "leather": "leather"}
 # Which class a scan has when the part does not say (library/scans.json, "category").
@@ -39,7 +39,7 @@ SCAN_KEYS = ("textures", "tile", "uv_rotate", "part_offset", "part_variation", "
 # ammo can and TV paint are smooth (fine relief 0.1-0.3), the welding cart's tubes satin (1.0),
 # the fire alarm and the LPG tank textured (1.8-3.3). Scales the grain's height only.
 FINISH = {"smooth": 0.1, "satin": 1.0, "textured": 2.0, "rough": 3.5}
-RUSTS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted")
+RUSTS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted", "cast_iron")
 
 
 KEYS = {  # where a key may stand -> the keys known there
@@ -204,10 +204,6 @@ def norm(text: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9]+", " ", text.lower()).split())
 
 
-def has(text: str, phrase: str) -> bool:
-    return f" {phrase} " in f" {text} "
-
-
 def plain(word: str) -> str:
     """The singular of an English or Portuguese noun, good enough to match "chairs" and "cadeiras"."""
     if len(word) > 4 and word.endswith(("ches", "shes", "sses", "xes")):
@@ -238,90 +234,236 @@ def words_condition(text: str) -> str | None:
     known, aliases = library("conditions")["conditions"], library("conditions")["aliases"]
     # "light" and "normal" mean other things in a sentence: a light blue door, a normal chair
     phrases = {**{k: k for k in known if k not in ("light", "heavy")}, **{k: v for k, v in aliases.items() if k not in ("medium", "normal", "good", "leve", "medio", "zero", "pesado")}}
-    found = [(len(p.split()), list(known).index(v), v) for p, v in phrases.items() if has(text, p)]
+    found = [(len(p.split()), list(known).index(v), v) for p, v in phrases.items() if spot(text.split(), p) >= 0]
     return max(found)[2] if found else None
 
 
-def describe(text: str) -> dict:
-    """{"type", "condition", "parts", ...} for a sentence about an object, from library/object_types.json: the type gives
-    the parts, and a material, color, finish or condition the sentence names wins over the type's own."""
-    lib, sentence = library("object_types"), norm(text)
-    singular = " ".join(plain(w) for w in sentence.split())
-    match = lambda phrase: has(sentence, phrase) or has(singular, phrase)
-    # What it is, then what it is made of: "glazed ceramic pot with lid" shares "pot" and "lid" with cookware, and
-    # was textured as brass until the material decided (rule 50).
-    best, score = None, 0.0
+# ---------------------------------------------------------------- a sentence about an object
+LINKS = ("with", "com")  # what follows is a piece of the object ("with wooden feet"), not the object
+MORE = ("and", "e", "plus", "mais")  # one more piece
+COAT = ("paint", "varnish", "enamel", "finish", "coat", "coating", "lacquer", "tinta", "pintura", "verniz", "esmalte", "laca", "acabamento")  # with blue paint: its own
+PAINTED = ("painted", "repainted", "pintado", "pintada")
+DARK, LIGHT = ("dark", "deep", "escuro", "escura"), ("light", "pale", "claro", "clara")
+SMALL = ("a an the of in on at to for from by is it its this that some made used as my our o os as um uma uns umas de do da dos das em no na nos nas para por que "
+         "meu minha feito feita color colored colour coloured cor").split()
+METALS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted", "cast_iron", "aluminum", "chrome")  # one kind of object can be made of any of them
+
+
+@functools.lru_cache(maxsize=None)
+def words_of_objects() -> dict:
+    """library/object_types.json and the tables {name: [phrases]} the reader looks its words up in."""
+    lib = library("object_types")
+    keywords = [k for kind in lib["types"].values() for k in kind["keywords"]]
+    exact = {name: entry["words"] for group in ("materials", "no_material") for name, entry in lib[group].items()}
+    return {**lib, "exact": exact, "hues": {name: entry["words"] for name, entry in lib["colors"].items()}, "shared": {k for k in keywords if keywords.count(k) > 1},
+            "things": set(keywords).difference(*exact.values(), *lib["any_metal"].values())}  # what an object is called, not what it is made of
+
+
+def spot(words: list, phrase: str) -> int:
+    """Where a phrase stands in a list of words, singular or plural (-1: nowhere)."""
+    want = phrase.split()
+    return next((i for i in range(len(words) - len(want) + 1) if all(w in (have, plain(have)) for w, have in zip(want, words[i:]))), -1)
+
+
+def mentions(words: list, table: dict) -> list:
+    """[(start, end, name)] of everything a table {name: [phrases]} knows in the words: what is named first, and the longest name at one place."""
+    found = [(at, at + len(phrase.split()), name) for name, phrases in table.items() for phrase in phrases if (at := spot(words, phrase)) >= 0]
+    return sorted(found, key=lambda m: (m[0], -m[1]))
+
+
+def taken(words: list, phrases) -> set:
+    """The words that belong to one of the phrases."""
+    return {w for phrase in phrases if (at := spot(words, phrase)) >= 0 for w in words[at:at + len(phrase.split())]}
+
+
+def named_material(words: list, lib: dict) -> tuple:
+    """(material, whether any metal will do) that the words name first. A loose word ("metal", "aco") yields to the exact name behind it
+    ("chapa de aco galvanizado"). (None, False) when they name none."""
+    exact, loose = mentions(words, lib["exact"]), mentions(words, lib["any_metal"])
+    if not loose or exact and exact[0][0] <= loose[0][0]:
+        return (exact[0][2] if exact else None), False
+    end = loose[0][1]
+    while end < len(words) and (words[end] in SMALL or any(end == start for start, _, _ in loose)):
+        end += 1
+    beside = [name for start, _, name in exact if start == end and name in METALS]
+    return (beside[0], False) if beside else (loose[0][2], True)
+
+
+def split_sentence(text: str, lib: dict) -> tuple[list, list]:
+    """(the words about the object itself, [(name of a piece or None, its words)]): "leather sofa with wooden feet" is a sofa of leather."""
+    own, pieces, here, link = [], [], None, ""  # here: the piece the words go to, None for the object
+    for chunk in re.split(r"[,;:.()]+", str(text)):
+        words = norm(chunk).split()
+        if here is not None or own and mentions(words, lib["pieces"]) and (named_material(words, lib)[0] or mentions(words, lib["hues"])):
+            here = []  # a comma between pieces, or before the first: "wooden chair, leather seat"
+            pieces.append((link, here))
+        for word in words:
+            if word in LINKS or here is not None and word in MORE:
+                link, here = word if word in LINKS else link, []
+                pieces.append((link, here))
+            else:
+                (own if here is None else here).append(word)
+    named = []
+    for link, words in pieces:  # English puts the noun last ("a screw cap"), Portuguese first ("tampa de rosca")
+        nouns = mentions(words, lib["pieces"])
+        if not nouns and taken(words, COAT):
+            own += words
+        elif words:
+            named.append((nouns[0 if link == "com" else -1][2] if nouns else None, words))
+    # The same without a link: "steel frame chair", "mesa pes de ferro". Where the piece is the object ("brass knob", "tampa de ferro") it stays.
+    for start, end, name in mentions(own, lib["pieces"]):
+        before = [m for m in mentions(own, {**lib["exact"], **lib["any_metal"]}) if m[1] == start]
+        if before and taken(own[end:], lib["things"]):
+            start = before[0][0]
+        elif not (own[end:end + 1] == ["de"] and named_material(own[end + 1:end + 2], lib)[0] and taken(own[:start], lib["things"])):
+            continue
+        else:
+            end = len(own)
+        return own[:start] + own[end:], [*named, (name, own[start:end])]
+    return own, named
+
+
+def kind_of(own: list, pieces: list, made_of: str | None, lib: dict) -> str | None:
+    """The type of an object: what it is called, among the types of the material it is made of. A type of another material is out ("pan": brass,
+    for a pan of iron); only one that its name alone means ("gate", "barrel") stays, and takes the material."""
+    best, score = None, ()
     for name, kind in lib["types"].items():
-        hits = sum(len(k.split()) for k in kind["keywords"] if match(k))
-        points = hits + (sum(1 for k in kind.get("strong", []) if match(k)) if hits else 0)
-        points *= 0.4 if name.startswith("generic") else 1.0
-        if points > score:
-            best, score = name, points
-    made_of = [(len(k.split()), m) for m, entry in lib["materials"].items() for k in entry["words"] if match(k)]
-    made_of = max(made_of)[1] if made_of else None
+        def weigh(phrases):  # a word about a piece says little: a notebook with a drawer is no wardrobe
+            return sum(len(k.split()) * (1.0 if spot(own, k) >= 0 else 0.4 * any(spot(words, k) >= 0 for _, words in pieces)) for k in phrases)
+        hits, usual, named = weigh(kind["keywords"]), kind["parts"][0], not name.startswith("generic")
+        usual = usual.get("material") or usual["class"]
+        fits = made_of in (None, usual) or made_of in METALS and usual in METALS or bool(set(kind.get("strong", [])) & set(lib["exact"].get(made_of, [])))
+        if not hits or hits < 1.0 and made_of is None or not fits and (kind.get("strong") or {k for k in kind["keywords"] if spot(own, k) >= 0} <= lib["shared"]):
+            continue
+        rank = (named, fits, hits + weigh(kind.get("strong", [])))
+        if not score or rank > score:
+            best, score = name, rank
+    return best
+
+
+def of_material(part: dict, made_of: str | None, any_metal: bool, lib: dict) -> dict:
+    """The part itself when it is made of that already, else one of that material with its usual color and gloss."""
+    usual = part.get("material") or part.get("class")
+    if made_of in (None, usual) or any_metal and usual in METALS:
+        return part
+    entry = lib["materials"][made_of]
+    if made_of in ("chrome", "glass"):  # no library material: a fill with the class of its own
+        return {"name": part["name"], "fill": {"basecolor": entry["color"], "roughness": entry["roughness"], "metallic": float(made_of == "chrome")}, "class": made_of}
+    return {"name": part["name"], "material": made_of, "color": entry["color"], "roughness": entry["roughness"]}
+
+
+def paint(part: dict, words: list, lib: dict) -> set:
+    """The color the words name, on a part: paint over metal, a stain or a paint on wood, a tint of glass. The words it used."""
+    hues, painted, cls = mentions(words, lib["hues"]), taken(words, PAINTED), part_class(part)
+    start, end, name = min(hues, key=lambda m: (m[0] - m[1], m[0])) if hues else (0, 0, None)  # "olive green" before "green"
+    if name is None and not painted:  # dark wood, madeira clara
+        found = mentions(words, lib["exact"])
+        start, end = found[0][:2] if found and part.get("material") == found[0][2] else (0, 0)
+    beside = words[max(start - 1, 0):start] + words[end:end + 1] if end else []
+    dark, light = (any(w in beside for w in shades) for shades in (DARK, LIGHT))
+    used = {*painted, *(words[start:end] if name else ()), *(w for w in beside if w in (*DARK, *LIGHT))}
+    if name is None and not painted:
+        if dark or light:
+            part["color"] = shade(part["color"], 0.62 if dark else 1.35, 0.95 if dark else 0.8)
+        return used
+    if part.get("material") in ("brass", "copper") or cls in ("chrome", "metal") and name in ("silver", "grey", "gold", None) or cls == "chrome":
+        return used if name in ("silver", "grey", "gold") else painted  # a metal's own color
+    color = lib["colors"].get(name, {})
+    if cls == "glass":
+        if name not in (None, "white"):  # colored through: a dark glass of that hue
+            part["fill"]["basecolor"] = shade(color["hex"], 0.6 if dark else 1.0 if light else 0.8, 1.2)
+        return used
+    if cls == "metal" and not (part["material"] == "cast_iron" and name in ("black", "charcoal", "brown")):  # iron is black by itself
+        if part["material"] in ("aluminum", "cast_iron"):
+            part["substrate"] = {"material": part["material"]}
+        part.pop("params", None)
+        part.update(material="steel_painted", roughness=0.45)
+    if cls == "wood" and (painted or name not in ("brown", "tan", "beige", "orange")):
+        under = {"material": "wood_varnished", "color": "#7a5b46", "roughness": 0.8, "varnish": 0.0, "direction": "grain"}
+        part.update(material="plaster_painted", params={"texture": 0, "cracks": 0, "specks": 0}, roughness=0.55, substrate=under, color="#cfcabb")
+        part["class"] = "paint"
+    if name:
+        part["color"] = color.get(MATERIAL_CLASS.get(part.get("material", ""), ""), color["hex"])
+        if dark or light:
+            part["color"] = shade(part["color"], 0.68 if dark else 1.55, 0.95 if dark else 0.6)
+    return used
+
+
+def read_piece(name: str | None, words: list, parts: list, lib: dict) -> set:
+    """A piece the sentence names ("black wooden legs") as one of the parts, new or not. The words it used."""
+    made_of, any_metal = named_material(words, lib)
+    if name is None or made_of in lib["no_material"] or not (made_of or mentions(words, lib["hues"])):
+        return set()
+    at = next((i for i, p in enumerate(parts) if i and plain(p["name"]) == plain(name)), len(parts))
+    if at == len(parts):
+        hue = next((name for _, _, name in mentions(words, lib["hues"])), None)
+        made_of, any_metal = made_of or {"silver": "steel_bare", "gold": "brass"}.get(hue, "plastic" if part_class(parts[0]) == "glass" else None), False
+        parts.append({**copy.deepcopy(parts[0]), "name": name})
+    parts[at] = of_material(parts[at], made_of, any_metal, lib)
+    return paint(parts[at], words, lib) | taken(words, [*lib["pieces"][name], *lib["exact"].get(made_of, []), *sum(lib["any_metal"].values(), [])])
+
+
+def describe(text: str) -> dict:
+    """{"type", "condition", "parts", ...} for a sentence about an object, from library/object_types.json. The type gives the parts, and a material,
+    color, finish or condition the sentence names wins over the type's own. The object is made of what is named for it, the first if there are two;
+    what is named behind "with" is a piece of it. "unused": the words that changed nothing. {"missing": a material the library lacks} when it is made
+    of that, {} when the sentence says neither what it is nor what it is made of."""
+    lib = words_of_objects()
+    own, pieces = split_sentence(text, lib)
+    # A chair with a steel frame is a steel chair; one with a leather seat is not one of leather.
+    made_of, any_metal = next((found for words in (own, *(w for name, w in pieces if name in ("frame", "body"))) if (found := named_material(words, lib))[0]), (None, False))
+    best = kind_of(own, pieces, made_of, lib)
+    if made_of in lib["no_material"]:
+        return {"missing": made_of}
     if best is None and made_of is None:
         return {}
-    kind = copy.deepcopy(lib["types"][best]) if best else {"parts": [{"name": "body", "material": made_of}]}
+    kind = copy.deepcopy(lib["types"][best]) if best else {"parts": [{"name": "body"}]}
     parts = kind["parts"]
-    if made_of and not any(p.get("material") == made_of or p.get("class") == made_of for p in parts):
-        parts[0] = {"name": parts[0]["name"], "material": made_of}  # a wooden barrel, a brass gate
-    main = parts[0]
-    if main.get("material") in ("chrome", "glass"):  # no library material: a fill with the class of its own
-        entry, cls = lib["materials"][main["material"]], main.pop("material")
-        main.update(fill={"basecolor": entry["color"], "roughness": entry["roughness"], "metallic": 1.0 if cls == "chrome" else 0.0}, **{"class": cls})
-    elif "color" not in main and main.get("material") in lib["materials"]:
-        main.update(color=lib["materials"][main["material"]]["color"], roughness=lib["materials"][main["material"]]["roughness"])
-    paint(main, sentence, lib)
+    main = parts[0] = of_material(parts[0], made_of, any_metal and not str(best).startswith("generic"), lib)  # a wooden barrel, a brass gate
+    read = paint(main, own, lib)
     for rough, words in lib["finishes"].items():
-        if any(match(w) for w in words) and "fill" not in main:
+        if (gloss := taken(own, words)) and "fill" not in main:
             main["roughness"] = float(rough)
-    out = {"type": best or "generic", "condition": words_condition(sentence) or kind.get("condition", "used"), "parts": parts}
+            read |= gloss
+    state = own + sum((words for _, words in pieces if not (named_material(words, lib)[0] or mentions(words, lib["hues"]))), [])  # "with rusty edges"
+    for name, words in pieces:
+        read |= read_piece(name, words, parts, lib)
+    known = library("conditions")
+    read |= {*SMALL, *LINKS, *MORE, *COAT} | taken(state, (*known["conditions"], *known["aliases"]))
+    read |= taken(own, [*kind.get("keywords", []), *kind.get("strong", []), *lib["exact"].get(made_of, []), *(sum(lib["any_metal"].values(), []) if made_of in (*METALS, "brass", "copper") else [])])
+    unused = [w for w in dict.fromkeys(norm(text).split()) if w not in read and not w.isdigit()]
+    out = {"type": best or "generic", "condition": words_condition(" ".join(state)) or kind.get("condition", "used"), "parts": parts,
+           **({"unused": " ".join(unused)} if unused else {})}
     return {**out, **{k: v for k, v in kind.items() if k not in ("keywords", "strong", *out)}}
-
-
-def paint(main: dict, sentence: str, lib: dict) -> None:
-    """The color a sentence names, on the main part: paint over bare metal, a stain or a paint on wood."""
-    named = [(len(w.split()), -sentence.index(w), name, w) for name, entry in lib["colors"].items() for w in entry["words"] if has(sentence, w)]
-    painted = any(has(sentence, w) for w in ("painted", "pintado", "pintada"))
-    if not named and not painted:
-        return
-    _, _, name, word = max(named) if named else (0, 0, None, "")
-    cls = MATERIAL_CLASS.get(main.get("material", ""), "")
-    if main.get("material") in ("brass", "copper", "aluminum") or cls in ("", "chrome") or (cls == "metal" and name in ("silver", "grey", "gold")):
-        return  # the metal's own color
-    dark = any(has(sentence, w) for w in (f"dark {word}", f"deep {word}", f"{word} escuro", f"{word} escura"))
-    light = any(has(sentence, w) for w in (f"light {word}", f"pale {word}", f"{word} claro", f"{word} clara"))
-    if cls == "metal":
-        main["material"], main["roughness"] = "steel_painted", 0.45
-    if cls == "wood" and (painted or name not in (None, "brown", "tan", "beige", "orange")):
-        under = {"material": "wood_varnished", "color": "#7a5b46", "roughness": 0.8, "varnish": 0.0, "direction": "grain"}
-        main.update(material="plaster_painted", params={"texture": 0, "cracks": 0, "specks": 0}, roughness=0.55, substrate=under, color="#cfcabb")
-        main["class"] = "paint"
-    if name:
-        entry = lib["colors"][name]
-        main["color"] = entry.get(MATERIAL_CLASS.get(main.get("material", ""), ""), entry["hex"])
-        if dark or light:
-            main["color"] = shade(main["color"], 0.68 if dark else 1.55, 0.95 if dark else 0.6)
 
 
 def complete(brief: dict) -> tuple[dict, list]:
     """The brief with parts, and a line for each thing that was filled in. A brief may be one sentence: {"object": "used green steel jerrycan"}."""
     if brief.get("parts"):
         return brief, []
-    found = describe(brief.get("object", ""))
+    lib, found = library("object_types"), describe(brief.get("object", ""))
+    if "missing" in found:
+        raise SystemExit(f'brief: no "parts", and its "object" is made of {found["missing"]}: {lib["no_material"][found["missing"]]["say"]}')
     if not found:
         raise SystemExit("brief: no \"parts\", and its \"object\" names nothing library/object_types.json knows; "
                          "say what the object is and what it is made of (\"old wooden table\"), or give its parts")
-    main, others = found["parts"][0], [p["name"] for p in found["parts"][1:]]
+    main, others = found["parts"][0], found["parts"][1:]
     if "material" in main:  # parameters of a material that was rebuilt since
         main["params"] = {k: v for k, v in main.get("params", {}).items() if k in material(main["material"]).get("params", {})}
         if not main["params"]:
             del main["params"]
     brief = {**brief, "condition": brief.get("condition") or found["condition"], "parts": [main]}
-    look = main.get("material") or main["class"]
-    lines = [f'no "parts": the whole object is {look} {main.get("color") or main["fill"]["basecolor"]}, condition {condition(brief)}, from its "object" ({found["type"]})']
-    if others:
-        lines.append(f'a {found["type"]} usually has {", ".join(others)} too: name those parts with "where" (vtd_prop.py islands, defaults)')
+    look = lambda part: f'{part.get("material") or part["class"]} {part.get("color") or part["fill"]["basecolor"]}'
+    lines = [f'no "parts": the whole object is {look(main)}, condition {condition(brief)}, from its "object" ({found["type"]})']
+    usual = lib["types"].get(found["type"], {}).get("parts", [])
+    asked, rest = [f'{p["name"]} ({look(p)})' for p in others if p not in usual and look(p) != look(main)], [p["name"] for p in others if p in usual]
+    how = 'with "where" (vtd_prop.py islands, defaults)'
+    if asked:
+        lines.append(f'its words also name {", ".join(asked)}: a sentence makes one part, so give {"them parts" if len(asked) > 1 else "it a part"} {how}')
+    if rest:
+        lines.append(f'an object of this kind usually has {", ".join(rest)} too: name those parts {how}')
+    if "unused" in found:
+        lines.append(f'these words of its "object" changed nothing: {found["unused"]}')
     return brief, lines
 
 

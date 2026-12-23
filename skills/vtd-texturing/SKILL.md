@@ -82,8 +82,9 @@ python tools/vtd_prop.py islands <job>/maps --out <job>/islands
 python tools/vtd_prop.py palette <photo>
 ```
 
-`defaults` prints what the words mean (English or Portuguese). The object becomes one part; `islands` numbers the
-UV islands so you can name the others; `palette` reads colors and a gloss hint from the photo.
+`defaults` prints what the words mean (English or Portuguese). The object becomes one part, of the material named for it ("leather chair with
+wooden feet": leather); the build says which pieces and words it left out. `islands` numbers the UV islands so you can name
+the others; `palette` reads colors and a gloss hint from the photo.
 
 ```json
 {"object": "old green steel jerrycan with a bare steel cap, stood outside", "condition": "worn",

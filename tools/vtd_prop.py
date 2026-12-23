@@ -262,10 +262,10 @@ def box_any(mask: np.ndarray, radius: int) -> np.ndarray:
 
 # ---------------------------------------------------------------- defaults
 def cmd_defaults(args) -> None:
-    found = vtd_brief.describe(args.description)
-    if not found:
-        types = vtd_brief.library("object_types")["types"]
-        print("no match; say what it is and what it is made of. Known: " + ", ".join(types))
+    lib, found = vtd_brief.library("object_types"), vtd_brief.describe(args.description)
+    if "parts" not in found:
+        print(f'{found["missing"]}: {lib["no_material"][found["missing"]]["say"]}' if found else
+              "no match; say what it is and what it is made of. Known: " + ", ".join(lib["types"]))
         return
     print(json.dumps(found, indent=1, ensure_ascii=False))
 
@@ -855,6 +855,7 @@ def base_layers(brief: dict, look: int, condition: str, seeds: dict, base: Path)
             else:
                 takes = vtd_brief.material(name).get("params", {})
                 for key, value in {**vtd_brief.library("conditions")["calm"].get(name, {}), "seed": seeds[part["name"]]}.items():
+                    value = value.get(condition) if isinstance(value, dict) else value
                     if key in takes and value:
                         params.setdefault(key, value)
                     elif key in takes and key != "seed":

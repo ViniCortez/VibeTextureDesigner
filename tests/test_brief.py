@@ -61,6 +61,75 @@ def test_a_sentence_sets_condition_and_color():
     assert vtd_brief.describe("banana") == {}
 
 
+PLASTIC, WOOD, STEEL, LEATHER, IRON = "plastic", "wood_varnished", "steel_painted", "leather", "cast_iron"
+
+
+@pytest.mark.parametrize("text, kind, main, pieces", [
+    # one material: it is the object's, also when a type of another material shares its name
+    ("tambor de aço azul usado", "barrel", STEEL, {}), ("banco de bar de madeira velho", "wooden_furniture", WOOD, {}), ("sofá de couro", "leather_furniture", LEATHER, {}),
+    ("bolsa de couro caramelo", "leather_goods", LEATHER, {}), ("brown leather bag", "leather_goods", LEATHER, {}), ("caixa de ferramentas de metal", "toolbox", STEEL, {}),
+    ("rusty cast iron manhole cover", "manhole_cover", IRON, {}), ("tampa de bueiro de ferro fundido enferrujada", "manhole_cover", IRON, {}),
+    ("panela de ferro fundido", "generic_metal", IRON, {}), ("cast iron pan", "generic", IRON, {}), ("frigideira de ferro velha", "generic_metal", IRON, {}),
+    ("iron gate", "gate", STEEL, {}), ("portão de ferro preto", "gate", STEEL, {}), ("cast iron gate", "gate", IRON, {}), ("metal lamp", "generic_metal", STEEL, {}),
+    ("chapa de aço galvanizado", "generic_metal", "steel_galvanized", {}), ("stainless steel fridge", "appliance", "steel_bare", {}), ("brass lamp", "generic", "brass", {}),
+    ("garrafa de vidro verde", "glassware", "glass", {}), ("plastic toolbox", "toolbox", PLASTIC, {}), ("wooden box", "crate", WOOD, {}), ("brass knob", "cookware", "brass", {}),
+    # two: the one behind "with" belongs to that piece
+    ("sofá de couro com pés de madeira", "leather_furniture", LEATHER, {"feet": WOOD}), ("leather sofa with wooden feet", "leather_furniture", LEATHER, {"feet": WOOD}),
+    ("cadeira de couro marrom com pés de madeira", "leather_furniture", LEATHER, {"feet": WOOD}),
+    ("brown leather dining chair with steel legs", "leather_furniture", LEATHER, {"feet": STEEL}),
+    ("caixa de ferramentas de metal com alça de plástico", "toolbox", STEEL, {"handle": PLASTIC}), ("plastic toolbox with a rubber handle", "toolbox", PLASTIC, {"handle": "rubber"}),
+    ("mesa de madeira com pés de ferro", "wooden_furniture", WOOD, {"feet": IRON}), ("steel chair with wooden seat", "metal_furniture", STEEL, {"seat": WOOD}),
+    ("chrome bar stool with black leather seat", "metal_furniture", "chrome", {"seat": LEATHER}), ("panela de ferro fundido com tampa de vidro", "generic_metal", IRON, {"lid": "glass"}),
+    ("faca com cabo de madeira", "hand_tool", "steel_bare", {"handle": WOOD}), ("galvanized bucket with a wooden handle", "metal_bucket", "steel_galvanized", {"handle": WOOD}),
+    ("barril de madeira com aros de ferro", "wooden_bucket", WOOD, {"hoops": "steel_bare"}), ("copper kettle with a black plastic handle", "cookware", "copper", {"handle": PLASTIC}),
+    # and when it stands without "with", or the object itself has none
+    ("steel frame chair with plastic seat", "metal_furniture", STEEL, {"seat": PLASTIC}), ("wooden chair, black leather seat, steel legs", "wooden_furniture", WOOD, {"seat": LEATHER, "feet": STEEL}),
+    ("mesa de madeira pés de ferro", "wooden_furniture", WOOD, {"feet": IRON}), ("banco de jardim de ferro e madeira", "metal_furniture", STEEL, {}),
+    ("wood and iron park bench", "wooden_furniture", WOOD, {}), ("cadeira com estrutura de madeira e assento de couro", "wooden_furniture", WOOD, {"seat": LEATHER})])
+def test_the_object_is_made_of_what_is_named_for_it(text, kind, main, pieces):
+    # Ties between two materials went to the last name in the alphabet: a leather chair with wooden feet came out as a chair of wood.
+    found = vtd_brief.describe(text)
+    of = {p["name"]: p.get("material") or p["class"] for p in found["parts"]}
+    assert (found["type"], of[found["parts"][0]["name"]]) == (kind, main)
+    assert {name: of.get(name) for name in pieces} == pieces
+
+
+def test_a_metal_named_alone_is_the_types_own():
+    assert vtd_brief.describe("metal bucket")["parts"][0]["material"] == "steel_galvanized"
+    assert vtd_brief.describe("steel wrench")["parts"][0]["material"] == "steel_bare"
+    assert vtd_brief.describe("brass toolbox")["parts"][0]["material"] == "brass", "another part of a toolbox is brass, the box itself was left painted steel"
+
+
+@pytest.mark.parametrize("text, piece, hue", [
+    ("cadeira de couro marrom com pés pretos", "leather", "brown"), ("brown leather chair with black legs", "feet", "black"), ("jerrycan with chipped green paint", "body", "green"),
+    ("tambor com tinta azul descascada", "body", "blue"), ("green glass bottle", "body", "green"), ("garrafa de vidro verde", "body", "green"),
+    ("extintor vermelho com mangueira preta", "hose", "black"), ("white aluminum chair", "body", "white")])
+def test_a_color_goes_to_what_it_is_named_for(text, piece, hue):
+    part = next(p for p in vtd_brief.describe(text)["parts"] if p["name"] == piece)
+    r, g, b = (int((part.get("color") or part["fill"]["basecolor"])[i:i + 2], 16) for i in (1, 3, 5))
+    assert {"brown": r > g > b and r < 140, "black": max(r, g, b) < 50, "green": g > r and g > b, "blue": b > r and b > g, "white": min(r, g, b) > 180}[hue], (r, g, b)
+
+
+@pytest.mark.parametrize("text, condition", [
+    ("botas de couro velhas", "worn"), ("leather sofa with worn wooden legs", "light"), ("green jerrycan with rusty edges", "heavy"), ("tambor azul com ferrugem", "worn")])
+def test_the_condition_of_a_piece_with_a_material_of_its_own_is_not_the_objects(text, condition):
+    assert vtd_brief.describe(text)["condition"] == condition
+
+
+@pytest.mark.parametrize("text, says", [
+    ("cadeira de couro marrom com pés de madeira", "its words also name feet (wood_varnished #7d5a38)"), ("banco de bar de madeira", 'changed nothing: bar'),
+    ("blue and white porcelain vase", "changed nothing: white"), ("chrome lamp, red", "changed nothing: lamp red"), ("wood and iron park bench", "changed nothing: iron park")])
+def test_what_one_part_leaves_out_is_said_in_one_line(text, says):
+    _, lines = vtd_brief.complete({"object": text})
+    assert sum(says in line for line in lines) == 1, lines
+
+
+@pytest.mark.parametrize("text, reason", [("sofá de tecido cinza", "the library has no cloth"), ("paper bag", "no paper"), ("notebook with a wooden cover", "names nothing"), ("banana", "names nothing")])
+def test_what_the_library_cannot_draw_stops_with_a_reason(text, reason):
+    with pytest.raises(SystemExit, match=reason):
+        vtd_brief.complete({"object": text})
+
+
 def test_a_brief_can_be_one_sentence():
     brief, lines = vtd_brief.complete({"object": "geladeira velha"})
     assert brief["condition"] == "worn" and len(brief["parts"]) == 1 and any("gasket" in line for line in lines)

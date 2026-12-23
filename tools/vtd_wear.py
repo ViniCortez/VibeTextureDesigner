@@ -20,7 +20,7 @@ from vtd_brief import FINISH, library, material, part_class, part_only, resolve,
 from vtd_reference import hex_srgb
 
 PLAIN = {"rules": False, "intensity": False, "thin": False}  # not wear: the form decides, nothing else
-META = ("classes", "over", "rusts", "feature", "amount", "why")  # keys of conditions.json that are not a layer's
+META = ("classes", "over", "rusts", "not_on", "feature", "amount", "why")  # keys of conditions.json that are not a layer's
 # Rows of library/spectra.json: what a surface of this class looks like once it is old. The library material brings the
 # grain it has when new; the condition says how far a part has gone from there.
 GRAIN_OF = {"paint": "paint_aged", "metal": "steel", "rubber": "rubber", "wood": "wood_varnished", "ceramic": "glaze", "leather": "leather",
@@ -75,8 +75,8 @@ def grain(part: dict, brief: dict, condition: str, seed: int, faces: float = 1.0
         amount = {c: k * max(1.0 - ages * (1.0 - v), 0.0) for c, v in lib["conditions"][condition]["grain"].items()}
         finish = part.get("finish", brief.get("finish", "satin"))
         amount["normal"] *= FINISH[finish] if isinstance(finish, str) else float(finish)
-        if "textures" in part:
-            amount["normal"] = 0.0  # a scan has the relief it was scanned with
+        if "textures" in part or "skin" in material(part.get("material", "")).get("params", {}):
+            amount["normal"] = 0.0  # a scan has the relief it was scanned with, a casting the one its "skin" says
         spec = {"source": "spectrum", "of": row, "amount": {c: round(v, 3) for c, v in amount.items()}, "seed": seed}
         mottle = number(part.get("mottle"))
         if mottle != 1.0:  # the patches over about 5 texels; the fine grain stays
@@ -238,7 +238,7 @@ def amounts(brief: dict, parts: list, condition: str, effect: str) -> dict:
 def fits(row: dict, part: dict) -> bool:
     if "classes" in row and part_class(part) not in row["classes"]:
         return False
-    if row.get("rusts") and not rusts(part):
+    if row.get("rusts") and not rusts(part) or {part.get("material"), part.get("substrate", {}).get("material")} & set(row.get("not_on", ())):
         return False
     under = substrate_class(part)
     if row.get("over") == "metal":
@@ -315,20 +315,22 @@ def wear(brief: dict, parts: list, condition: str, seed: int, protect: list, fea
             layers.append(shift_seeds(layer, seed))
         if not made and (number(asked.get(effect), 0.0) > 0 or any(number(canonical(p.get("wear")).get(effect), 0.0) > 0 for p in parts)):
             skipped = effect in {lib["names"].get(k, k) for k in brief.get("skip", [])}
-            notes.append(f'"{effect}" does nothing here: {why_nothing(rows, amount, skipped, features)}')
+            notes.append(f'"{effect}" does nothing here: {why_nothing(rows, [p for p in parts if p["name"] in amount], skipped, features)}')
     return layers, notes
 
 
-def why_nothing(rows: list, amount: dict, skipped: bool, features: bool) -> str:
+def why_nothing(rows: list, parts: list, skipped: bool, features: bool) -> str:
     """Why an effect that the brief asks for draws nothing."""
     if skipped:
         return 'the brief\'s own "skip" drops it'
-    if not amount:
+    if not parts:
         return '"on", "off" and the amounts leave no part to it'
     if not features and all(row.get("feature") for row in rows):
         return "the object's own normal map (\"base_normal\") has this relief already"
-    if all(row.get("rusts") for row in rows):
+    if all(row.get("rusts") for row in rows) and not any(map(rusts, parts)):
         return "only steel and iron rust"
+    if any(p.get("material") in row.get("not_on", ()) for p in parts for row in rows):
+        return 'cast iron does not dent, and it rusts all over by its own "params": {"rust": 0.4}'
     return "it is for " + ", ".join(sorted({c for row in rows for c in row.get("classes", [])})) + (" over metal" if all(row.get("over") == "metal" for row in rows) else "")
 
 

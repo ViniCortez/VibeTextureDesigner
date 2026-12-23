@@ -39,6 +39,7 @@ MATERIALS = {
     "ceramic_glazed": {"row": "glaze", "colors": ("#a99468", "#54402a"), "rough": (0.45, 0.2), "tone": (4.0, 18.0)},
     "cardboard": {"row": "cardboard", "colors": ("#c9b48a", "#8a6f45"), "rough": (0.6, 0.1), "tone": (1.5, 8.0), "scale": {"normal": 0.5}},
     "packing_tape": {"row": "tape", "colors": ("#9b8562", "#d8d8d2"), "rough": (0.45, 0.1), "tone": (1.5, 7.0), "scale": {"normal": 0.5}},
+    "cast_iron": {"row": "cast_iron", "colors": ("#6a625d", "#2b2928"), "rough": (0.6, 0.12), "tone": (1.5, 4.0)},
     "concrete": {"row": "concrete_new", "colors": ("#a8a59e", "#5a5854"), "rough": (0.82, 0.12), "tone": (2.0, 10.0)},
     "copper": {"row": "copper", "colors": ("#edb89e", "#b27359"), "rough": (0.3, 0.12), "tone": (4.0, 12.0)},
     "leather": {"row": "leather", "colors": ("#8a5936", "#2b2420"), "rough": (0.4, 0.12), "tone": (1.5, 9.0),
@@ -215,6 +216,22 @@ def test_verdigris_fills_a_groove_without_gaps(wall, tmp_path):
     lab = vtd_spectrum.to_lab(green["basecolor"].astype(np.float32))[..., 1]
     assert (lab[251:255].mean(axis=0) < 0).mean() > 0.95  # green nearly all the way along
     assert (lab[:230] < 0).mean() < 0.01  # and nowhere else
+
+
+# ------------------------------------------------------------------ cast iron
+def test_a_casting_is_rough_from_the_sand_and_rusts_softly(close, tmp_path):
+    """Measured on a manhole cover: 0.13 of tilt at one texel on its rough sides, where rust has 0.03 and a steel sheet 0.002, one dull brown
+    over all of it, and on the walked top a mix with no outline. As rusted iron it had no skin, as steel a sheet with pasted flakes."""
+    slope = lambda name, **params: octaves(build(close, tmp_path, name, **params)["normal"][..., 0] * 100.0, 1)[0]
+    rough = slope("cast_iron", skin=1.0)
+    assert rough > 1.7 * slope("iron_rusted") and rough > 20.0 * slope("steel_bare") and slope("cast_iron", skin=0.1) < 0.2 * rough
+    part, whole = (build(close, tmp_path, "cast_iron", rust=share, skin=0.4) for share in (0.4, 1.0))
+    lab = vtd_spectrum.to_lab(whole["basecolor"].astype(np.float32)).reshape(-1, 3).mean(axis=0)
+    assert np.abs(lab - np.array([34.9, 8.2, 12.0])).max() < 1.8 and abs(whole["roughness"].mean() - 0.82) < 0.03, lab
+    red = vtd_spectrum.to_lab(part["basecolor"].astype(np.float32))[..., 1]
+    red = vtd_morph.gaussian_filter(red, 2.0)
+    step = np.hypot(*np.gradient(red))
+    assert red.max() - red.min() > 4 and np.percentile(step, 99) < 0.08 * (red.max() - red.min())  # here and there, but over a dozen texels
 
 
 # ------------------------------------------------------------------ ceramic

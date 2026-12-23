@@ -138,6 +138,19 @@ def test_an_effect_that_was_asked_for_and_draws_nothing_says_why(part, brief, wh
     assert effect not in layers and notes == [f'"{effect}" does nothing here: {why}']
 
 
+def test_cast_iron_rusts_all_over_and_does_not_dent(maps):
+    iron, rust = {"name": "body", "material": "cast_iron"}, []
+    for condition in ("clean", "light", "used", "worn", "heavy"):
+        recipe, _ = build(maps, {"parts": [iron], "condition": condition, "seed": 3})
+        layers = {layer["name"]: layer for layer in recipe["layers"]}
+        rust.append(layers["body"]["params"]["rust"])
+        assert not {"dents", "tarnish", "rust_edges", "rust_spots"} & set(layers), "flakes of rust and dents are for sheet"
+        assert layers["body"]["detail"][0]["amount"]["normal"] == 0.0, "\"skin\" says how rough a casting is, not its age"
+    assert rust[0] == 0 and rust == sorted(rust) and rust[-1] > 0.7
+    assert build(maps, {"parts": [{**iron, "params": {"rust": 0.5}}], "condition": "heavy"})[0]["layers"][0]["params"]["rust"] == 0.5
+    assert "cast iron does not dent" in stack("used", iron, wear={"dents": 1})[1][0]
+
+
 def test_a_chip_shows_what_is_under_the_paint():
     assert stack("used", STEEL)[0]["chips"]["material"] == "steel_bare"
     wood = stack("used", {**STEEL, "substrate": {"material": "wood_varnished", "color": "#7a5b46"}})[0]["chips"]

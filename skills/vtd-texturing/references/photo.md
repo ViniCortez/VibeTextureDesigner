@@ -81,6 +81,14 @@ Every printed mark of the reference is there; the alarm's lever had lost the arr
 ## 6. A sentence is enough to begin
 
 `{"object": "used green steel jerrycan"}` is a whole brief: type, material, color and condition come from the words, in
-English or Portuguese. `python tools/vtd_prop.py defaults "<description>"` prints what it would take. The object
-becomes one part, and the build names the parts that kind of object usually has: give those islands.
+English or Portuguese. `python tools/vtd_prop.py defaults "<description>"` prints what it would take.
 Your own words win over `library/object_types.json`.
+
+- The object is made of the material named for it. What stands behind "with" is a piece: "brown leather chair with wooden feet" is a
+  chair of leather, "cadeira de couro com pés de madeira" too. Of two materials for the object itself the first counts.
+- A sentence makes one part. The build prints what it leaves out: the pieces the words name, with material and color, the parts that kind
+  of object usually has, and the words that changed nothing. Give those pieces islands and they are parts.
+- Rust, scratches, dents or "old" set the condition, unless they speak of a piece with a material of its own ("worn wooden legs").
+- "Metal", "steel" and "aço" alone are painted steel, or what that object is usually made of. "Iron" and "ferro" are cast iron, on a gate or a chair
+  painted steel. Say "cast iron", "ferro fundido", "galvanized" or "stainless" when it matters.
+- For cloth, paper and wicker the library has no material: the build stops and says what to use instead.

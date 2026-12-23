@@ -4,17 +4,17 @@
   "conditions: how much of everything a clean, light, used, worn or heavy object has; 1 = as drawn below, which is a used object. A brief's \"wear\": {\"chips\": 0.6} multiplies these numbers, 0 drops an effect, and an effect its condition lacks starts from 1.",
   "exposure: per class, how color and gloss follow the form. shelter: where hands, rain and cloths do not reach. touch: what looks up, and rounded, raised places. ground: the lowest part. Each has a tint, a change of saturation and a gloss: 0.3 goes 30 % of the way to fully rough, -0.2 goes 20 % of the way to a mirror. face: each side of the object a little apart in tone, gloss and warmth (drift, dE). On 13 Poly Haven originals sheltered places are 4 to 15 L* darker and 0.12 to 0.35 rougher, and faces that look up are glossier or equal.",
   "grain: how much of the measured grain of library/spectra.json a condition shows. \"ages\" says how much of it is age: a new enamel is smooth, new cardboard is as grainy as old.",
-  "calm: parameters of library materials that look 2 sets when the part does not: the random gloss patches and white scuffs a material used to bring are what exposure and wear now put where they belong.",
-  "effects: each kind of wear once, as ordinary recipe layers from the bottom up. \"classes\" says what it happens to; \"rusts\": only steel and iron, bare or under paint; \"over\": what lies under the paint (metal, wood, or rest for all but wood); \"feature\": relief that the object's own normal map already has, so it stays off when the brief brings one. \"amount\" names the number an amount scales: the opacity (default) or a parameter of the mask, such as the share of the surface. Where an eye counts marks the amount is a share: chips cover 1.2 % of a used object, 2.5 % of a worn one and 6 % of a heavy one, whatever its shape (0.7 to 2.8 % on real painted metal).",
+  "calm: parameters of library materials that look 2 sets when the part does not: the random gloss patches and white scuffs a material used to bring are what exposure and wear now put where they belong. A value may be one per condition: cast iron turns brown all over as it ages, by its own \"rust\".",
+  "effects: each kind of wear once, as ordinary recipe layers from the bottom up. \"classes\" says what it happens to; \"rusts\": only steel and iron, bare or under paint; \"over\": what lies under the paint (metal, wood, or rest for all but wood); \"not_on\": materials it spares (a casting does not dent); \"feature\": relief that the object's own normal map already has, so it stays off when the brief brings one. \"amount\" names the number an amount scales: the opacity (default) or a parameter of the mask, such as the share of the surface. Where an eye counts marks the amount is a share: chips cover 1.2 % of a used object, 2.5 % of a worn one and 6 % of a heavy one, whatever its shape (0.7 to 2.8 % on real painted metal).",
   "Colors are sRGB hex. No scratch, dirt, dust, stain or rubbed edge has a height (rule 1). Dust is color only: it does not make a glossy face rough."
  ],
  "aliases": {
   "new": "clean", "brand new": "clean", "pristine": "clean", "mint": "clean", "unused": "clean", "factory new": "clean", "polished": "clean",
   "novo": "clean", "nova": "clean", "limpo": "clean", "limpa": "clean", "impecavel": "clean", "zerado": "clean", "zero": "clean",
   "light wear": "light", "lightly used": "light", "lightly worn": "light", "slightly used": "light", "slightly worn": "light", "barely used": "light", "good": "light", "seminovo": "light", "seminova": "light", "pouco usado": "light", "pouco usada": "light", "bem conservado": "light", "bem conservada": "light", "conservado": "light", "conservada": "light", "leve": "light",
-  "medium": "used", "normal": "used", "average": "used", "moderate": "used", "usado": "used", "usada": "used", "medio": "used", "scuffed": "used", "scratched": "used", "arranhado": "used", "arranhada": "used", "riscado": "used", "riscada": "used",
-  "old": "worn", "aged": "worn", "weathered": "worn", "battered": "worn", "dirty": "worn", "dusty": "worn", "damaged": "worn", "vintage": "worn", "antique": "worn", "beaten": "worn", "beat up": "worn", "chipped": "worn", "dented": "worn", "faded": "worn", "peeling": "worn", "well used": "worn",
-  "velho": "worn", "velha": "worn", "antigo": "worn", "antiga": "worn", "gasto": "worn", "gasta": "worn", "desgastado": "worn", "desgastada": "worn", "sujo": "worn", "suja": "worn", "danificado": "worn", "danificada": "worn", "surrado": "worn", "surrada": "worn", "envelhecido": "worn", "envelhecida": "worn", "amassado": "worn", "amassada": "worn", "descascado": "worn", "descascada": "worn", "desbotado": "worn", "desbotada": "worn", "bem usado": "worn", "bem usada": "worn",
+  "medium": "used", "normal": "used", "average": "used", "moderate": "used", "usado": "used", "usada": "used", "medio": "used", "scuffed": "used", "scratched": "used", "scratches": "used", "arranhao": "used", "arranhoes": "used", "riscos": "used", "arranhado": "used", "arranhada": "used", "riscado": "used", "riscada": "used",
+  "old": "worn", "aged": "worn", "weathered": "worn", "battered": "worn", "dirty": "worn", "dusty": "worn", "damaged": "worn", "vintage": "worn", "antique": "worn", "beaten": "worn", "beat up": "worn", "chipped": "worn", "dented": "worn", "faded": "worn", "peeling": "worn", "well used": "worn", "rust": "worn", "dents": "worn", "stained": "worn",
+  "velho": "worn", "velha": "worn", "antigo": "worn", "antiga": "worn", "gasto": "worn", "gasta": "worn", "desgastado": "worn", "desgastada": "worn", "sujo": "worn", "suja": "worn", "danificado": "worn", "danificada": "worn", "surrado": "worn", "surrada": "worn", "envelhecido": "worn", "envelhecida": "worn", "amassado": "worn", "amassada": "worn", "descascado": "worn", "descascada": "worn", "desbotado": "worn", "desbotada": "worn", "bem usado": "worn", "bem usada": "worn", "ferrugem": "worn", "manchado": "worn", "manchada": "worn",
   "very worn": "heavy", "very old": "heavy", "abandoned": "heavy", "rusty": "heavy", "rusted": "heavy", "ruined": "heavy", "derelict": "heavy", "wrecked": "heavy", "decayed": "heavy", "corroded": "heavy", "destroyed": "heavy", "post apocalyptic": "heavy",
   "abandonado": "heavy", "abandonada": "heavy", "enferrujado": "heavy", "enferrujada": "heavy", "destruido": "heavy", "destruida": "heavy", "arruinado": "heavy", "arruinada": "heavy", "muito velho": "heavy", "muito velha": "heavy", "muito gasto": "heavy", "muito gasta": "heavy", "acabado": "heavy", "acabada": "heavy", "podre": "heavy", "pesado": "heavy", "corroido": "heavy", "corroida": "heavy", "caindo aos pedacos": "heavy"
  },
@@ -34,7 +34,8 @@
  "calm": {
   "steel_painted": {"gloss_patches": 0.08, "dull_patches": 0.08},
   "plastic": {"scuffs": 0, "dull": 0.06, "smudge": 0},
-  "wood_varnished": {"direction": "grain"}
+  "wood_varnished": {"direction": "grain"},
+  "cast_iron": {"rust": {"light": 0.04, "used": 0.12, "worn": 0.35, "heavy": 0.8}}
  },
  "exposure": {
   "paint":   {"shelter": {"tint": 0.84, "saturation": -0.15, "gloss": 0.4}, "touch": {"tint": 1.0, "gloss": -0.2}, "ground": {"tint": 0.93, "saturation": -0.08, "gloss": 0.25}, "face": {"color": 0.03, "roughness": 0.03, "drift": 1.0}},
@@ -54,7 +55,7 @@
  },
  "effects": {
   "dents": [
-   {"classes": ["paint", "metal"], "over": "metal", "feature": true, "effect": "wear", "why": "sheet metal is knocked: wide shallow hollows that bend a highlight and nothing else",
+   {"classes": ["paint", "metal"], "over": "metal", "not_on": ["cast_iron"], "feature": true, "effect": "wear", "why": "sheet metal is knocked: wide shallow hollows that bend a highlight and nothing else",
     "opacity": 1.0, "crisp": 0, "relief": 1,
     "detail": {"source": "noise", "size_m": 0.055, "octaves": 1, "noise_detail": 0, "seed": 23, "levels": [0.3, 0.0], "gamma": 1.5, "height": -0.05}}
   ],
@@ -85,7 +86,7 @@
     "detail": {"source": "grunge", "name": "wrinkles", "length": 0.14, "width": 0.006, "density": 0.5, "power": 1.5, "seed": 34, "height": 0.2}}
   ],
   "tarnish": [
-   {"classes": ["metal"], "rusts": true, "effect": "stains", "why": "bare steel dulls in patches where it is not rubbed: darker, a little brown, rougher",
+   {"classes": ["metal"], "rusts": true, "not_on": ["cast_iron"], "effect": "stains", "why": "bare steel dulls in patches where it is not rubbed: darker, a little brown, rougher",
     "adjust": {"tint": [0.84, 0.82, 0.78], "roughness": 0.16}, "opacity": 0.7, "crisp": 0.3, "soften": false,
     "mask": {"source": "noise", "size_m": 0.09, "octaves": 5, "gain": 0.65, "seed": 24, "levels": [0.4, 0.68],
      "ops": [{"op": "multiply", "source": "map:curvature_wide", "levels": [0.64, 0.54]}]}}
@@ -177,12 +178,12 @@
    {"classes": ["paint"], "rusts": true, "effect": "rust", "amount": "share", "why": "the heart of the larger chips has rusted",
     "material": "iron_rusted", "params": {"color": "#573a27"}, "opacity": 0.9,
     "mask": {"source": "preset", "name": "edge_chips", "params": {"share": 0.009, "soft": 0.4, "seed": 5}}},
-   {"classes": ["metal"], "rusts": true, "effect": "rust", "amount": "share", "why": "bare steel rusts in clusters on knocked edges, in creases and at the foot",
+   {"classes": ["metal"], "rusts": true, "not_on": ["cast_iron"], "effect": "rust", "amount": "share", "why": "bare steel rusts in clusters on knocked edges, in creases and at the foot",
     "material": "iron_rusted", "params": {"color": "#573a27"}, "opacity": 0.8,
     "mask": {"source": "preset", "name": "rust_edges", "params": {"share": 0.02, "soft": 0.6, "seed": 6}}}
   ],
   "rust_spots": [
-   {"classes": ["paint", "metal"], "rusts": true, "effect": "rust", "amount": "share", "why": "rust breaks through on open faces in a few blooms",
+   {"classes": ["paint", "metal"], "rusts": true, "not_on": ["cast_iron"], "effect": "rust", "amount": "share", "why": "rust breaks through on open faces in a few blooms",
     "material": "iron_rusted", "params": {"color": "#573a27"}, "opacity": 0.85,
     "mask": {"source": "preset", "name": "rust_spots", "params": {"share": 0.015, "seed": 12}}}
   ],

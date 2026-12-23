@@ -54,6 +54,17 @@ undersides of its shelves are dark brown steel. Give them their own part, color 
   dusty orange. `iron_rusted` works every tone out from its `color`.
 - A stain that ran out of rust is flat.
 
+## Cast iron
+
+Manhole covers, stoves, pans, bench ends, machine frames: `cast_iron`. Measured on a manhole cover (23/12):
+
+- Its skin is the mold's sand: the strongest fine relief of all metals, 4 times that of rust at one texel. `"params": {"skin": 1}` for raw
+  castings, 0.5 for a pan, 0.1 for what is machined or walked flat. It does not dent.
+- Outdoors it turns brown all over, one dull tone (#674d3f, roughness 0.82) with hardly any drift, not in flakes. `rust` is the share that has turned; the
+  condition sets it (used 0.12, worn 0.35, heavy 0.8). Where feet or hands go it stays dark and smoother, and the two mix softly.
+- So a cover is two parts: `{"material": "cast_iron", "params": {"rust": 1, "skin": 1}}` for the body, and for the walked top
+  `"where": {"position": {"axis": "up", "min": 0.95}}` with `"params": {"rust": 0.4, "skin": 0.4}` and a color toward blue (#484d50).
+
 ## Copper alloys (rule 48, brass pot)
 
 Real aged brass is one metal whose tone drifts between copper and a greenish beige in torn patches (`tone`), with
