@@ -353,6 +353,69 @@ def _voronoi_natural(p: np.ndarray, cell: float, seed: int, jitter: float = 1.0)
     }
 
 
+# The cells around a point, from the nearest out: two on every side, since a wall pressed into the
+# surface can belong to sites further away than the next cell.
+_AROUND = np.array(sorted(((x, y, z) for x in range(-2, 3) for y in range(-2, 3) for z in range(-2, 3)),
+                          key=lambda d: (d[0] ** 2 + d[1] ** 2 + d[2] ** 2, d)), np.int32)
+
+
+def surface_cells(p: np.ndarray, normals: np.ndarray, cell: float, seed: int = 0, jitter: float = 0.9, flat: float = 2.0,
+                  pulls=(), stretch: float = 1.0) -> dict:
+    """Cells of a net that lies in the surface: leather grain, scales, crazing.
+
+    A cut through voronoi3 has walls that graze the surface and smear over it, and slivers of cells that
+    sit just above it. Here every point measures distances its own way: off the surface they count
+    `flat` times as much, so the sites near the surface share it out in convex cells of about one
+    size (cell x cell), and along the vectors of `pulls` (unit tangents (N, 3), or shorter for a weaker pull)
+    `stretch` times less, so the cells are that much longer there. The direction may turn from point to point:
+    the sites stay where they are, and nothing shifts with the distance to the origin.
+
+    Returns near and far (meters along the surface to the nearest wall and to the next), wall_dir
+    (its unit normal in the surface, (N, 3)), site_id and wall_id."""
+    rotation, sm, inv = NATURAL_ROTATIONS[0], _seedmix(seed), _F32(1.0 / cell)
+    p = np.ascontiguousarray(p, np.float32)
+    turned = lambda v: np.stack([v[:, 0] * r[0] + v[:, 1] * r[1] + v[:, 2] * r[2] for r in rotation], axis=1)  # noqa: E731
+    n = turned(np.asarray(normals, np.float32))
+    metric = np.zeros((len(p), 6), np.float32)
+    metric[:, :3] = 1.0
+    for v, weight in ((n, flat * flat - 1.0), *((turned(np.asarray(e, np.float32)), 1.0 / stretch ** 2 - 1.0) for e in pulls)):
+        for c, (i, j) in enumerate(((0, 0), (1, 1), (2, 2), (0, 1), (0, 2), (1, 2))):
+            metric[:, c] += _F32(weight) * v[:, i] * v[:, j]
+    if vtd_fast.AVAILABLE:
+        near, far, wall, ids, walls = vtd_fast.surface_cells(p, n, metric, inv, rotation, sm, jitter, _AROUND)
+    else:
+        q, count = turned(p) * inv, len(p)
+        fl = np.floor(q)
+        iu, rel = _idx_u32(fl), fl - q
+        base, step = _F32(0.5) * (_F32(1.0) - _F32(jitter)), _F32(jitter) / _F32(1024.0)
+        xx, yy, zz, xy, xz, yz = metric.T
+        d = np.full((3, count), 1e9, np.float32)
+        h, s = np.zeros((3, count), np.uint32), np.zeros((3, 3, count), np.float32)
+        for corner in _AROUND:
+            i = iu + (corner.astype(np.int64) & _M32).astype(np.uint32)
+            new = _fmix((i[:, 0] * 0x8DA6B343) ^ (i[:, 1] * 0xD8163841) ^ (i[:, 2] * 0xCB1AB31F) ^ np.uint32(sm))
+            x, y, z = (rel[:, c] + _F32(corner[c]) + ((new >> (10 * c)) & 1023).astype(np.float32) * step + base for c in range(3))
+            dist = x * (xx * x + (xy + xy) * y + (xz + xz) * z) + y * (yy * y + (yz + yz) * z) + z * (zz * z)
+            first, second, third = dist < d[0], dist < d[1], dist < d[2]
+            for data, value in ((d, dist), (h, new), *((s[:, c], v) for c, v in enumerate((x, y, z)))):
+                data[2] = np.where(second, data[1], np.where(third, value, data[2]))
+                data[1] = np.where(first, data[0], np.where(second, value, data[1]))
+                data[0] = np.where(first, value, data[0])
+
+        def parting(other):
+            x, y, z = s[other] - s[0]
+            g = [xx * x + xy * y + xz * z, xy * x + yy * y + yz * z, xz * x + yz * y + zz * z]
+            off = g[0] * n[:, 0] + g[1] * n[:, 1] + g[2] * n[:, 2]
+            g = [v - off * n[:, c] for c, v in enumerate(g)]
+            return g, np.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]) + _F32(1e-6)
+        (g, length), (g3, length3) = parting(1), parting(2)
+        near, far = _F32(0.5) * (d[1] - d[0]) / length, _F32(0.5) * (d[2] - d[0]) / length3
+        other = far < near  # the second site can stand further behind its wall than the third
+        wall = np.stack([np.where(other, b / length3, a / length) for a, b in zip(g, g3)], axis=1)
+        near, far, ids, walls = np.where(other, far, near), np.where(other, near, far), h[0], _fmix(h[0] + h[1])
+    return {"near": near * _F32(cell), "far": far * _F32(cell), "wall_dir": wall @ rotation, "site_id": ids, "wall_id": walls}
+
+
 # ---------------------------------------------------------------- feature scattering
 def _features(p, cell, seed, count, prob, reach=None, keep=None, shift=(0.5, 0.5, 0.5)):
     """Scatter jittered feature points on a 3D lattice and yield the ones near each point.
@@ -843,61 +906,85 @@ def mottle(meters, valid, rng, scale=1.0, contrast=1.0, grain=0.3, veins=0.25, *
 
 
 # ---------------------------------------------------------------- pebble (leather grain)
-@grunge("pebble", "leather grain: a network of crevices between irregular raised cells")
-def pebble(meters, valid, rng, scale=1.0, size=0.004, width=0.3, irregular=0.35, fine=0.3,
-           stretch=1.0, broken=1.0, output="crevice", **_):
-    """Grain of finished leather (pebbled or tumbled hide): irregular cells, raised a little,
-    with a network of narrow crevices between them (Poly Haven Ottoman_01, rule 52). Measured on
-    the scan: the crevices are 2-3 texels wide, about 12 % of the surface, paler than the cells
-    (the finish cracks open there) and rougher; the cells are 5-10 texels across.
+def _pulled(ctx, direction) -> list:
+    """How a hide is pulled over the object, as tangents (N, 3) for surface_cells: level round its walls
+    and along its longer side on top, each fading into the other on the slope between (shorter vectors)."""
+    n = ctx.normals
+    if direction != "across":
+        return [ctx.frame(direction)[1]]
+    level = np.stack([n[:, 2], np.zeros(ctx.n, np.float32), -n[:, 0]], axis=1)
+    steep = smoothstep(0.25, 0.75, np.sqrt((level * level).sum(-1, keepdims=True)))
+    span = np.ptp(ctx.pts, axis=0) if ctx.n else np.ones(3)
+    over = np.zeros((ctx.n, 3), np.float32)
+    over[:, 0 if span[0] >= span[2] else 2] = 1.0
+    over = _normalize(over - n * (over * n).sum(-1, keepdims=True))
+    return [_normalize(level) * np.sqrt(steep), over * np.sqrt(1.0 - steep)]
 
-    size       cell size in meters (upholstery 2-4 mm, pebbled bags 4-7 mm; times scale).
-    width      crevice width as a fraction of the cell (0.2 narrow, 0.45 wide), never under a texel.
-    irregular  0-1 domain warp: cells stretched and bent like real hide, not a honeycomb.
-    fine       0-1 strength of a second network of cells half the size (smaller cells and
-               broken crevices inside the big ones).
-    stretch    cells this many times longer across than up (hide grain often runs one way;
-               1.3 on the ottoman's side panels).
-    broken     0-1: how much the crevices fade and break off along their length (1). 0 draws the
-               whole network, as in the relief of a scan; color takes the broken one.
-    output     "crevice" (1 in the crevice, 0 on the cells: color and roughness),
-               "cells" (the raised domes, 0 in the crevice, 1 on the crown: height).
+
+@grunge("pebble", "leather grain: a connected net of fine crevices round rounded, uneven cells")
+def pebble(meters, valid, rng, scale=1.0, size=0.004, width=0.17, irregular=0.5, fine=0.0,
+           stretch=1.5, broken=0.3, direction="across", output="crevice", grain=None, **_):
+    """Grain of finished leather: convex cells with rounded corners, flat on top, and between them a net of
+    narrow crevices that never breaks into pieces. Measured on Poly Haven's Ottoman_01 (texels of 0.9 mm):
+    cells of about 10 x 6 mm, crevices 1 mm wide over a fifth of the surface, all of about the same
+    strength, opened wider in chains of several cells that run across the pull of the hide.
+
+    size       typical cell in meters, the root of its area (upholstery 0.002-0.004, tumbled and pebbled hide
+               0.004-0.008; times scale). Never under 5.5 texels of a 2048 map: smaller cells cannot be drawn,
+               and a hide without its net reads as plastic.
+    width      width of a crevice as a share of the cell (0.17; 0.1 fine, 0.3 open), never under a texel.
+    irregular  0-1: how much the walls bend and the cells differ in size (0 = an even net, like a print).
+    fine       0-1: strength of a second, shallow net of cells half the size inside the large ones.
+    stretch    cells this many times longer along the pull (1.5; up to 3).
+    broken     0-1: how unequal the crevices are along their length (0.3). 1 leaves faint stretches, still joined.
+    direction  the pull: "across" (level round the walls, along the longer side on top), "grain" (along the long side
+               of every panel, maps/grain_dir.png from vtd_prop.py: straps, belts) or degrees round the up axis.
+    output     "crevice" (1 in the crevice, 0 on the cells: color and gloss), "cells" (0 in the crevice, 1 on
+               the crown: sheen) or "relief" (the surface itself, for a "detail" with "depth_mm": 0.8 gives
+               crevices a twentieth of the cell deep, whatever its size).
     """
-    ctx = _Ctx(meters, valid)
+    ctx = _Ctx(meters, valid, grain)
     seed = _seed(rng)
-    cell = float(size) * float(scale)
-    tex = ctx.texel
+    cell = max(float(size) * float(scale), 5.5 * ctx.lattice)
+    depth = min(cell / 0.01, 1.0)
+    real = 0.6 * float(width) * cell  # half width at 1/e
+    thin = 0.6 * ctx.texel
+    pulls = _pulled(ctx, direction)
 
-    def net(p, n, c, s, w):
-        v = voronoi3(p, c, s)
-        # distance to the wall measured in the surface: a wall that grazes the surface would
-        # otherwise smear one crevice over a whole patch (as in the crack network)
-        cos_t = np.abs((v["wall_dir"] * n).sum(-1))
-        sin_t = np.sqrt(np.clip(1.0 - cos_t * cos_t, 0.0, 1.0))
-        edge = v["edge"] / np.maximum(sin_t, 0.3)
-        half = max(0.5 * w * c, 0.6 * tex)
-        crev = (1.0 - smoothstep(0.0, half, edge)) * smoothstep(0.15, 0.45, sin_t)
-        dome = np.clip(edge / (0.5 * c), 0.0, 1.0)
-        # crevices fade out here and there, as they do across real hide
-        gate = smoothstep(0.3, 0.6, _u(v["wall_id"], 3) * 0.5 + 0.5 * noise3(p * _F32(1.0 / (3.0 * c)), s + 7))
-        # each wall has its own strength, and breaks along its length: real crevices vary from
-        # deep and pale to faint, and a continuous outline round every cell reads as a crackle
-        # glaze in a close render (the ottoman's first try, 22/12)
-        brk = smoothstep(0.3, 0.65, noise3(p * _F32(1.0 / (0.45 * c)), s + 9))
-        kept = (0.15 + 0.85 * gate) * (0.35 + 0.65 * _u(v["wall_id"], 5)) * (0.4 + 0.6 * brk)
-        return crev * (kept if broken >= 1.0 else 1.0 - broken * (1.0 - kept)), np.sqrt(dome)
+    def net(p, n, e, c, half, number):
+        # large waves crowd the cells here and spread them there, small ones bend their walls; both along the surface
+        wave = [_F32(1.9 * irregular * c) * (noise3(p * _F32(1.0 / (9.0 * c)) + _F32(11.7 * k), number + 31 + k) - _F32(0.5))
+                + _F32(0.8 * irregular * c) * (noise3(p * _F32(1.0 / (0.7 * c)) + _F32(5.3 * k), number + 41 + k) - _F32(0.5))
+                for k in range(3)]
+        wave = np.stack(wave, axis=1)
+        v = surface_cells(p + wave - n * (wave * n).sum(-1, keepdims=True), n, c, number, pulls=e, stretch=stretch)
+        # a joint of three crevices is wider than they are: that rounds the corners of the cells
+        near = np.maximum(v["near"], _F32(1e-7))
+        d = near * (_F32(1.0) + (near / np.maximum(v["far"], _F32(1e-7))) ** 3) ** _F32(-1.0 / 3.0)
+        open_ = sum((v["wall_dir"] * tangent).sum(-1) ** 2 for tangent in e)  # 1 for a wall straight across the pull
+        chain = p * np.array([1.0, 0.4, 1.0], np.float32)
+        chain = _F32(0.65) * noise3(chain * _F32(1.0 / (2.2 * c)), number + 9) + _F32(0.35) * noise3(chain * _F32(1.0 / (0.9 * c)), number + 10)
+        chain = smoothstep(0.45, 0.75, chain)
+        kept = (0.6 + 0.4 * _u(v["wall_id"], 5)) * (0.35 + 0.65 * smoothstep(0.2, 0.6, noise3(p * _F32(1.0 / (1.5 * c)), number + 12)))
+        strength = (1.0 - broken * (1.0 - kept)) * (1.0 + 0.35 * chain * open_)
+        wide = np.maximum(half * (1.0 + 0.8 * chain * (0.35 + 0.65 * open_) + 0.25 * open_), thin)
+        return d, wide, strength * min(half / thin, 1.0), v["site_id"]
 
-    def fn(p, n):
-        if stretch != 1.0:
-            p = p * np.asarray([1.0, float(stretch), 1.0], np.float32)
-        pw = warp(p, irregular * 0.6 * cell, 1.0 / (2.5 * cell), seed + 1, 2) if irregular > 0 else p
-        crev, dome = net(pw, n, cell, seed, width)
+    def fn(p, n, *e):
+        d, wide, strength, site = net(p, n, e, cell, real, seed)
+        if output == "cells":
+            t = 1.0 - np.clip(d / (0.3 * cell), 0.0, 1.0)
+            return np.sqrt(np.clip(1.0 - t * t, 0.0, 1.0))
+        second = 0.0
         if fine > 0:
-            c2, d2 = net(pw, n, 0.5 * cell, seed + 11, width * 1.4)
-            crev = np.maximum(crev, fine * 0.8 * c2)
-            dome = dome * (1.0 - 0.35 * fine) + 0.35 * fine * d2
-        return crev if output == "crevice" else dome
-    return ctx.image(ctx.map(fn, ctx.normals))
+            d2, wide2, strength2, _site = net(p, n, e, 0.52 * cell, 0.5 * real, seed + 77)
+            second = fine * np.exp(-(d2 / wide2) ** 2) * strength2
+        if output == "relief":
+            t = 1.0 - np.clip(d / (0.3 * cell), 0.0, 1.0)
+            groove = np.maximum(0.6 * np.exp(-(d / (0.85 * wide)) ** 2) * strength, 0.2 * second)
+            return 0.9 - depth * (groove + 0.09 * t * t - 0.05 * (_u(site, 6) - 0.5))
+        return np.maximum(0.85 * np.exp(-(d / wide) ** 2) * strength, 0.45 * second)
+    return ctx.image(ctx.map(fn, ctx.normals, *pulls))
 
 
 # ---------------------------------------------------------------- scratches

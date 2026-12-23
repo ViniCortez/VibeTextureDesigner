@@ -26,6 +26,7 @@ import vtd_fast  # noqa: E402
 import vtd_form  # noqa: E402
 import vtd_grunge  # noqa: E402
 import vtd_image  # noqa: E402
+import vtd_morph  # noqa: E402
 import vtd_spectrum  # noqa: E402
 
 GREY = {"name": "base", "effect": "base", "fill": {"basecolor": [0.5, 0.5, 0.5], "roughness": 0.5, "height": 0.5}}
@@ -537,6 +538,70 @@ def test_small_marks_sit_in_the_same_places_at_every_size(tmp_path, name, params
     assert shrunk.std() > 0.01
     assert np.corrcoef(shrunk.ravel(), image[512].ravel())[0, 1] > 0.85
     assert image[512].mean() == pytest.approx(shrunk.mean(), rel=0.25)
+
+
+# ------------------------------------------------------------------ leather grain
+def sheet(size: int = 320, texel: float = 0.0009, normal=UP) -> tuple[np.ndarray, np.ndarray]:
+    """(meters, normals) of a flat piece away from the origin, first axis down the map."""
+    down, along = np.mgrid[0:size, 0:size].astype(np.float32) * texel
+    still = np.zeros_like(down)
+    meters = np.stack([along, still, down] if normal == UP else [along, down, still], axis=2) + np.float32((0.31, 0.12, 0.07))
+    return meters, np.broadcast_to(np.float32(normal), meters.shape)
+
+
+@pytest.mark.parametrize("normal", [UP, SIDE, (0.48, 0.6, 0.64)])
+def test_surface_cells_share_the_surface_evenly(normal):
+    """A cut through 3D cells has slivers and smeared walls; these lie in the surface."""
+    n = np.float32(normal)
+    a = np.cross(n, (0.0, 0.0, 1.0) if normal != SIDE else (0.0, 1.0, 0.0))
+    a /= np.linalg.norm(a)
+    b = np.cross(n, a)
+    size, texel, cell = 400, 0.0005, 0.01
+    rows, cols = np.mgrid[0:size, 0:size] * texel
+    points = (rows[..., None] * a + cols[..., None] * b + 0.2).reshape(-1, 3).astype(np.float32)
+    normals = np.broadcast_to(n, points.shape)
+    even = vtd_grunge.surface_cells(points, normals, cell, 3)
+    ids, areas = np.unique(even["site_id"], return_counts=True)
+    assert len(ids) == pytest.approx((size * texel / cell) ** 2, rel=0.35), "about one cell on each cell x cell"
+    # an honest distance to the wall: it grows by a meter per meter, whatever the surface faces
+    near = even["near"].reshape(size, size)
+    steep = np.hypot(np.diff(near, axis=0)[:, :-1], np.diff(near, axis=1)[:-1]) / texel
+    assert np.median(steep) == pytest.approx(1.0, abs=0.05) and (steep < 0.5).mean() < 0.08
+    assert (even["far"] >= even["near"]).all()
+    assert np.abs((even["wall_dir"] * normals).sum(1)).max() < 1e-3, "walls stand upright on the surface"
+    # pulled along a: longer that way
+    pulled = vtd_grunge.surface_cells(points, normals, cell, 3, pulls=[np.broadcast_to(np.float32(a), points.shape)], stretch=2.0)
+    names = pulled["site_id"].reshape(size, size)
+    crossings = [(np.diff(names.astype(np.int64), axis=axis) != 0).mean() for axis in (0, 1)]
+    assert crossings[1] / crossings[0] == pytest.approx(2.0, rel=0.3)
+
+
+@pytest.mark.parametrize("normal", [UP, SIDE])
+@pytest.mark.parametrize("style", ["classic", "natural"])
+def test_the_crevices_of_leather_are_one_net(normal, style):
+    """Loose worms and brick courses were the leather of the first round: a hide's crevices join up."""
+    meters, normals = sheet(normal=normal)
+    crevice, relief, cells = (vtd_grunge.generate("pebble", meters, np.ones(meters.shape[:2], bool), {"size": 0.0056, "seed": 2, "output": o},
+                                                  normals=normals, style=style) for o in ("crevice", "relief", "cells"))
+    line = crevice > 0.2
+    pieces, _ = vtd_morph.label(line)
+    assert np.bincount(pieces[line]).max() > 0.97 * line.sum(), "one piece"
+    assert 0.3 < line.mean() < 0.55
+    closed, count = vtd_morph.label(~line)
+    assert count > 0.4 * (320 * 0.0009 / 0.0056) ** 2, "it goes round the cells"
+    assert np.corrcoef(crevice.ravel(), relief.ravel())[0, 1] < -0.8 and np.corrcoef(crevice.ravel(), cells.ravel())[0, 1] < -0.5
+    # it runs level: walls are crossed more often on the way up than along
+    crossed = [(np.diff(line.astype(np.int8), axis=axis) != 0).mean() for axis in (0, 1)]
+    assert crossed[0] > 1.15 * crossed[1]
+
+
+def test_leather_cells_never_get_too_small_to_draw():
+    meters, normals = sheet()
+    count = {}
+    for size in (0.0005, 0.005):
+        line = vtd_grunge.generate("pebble", meters, np.ones(meters.shape[:2], bool), {"size": size, "seed": 1}, normals=normals) > 0.3
+        count[size] = vtd_morph.label(~line)[1]
+    assert count[0.0005] == pytest.approx(count[0.005], rel=0.15), "5.5 texels of 0.9 mm are 5 mm"
 
 
 # ------------------------------------------------------------------ spectrum
