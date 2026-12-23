@@ -115,6 +115,21 @@ def test_a_film_keeps_the_relief_below(flat, tmp_path):
     assert np.abs(painted["normal"][..., :2]).max() < 1e-3, "a fill with a height is a new surface"
 
 
+def test_a_layer_switched_off_costs_no_mask(flat, tmp_path, monkeypatch):
+    """A material switches a feature off with "opacity": 0. Its mask was worked out all the same."""
+    asked = []
+    plain = lc.layer_mask
+    monkeypatch.setattr(lc, "layer_mask", lambda layer, *rest: asked.append(layer["name"]) or plain(layer, *rest))
+    off = {"name": "stain", "effect": "stains", "opacity": 0, "fill": {"basecolor": [0.1, 0.0, 0.0]},
+           "mask": {"source": "noise", "scale": 5}}
+    halo = {"name": "halo", "effect": "stains", "fill": {"basecolor": [0.0, 0.9, 0.0]}, "mask": {"source": "layer:stain"}}
+    final, ctx, report = compose(flat, [GREY, off, halo], tmp_path)
+    assert "stain" not in asked and "halo" in asked
+    assert report[1]["coverage"] == 0.0
+    alone, *_ = compose(flat, [GREY], tmp_path / "alone")
+    assert np.array_equal(final["basecolor"], alone["basecolor"])  # nothing painted, nothing for the halo to follow
+
+
 def test_relief_of_a_fill_is_its_step(flat, tmp_path):
     def step(**keys):
         layer = {"name": "crust", "effect": "base", "fill": {"height": 0.7}, **keys}
