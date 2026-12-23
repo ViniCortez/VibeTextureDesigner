@@ -34,6 +34,8 @@ MATERIALS = {
     "aluminum": {"row": "aluminum", "colors": ("#f0f0f1", "#8c8d90"), "rough": (0.35, 0.14), "tone": (2.0, 5.0)},
     "concrete": {"row": "concrete_new", "colors": ("#a8a59e", "#5a5854"), "rough": (0.82, 0.12), "tone": (2.0, 10.0)},
     "copper": {"row": "copper", "colors": ("#edb89e", "#b27359"), "rough": (0.3, 0.12), "tone": (4.0, 12.0)},
+    "leather": {"row": "leather", "colors": ("#8a5936", "#2b2420"), "rough": (0.4, 0.12), "tone": (1.5, 9.0),
+                "until": {"normal": 5}},  # from there on the original's relief is the folds of the cushion, which wear brings
     "iron_rusted": {"row": "rust", "colors": ("#8a5230", "#4a2413"), "rough": (0.82, 0.14), "tone": (5.0, 20.0)},
     "plaster_painted": {"row": "plaster", "colors": ("#e6e0d2", "#4a5d52"), "rough": (0.7, 0.12), "tone": (1.5, 5.0)},
     "plastic": {"row": "plastic_new", "colors": ("#e8e6e0", "#141414"), "rough": (0.35, 0.12), "tone": (1.0, 2.5)},
@@ -110,7 +112,7 @@ def test_no_scratch_has_relief(name):
     for layer in layers_of(name):
         details = layer.get("detail") or []
         for detail in details if isinstance(details, list) else [details]:
-            assert not (any("scratch" in n for n in sources(detail)) and detail.get("height")), layer["name"]
+            assert not (any("scratch" in n for n in sources(detail)) and (detail.get("height") or detail.get("depth_mm"))), layer["name"]
         if any("scratch" in str(n) for n in [layer["name"], *sources(layer.get("mask"))]):
             assert "height" not in (layer.get("fill") or {}) and not layer.get("height_offset"), layer["name"]
 
@@ -137,6 +139,7 @@ def test_color_and_gloss_are_the_ones_asked_for(wall, tmp_path, name):
 def test_detail_is_what_the_original_has(wall, tmp_path, name):
     spec = MATERIALS[name]
     row = vtd_spectrum.row_of(spec["row"], None)
+    row = row.get("whole", row)  # a material that draws a pattern is measured with it
     maps = build(wall, tmp_path, name, color=rgb(spec["colors"][1]), roughness=spec["rough"][0])
     planes = {"color": lightness(maps["basecolor"]), "roughness": maps["roughness"] * 100.0, "normal": maps["normal"][..., 0] * 100.0}
     for channel, image in planes.items():
@@ -144,5 +147,5 @@ def test_detail_is_what_the_original_has(wall, tmp_path, name):
         got = octaves(image, 5)
         for k in range(1, 4):  # the first octave of a small map is cut short, the last ones have few patches
             limit = 3.0 if k + SHIFT in spec.get("loose", {}).get(channel, ()) else 2.0
-            if want[k] >= 0.04:
+            if want[k] >= 0.04 and k + SHIFT < spec.get("until", {}).get(channel, 99):
                 assert want[k] / 2.0 <= got[k] <= want[k] * 2.0, (channel, k + SHIFT, got.round(2), want)
