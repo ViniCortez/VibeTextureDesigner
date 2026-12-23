@@ -1,215 +1,51 @@
 {
  "name": "copper",
- "description": "Copper with optional green patina: warm reflective metal, tarnish blotches, verdigris crusts.",
+ "description": "Copper, clean to lightly tarnished: a warm metal whose color drifts between rose and brown in soft patches, with faint finishing lines. The green patina is a param and off until asked for.",
  "params": {
-  "color": {
-   "default": [
-    0.98,
-    0.82,
-    0.76
-   ],
-   "doc": "copper reflectance F0, sRGB-encoded (linear 0.95, 0.64, 0.54)"
-  },
-  "roughness": {
-   "default": 0.26,
-   "doc": "base roughness of the bare metal"
-  },
-  "patina": {
-   "default": 0.4,
-   "doc": "verdigris amount, 0 = none, 1 = mostly covered"
-  },
-  "seed": {
-   "default": 0,
-   "doc": "random seed; changes every noise pattern of the material"
-  }
+  "color": {"default": [0.9, 0.66, 0.545], "doc": "copper reflectance F0, sRGB-encoded (polished 0.98, 0.82, 0.76; brown and handled 0.7, 0.45, 0.35)"},
+  "roughness": {"default": 0.26, "doc": "base roughness of the bare metal"},
+  "tarnish": {"default": 0.3, "doc": "darker, browner and duller patches, 0 = just polished .. 1 = old penny"},
+  "patina": {"default": 0.0, "doc": "verdigris amount, 0 = none, 1 = mostly covered"},
+  "brushed": {"default": 0.2, "doc": "strength of the finishing lines, level on walls and pipes, along x on top"},
+  "scratches": {"default": 0.15, "doc": "hairlines from handling, in the gloss and a little in the color, never relief"},
+  "seed": {"default": 0, "doc": "random seed; changes every noise pattern of the material"}
  },
  "layers": [
-  {
-   "name": "base",
-   "fill": {
-    "basecolor": "$color",
-    "roughness": "$roughness",
-    "metallic": 1.0,
-    "height": 0.5
-   }
-  },
-  {
-   "name": "tone_dark",
-   "fill": {
-    "basecolor": [
-     0.35,
-     0.16,
-     0.1
-    ]
-   },
-   "opacity": 0.22,
-   "mask": {
-    "source": "noise",
-    "scale": 9,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.3,
-     0.95
-    ]
-   }
-  },
-  {
-   "name": "tarnish",
-   "fill": {
-    "basecolor": [
-     0.45,
-     0.22,
-     0.13
-    ],
-    "roughness": 0.5
-   },
-   "opacity": 0.3,
-   "mask": {
-    "source": "noise",
-    "scale": 45,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.6,
-     0.95
-    ]
-   }
-  },
-  {
-   "name": "polish_cloud",
-   "fill": {
-    "roughness": 0.7
-   },
-   "opacity": 0.3,
-   "mask": {
-    "source": "noise",
-    "scale": 9,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.45,
-     1.0
-    ]
-   }
-  },
-  {
-   "name": "micro_rough",
-   "fill": {
-    "roughness": 0.0
-   },
-   "opacity": 0.3,
-   "mask": {
-    "source": "noise",
-    "scale": 200,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.2,
-     0.9
-    ]
-   }
-  },
-  {
-   "name": "patina_base",
-   "fill": {
-    "basecolor": [
-     0.28,
-     0.58,
-     0.48
-    ],
-    "roughness": 0.72,
-    "metallic": 0.0,
-    "height": 0.56
-   },
+  {"name": "base",
+   "fill": {"basecolor": "$color", "roughness": "$roughness", "metallic": 1.0, "height": 0.5},
+   "detail": {"source": "random", "per": "face", "seed": "$seed", "color": 0.02, "roughness": 0.015, "drift": 1.5}},
+  {"name": "brush",
+   "adjust": {"brightness": 0.0, "roughness": 0.0},
+   "opacity": "$brushed",
+   "detail": [
+    {"source": "noise", "size_m": [0.2, 0.002, 0.2], "octaves": 3, "gain": 0.8, "noise_style": "natural", "seed": "$seed", "roughness": 0.12, "color": 0.03,
+     "where": {"source": {"source": "map:world_space_normals", "channel": "g", "levels": [0.1, 0.2]},
+      "ops": [{"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.9, 0.8]}]}},
+    {"source": "noise", "size_m": [0.2, 0.2, 0.002], "octaves": 3, "gain": 0.8, "noise_style": "natural", "seed": "$seed", "roughness": 0.12, "color": 0.03,
+     "where": {"source": {"source": "map:world_space_normals", "channel": "g", "levels": [0.1, 0.2]},
+      "ops": [{"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.9, 0.8]}], "invert": true}}]},
+  {"name": "tarnish",
+   "adjust": {"tint": [0.76, 0.66, 0.6], "roughness": 0.1},
+   "opacity": "$tarnish",
+   "mask": {"source": "noise", "size_m": 0.1, "octaves": 5, "gain": 0.6, "noise_style": "natural", "noise_detail": 0.75, "seed": "$seed", "levels": [0.25, 0.9]}},
+  {"name": "grain",
+   "adjust": {"brightness": 0.0, "roughness": 0.0},
+   "detail": {"source": "spectrum", "of": "copper", "seed": "$seed", "amount": {"color": 1, "roughness": 1, "normal": 5, "hue": 1},
+    "color": [0.45, 0.42, 0.45, 0.45, 0.50, 0.60, 0.70, 0.70]}},
+  {"name": "scratches",
+   "adjust": {"brightness": 0.05, "roughness": 0.15},
+   "opacity": "$scratches",
+   "edge": "crisp",
+   "mask": {"source": "grunge", "name": "scratches", "density": 1.0, "length": 0.03, "width": 0.0004, "noise_style": "natural", "seed": "$seed", "levels": [0.0, 0.5]}},
+  {"name": "patina_edge",
+   "adjust": {"tint": [0.45, 0.36, 0.34], "roughness": 0.2, "metallic": -0.3},
    "opacity": "$patina",
-   "mask": {
-    "source": "noise",
-    "scale": 9,
-    "octaves": 3,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.5,
-     0.82
-    ]
-   }
-  },
-  {
-   "name": "patina_light",
-   "fill": {
-    "basecolor": [
-     0.52,
-     0.76,
-     0.66
-    ],
-    "roughness": 0.85,
-    "metallic": 0.0,
-    "height": 0.6
-   },
+   "mask": {"source": "noise", "size_m": 0.12, "octaves": 6, "gain": 0.75, "noise_style": "natural", "noise_detail": 0.85, "seed": "$seed", "levels": [0.38, 0.5]}},
+  {"name": "patina_base",
+   "fill": {"basecolor": [0.33, 0.56, 0.49], "roughness": 0.8, "metallic": 0.0, "height": 0.53},
    "opacity": "$patina",
-   "mask": {
-    "source": "noise",
-    "scale": 45,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.6,
-     0.95
-    ]
-   }
-  },
-  {
-   "name": "patina_dark",
-   "fill": {
-    "basecolor": [
-     0.1,
-     0.27,
-     0.22
-    ],
-    "roughness": 0.9,
-    "metallic": 0.0,
-    "height": 0.48
-   },
-   "opacity": "$patina",
-   "mask": {
-    "source": "noise",
-    "scale": 200,
-    "octaves": 2,
-    "gain": 0.5,
-    "seed": "$seed",
-    "levels": [
-     0.7,
-     0.95
-    ]
-   }
-  },
-  {
-   "name": "scratches",
-   "fill": {
-    "basecolor": [
-     0.98,
-     0.7,
-     0.58
-    ],
-    "roughness": 0.55,
-    "height": 0.42
-   },
-   "opacity": 0.6,
-   "mask": {
-    "source": "grunge",
-    "name": "scratches",
-    "seed": "$seed",
-    "levels": [
-     0.0,
-     0.5
-    ]
-   }
-  }
+   "mask": {"source": "noise", "size_m": 0.12, "octaves": 6, "gain": 0.75, "noise_style": "natural", "noise_detail": 0.85, "seed": "$seed", "levels": [0.46, 0.56]},
+   "detail": [{"source": "spectrum", "of": "concrete", "seed": "$seed", "amount": {"color": 1.5, "roughness": 1, "normal": 2, "hue": 1}, "top_up": false},
+    {"source": "noise", "size_m": 0.03, "octaves": 4, "gain": 0.7, "noise_style": "natural", "seed": "$seed", "color": 0.25}]}
  ]
 }
