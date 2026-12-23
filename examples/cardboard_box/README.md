@@ -9,8 +9,9 @@ met a real box; this round rebuilt it and added `packing_tape`, the `paper` clas
 Poly Haven textures:
 
 - **Photo only** (`brief_photo.json`): the mesh plus renders of the original under the neutral
-  HDRI (hero and top) as the photos; colors from `vtd_prop.py palette`, tape, strap and tear
-  placed by eye with `"band"`.
+  HDRI (front, top, back) as the photos; colors from `vtd_prop.py palette`, tape and strap placed with
+  `"band"`. The open gap in the top, the torn corners, the cracks and the loose shreds of tape are traced from the
+  photos point by point (mask source `"line"`), the marks on the side are text decals.
 - **Original textures as the target** (`brief_reference.json`): the original's shape detail
   (`clean-normal`, `detail-curvature`) and its regions (tape, strap, tear, `ref_masks.py`).
 

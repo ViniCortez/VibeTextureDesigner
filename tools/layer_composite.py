@@ -202,8 +202,8 @@ Recipe keys:
 
 Mask spec (every key optional except the source):
   "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "height" | "crease" | "material" | "decal"
-             | "streaks" | "runs" | "dissolve" | "random" | "sky" | "rest" | "layer:<name>" | "stack:<channel>"
-             | another spec
+             | "streaks" | "runs" | "dissolve" | "random" | "sky" | "rest" | "line"
+             | "layer:<name>" | "stack:<channel>" | another spec
              ("mask" is accepted as an alias of "source"). "map:curvature" reads
              <maps>/curvature.png from the recipe's maps folder. Four maps of the form are worked out from
              the others when a recipe first asks for them (tools/vtd_form.py): "map:shelter" (places hands,
@@ -242,6 +242,10 @@ Mask spec (every key optional except the source):
   "random" source: one value 0-1 for each "per": "face" (default, by the direction a place looks) |
               "island" | "part" (or the ids of a "map": "part_id"), "seed". For "detail": the faces of a
               real box never have quite the same shade or gloss.
+  "line" source: a line you trace on the object, through "points" [[x, up, depth], ...] in 0-1 of the bounding
+              box, "width_m" wide (0.01, or one width per point; one point is a dot): the open gap between two
+              flaps, a tear, a cut, a drip seen in the photo. "ragged" 0-1 tears its outline (0), "soft_m" is the
+              width of the outline (a texel; centimeters for a driver of "dissolve"), "seed".
   "runs" source: drops that follow gravity over the real surface, across UV islands, from the places
               of "from" (a mask). "count" 40, "length" 0.12 and "width" 0.004 in meters, "meander" 0.3,
               "fade" 0.5, "bulb" 0.5 (the drop at the end), "seed". See tools/vtd_runs.py.
@@ -1142,6 +1146,28 @@ class MaskContext:
             return self._fit(bake.image(vtd_form.sky(bake, spread)))
         return self.cached("sky", [spread], ("position", "world_space_normals"), make)
 
+    def line(self, spec: dict) -> np.ndarray:
+        """{"source": "line", "points": [[x, up, depth], ...], "width_m": 0.01}: 1 within half the width of the line
+        through the points, measured in space, so it crosses UV seams. The other keys are in the module's docstring."""
+        points = np.asarray(spec.get("points", []), np.float32).reshape(-1, 3) * np.asarray(self.extent, np.float32)
+        if not len(points):
+            raise SystemExit('"line" needs "points": [[x, up, depth], ...], each 0-1 of the bounding box')
+        half = 0.5 * np.broadcast_to(np.asarray(spec.get("width_m", 0.01), np.float32), (len(points),))
+        valid = self.position()[1]
+        places, short = self.meters()[valid], np.full(int(valid.sum()), np.inf, np.float32)
+        ends = range(1, len(points)) if len(points) > 1 else [0]
+        for k in ends:
+            start, way = points[k - 1], points[k] - points[k - 1]
+            along = np.clip((places - start) @ way / max(float(way @ way), 1e-12), 0.0, 1.0)
+            away = np.linalg.norm(places - start - along[:, None] * way, axis=1)
+            short = np.minimum(short, away - (half[k - 1] + along * (half[k] - half[k - 1])))
+        if spec.get("ragged"):
+            wide = float(2.0 * half.mean())
+            short += float(spec["ragged"]) * 0.25 * wide * self.crumbs(wide, 0.65, int(spec.get("seed", 0)), 0.0)[valid]
+        out = np.zeros(valid.shape, np.float32)
+        out[valid] = np.clip(0.5 - short / max(float(spec.get("soft_m", 0.0)), 1.5 * self.texel_m(), 1e-6), 0.0, 1.0)
+        return out
+
     def calm(self, spec: dict | None = None) -> np.ndarray:
         """{"source": "rest"}: 1 in the rest zones of the recipe (its rest layer's keys, or this spec's own)."""
         own = {k: v for k, v in (spec or {}).items() if k in REST_AREA_KEYS}
@@ -1533,6 +1559,8 @@ class MaskContext:
             mask = self.sky(spec)
         elif source == "rest":
             mask = self.calm(spec)
+        elif source == "line":
+            mask = self.line(spec)
         elif source == "runs":
             mask = self.runs(spec)
         elif source == "decal":

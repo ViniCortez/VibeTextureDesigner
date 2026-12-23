@@ -19,7 +19,7 @@ What it shows (rules 32-36 in `skills/vtd-texturing/SKILL.md`):
 - `"substrate"` on the paint: chips show the wood under it, rust skips the part.
 - The peeling is the condition's own `chips` (preset `wood_flakes`), only its amount is set (1.85 of
   "worn", 15 % of the surface). No mask of the brief's own; "old painted wooden chair" gets the same kind.
-- `"seed": 4` is one take of sixty: the one whose flakes gather most where the original's do.
+- `"seed": 4` is one take of sixty, among the two whose flakes gather most where the original's do.
 - `"base_normal"` with `"smooth"`: the original's soft edges without its flakes.
 - Layers of its own only for what this stool has: the joint across the seat with bare wood along it, and
   two layers of soil measured on the original (the joints, and the board edges).

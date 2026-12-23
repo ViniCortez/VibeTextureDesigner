@@ -51,6 +51,7 @@ SOURCES = {  # mask sources and the keys only they read
     "dissolve": _words("share size_m uneven keep soft seed drivers stretch direction facet_m"),
     "random": _words("per seed map"),
     "sky": _words("spread"),
+    "line": _words("points width_m soft_m ragged seed"),
     "rest": _words("share size_m seed interior flat"),
     "runs": tuple(vtd_runs.KEYS),
     "decal": _words("image at at_m normal size_m up rotate depth_m angle roughness metallic height bevel_px"),

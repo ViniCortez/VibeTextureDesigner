@@ -92,6 +92,7 @@ from __future__ import annotations
 
 import argparse
 import colorsys
+import hashlib
 import json
 import shutil
 import sys
@@ -505,7 +506,13 @@ def shape_decal(spec: dict, out: Path) -> str:
          (w / 2 - shaft, head), (0, head)], fill=rgb + (255,))
     turn = {"up": 0, "left": 90, "down": 180, "right": 270}[spec.get("points", "up")]
     image = image.rotate(turn, expand=True, resample=Image.BICUBIC)
-    name = out / f"decal_arrow_{spec.get('points', 'up')}.png"
+    return save_decal(image, f"arrow_{spec.get('points', 'up')}", out)
+
+
+def save_decal(image: Image.Image, words: str, out: Path) -> str:
+    """Writes a drawn decal under a name of its words and its picture: one word in two colors is two files."""
+    words = "".join(c if c.isalnum() else "_" for c in words.lower())[:40]
+    name = out / f"decal_{words}_{hashlib.sha1(repr(image.size).encode() + image.tobytes()).hexdigest()[:6]}.png"
     image.save(name)
     return str(name)
 
@@ -537,9 +544,7 @@ def text_decal(spec: dict, out: Path) -> str:
         image = Image.fromarray(arr)
     if spec.get("font", "bold") in ("condensed", "stencil"):  # narrow signage letters
         image = image.resize((max(1, int(image.width * 0.72)), image.height), Image.LANCZOS)
-    name = out / ("decal_" + "".join(c if c.isalnum() else "_" for c in spec["text"].lower())[:40] + ".png")
-    image.save(name)
-    return str(name)
+    return save_decal(image, spec["text"], out)
 
 
 def find_font(kind: str) -> str:

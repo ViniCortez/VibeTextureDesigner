@@ -65,6 +65,7 @@ border, soften. What goes wrong with it:
 | what an earlier layer painted | `layer:<name>`; the stack so far: `stack:height`, `stack:roughness`, `stack:luminance` |
 | the inside of a vessel | `map:ambient_occlusion_far`, inverted |
 | rims of a panel | `map:island_edge`; folds inside an island: `map:fold_edge` |
+| one line you see in the photo: an open gap, a tear, a crack, a run | `line` with `points` in 0-1 of the box and a `width_m` per point |
 | puddles and stains that gather against a rim | `noise` averaged with an `edge_falloff` in `ops`, before the levels; `border` for a tide line |
 | streaks from noise | `noise` with `"scale": [40, 4, 40]` (across, up, depth): long along the smaller number |
 

@@ -841,6 +841,24 @@ def test_dissolve_takes_drivers_of_any_weight(box, tmp_path, weight):
     assert marked > 0.7 if weight > 0 else marked < 0.3
 
 
+def test_a_line_is_as_wide_as_it_says_and_runs_over_the_edge_of_a_box(box, tmp_path):
+    ctx = masks(box, tmp_path, 192)
+    line = {"source": "line", "points": [[0.5, 1.0, 0.5], [1.0, 1.0, 0.5], [1.0, 0.5, 0.5]], "width_m": 0.06}
+    mask, places, here = ctx.evaluate(line), ctx.position()[0], ctx.labels() > 0
+    inside = here & (mask > 0.5)
+    assert np.ptp(places[inside][:, 2]) * 0.3 == pytest.approx(0.06, abs=0.008)
+    x, up = places[..., 0], places[..., 1]
+    assert (inside & (up > 0.99) & (x < 0.9)).any() and (inside & (x > 0.99) & (up < 0.7)).any(), "the top and the side"
+    thin = ctx.evaluate({**line, "width_m": [0.0, 0.06, 0.06]}) > 0.5
+    assert thin.sum() < 0.9 * inside.sum()
+    dot = here & (ctx.evaluate({**line, "points": [[1.0, 0.5, 0.5]], "width_m": 0.1}) > 0.5)
+    assert np.linalg.norm((places[dot] - [1.0, 0.5, 0.5]) * 0.3, axis=1).max() < 0.054
+    torn = ctx.evaluate({**line, "ragged": 1.0}) > 0.5
+    assert 0.02 < (torn ^ (mask > 0.5))[here].sum() / inside.sum() < 0.8
+    with pytest.raises(SystemExit, match="points"):
+        ctx.evaluate({"source": "line"})
+
+
 def test_flakes_lie_along_a_direction_and_have_straight_walls(tmp_path):
     ctx = masks(plate(tmp_path / "maps", 256, 0.256), tmp_path, 256)
     flakes = {"source": "dissolve", "share": 0.2, "size_m": 0.05, "keep": 0.5, "uneven": 0, "seed": 2}

@@ -38,7 +38,21 @@ and read as felt, though every number of check 32 fit. So look at `low_light.jpg
 
 Convex edges are crushed: paler, rougher, greyer, with many pale and dark crumbs. `edge_wear` draws them, on
 rounded corners too. A baked curvature of 2-4 mm does not see a rounded corner at all; that is what
-`map:curvature_wide` is for.
+`map:curvature_wide` is for. Where a rim was crushed most the top paper is torn off (`rim_torn`: crumpled grey
+pulp, a step lower) and the board is open in the middle of the worst tears (`rim_hole`).
+
+**The damage a photo shows is part of the object.** A torn corner, a gap between the flaps, a crack, loose shreds
+of tape: the condition cannot know them, and without them the render looks cleaner than the photo. Trace each with
+the mask source `line` (points in 0-1 of the box, one width per point), widest where it gapes:
+
+```json
+{"name": "gap", "effect": "wear", "rules": false, "intensity": false, "soften": false, "fill": {"basecolor": "#14110e", "roughness": 0.95},
+ "mask": {"source": "line", "points": [[0.55, 0.97, 0.09], [0.53, 0.86, 0.5], [0.51, 0.93, 0.9]], "width_m": [0.003, 0.02, 0.003], "ragged": 0.2}}
+```
+
+A tear is two of them: crumpled paper (an `adjust` with `relief`, `step_mm` -0.5 and a `detail` of noise 1 cm wide and
+long along the edge) and a narrower one, nearly black, cut by a noise so that ridges of paper stand in it. The gap
+between two flaps is nearly black down to its walls: brown walls read as a groove.
 
 ## Tape and straps are parts with a hard outline
 

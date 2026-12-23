@@ -257,3 +257,11 @@ def test_pebble_grain_is_a_crevice_network():
     assert 0.12 < (crev > 0.5).mean() < 0.32 and 0.25 < (crev > 0.15).mean() < 0.55
     assert (cells > 0.9).mean() > 0.3, "flat on top"
     assert np.corrcoef(crev.ravel(), cells.ravel())[0, 1] < -0.3   # domes sit between the crevices
+
+
+def test_every_printed_word_has_a_file_of_its_own(tmp_path):
+    # Two signs without letters, or one word in two colors, were written to the same file: both showed the last one.
+    words = [{"text": "\u2602"}, {"text": "\u21c8"}, {"text": "OPEN", "color": "#ffffff"}, {"text": "OPEN", "color": "#000000"},
+             {"shape": "arrow", "color": "#ffffff"}, {"shape": "arrow", "color": "#000000"}]
+    layers, _ = vtd_prop.decal_layers({"decals": [{**word, "at": [0.5, 0.5, 0.5], "size_m": 0.05} for word in words]}, tmp_path)
+    assert len({Path(layer["decal"]["image"]).read_bytes() for layer in layers}) == len(words)
