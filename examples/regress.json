@@ -51,5 +51,11 @@
   "asset": "wooden_bucket_01",
   "bake": ["--bevel-radius 0.002 --curvature-distance 0.005 --samples 12 --only curvature --only position --only world_space_normals --only bevel_normal",
            "--ao-distance 0.08 --ao-far 0.5 --samples 48 --only ambient_occlusion --only ambient_occlusion_far --only island --only material_id"]
+ },
+ "marble_bust": {
+  "asset": "marble_bust_01",
+  "clean": 0.025,
+  "bake": ["--bevel-radius 0.002 --curvature-distance 0.005 --samples 12 --only curvature --only position --only world_space_normals --only bevel_normal",
+           "--ao-distance 0.06 --ao-far 0.4 --samples 48 --only ambient_occlusion --only ambient_occlusion_far --only island --only material_id"]
  }
 }

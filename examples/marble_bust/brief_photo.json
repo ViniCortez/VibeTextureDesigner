@@ -1,0 +1,16 @@
+{
+ "object": "Old Roman marble bust (Poly Haven marble_bust_01, photo only)",
+ "condition": "worn",
+ "size": 2048,
+ "parts": [
+  {
+   "name": "stone",
+   "material": "marble",
+   "params": {
+    "veins": 0.3
+   },
+   "color": "#a9a398",
+   "roughness": 0.26
+  }
+ ]
+}

@@ -49,7 +49,7 @@ KEYWORDS = [
     ("plastic", r"plastic|plastico|plastica|pvc|polymer|polimero|nylon|acrylic|acrilico|bakelite"),
     ("paint", r"paint|painted|painting|pintura|pintad[oa]|tinta|enamel|enamell?ed|esmalte"),
     ("fabric", r"fabric|tecido|cloth|seat|banco|upholstery|upholstered|estofad[oa]|estofamento|cushion|almofada|canvas|lona|webbing|textile|denim|linen|velvet|armchair|poltrona|sofa"),
-    ("stone", r"concrete|concreto|cement|cimento|stone|pedra|brick|tijolo|plaster|gesso|reboco"),
+    ("stone", r"marble|marmore|granite|granito|concrete|concreto|cement|cimento|stone|pedra|brick|tijolo|plaster|gesso|reboco"),
     ("metal", r"steel|aco|iron|ferro|metal|metallic|metalic[oa]|alumini?um|aluminio|brass|latao|copper|cobre|bronze|zinc|zinco|tin|lata|bolt|parafuso|screw|nut|porca|teeth|dente|"
               r"track|esteira|chain|corrente|exhaust|escape|pin|pino|hinge|dobradica"),
     ("paint", r"body|carroceria|chassis|chassi|frame|boom|arm|bucket|cacamba|cabin|cabine|hood|capo|panel|painel|paineis|door|porta"),

@@ -64,6 +64,7 @@
   "glass":   {"shelter": {"tint": 1.0, "gloss": 0.08}, "ground": {"tint": 1.0, "gloss": 0.04}},
   "lens":    {"shelter": {"tint": 1.0, "gloss": 0.08}, "ground": {"tint": 1.0, "gloss": 0.04}},
   "clay":    {"shelter": {"tint": 0.88, "saturation": 0.08, "gloss": 0.15}, "touch": {"tint": 1.02, "gloss": 0.05}, "ground": {"tint": 0.98, "gloss": 0.03}, "face": {"color": 0.03, "roughness": 0.02, "drift": 0.8}},
+  "marble": {"shelter": {"tint": 1.0, "gloss": 0.04}, "touch": {"tint": 1.02, "gloss": -0.05}, "ground": {"tint": 1.0, "gloss": 0.0}, "face": {"color": 0.015, "roughness": 0.01, "drift": 0.6}, "inside": {"tint": [0.92, 0.88, 0.81], "roughness": 0.08}},
   "stone":   {"shelter": {"tint": 0.86, "saturation": -0.05, "gloss": 0.2}, "touch": {"tint": 1.03, "gloss": -0.05}, "ground": {"tint": 0.9, "saturation": 0.05, "gloss": 0.1}, "face": {"color": 0.04, "roughness": 0.02, "drift": 0.6}},
   "unknown": {"shelter": {"tint": 0.86, "saturation": -0.08, "gloss": 0.3}, "touch": {"tint": 1.0, "gloss": -0.15}, "ground": {"tint": 0.94, "saturation": -0.05, "gloss": 0.18}, "face": {"color": 0.03, "roughness": 0.02, "drift": 0.6}}
  },
@@ -131,6 +132,9 @@
     "mask": {"source": "preset", "name": "handling_wear", "params": {"seed": 2}}}
   ],
   "edge_wear": [
+   {"classes": ["stone"], "only_on": ["marble"], "name": "pale_edges", "effect": "wear", "amount": "share", "why": "hands and cloths keep the rounded edges of polished stone clean: a shade paler and whiter, as glossy as the rest, never a line",
+    "adjust": {"tint": [1.14, 1.15, 1.175], "roughness": -0.02}, "opacity": 1.0, "crisp": 0, "soften": false,
+    "mask": {"source": {"source": "map:curvature", "levels": [0.505, 0.59]}, "ops": [{"op": "multiply", "source": "noise", "size_m": 0.05, "octaves": 5, "gain": 0.6, "seed": 3, "levels": [0.2, 0.6]}], "blur": 3}},
    {"classes": ["metal"], "only_on": ["iron_forged"], "name": "rubbed_skin", "effect": "wear", "why": "the oxide skin of forged iron is rubbed satin along its edges, never bright: a little smoother, hardly paler",
     "adjust": {"brightness": 0.015, "roughness": -0.1}, "opacity": 0.6, "crisp": 0,
     "mask": {"source": {"source": "map:curvature_wide", "levels": [0.54, 0.68]}, "ops": [{"op": "average", "source": "noise", "size_m": 0.03, "octaves": 5, "gain": 0.6, "seed": 3, "levels": [0.1, 0.9]}], "levels": [0.35, 0.8]}},
@@ -187,7 +191,7 @@
     "adjust": {"tint": [1.04, 1.07, 0.93], "roughness": 0.1}, "opacity": 0.9, "crisp": 0,
     "mask": {"source": "preset", "name": "edge_wear", "params": {"share": 0.045, "seed": 3, "soft": 0.5}},
     "mask_ops": [{"op": "multiply", "source": "noise", "size_m": 0.05, "octaves": 3, "seed": 5, "levels": [0.3, 0.6]}]},
-   {"classes": ["stone"], "effect": "wear", "amount": "share", "why": "corners crumble to the paler inside",
+   {"classes": ["stone"], "not_on": ["marble"], "effect": "wear", "amount": "share", "why": "corners crumble to the paler inside",
     "adjust": {"brightness": 0.06, "saturation": -0.05, "roughness": 0.05}, "opacity": 0.8,
     "mask": {"source": "preset", "name": "edge_wear", "params": {"share": 0.03, "seed": 3, "soft": 0.4}}},
    {"classes": ["ceramic"], "effect": "wear", "amount": "share", "why": "a glaze rubs matte and pale on its rims",
@@ -195,6 +199,11 @@
     "mask": {"source": "preset", "name": "edge_wear", "params": {"share": 0.02, "seed": 3}}}
   ],
   "chips": [
+   {"classes": ["stone"], "only_on": ["marble"], "name": "broken", "effect": "chips", "rules": false, "intensity": false, "amount": "share", "why": "a knock breaks a crumb off a corner of marble: the break is dull and sugary, soaked browner, with a paler lip, and there are only a few",
+    "adjust": {"tint": [0.92, 0.88, 0.81], "roughness": 0.2}, "fill": {"height": 0.45}, "opacity": 0.9, "edge": "crisp",
+    "detail": {"source": "noise", "size_m": 0.0016, "octaves": 3, "gain": 0.6, "noise_style": "natural", "seed": 5, "depth_mm": 0.35},
+    "mask": {"source": "dissolve", "share": 0.0012, "size_m": 0.012, "keep": 0.8, "uneven": 1.0, "soft": 0.3, "seed": 5,
+             "drivers": [{"weight": 2.5, "mask": {"source": "map:curvature_wide", "levels": [0.55, 0.72]}}]}},
    {"classes": ["paint"], "over": "wood", "effect": "chips", "amount": "share", "why": "paint on wood comes off in whole flakes along the grain, from the edges and ends of the boards; the coats stand half a millimeter over the wood, and dirt darkens the paint round a flake",
     "material": "wood_varnished", "params": {}, "relief": 0.4, "step_mm": -0.7, "height_edge": "sharp",
     "halo": {"width_mm": 18, "gain": 2.2, "adjust": {"tint": [0.86, 0.855, 0.845], "roughness": 0.05}, "noise": 0.5, "noise_mm": 40},
@@ -237,6 +246,12 @@
              "drivers": [{"weight": 3.0, "mask": {"source": "noise", "size_m": 0.13, "octaves": 3, "gain": 0.6, "seed": 14, "levels": [0.55, 0.85]}}]}}
   ],
   "scratches": [
+   {"classes": ["stone"], "only_on": ["marble"], "name": "cracks", "effect": "scratches", "why": "marble cracks in hair-thin wandering lines that take dirt and hardly open: color and gloss, no relief",
+    "adjust": {"tint": [0.8, 0.735, 0.65], "roughness": 0.12}, "opacity": 0.7, "crisp": 0, "soften": false,
+    "mask": {"source": {"source": "grunge", "name": "cracks", "density": 0.7, "width": 0.0011, "fine": 0.7, "scale": 0.45, "seed": 17, "levels": [0.3, 0.9]}, "ops": [{"op": "multiply", "source": "noise", "size_m": 0.05, "octaves": 5, "gain": 0.6, "seed": 18, "levels": [0.42, 0.6]}]}},
+   {"classes": ["stone"], "only_on": ["marble"], "name": "hairlines", "effect": "scratches", "amount": "area", "why": "old hairline scratches and cracks of polished stone have filled with dirt: thin, broken, brown-grey lines, a few",
+    "adjust": {"tint": [0.76, 0.7, 0.62], "roughness": 0.16}, "opacity": 0.85,
+    "mask": {"source": "preset", "name": "surface_scratches", "params": {"area": 1.0, "length": 0.025, "seed": 11}}},
    {"classes": ["wood"], "only_on": ["wood_aged"], "name": "scratches", "effect": "scratches", "amount": "area", "why": "what scraped along bare wood took its dark skin off: thin pale lines that cross the grain, a few",
     "adjust": {"brightness": 0.17, "roughness": 0.16}, "opacity": 0.9,
     "mask": {"source": "preset", "name": "surface_scratches", "params": {"area": 0.2, "length": 0.05, "seed": 11}}},
@@ -257,6 +272,18 @@
     "mask": {"source": "preset", "name": "surface_scratches", "params": {"area": 0.25, "seed": 11}}}
   ],
   "stains": [
+   {"classes": ["stone"], "only_on": ["marble"], "name": "soaked", "effect": "stains", "why": "polished stone drinks slowly: where water and dust rest (folds, under an ear, a groove) a warm brown has soaked in. It colors the stone and dulls it together, fades out over centimeters and never lies on top as a film",
+    "adjust": {"tint": [0.86, 0.815, 0.75], "roughness": 0.2}, "opacity": 0.9, "crisp": 0, "soften": false,
+    "mask": {"source": {"source": "map:shelter", "levels": [0.0, 0.42]}, "ops": [{"op": "multiply", "source": "noise", "size_m": 0.06, "octaves": 7, "gain": 0.65, "noise_style": "natural", "noise_detail": 0.8, "seed": 9, "levels": [-0.2, 0.55]}]}},
+   {"classes": ["stone"], "only_on": ["marble"], "name": "soaked_grooves", "effect": "stains", "why": "deepest in the bottom of a carved groove, and gone a few millimeters up its walls",
+    "adjust": {"tint": [0.83, 0.775, 0.7], "roughness": 0.18}, "opacity": 0.95, "crisp": 0, "soften": false,
+    "mask": {"source": {"source": "map:curvature", "levels": [0.515, 0.12], "blur": 7}, "ops": [{"op": "multiply", "source": "noise", "size_m": 0.05, "octaves": 6, "gain": 0.65, "noise_style": "natural", "noise_detail": 0.8, "seed": 8, "levels": [-0.7, 0.45]}]}},
+   {"classes": ["stone"], "only_on": ["marble"], "name": "soaked_open", "effect": "stains", "why": "and faint clouds of it on the open faces, a hand wide, without an outline",
+    "adjust": {"tint": [0.895, 0.862, 0.81], "roughness": 0.17}, "opacity": 0.85, "crisp": 0, "soften": false,
+    "mask": {"source": "noise", "size_m": 0.1, "octaves": 8, "gain": 0.52, "noise_style": "natural", "noise_detail": 0.4, "seed": 10, "levels": [0.52, 0.95]}},
+   {"classes": ["stone"], "only_on": ["marble"], "name": "runs", "effect": "stains", "why": "old runs of water in one or two places, a finger long and side by side: grey, and more a change of gloss than of color",
+    "adjust": {"tint": [0.78, 0.815, 0.85], "roughness": 0.18}, "opacity": 0.9, "crisp": 0, "soften": false,
+    "mask": {"source": {"source": "runs", "from": {"source": "noise", "size_m": 0.11, "octaves": 2, "seed": 15, "levels": [0.72, 0.82], "ops": [{"op": "multiply", "source": "map:sky", "levels": [0.75, 0.6]}]}, "count": 18, "length": 0.12, "width": 0.004, "meander": 0.1, "fade": 0.3, "bulb": 0.3, "seed": 15}, "ops": [{"op": "multiply", "source": "noise", "size_m": 0.006, "octaves": 4, "seed": 16, "levels": [-0.4, 0.35]}], "blur": 1.2}},
    {"classes": ["fabric"], "name": "damp", "effect": "stains", "amount": "share", "why": "damp drew marks into the cloth, most beside the folds, where it dried last: a shade darker and duller together, torn, never a brown film",
     "adjust": {"tint": [0.935, 0.925, 0.92], "saturation": 0.05, "roughness": 0.18}, "opacity": 0.9, "crisp": 0, "soften": false,
     "mask": {"source": "dissolve", "share": 0.18, "size_m": 0.12, "keep": 0.74, "uneven": 1.0, "soft": 0.95, "seed": 9,
@@ -269,7 +296,7 @@
    {"classes": ["clay"], "name": "film_warm", "effect": "stains", "amount": "share", "why": "and thinner, orange-brown stretches of it that run round the pot",
     "adjust": {"tint": [0.96, 0.99, 0.9], "saturation": -0.04, "roughness": 0.05}, "opacity": 1.0, "crisp": 0, "soften": false,
     "mask": {"source": "dissolve", "share": 0.25, "size_m": [0.12, 0.06, 0.12], "keep": 0.88, "uneven": 0.6, "soft": 1.2, "seed": 19}},
-   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["wood_aged", "iron_forged"], "effect": "stains", "why": "dried water: a few pools on what looks up, thin runs from the edge above",
+   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["wood_aged", "iron_forged", "marble"], "effect": "stains", "why": "dried water: a few pools on what looks up, thin runs from the edge above",
     "fill": {"basecolor": "#3d3529", "roughness": 0.7}, "opacity": 0.14, "soften": {"style": "torn", "width": 12},
     "mask": {"source": "preset", "name": "water_stains", "params": {"seed": 9}}}
   ],
@@ -291,7 +318,7 @@
     "mask": {"source": "preset", "name": "drips", "params": {"count": 50, "seed": 13}}}
   ],
   "rim_dirt": [
-   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["wood_aged", "iron_forged"], "effect": "dirt", "why": "dirt stays along the rims of upward faces, the middle is rubbed clean",
+   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["wood_aged", "iron_forged", "marble"], "effect": "dirt", "why": "dirt stays along the rims of upward faces, the middle is rubbed clean",
     "fill": {"basecolor": "#3a3229", "roughness": 0.82}, "opacity": 0.22,
     "mask": {"source": "preset", "name": "rim_dirt", "params": {"seed": 12}}}
   ],
@@ -302,7 +329,7 @@
    {"classes": ["clay"], "effect": "dirt", "why": "dirt soaks into unglazed clay: the hollows are browner and duller, there is no film to see",
     "adjust": {"tint": [0.8, 0.77, 0.72], "saturation": -0.05, "roughness": 0.08}, "opacity": 0.6, "soften": {"style": "torn", "width": 12, "tear": 0.35, "seed": 7},
     "mask": {"source": "preset", "name": "cavity_dirt", "params": {"seed": 7}}},
-   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["wood_aged"], "effect": "dirt", "why": "grime traces the creases and stays in deep corners",
+   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["wood_aged", "marble"], "effect": "dirt", "why": "grime traces the creases and stays in deep corners",
     "fill": {"basecolor": "#353128", "roughness": 0.8}, "opacity": 0.34, "soften": {"style": "torn", "width": 12, "tear": 0.35, "seed": 7},
     "mask": {"source": "preset", "name": "cavity_dirt", "params": {"seed": 7}}}
   ],
@@ -316,7 +343,7 @@
    {"classes": ["clay"], "effect": "dirt", "why": "the foot stands in the wet: a little browner",
     "adjust": {"tint": [0.92, 0.9, 0.86], "saturation": -0.15, "roughness": 0.05}, "opacity": 0.4, "soften": {"style": "torn", "width": 64, "seed": 8},
     "mask": {"source": "preset", "name": "ground_dirt", "params": {"seed": 8}}},
-   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["wood_aged", "iron_forged"], "effect": "dirt", "why": "splashes and floor dirt in the lowest part",
+   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["wood_aged", "iron_forged", "marble"], "effect": "dirt", "why": "splashes and floor dirt in the lowest part",
     "fill": {"basecolor": "#4a4234", "roughness": 0.86}, "opacity": 0.42, "soften": {"style": "torn", "width": 64, "seed": 8},
     "mask": {"source": "preset", "name": "ground_dirt", "params": {"seed": 8}},
     "detail": {"source": "spectrum", "of": "concrete", "amount": {"color": 0.9, "roughness": 1, "normal": 0, "hue": 1}, "seed": 18}}

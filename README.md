@@ -68,12 +68,12 @@ for agents in [`skills/`](skills/README.md), numbered, and most of them are chec
 
 ## How close it comes
 
-Seventeen builds of ten Poly Haven props, measured with `tools/vtd_look.py` (0 is a flat fill, 100 the original):
+Nineteen builds of eleven Poly Haven props, measured with `tools/vtd_look.py` (0 is a flat fill, 100 the original):
 
 | | Character: the same kind of surface | Match: the same marks in the same places |
 |---|---|---|
-| from the original's own maps (10 builds) | 57 to 76 | 40 to 54 |
-| from a photo (7 builds) | 43 to 65 | 26 to 45 |
+| from the original's own maps (11 builds) | 57 to 76 | 40 to 54 |
+| from a photo (8 builds) | 41 to 65 | 20 to 45 |
 
 The stool, the jerrycan and the console come closest, the ceramic pot is the weakest. What still differs, prop by prop, is in
 [measuring.md](skills/vtd-texturing/references/measuring.md).
@@ -94,6 +94,7 @@ every change. The numbers never replace the look: `tools/vtd_compare.py review` 
 | [**Life jacket**](examples/life_jacket) | Woven cloth and webbing, sun-bleached dye, damp marks, sewn boxes and quilted seams |
 | [**Clay flower pot**](examples/planter_pot) | Unglazed terracotta: a brown film with salts where water dried on the wall, a rubbed rim, the line the soil left inside |
 | [**Wooden bucket**](examples/wooden_bucket) | Old oiled staves in forged iron: black where a hoop, a nail or the next board touches the wood, dry pale borders, thin scratches |
+| [**Marble bust**](examples/marble_bust) | An old polished marble head: a warm brown soaked into every fold, pale rubbed edges, hair-thin dirty cracks, grey runs |
 | [**Rubber boots**](examples/rubber_boots_mud), [**dirty stove**](examples/dirty_stove) | Mud and grease added to textures that stay as they are |
 | [**Props from one photo**](examples/props_from_photo) | Fire alarm, welding cart, gas bottle, ammo can, television, cabinet and a worn metal rack from a single photo each |
 | [**Generator**](examples/polyhaven_generator), [**toolbox**](examples/polyhaven_toolbox) | A finished asset rebuilt: regions, shape detail and printed art from the original, all colors and wear new |
@@ -146,7 +147,7 @@ Big assets with many materials (vehicles, machines) are handled for you:
 | | What | In a recipe |
 |---|---|---|
 | Scans | 48 scans of real surfaces (wood, metal, rust, concrete, plaster, brick, stone, ground, asphalt, tiles, roofing, fabric, leather), downloaded on first use and cached | `{"textures": "scan:rough_wood"}` |
-| Materials | 21 procedural materials (bare, painted and galvanized steel, cast iron, forged iron, rusted iron, aluminum, copper, brass, rubber, plastic, varnished wood, old bare wood, concrete, painted plaster, glazed ceramic, terracotta, leather, woven fabric, cardboard, packing tape) | `{"material": "steel_painted"}` |
+| Materials | 22 procedural materials (bare, painted and galvanized steel, cast iron, forged iron, rusted iron, aluminum, copper, brass, rubber, plastic, varnished wood, old bare wood, concrete, marble, painted plaster, glazed ceramic, terracotta, leather, woven fabric, cardboard, packing tape) | `{"material": "steel_painted"}` |
 | Mask presets | 19 mask presets for wear and dirt (edge wear, chips, flakes, handling, scratches, creases, rims, ground dirt, dust, water, drips, rust, sun fade, peeling paint) | `{"source": "preset", "name": "edge_wear"}` |
 | Grunges | 19 grunges (spots, speckle, pitting, blotches, mottle, scratches, fibers, smudges, cracks, leaks, dust, splatter, peel, pebble, creases, wrinkles, folds, weave, texel grain) | `{"source": "grunge", "name": "leaks"}` |
 
@@ -185,7 +186,7 @@ blender -b --factory-startup -P tools/blender/render_preview.py -- --mesh jerryc
 | `tools/layer_composite.py` | recipe to maps |
 | `tools/vtd_compare.py` | renders a result and its original in the same light and shows where they differ |
 | `tools/vtd_look.py` | two scores against an original: is it the same kind of surface, and are the marks where they were |
-| `tools/vtd_check.py` | 41 numbered checks for the rules in the skill, with or without an original |
+| `tools/vtd_check.py` | 42 numbered checks for the rules in the skill, with or without an original |
 | `tools/vtd_regress.py` | rebuilds the trained props and says what a change made better or worse |
 | `tools/vtd_reference.py` | reads regions, shape detail and printed art from finished textures |
 | `tools/vtd_recipe.py`, `tools/vtd_decals.py`, `tools/vtd_form.py` | check a recipe; find a spot for a decal; maps of shelter, sky and rounded edges |

@@ -1,6 +1,6 @@
 # Concrete, plaster and stone
 
-Class `stone`, materials `concrete` and `plaster_painted`; natural stone and brick come from scans.
+Class `stone`, materials `concrete`, `plaster_painted` and `marble`; rough natural stone and brick come from scans.
 
 ```json
 {"object": "concrete road barrier", "condition": "worn",
@@ -23,3 +23,22 @@ Class `stone`, materials `concrete` and `plaster_painted`; natural stone and bri
   `runs` or `streaks` from their mask.
 - Outside, dirt is a band of splash at the foot, streaks under ledges and joints, and dust or growth on
   what looks up. Damp stone is darker and smoother, not only darker.
+
+## Polished marble (rule 63, the bust)
+
+`{"material": "marble", "color": "#a9a398", "roughness": 0.26}`; "old marble bust" gives it by itself. Measured on Poly Haven's
+`marble_bust_01`, whose open faces lie at L* 66 and roughness 0.24:
+
+- **It is stained from inside.** Where water and dust rest (folds, behind an ear, under the chin, the grooves of the hair) the stone is
+  8-10 L* darker, twice as colored for its lightness (b* 7 to 12) and rougher (0.24 to 0.45), all three together. The tone follows the
+  occlusion from its first shade and fades out over centimeters; there is no outline. It is a tint (rows `soaked`, `soaked_grooves`).
+  A grey-brown dirt fill there reads as concrete: the generic dirt, rim, ground and water films leave this material alone.
+- **Edges are pale**: +6 L* and less yellow on every rounded edge, as glossy as the rest. Wide and soft (row `pale_edges`).
+- The open faces have faint clouds of the same brown, a hand wide. Built with `dissolve` they got crumbly outlines; a plain noise of few
+  strong octaves is right.
+- Marks on the open faces are irregular specks of a millimeter, brown or pale, and hair-thin cracks. `pitting` drew round dots: an eggshell.
+- **Cracks, hairlines and runs are color and gloss only.** Only a broken corner has relief: sugary, dull, a few.
+- Runs are grey and a change of gloss (0.24 to 0.42), side by side in one or two places.
+- **The carving comes from the mesh or a base normal**, never from noise. Clean such a normal with a low `--threshold` (0.025): on carved
+  stone the soft slopes are the form. When it brings the breaks as well, `"skip": ["chips"]`.
+- New marble: `"condition": "clean"`, #cfcac0, roughness 0.12.

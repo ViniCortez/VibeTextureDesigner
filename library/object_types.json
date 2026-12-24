@@ -210,6 +210,14 @@
     {"name": "body", "material": "ceramic_glazed", "color": "#a79065", "roughness": 0.5, "params": {"flow": 0.3, "stains": 0.8, "pool": 0.6, "breaks": 0.35, "rings": 0.3}}],
    "notes": "Aged glazed ceramic (Poly Haven ceramic_pot, 21/12): the glaze varies by gravity and thickness, fine vertical runs, darker glossier pooling where it collects (the foot of a neck, under a rim), paler where it breaks over edges, faint throwing rings; use adds grey-olive seepage stains that come from above (rim, lid, handles) and fade out down the part (stain_low, stain_high), with the lower body calm and pale. Take the clean glaze color from a calm band, not the median of a stained part. A glaze is glass: no relief except throwing ridges (ring_relief with the part's relief 6-12) and raw clay (grit, unglazed). Lustre glazes: lustre 0.7. Sheltered undersides (a lid's flange) dark: \"underside\"; inside of handles: \"interior\" (rule 50)."
   },
+  "statue": {
+   "keywords": ["statue", "bust", "sculpture", "statuette", "figurine", "marble", "fireplace", "mantelpiece", "tombstone", "gravestone", "estatua", "busto", "escultura", "estatueta", "marmore", "lareira", "lapide"],
+   "strong": ["marble", "bust", "statue", "marmore", "busto", "estatua"],
+   "condition": "worn",
+   "parts": [
+    {"name": "body", "material": "marble", "color": "#a9a398", "roughness": 0.26}],
+   "notes": "Polished marble (Poly Haven marble_bust_01, 24/12): warm grey white, satin (0.22 open, 0.45 in its folds). Age soaks into it: a warm brown in every fold and groove, pale rubbed edges, hair-thin dirty cracks, a few grey runs. New marble: condition clean, color #cfcac0, roughness 0.12. A carved relief that the mesh lacks needs a base normal (rule 63)."
+  },
   "clay_pot": {
    "keywords": ["flower pot", "flowerpot", "plant pot", "planter", "pot", "jug", "vase", "urn", "jar", "bowl", "amphora", "roof tile", "clay", "terracotta", "vaso", "vaso de planta", "jarro", "jarra", "pote", "tigela", "moringa", "filtro", "telha", "barro", "terracota", "argila"],
    "strong": ["terracotta", "clay", "unglazed", "flower pot", "flowerpot", "terracota", "barro", "argila"],
@@ -311,6 +319,7 @@
   "fabric": {"words": ["fabric", "cloth", "textile", "canvas", "nylon", "polyester", "linen", "cotton", "wool", "denim", "webbing", "tarp", "tecido", "pano", "lona", "linho", "algodao", "jeans", "sarja"], "color": "#8a857a", "roughness": 0.8},
   "ceramic_glazed": {"words": ["ceramic", "ceramics", "porcelain", "stoneware", "earthenware", "glazed", "ceramica", "porcelana", "faianca"], "color": "#a79065", "roughness": 0.4},
   "terracotta": {"words": ["terracotta", "clay", "unglazed", "terracota", "barro", "argila"], "color": "#ab6a50", "roughness": 0.6},
+  "marble": {"words": ["marble", "alabaster", "travertine", "polished stone", "marmore", "alabastro", "travertino", "pedra polida"], "color": "#a9a398", "roughness": 0.26},
   "concrete": {"words": ["concrete", "cement", "stone", "brick", "concreto", "cimento", "pedra", "tijolo"], "color": "#9a968c", "roughness": 0.9},
   "plaster_painted": {"words": ["plaster", "stucco", "drywall", "gesso", "reboco"], "color": "#c9c4b6", "roughness": 0.75},
   "chrome": {"words": ["chrome", "chromed", "cromado", "cromada", "cromo"], "color": "#c9cbcc", "roughness": 0.08},
