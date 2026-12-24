@@ -26,8 +26,8 @@ ROOT = Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "library"
 MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic": "plastic",
                   "rubber": "rubber", "steel_bare": "metal", "steel_galvanized": "metal",
-                  "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal", "cast_iron": "metal",
-                  "chrome": "chrome", "wood_varnished": "wood", "cardboard": "paper", "packing_tape": "plastic", "concrete": "stone",
+                  "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal", "cast_iron": "metal", "iron_forged": "metal",
+                  "chrome": "chrome", "wood_varnished": "wood", "wood_aged": "wood", "cardboard": "paper", "packing_tape": "plastic", "concrete": "stone",
                   "ceramic_glazed": "ceramic", "leather": "leather", "fabric": "fabric", "terracotta": "clay"}
 # Which class a scan has when the part does not say (library/scans.json, "category").
 SCAN_CLASS = {"wood": "wood", "metal": "metal", "concrete_plaster": "stone", "brick_stone": "stone", "ground": "stone",
@@ -39,7 +39,7 @@ SCAN_KEYS = ("textures", "tile", "uv_rotate", "part_offset", "part_variation", "
 # ammo can and TV paint are smooth (fine relief 0.1-0.3), the welding cart's tubes satin (1.0),
 # the fire alarm and the LPG tank textured (1.8-3.3). Scales the grain's height only.
 FINISH = {"smooth": 0.1, "satin": 1.0, "textured": 2.0, "rough": 3.5}
-RUSTS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted", "cast_iron")
+RUSTS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted", "cast_iron", "iron_forged")
 
 
 KEYS = {  # where a key may stand -> the keys known there
@@ -247,7 +247,7 @@ PAINTED = ("painted", "repainted", "pintado", "pintada")
 DARK, LIGHT = ("dark", "deep", "escuro", "escura"), ("light", "pale", "claro", "clara")
 SMALL = ("a an the of in on at to for from by is it its this that some made used as my our o os as um uma uns umas de do da dos das em no na nos nas para por que "
          "meu minha feito feita color colored colour coloured cor").split()
-METALS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted", "cast_iron", "aluminum", "chrome")  # one kind of object can be made of any of them
+METALS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted", "cast_iron", "iron_forged", "aluminum", "chrome")  # one kind of object can be made of any of them
 
 
 @functools.lru_cache(maxsize=None)
@@ -345,8 +345,8 @@ def kind_of(own: list, pieces: list, made_of: str | None, lib: dict) -> str | No
 def of_material(part: dict, made_of: str | None, any_metal: bool, lib: dict) -> dict:
     """The part itself when it is made of that already, else one of that material with its usual color and gloss."""
     usual = part.get("material") or part.get("class")
-    if made_of in (None, usual) or any_metal and usual in METALS:
-        return part
+    if made_of in (None, usual) or any_metal and usual in METALS or (made_of, usual) == ("wood_varnished", "wood_aged"):
+        return part  # "wood" alone says nothing about a varnish: a bucket's is bare
     entry = lib["materials"][made_of]
     if made_of in ("chrome", "glass"):  # no library material: a fill with the class of its own
         return {"name": part["name"], "fill": {"basecolor": entry["color"], "roughness": entry["roughness"], "metallic": float(made_of == "chrome")}, "class": made_of}
@@ -374,8 +374,8 @@ def paint(part: dict, words: list, lib: dict) -> set:
         if name not in (None, "white"):  # colored through: a dark glass of that hue
             part["fill"]["basecolor"] = shade(color["hex"], 0.6 if dark else 1.0 if light else 0.8, 1.2)
         return used
-    if cls == "metal" and not (part["material"] == "cast_iron" and name in ("black", "charcoal", "brown")):  # iron is black by itself
-        if part["material"] in ("aluminum", "cast_iron"):
+    if cls == "metal" and not (part["material"] in ("cast_iron", "iron_forged") and name in ("black", "charcoal", "brown")):  # iron is black by itself
+        if part["material"] in ("aluminum", "cast_iron", "iron_forged"):
             part["substrate"] = {"material": part["material"]}
         part.pop("params", None)
         part.update(material="steel_painted", roughness=0.45)

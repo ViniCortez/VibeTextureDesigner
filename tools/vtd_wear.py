@@ -22,7 +22,7 @@ from vtd_brief import FINISH, library, material, part_class, part_only, resolve,
 from vtd_reference import hex_srgb
 
 PLAIN = {"rules": False, "intensity": False, "thin": False}  # not wear: the form decides, nothing else
-META = ("classes", "over", "rusts", "not_on", "feature", "amount", "why")  # keys of conditions.json that are not a layer's
+META = ("classes", "over", "rusts", "only_on", "not_on", "feature", "amount", "why")  # keys of conditions.json that are not a layer's
 # Rows of library/spectra.json: what a surface of this class looks like once it is old. The library material brings the
 # grain it has when new; the condition says how far a part has gone from there. Paint and plastic were measured both new and
 # old ("aging" in conditions.json), so they go from one row to the other.
@@ -92,13 +92,19 @@ def grain(part: dict, brief: dict, condition: str, seed: int, faces: float = 1.0
         out.append({"source": "spectrum", **row, **({"amount": amount} if set(amount.values()) != {1.0} else {}), "seed": seed})
         if (mottle := round(number(part.get("mottle")) * lib["aging"].get(cls, {}).get("mottle", {}).get(condition, 1.0), 3)) != 1.0:
             out[0]["mottle"] = mottle
-    face = lib["exposure"].get(cls, {}).get("face")
+    face = exposed(part).get("face")
     if face and faces > 0:
-        out.append({"source": "random", "per": "face", "seed": seed, **{c: round(v * faces, 4) for c, v in face.items()}})
+        out.append({"source": "random", "per": face.get("per", "face"), "seed": seed, **{c: round(v * faces, 4) for c, v in face.items() if c != "per"}})
     return out
 
 
 # ---------------------------------------------------------------- exposure
+def exposed(part: dict) -> dict:
+    """The row of "exposure" for a part: its material's own one, else its class's."""
+    table = library("conditions")["exposure"]
+    return table.get(part.get("material")) or table.get(part_class(part), {})
+
+
 def strengths(part: dict, brief: dict, condition: str) -> dict:
     """How strongly each term of the exposure works on a part: the condition's, times the brief's, times the part's."""
     out = dict.fromkeys(("shelter", "touch", "ground", "face"), 1.0)
@@ -149,12 +155,12 @@ def masks(seed: int) -> dict:
 def exposure(brief: dict, parts: list, condition: str, seed: int) -> list:
     """Color and gloss that follow the form, per class of material (finding of the December 2026 review: the form
     explains 30 to 66 % of the large gloss changes of an original and explained almost nothing of ours)."""
-    table, inside = library("conditions")["exposure"], inside_parts(brief, parts)
+    inside = inside_parts(brief, parts)
     # A brief that darkens its recesses by hand has that part of it already.
     by_hand = min(1.0, number(brief.get("occlusion"), 0.0) / 0.5)
     groups: dict = {}
     for part in parts:
-        entry, power, rough = table.get(part_class(part), {}), strengths(part, brief, condition), roughness_of(part)
+        entry, power, rough = exposed(part), strengths(part, brief, condition), roughness_of(part)
         for term in ("shelter", "touch", "ground"):
             values = entry.get(term)
             k = power[term]
@@ -299,6 +305,8 @@ def fits(row: dict, part: dict) -> bool:
     if "classes" in row and part_class(part) not in row["classes"]:
         return False
     if row.get("rusts") and not rusts(part) or {part.get("material"), part.get("substrate", {}).get("material")} & set(row.get("not_on", ())):
+        return False
+    if "only_on" in row and part.get("material") not in row["only_on"]:
         return False
     under = substrate_class(part)
     if row.get("over") == "metal":

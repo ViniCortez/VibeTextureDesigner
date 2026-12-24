@@ -204,7 +204,7 @@ Recipe keys:
 
 Mask spec (every key optional except the source):
   "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "height" | "crease" | "material" | "decal"
-             | "streaks" | "runs" | "dissolve" | "random" | "sky" | "rest" | "line"
+             | "streaks" | "runs" | "dissolve" | "random" | "sky" | "rest" | "line" | "near"
              | "layer:<name>" | "stack:<channel>" | another spec
              ("mask" is accepted as an alias of "source"). "map:curvature" reads
              <maps>/curvature.png from the recipe's maps folder. Four maps of the form are worked out from
@@ -242,12 +242,16 @@ Mask spec (every key optional except the source):
               heavy 2.6). "uneven" 0.5: how much they gather in places (0 scatters them like salt),
               "keep" 0.95 crumbly to 0.6 smooth, "soft" 0.15: width of the outline, "seed".
   "random" source: one value 0-1 for each "per": "face" (default, by the direction a place looks) |
-              "island" | "part" (or the ids of a "map": "part_id"), "seed". For "detail": the faces of a
+              "island" | "board" (islands that go on in each other are one: no tone changes at a UV seam) |
+              "part" (or the ids of a "map": "part_id"), "seed". For "detail": the faces of a
               real box never have quite the same shade or gloss.
   "line" source: a line you trace on the object, through "points" [[x, up, depth], ...] in 0-1 of the bounding
               box, "width_m" wide (0.01, or one width per point; one point is a dot): the open gap between two
               flaps, a tear, a cut, a drip seen in the photo. "ragged" 0-1 tears its outline (0), "soft_m" is the
               width of the outline (a texel; centimeters for a driver of "dissolve"), "seed".
+  "near" source: 1 where the surface touches what "of" (a mask spec) covers, 0 at "reach_m" (0.02) from it, measured
+              in space over UV islands and parts and not through a board: the black an iron nail leaves in wood
+              ({"source": "near", "of": {"source": "material", "class": ["metal"]}, "reach_m": 0.015}).
   "runs" source: drops that follow gravity over the real surface, across UV islands, from the places
               of "from" (a mask). "count" 40, "length" 0.12 and "width" 0.004 in meters, "meander" 0.3,
               "fade" 0.5, "bulb" 0.5 (the drop at the end), "seed". See tools/vtd_runs.py.
@@ -1109,13 +1113,13 @@ class MaskContext:
         return (np.bincount(group, values) / np.bincount(group))[group].astype(np.float32)
 
     def random(self, spec: dict) -> np.ndarray:
-        """{"source": "random", "per": "face" | "island" | "part", "seed": 0}: one value for each, 0-1.
+        """{"source": "random", "per": "face" | "island" | "board" | "part", "seed": 0}: one value for each, 0-1.
 
         The faces of a real box never have quite the same shade: give a layer's "detail" this source
         with a small "color", "roughness" or "drift". per "face" goes by the direction a place
         faces, so nothing changes at a UV seam; "part" by material region, or by the ids of another map
         with "map": "part_id". The values are spread evenly, in random order."""
-        per, seed = one_of(spec, "per", ("face", "island", "part")), int(spec.get("seed", 0))
+        per, seed = one_of(spec, "per", ("face", "island", "board", "part")), int(spec.get("seed", 0))
         if per == "face" and "map" not in spec:
             def make():
                 normals, valid = self.world_normals(), self.position()[1]
@@ -1130,13 +1134,29 @@ class MaskContext:
             ids = np.rint(self.picked(spec["map"]) * 65535.0).astype(np.int64)
         elif per == "part" and self.regions is not None:
             ids = self.regions.ids
+        elif per == "board" and self.labels() is not None and self.world_normals() is not None:
+            valid = self.labels() > 0
+            ids = vtd_form.boards(self.labels(), self.meters()[valid].astype(np.float64), self.world_normals()[valid], self.texel_m())
         else:
-            ids = self.labels() if per == "island" else None
+            ids = self.labels() if per in ("island", "board") else None
         if ids is None:
             return np.full((self.size, self.size), 0.5, np.float32)
         known, inverse = np.unique(ids, return_inverse=True)
         order = np.random.default_rng(seed + 17).permutation(len(known))
         return ((order + 0.5) / len(known)).astype(np.float32)[inverse].reshape(ids.shape)
+
+    def near(self, spec: dict) -> np.ndarray:
+        """{"source": "near", "of": mask spec, "reach_m": 0.02}: how near a place lies to what "of" covers."""
+        if "of" not in spec:
+            raise SystemExit('"near" needs "of": the mask of what it is near to')
+        valid, normals = self.position()[1], self.world_normals()
+        source = (self.evaluate(spec["of"]) > 0.5) & valid
+        out = np.zeros(valid.shape, np.float32)
+        reach = float(spec.get("reach_m", 0.02))
+        if source.any() and reach > 0:
+            meters = self.meters()
+            out[valid] = vtd_form.nearness(meters[valid], None if normals is None else normals[valid], meters[source], reach, self.texel_m())
+        return out
 
     def sky(self, spec: dict) -> np.ndarray:
         """{"source": "sky", "spread": 35}: how much of the open sky within `spread` degrees of straight
@@ -1571,6 +1591,8 @@ class MaskContext:
             mask = self.calm(spec)
         elif source == "line":
             mask = self.line(spec)
+        elif source == "near":
+            mask = self.near(spec)
         elif source == "runs":
             mask = self.runs(spec)
         elif source == "decal":

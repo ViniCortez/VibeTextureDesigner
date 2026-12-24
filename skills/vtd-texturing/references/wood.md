@@ -1,13 +1,14 @@
 # Wood, bare and painted
 
-Class `wood`, and class `paint` with wood under it. Rules 31, 32, 33, 36.
+Class `wood`, and class `paint` with wood under it. Rules 31, 32, 33, 36, 62.
 
 ## Bare wood
 
 - **A scan first**: `"textures": "scan:rough_wood"`, `"scan:plywood"`, `"scan:weathered_brown_planks"` ... (`python tools/vtd_scans.py list`).
   Boards need the grain along their length: `uv_rotate`, `part_offset`, and for crates `strips` and
   `part_variation` with a baked `part_id`, so no two planks match (`examples/wooden_crate`).
-- **`wood_varnished`** when nothing fits: growth bands, fine streaks, short pores, varnish. Always set
+- **`wood_aged`** for old boards without a varnish: buckets, barrels, tools, barn doors (next section).
+- **`wood_varnished`** for furniture and veneer when no scan fits: growth bands, fine streaks, short pores, varnish. Always set
   `"params": {"direction": "grain"}`: the build writes `grain_dir.png`, one direction per board. Degrees suit flat boxes
   only and break up on turned legs. It has no knots and no cathedral figure.
 - `varnish` 0 for raw wood, with more `streaks` (0.45) for old wood. The gloss is `roughness`, pulled toward 0.18 by
@@ -15,6 +16,28 @@ Class `wood`, and class `paint` with wood under it. Rules 31, 32, 33, 36.
 - Wood greys with age by itself (`fade`). On a scan fade is a shift, greyer and lighter, never a coat of one
   color. Big noise masks on wood read as clouds: keep the noise of a sun or damp mask fine and its
   opacity low, and lift the scan's own contrast instead.
+
+## Old bare wood (rule 62, the bucket)
+
+`{"material": "wood_aged", "color": "#72482a", "roughness": 0.52}`; "old wooden bucket" gives it by itself. Measured on Poly Haven's
+`wooden_bucket_01`, whose open boards lie at L* 35 and roughness 0.51:
+
+- **Contact is black.** Under and beside a hoop, round a nail and in the joints water stays, and iron turns wet oak black: L* 17-24,
+  roughness 0.75-0.9. The tone goes down in step with the occlusion, over about 2 cm, soft, and the grain shows through. It is a tint of
+  the wood, 1.1 times as colored for its lightness as the open face. A grey-brown dirt fill there is wrong at any strength:
+  the generic dirt, rim, ground and water films leave this material alone.
+- The mask is the near occlusion (`--ao-distance` 0.05-0.1) and the source `near` for iron that hides nothing, such as a nail:
+  `{"source": "near", "of": {"source": "material", "class": ["metal"]}, "reach_m": 0.016}`. It measures in space and not through a board,
+  so a hoop outside does not stain the inside.
+- **Borders dry out**: 3-5 mm along every edge of a board greyer (a* 15 to 9), rougher (0.73), about as light, ragged on the inner side,
+  with a darker shade behind them (row `dry_borders` of `edge_wear`).
+- **Every board has its own tone** (`boards`; L* 4 apart). It goes per board and not per UV island: `"per": "board"` joins islands that
+  go on in each other.
+- **The grain is short.** Marks are 1.4 times longer than wide in color and like cracks in the relief. Long bright streaks are veneer.
+- Scratches are thin, pale and few, in color and gloss, never in the normal map.
+- **Hoops, nails and handles are `iron_forged`**: roughness 0.45-0.65 with an even skin, a red breath of rust in the hollows. Dark
+  `steel_bare` got mirror spots (roughness 0.2) where hands would rub it.
+- The parts: the wood first, then the iron with `"where": {"islands": [...]}`; without a part for the iron nothing knows where to stain.
 
 ## Wood with iron hardware (rule 31, the crate)
 

@@ -18,6 +18,7 @@ from vtd_maps import write_png16  # noqa: E402
 
 
 def test_every_wear_layer_names_a_known_effect_and_class():
+    import vtd_brief
     import vtd_regions
     lib = json.loads((TOOLS.parent / "library" / "conditions.json").read_text())
     for name, rows in lib["effects"].items():
@@ -25,7 +26,9 @@ def test_every_wear_layer_names_a_known_effect_and_class():
             assert row["effect"] in vtd_regions.EFFECTS and set(row.get("classes", [])) <= set(vtd_regions.CLASSES), name
     for name, condition in lib["conditions"].items():
         assert set(condition["wear"]) <= set(lib["effects"]), name
-    assert set(lib["exposure"]) == set(lib["ages"]) | {"glass", "lens"} == set(vtd_regions.CLASSES)
+    own = {"wood_aged", "iron_forged"}  # materials with an exposure of their own, unlike their class's
+    assert set(lib["exposure"]) - own == set(lib["ages"]) | {"glass", "lens"} == set(vtd_regions.CLASSES)
+    assert own <= set(vtd_brief.materials())
     assert set(lib["aliases"].values()) <= set(lib["conditions"])
 
 

@@ -43,8 +43,8 @@ def test_every_alias_is_a_condition():
     ("metal chair", "metal_furniture", "steel_painted"), ("leather armchair", "leather_furniture", "leather"), ("fridge", "appliance", "steel_painted"),
     ("tire", "tire", "rubber"), ("concrete barrier", "barrier", "concrete"), ("gate", "gate", "steel_painted"), ("wrench", "hand_tool", "steel_bare"),
     ("wooden barrel", "barrel", "wood_varnished"), ("ammo box", "ammo_box", "steel_painted"), ("used green steel jerrycan", "jerrycan", "steel_painted"),
-    ("old wooden table", "wooden_furniture", "wood_varnished"), ("old wooden bucket with iron hoops", "wooden_bucket", "wood_varnished"),
-    ("balde de madeira com aros de ferro", "wooden_bucket", "wood_varnished"), ("blue bucket", "plastic_container", "plastic"),
+    ("old wooden table", "wooden_furniture", "wood_varnished"), ("old wooden bucket with iron hoops", "wooden_bucket", "wood_aged"),
+    ("balde de madeira com aros de ferro", "wooden_bucket", "wood_aged"), ("blue bucket", "plastic_container", "plastic"),
     ("balde", "plastic_container", "plastic"), ("metal bucket", "metal_bucket", "steel_galvanized"), ("balde de aço", "metal_bucket", "steel_galvanized")])
 def test_objects_in_both_languages(text, kind, material):
     found = vtd_brief.describe(text)
@@ -81,7 +81,7 @@ PLASTIC, WOOD, STEEL, LEATHER, IRON = "plastic", "wood_varnished", "steel_painte
     ("mesa de madeira com pés de ferro", "wooden_furniture", WOOD, {"feet": IRON}), ("steel chair with wooden seat", "metal_furniture", STEEL, {"seat": WOOD}),
     ("chrome bar stool with black leather seat", "metal_furniture", "chrome", {"seat": LEATHER}), ("panela de ferro fundido com tampa de vidro", "generic_metal", IRON, {"lid": "glass"}),
     ("faca com cabo de madeira", "hand_tool", "steel_bare", {"handle": WOOD}), ("galvanized bucket with a wooden handle", "metal_bucket", "steel_galvanized", {"handle": WOOD}),
-    ("barril de madeira com aros de ferro", "wooden_bucket", WOOD, {"hoops": "steel_bare"}), ("copper kettle with a black plastic handle", "cookware", "copper", {"handle": PLASTIC}),
+    ("barril de madeira com aros de ferro", "wooden_bucket", "wood_aged", {"hoops": "iron_forged"}), ("copper kettle with a black plastic handle", "cookware", "copper", {"handle": PLASTIC}),
     # and when it stands without "with", or the object itself has none
     ("steel frame chair with plastic seat", "metal_furniture", STEEL, {"seat": PLASTIC}), ("wooden chair, black leather seat, steel legs", "wooden_furniture", WOOD, {"seat": LEATHER, "feet": STEEL}),
     ("mesa de madeira pés de ferro", "wooden_furniture", WOOD, {"feet": IRON}), ("banco de jardim de ferro e madeira", "metal_furniture", STEEL, {}),

@@ -73,6 +73,8 @@ LIMITS = {
     "threads_ref": 0.5,      # Haven cloths 0.39-0.94, paint, wood and brass 0.08-0.16, noise 0.02. Or this share of the reference's
     "clay_stain": 0.3,       # check 39: how closely gloss follows redness on stained clay: a pot 0.89, floor tiles 0.81, roof tiles
                              # 0.36, a clay-colored glaze under brown dirt 0.03
+    "contact": (4.0, 0.1, 0.95),  # check 40: wood where something touches it is this much darker (L*), rougher and, for its lightness,
+                             # as colored as the open wood: the bucket 14, 0.31 and 1.10, under a grey film of dirt 6, 0.17 and 0.86
     "rust_relief": 1.1,      # rust must be rougher in the normal map than the paint around it
     "metal_min": 0.5,        # metal parts keep metallic after dirt
     "damage_ref": 1.5,       # damage share of a part at most this times the reference's (+1 %)
@@ -790,6 +792,38 @@ def clay_is_stained(job: Job) -> None:
                     + (f" vs ref {orig:.2f}" if orig is not None else "") + f" (min {least:.2f})")
 
 
+@check(40, "color", "wood is stained where it is touched", needs=("basecolor", "roughness", "ambient_occlusion"))
+def wood_is_stained(job: Job) -> None:
+    """Rule 62, Poly Haven wooden_bucket_01 (24/12): where a hoop, a nail or the next board lies on old bare wood, water stays
+    and blackens it. The wood itself is darker and duller there and keeps its hue; dirt painted over it is grey. Per part of
+    the material wood_aged, and any wood whose original shows it: near-hidden texels (AO under 0.65) against open ones."""
+    words, ao = "wood is stained where it is touched", job.map("ambient_occlusion")
+    aged = {p["name"] for p in job.parts if p.get("material") == "wood_aged"}
+    names = {p["name"] for p in job.parts if vtd_brief.part_class(p) == "wood"}
+    if job.recipe.get("wear") == "none" or not any(x.get("name", "").startswith("contact") for x in job.layers):
+        aged = set()  # new boards: nothing has touched them for long
+    for name, sel in job.judged(words, job.covered, 20000):
+        if name not in names:
+            continue
+        have = job.get("r", "basecolor") is not None and job.get("r", "roughness") is not None
+        mine = contact_stain(job.lab("o"), job.get("o", "roughness"), ao, sel)
+        orig = contact_stain(job.lab("r"), job.get("r", "roughness"), ao, sel) if have else None
+        if mine is None:
+            job.rep.skip(words, "nothing lies on it", name)
+            continue
+        least = LIMITS["contact"]
+        if orig is not None:
+            if not all(o >= v for o, v in zip(orig, least)):
+                job.rep.skip(words, "the original is not stained there", name)
+                continue
+            least = tuple(min(v, 0.5 * o) for v, o in zip(least[:2], orig)) + (least[2],)
+        elif name not in aged:
+            continue
+        job.rep.add(words, all(m >= v for m, v in zip(mine, least)), f"{name}: {mine[0]:.1f} L* darker, {mine[1]:+.2f} rougher, {mine[2]:.2f} as colored"
+                    + (f" vs ref {orig[0]:.1f}, {orig[1]:+.2f}, {orig[2]:.2f}" if orig is not None else "")
+                    + f" (min {least[0]:.1f}, {least[1]:.2f}, {least[2]:.2f})")
+
+
 @check(6, "relief", "rust has relief", needs=("masks", "normal"))
 def rust_has_relief(job: Job) -> None:
     """Rust has relief where there is rust (ammo box rust was flat, 15/12)."""
@@ -988,9 +1022,10 @@ def rust_amount(job: Job) -> None:
     # Bare wood under peeled paint is caramel, not rust: parts whose damage shows wood skip this.
     wood_under = {n for layer in job.layers if str(layer.get("material", "")).startswith("wood")
                   for n in only_names(layer.get("only")) if layer.get("effect") != "base"}
+    wood_under |= {p["name"] for p in job.parts if p.get("material") == "wood_aged"}  # and so has old oiled wood itself
     for name, sel in job.judged("rust no more than the reference", job.covered, 4000):
         if name in wood_under:
-            job.rep.skip("rust no more than the reference", "bare wood under its paint has the color of rust", name)
+            job.rep.skip("rust no more than the reference", "bare wood has the color of rust", name)
             continue
         ro, rr = (rust_share(job.lab(s)[sel]) for s in "or")
         job.rep.add("rust no more than the reference", ro <= LIMITS["damage_ref"] * rr + 1.0, f"{name}: rust-colored {ro:.1f} % vs ref {rr:.1f} %")
@@ -1452,6 +1487,17 @@ def sheltered_gloss(rough: np.ndarray, ao: np.ndarray, sel: np.ndarray, min_texe
     if shel.sum() < min_texels or open_.sum() < min_texels:
         return None
     return float(np.median(rough[shel]) - np.median(rough[open_]))
+
+
+def contact_stain(lab: np.ndarray, rough: np.ndarray, ao: np.ndarray, sel: np.ndarray, min_texels: int = 4000) -> tuple | None:
+    """(L* darker, rougher, chroma per lightness over the open wood's) of the texels of sel that something nearly touches."""
+    scale = (sel.shape[0] / 2048.0) ** 2
+    near, open_ = sel & (ao < 0.65), sel & (ao > 0.92)
+    if min(near.sum(), open_.sum()) < min_texels * scale:
+        return None
+    (ln, an, bn), (lo, a, b) = np.median(lab[near], 0), np.median(lab[open_], 0)
+    color = (np.hypot(an, bn) / max(ln, 1.0)) / max(np.hypot(a, b) / max(lo, 1.0), 1e-3)
+    return float(lo - ln), float(np.median(rough[near]) - np.median(rough[open_])), float(color)
 
 
 def stain_link(lab: np.ndarray, rough: np.ndarray, sel: np.ndarray) -> float | None:
