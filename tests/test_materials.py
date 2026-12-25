@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import layer_composite as lc  # noqa: E402
+import vtd_check  # noqa: E402
 import vtd_form  # noqa: E402
 import vtd_image  # noqa: E402
 import vtd_morph  # noqa: E402
@@ -44,6 +45,8 @@ MATERIALS = {
     "copper": {"row": "copper", "colors": ("#edb89e", "#b27359"), "rough": (0.3, 0.12), "tone": (4.0, 12.0)},
     "leather": {"row": "leather", "colors": ("#8a5936", "#2b2420"), "rough": (0.4, 0.12), "tone": (1.5, 9.0), "params": {"grain": 1.0},  # the row is of a pebbled hide
                 "until": {"normal": 5}},  # from there on the original's relief is the folds of the cushion, which wear brings
+    "fabric": {"row": "cloth", "colors": ("#e4633f", "#42493f"), "rough": (0.8, 0.12), "tone": (4.0, 14.0),
+               "until": {"normal": 3}},  # beyond the threads the originals' relief is their folds, which wear brings
     "iron_rusted": {"row": "rust", "colors": ("#8a5230", "#4a2413"), "rough": (0.82, 0.14), "tone": (5.0, 20.0)},
     "plaster_painted": {"row": "plaster", "colors": ("#e6e0d2", "#4a5d52"), "rough": (0.7, 0.12), "tone": (1.5, 5.0)},
     "plastic": {"row": "plastic_new", "colors": ("#e8e6e0", "#141414"), "rough": (0.35, 0.12), "tone": (1.0, 2.5)},
@@ -367,3 +370,28 @@ def test_the_warm_patches_of_kraft_are_not_darker(wall, tmp_path):
     warmth = (toned[..., 0] - toned[..., 2]) - (plain[..., 0] - plain[..., 2])
     assert np.percentile(warmth, 95) - np.percentile(warmth, 5) > 0.03, "warmer here, yellower there"
     assert np.abs(lift).max() < 1.5, "L*"
+
+
+# ------------------------------------------------------------------ fabric (rule 60)
+def test_a_cloth_shows_threads_and_other_materials_do_not(close, tmp_path):
+    share = {}
+    for name in ("fabric", "leather", "plastic", "cardboard"):
+        maps = build(close, tmp_path, name)
+        share[name] = vtd_check.thread_share(maps["normal"], np.ones((SIZE, SIZE), bool))
+    assert share["fabric"] > 2 * vtd_check.LIMITS["threads"], share
+    assert max(share[n] for n in share if n != "fabric") < vtd_check.LIMITS["threads"], share
+
+
+def test_threads_run_straight_and_nothing_lies_between_them_and_the_folds(close, tmp_path):
+    normal = build(close, tmp_path, "fabric", weave=1.0, thread=0.0024)["normal"][..., :2]
+    fine = np.abs(np.fft.fft2(normal[..., 0] - normal[..., 0].mean())) + np.abs(np.fft.fft2(normal[..., 1] - normal[..., 1].mean()))
+    row, col = np.unravel_index(np.argmax(fine[:SIZE // 2, :SIZE // 2]), (SIZE // 2, SIZE // 2))
+    assert min(row, col) <= 2 or row == pytest.approx(col, abs=2), "along the axes of the UVs, or where they cross"
+    assert SIZE / max(row, col) == pytest.approx(6, rel=0.12) or SIZE / max(row, col) == pytest.approx(3, rel=0.12), "0.0024 m at 0.4 mm a texel"
+    spread = octaves(normal[..., 0] * 100.0, 6)
+    assert spread[4:].max() < 0.35 * spread[:3].max(), spread
+
+
+def test_denim_has_two_colors_and_a_coated_nylon_one(close, tmp_path):
+    light = {two: lightness(build(close, tmp_path, "fabric", color=rgb("#2c3a55"), pattern="twill", two_tone=two, thread=0.0016)["basecolor"]) for two in (0.0, 1.0)}
+    assert light[1.0].std() > 2.5 * light[0.0].std()

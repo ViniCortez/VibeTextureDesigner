@@ -69,6 +69,8 @@ LIMITS = {
     "sheltered_gloss": 0.12,  # check 30: sheltered minus open roughness, off the reference's by at most this
     "film_relief": 1.25,     # normal tilt inside a film layer over the part around it
     "film_floor": 0.3,       # x100 tilt a film may add on a near-smooth surface (noise, seams)
+    "threads": 0.3,          # check 38: share of the fine relief of a cloth that lies on one regular thread: six Poly
+    "threads_ref": 0.5,      # Haven cloths 0.39-0.94, paint, wood and brass 0.08-0.16, noise 0.02. Or this share of the reference's
     "rust_relief": 1.1,      # rust must be rougher in the normal map than the paint around it
     "metal_min": 0.5,        # metal parts keep metallic after dirt
     "damage_ref": 1.5,       # damage share of a part at most this times the reference's (+1 %)
@@ -748,6 +750,25 @@ def scratches_in_the_relief(job: Job) -> None:
                     f"{name}: {new:.1%} of it on grooves and ridges the reference does not have (max {LIMITS['scratch_share']:.0%}); all of them {a:.1%} vs ref {b:.1%}")
 
 
+@check(38, "relief", "cloth shows its threads", needs=("normal",))
+def cloth_is_woven(job: Job) -> None:
+    """Rule 60: a cloth is told from plastic, paper and leather by its threads: straight,
+    evenly spaced, one next to the other. Cloth made as plastic had grain as strong as the original's and no thread in it. Per
+    part of the class fabric, on whole squares of 64 texels: how much of the fine relief repeats at one distance."""
+    names = {p["name"] for p in job.parts if vtd_brief.part_class(p) == "fabric"}
+    for name, sel in job.judged("cloth shows its threads", job.covered, 4000):
+        if name not in names:
+            continue
+        mine = thread_share(job.get("o", "normal"), sel)
+        orig = thread_share(job.get("r", "normal"), sel) if job.get("r", "normal") is not None else None
+        if mine is None:
+            job.rep.skip("cloth shows its threads", "no whole square of 64 texels on it", name)
+            continue
+        least = LIMITS["threads"] if orig is None else min(LIMITS["threads"], LIMITS["threads_ref"] * orig)
+        job.rep.add("cloth shows its threads", mine >= least, f"{name}: {mine:.0%} of its fine relief lies on regular threads"
+                    + (f" vs ref {orig:.0%}" if orig is not None else "") + f" (min {least:.0%})")
+
+
 @check(6, "relief", "rust has relief", needs=("masks", "normal"))
 def rust_has_relief(job: Job) -> None:
     """Rust has relief where there is rust (ammo box rust was flat, 15/12)."""
@@ -1410,6 +1431,29 @@ def sheltered_gloss(rough: np.ndarray, ao: np.ndarray, sel: np.ndarray, min_texe
     if shel.sum() < min_texels or open_.sum() < min_texels:
         return None
     return float(np.median(rough[shel]) - np.median(rough[open_]))
+
+
+def thread_share(normal: np.ndarray, sel: np.ndarray, most: int = 60) -> float | None:
+    """How much of the fine relief (repeating within 2 to 10 texels) lies on the strongest regular line of threads: the middle value of up
+    to `most` squares of 64 texels on the part. None when it holds none. White noise gives 0.02, the grain of paint or wood 0.08-0.16."""
+    side = 64
+    rows, cols = sel.shape[0] // side, sel.shape[1] // side
+    whole = np.argwhere(sel[:rows * side, :cols * side].reshape(rows, side, cols, side).mean((1, 3)) > 0.98)
+    if not len(whole):
+        return None
+    window = np.hanning(side)[:, None] * np.hanning(side)[None]
+    wave = np.hypot(np.fft.fftfreq(side)[:, None], np.fft.rfftfreq(side)[None])
+    fine, out = (wave > 0.1) & (wave <= 0.5), []
+    for r, c in whole[:: max(1, len(whole) // most)]:
+        tile = normal[r * side:(r + 1) * side, c * side:(c + 1) * side, :2].astype(np.float64)
+        best = 0.0
+        for k in range(2):
+            power = np.where(fine, np.abs(np.fft.rfft2((tile[..., k] - tile[..., k].mean()) * window)) ** 2, 0.0)
+            i, j = np.unravel_index(power.argmax(), power.shape)
+            near = power[np.ix_([(i - 1) % side, i, (i + 1) % side], [v for v in (j - 1, j, j + 1) if 0 <= v < power.shape[1]])].sum()
+            best = max(best, float(near / max(power.sum(), 1e-12)))
+        out.append(best)
+    return float(np.median(out))
 
 
 def fine_detail(lab_l: np.ndarray, sel: np.ndarray, radius: int = 4) -> float:

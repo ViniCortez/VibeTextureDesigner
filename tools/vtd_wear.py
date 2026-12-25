@@ -26,7 +26,7 @@ META = ("classes", "over", "rusts", "not_on", "feature", "amount", "why")  # key
 # Rows of library/spectra.json: what a surface of this class looks like once it is old. The library material brings the
 # grain it has when new; the condition says how far a part has gone from there. Paint and plastic were measured both new and
 # old ("aging" in conditions.json), so they go from one row to the other.
-GRAIN_OF = {"metal": "steel", "rubber": "rubber", "wood": "wood_varnished", "ceramic": "glaze", "leather": "leather", "paper": "cardboard", "stone": "concrete"}
+GRAIN_OF = {"metal": "steel", "rubber": "rubber", "wood": "wood_varnished", "ceramic": "glaze", "leather": "leather", "fabric": "cloth", "paper": "cardboard", "stone": "concrete"}
 
 
 def number(value, default=1.0) -> float:

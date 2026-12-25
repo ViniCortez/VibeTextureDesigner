@@ -307,6 +307,47 @@ def test_stitches_are_dashed_along_the_seam(tmp_path):
     assert np.all((runs[1:-1] >= 5) & (runs[1:-1] <= 7))  # 6 mm stitches with clean gaps
 
 
+def quilt(folder, n=256, deep=0.03):
+    """A cushion 256 mm wide seen from the front, one island, with a slit across the middle that is folded in: both of its sides
+    lie on the same height."""
+    import vtd_reference
+    rows, cols = np.mgrid[0:n, 0:n].astype(np.float32)
+    away = np.abs(rows - n / 2)
+    slit = np.clip(1.0 - away / 24.0, 0.0, 1.0)  # 24 texels of cloth on each side run inwards, not down
+    up = np.where(away < 24, 0.5, 0.5 - np.sign(rows - n / 2) * (away - 24) / n)
+    pos = np.stack([(cols + 0.5) / n, up, 0.9 - slit * deep / 0.1], axis=2)
+    folder.mkdir(exist_ok=True)
+    vtd_reference.write_png16(folder / "position.png", pos.astype(np.float32))
+    island = np.zeros((n, n, 3), np.uint8)
+    island[..., 0] = 1
+    Image.fromarray(island).save(folder / "island.png")
+    (folder / "mesh_info.json").write_text(json.dumps({"bbox_size_m": [0.256, 0.256, 0.1], "meters_per_px": 0.001, "bake_size": n}))
+    return folder
+
+
+def test_a_row_from_point_to_point_is_one_thin_line(tmp_path):
+    maps = quilt(tmp_path / "maps", deep=0.0)
+    row = vtd_prop.stitch_mask({"points": [[0.2, 0.8, 0.9], [0.6, 0.8, 0.9], [0.6, 0.65, 0.9]], "facing": "depth", "stitch_mm": 6, "gap_mm": 2}, maps, 256, {})
+    ys, xs = np.nonzero(row > 0.5)
+    assert xs.min() == pytest.approx(51, abs=3) and xs.max() == pytest.approx(153, abs=3)
+    level = row[:, 60:140] > 0.5
+    assert level.any(axis=0).mean() == pytest.approx(0.75, abs=0.1), "6 mm of thread, 2 mm of gap"
+    assert 1 <= np.count_nonzero(level.any(axis=1)) <= 3
+
+
+def test_the_thread_of_a_quilted_seam_lies_in_the_bottom_of_the_slit_once(tmp_path):
+    # Rule 60: seen from the front both sides of the slit lie on the line, and the row came out twice.
+    maps = quilt(tmp_path / "maps")
+    spec = {"points": [[0.1, 0.5, 0.9], [0.9, 0.5, 0.9]], "facing": "depth"}
+    cache: dict = {}
+    row = vtd_prop.stitch_mask({**spec, "pull_mm": 6}, maps, 256, cache)[:, 40:216] > 0.5
+    lines = np.flatnonzero(row.any(axis=1))
+    assert len(lines) <= 3 and abs(lines.mean() - 128) < 2, lines
+    pull = cache["pull"][:, 128]
+    assert np.argmax(pull) == pytest.approx(128, abs=2) and pull[0] < 0.05, "deepest at the thread, gone at the edge of the panel"
+    assert np.abs(np.diff(cache["pull"], axis=0)).max() < 0.12, "no step where the pull ends"
+
+
 def test_pebble_grain_is_a_crevice_network():
     # Rule 52: leather grain is a net of narrow crevices between flat, raised cells, not round dots or
     # clouds. On the ottoman's scan the crevices take about a fifth of the surface and join up everywhere:

@@ -107,7 +107,7 @@ the others; `palette` reads colors and a gloss hint from the photo.
 | `exposure` | 1: color and gloss follow the shape (sheltered darker and duller, touched smoother, the foot duller, each side its own tone). 0 off, or `{"shelter": 1, "touch": 0.5, "ground": 0, "face": 1}`; `ground` 0 for what hangs on a wall |
 | `occlusion` | 0.2-0.35 darkens deep recesses; from 0.5 it replaces the shelter tone |
 | `interior`, `underside` | `true` ages the inside of vessels, and faces that look down under an overhang. `interior` needs `--ao-far` |
-| `decals`, `stitches` | printed or molded text and signs; rows of thread |
+| `decals`, `stitches` | printed or molded text and signs; rows of thread along islands, a band or `points`, `pull_mm` for a quilted seam |
 | `base_normal` | the original's cleaned normal map; the baked bevels are taken without it |
 | `tweak`, `skip` | change or drop a layer the build writes, by its name in the recipe: `"tweak": {"grime": {"opacity": 0.3}}` |
 | `layers` | recipe layers of your own, on top (recipe.md) |
@@ -270,6 +270,7 @@ day/month of December 2026; "owner" marks what Vini said himself.
 | 57 | Judge what the eye sees, not medians. | A flat fill beat good textures in the old score (22/12). | by eye | measuring.md |
 | 58 | Relief is features (creases, dents, folds) with calm between, not bumps all over. | A board read as felt though its numbers fit (22/12). | 12, by eye | cardboard.md, measuring.md |
 | 59 | A library material is a clean surface; age is layers on top of it. | The old ones brought camouflage and white dashes to every prop (22/12). | 2, by eye | recipe.md |
+| 60 | Cloth is threads: straight, evenly spaced, felt at one or two texels, and smooth between them and the folds. It fades in color, not in lightness, and damp marks it without a brown film. | Cloth made as plastic had grain and no thread. | 38 | leather.md |
 
 The research behind 22-27 and its sources: `docs/texturing_concepts.md`.
 
@@ -278,7 +279,7 @@ The research behind 22-27 and its sources: `docs/texturing_concepts.md`.
 - Without a reference `0 failed` means that no known fault was found, not that it looks right. Soft clouds (36) and dashed
   scratches (37) are judged on paint, plastic, metal, leather, card, rubber and concrete; on wood and glaze only your eyes can.
 - A photo-only prop has no dents, folds or panel lines that the mesh lacks, beyond what `dents`, `creases`, `wrinkles` and `folds` draw.
-- No fabric material, no knots or cathedral grain in the procedural wood, no crystals with straight borders on zinc, no
+- Cloth has no pile, fur, lace or printed pattern (velvet, carpet, checks), no knots or cathedral grain in the procedural wood, no crystals with straight borders on zinc, no
   second glaze color, no perforations: use a scan, a part or a mask.
 - `grow`, `blur`, `border` and `edge_falloff` count pixels of a 2048 map and stop at UV islands.
 - Materials named `Material.001` have no class and take every effect.

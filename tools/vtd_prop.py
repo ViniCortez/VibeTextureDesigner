@@ -360,7 +360,8 @@ def stitch_mask(spec: dict, maps: Path, size: int, ids_cache: dict) -> np.ndarra
     Ottoman_01, rule 52). The seam is either the border of UV islands ("islands": [..], the row
     "inset_mm" inside each island's edge, as topstitching runs beside a piping or welt seam) or
     a plane across the object ("band": {"axis", "at" or "at_m"}, as for tape), for a seam in the
-    middle of a panel. "and" keeps it to part of the seam ({"position": {"axis": "up", "min":
+    middle of a panel, or a line from point to point ("points": [[x, up, depth], ...] in 0-1 of the box, "closed": true
+    back to the first; "facing": "depth" for a piece seen from the front, default the axis along which they lie flattest): the box sewn round the end of a strap, a pocket, a dart. "and" keeps it to part of the seam ({"position": {"axis": "up", "min":
     0.8}}: only the row along the top); "along": ["x", "depth"] keeps only the rows that run
     along those axes (the long sides of a strip, not its ends). The thread is dashed in 3D, "stitch_mm" long with
     "gap_mm" between stitches, "width_mm" wide (1-1.5 mm upholstery thread). Measured on the
@@ -389,8 +390,40 @@ def stitch_mask(spec: dict, maps: Path, size: int, ids_cache: dict) -> np.ndarra
         i = AXES[band.get("axis", "x")]
         center = float(band["at_m"]) if "at_m" in band else float(band.get("at", 0.5)) * dims[i]
         f = np.where(valid, (m[..., i] - center) * 1000.0 / mm, 1e3)
+    elif "points" in spec:
+        points = np.asarray(spec["points"], np.float64) * dims
+        if spec.get("closed"):
+            points = np.concatenate([points, points[:1]])
+        axis_out = AXES[spec["facing"]] if "facing" in spec else int(np.argmin(np.ptp(points, axis=0)))
+        flat_axes = np.array([k for k in range(3) if k != axis_out])
+        f, run = np.full((size, size), 1e3, np.float64), np.zeros((size, size), np.float64)
+        dy, dx = np.gradient(m, axis=(0, 1))
+        turned = np.cross(dx, dy)
+        turned /= np.maximum(np.linalg.norm(turned, axis=-1, keepdims=True), 1e-12)
+        before = 0.0
+        for a, b in zip(points[:-1], points[1:]):
+            length = float(np.linalg.norm(b - a))
+            near = valid & (np.linalg.norm(m - 0.5 * (a + b), axis=-1) < 0.5 * length + 0.07)
+            # the points are read from a picture, and the cloth bulges between them: seen from the front the line is straight,
+            # and how far out it stands does not count, up to 6 cm
+            p, q, r = m[near][:, flat_axes], a[flat_axes], b[flat_axes]
+            at = np.clip((p - q) @ (r - q) / max(float((r - q) @ (r - q)), 1e-12), 0.0, 1.0)
+            out_of = np.abs(m[near][:, axis_out] - (a + at[:, None] * (b - a))[:, axis_out])
+            # where the cloth turns away from the front, a line of that width seen from the front is a wide band on it
+            side = np.zeros(3)
+            side[flat_axes] = np.array([-(r - q)[1], (r - q)[0]]) / max(float(np.linalg.norm(r - q)), 1e-12)
+            steep = np.sqrt(np.clip(1.0 - (turned[near] @ side) ** 2, 0.06, 1.0))
+            flat = np.linalg.norm(p - q - at[:, None] * (r - q), axis=-1) * 1000.0 / mm / steep + np.where(out_of > 0.06, 1e3, 0.0)
+            better = flat < f[near]
+            f[near] = np.where(better, flat, f[near])
+            run[near] = np.where(better, before + at * length, run[near])
+            before += length
+        if spec.get("valley", "pull_mm" in spec):
+            if "ids" not in ids_cache:
+                ids_cache["ids"] = island_ids(maps, size)
+            f = valley_line(f, run, np.abs(m[..., axis_out] - 0.5 * dims[axis_out]), ids_cache["ids"], 12.0 / mm, 1000.0 / mm)
     else:
-        raise SystemExit("a stitch row needs \"islands\" or \"band\"")
+        raise SystemExit("a stitch row needs \"islands\", \"band\" or \"points\"")
     half = 0.5 * float(spec.get("width_mm", 1.3)) / mm
     line = np.clip(half - np.abs(f) + 0.5, 0.0, 1.0)
     # Direction of the seam in 3D: the UV tangent of the line (across the gradient of f),
@@ -400,19 +433,57 @@ def stitch_mask(spec: dict, maps: Path, size: int, ids_cache: dict) -> np.ndarra
     dpy, dpx = np.gradient(m, axis=(0, 1))
     t3 = dpx * (-gy)[..., None] + dpy * gx[..., None]
     axis = np.argmax(np.abs(t3), -1)
-    coord = np.take_along_axis(m, axis[..., None], -1)[..., 0] * 1000.0  # mm along the seam
+    coord = (run if "points" in spec else np.take_along_axis(m, axis[..., None], -1)[..., 0]) * 1000.0  # mm along the seam
     period = float(spec.get("stitch_mm", 6.5)) + float(spec.get("gap_mm", 3.0))
     duty = float(spec.get("stitch_mm", 6.5)) / period
     phase = np.mod(coord / period + 0.37 * int(spec.get("seed", 0)), 1.0)
     soft = max(mm / period, 1e-3)  # one texel of anti-aliasing, centred on each end of a stitch
     dash = np.clip(np.minimum(phase / soft, (duty - phase) / soft) + 0.5, 0.0, 1.0)
     out = line * dash * valid
+    if spec.get("pull_mm"):
+        ids_cache["pull"] = pulled_seam(np.abs(f) * mm, coord, spec) * valid
     if "along" in spec:  # only the rows that run along these axes (not the island's short ends)
         keep = np.isin(axis, [AXES[a] for a in spec["along"]])
         out = out * ndi.binary_opening(keep, iterations=2)
     if "and" in spec:
         out = out * part_mask(spec["and"], maps, size, ids_cache)
     return out.astype(np.float32)
+
+
+def valley_line(f: np.ndarray, run: np.ndarray, out: np.ndarray, ids: np.ndarray, reach: float, per_m: float) -> np.ndarray:
+    """The distance (texels) to the bottom of the valley beside a line. The mesh of a quilted cushion has a narrow slit at the
+    seam: seen from the front both of its sides lie on the line, and a row drawn by that distance comes out twice. In every
+    UV island and at every step along the seam the thread lies on the texel that is furthest in ("out": how far out each stands)."""
+    import vtd_morph as ndi
+    drawn = np.zeros(f.shape, bool)
+    for island in np.unique(ids[f < reach]):
+        ys, xs = np.nonzero((f < reach) & (ids == island))
+        step = np.floor(run[ys, xs] * per_m / 3.0).astype(int)  # three texels at a time
+        order = np.lexsort((out[ys, xs] * per_m + 0.5 * f[ys, xs], step))  # where there is no slit, the line itself
+        first = order[np.r_[True, np.diff(step[order]) > 0]]
+        line = np.stack([ys[first], xs[first]], 1).astype(np.float64)
+        line = np.stack([np.median(line[max(0, i - 3):i + 4], axis=0) for i in range(len(line))])
+        for a, b in zip(line[:-1], line[1:]):
+            gap = float(np.abs(b - a).max())
+            if gap < 20:
+                y, x = np.round(a + np.linspace(0.0, 1.0, int(gap) + 2)[:, None] * (b - a)).astype(int).T
+                drawn[y, x] = True
+    if not drawn.any():
+        return f
+    # over the whole island: a pull that stops where the search for the line did leaves a thin step in the cloth
+    return np.where(np.isin(ids, np.unique(ids[drawn])) & (ids > 0), ndi.distance_transform_edt(~drawn), 1e3)
+
+
+def pulled_seam(away: np.ndarray, along: np.ndarray, spec: dict) -> np.ndarray:
+    """How deep a quilted seam draws the padding in, 0-1 of "pull_mm": deepest at the thread, gone "pull_reach_mm" times five
+    from it, with short puckers across the seam where the cloth is gathered. The sides stay under 25 degrees (reach 2.5
+    times the depth): the mesh already has part of the valley, and a steeper normal on top of it renders as a black slit."""
+    reach = float(spec.get("pull_reach_mm", 2.5 * float(spec["pull_mm"])))
+    rng = np.random.default_rng(100 + int(spec.get("seed", 0)))
+    waves = sum(np.sin(2 * np.pi * along / length + rng.uniform(0, 6.28)) * share
+                for length, share in ((61.0, 0.4), (37.0, 0.35), (23.0, 0.25)))
+    puckers = np.clip(waves, 0.0, 1.0) * np.exp(-away / (1.6 * reach)) * (1.0 - np.exp(-away / (0.4 * reach)))
+    return np.clip(0.85 * np.exp(-away / reach) + 0.28 * puckers, 0.0, 1.0)
 
 
 def part_mask(where, maps: Path, size: int, ids_cache: dict) -> np.ndarray:
@@ -871,6 +942,11 @@ def stitch_layers(brief: dict, maps: Path, size: int, cache: dict) -> list:
         path = maps / f"stitch_{k}.png"
         Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).save(path)
         print(f"  stitches {k}: {100.0 * (img > 0.5).mean():.2f} % of the texels")
+        if spec.get("pull_mm"):  # a quilted seam draws the padding in: a soft valley on both sides of the thread
+            pull = maps / f"stitch_pull_{k}.png"  # 16 bits: a slope this gentle would show the steps of 8
+            Image.fromarray((np.clip(cache.pop("pull"), 0, 1) * 65535).astype(np.uint16)).save(pull)
+            layers.append({"name": f"stitch_pull {k}", "effect": "wear", "rules": False, "intensity": False, "thin": False, "crisp": 0, "relief": 1,
+                           "detail": [{"source": str(pull), "blur": 1, "depth_mm": -float(spec["pull_mm"])}]})
         layers.append({"name": f"stitch_groove {k}", "fill": {"height": 0.46}, "opacity": 0.6, "crisp": 0, "soften": False,
                        "mask": {"source": str(path), "blur": 2, "levels": [0.0, 0.35]}})
         layers.append({"name": f"stitches {k}", "edge": "crisp", "soften": False, "crisp": 0,

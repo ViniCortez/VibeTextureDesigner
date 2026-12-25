@@ -1,6 +1,6 @@
 # Leather and fabric
 
-Classes `leather` and `fabric`, material `leather`. Rule 52 (Poly Haven `Ottoman_01`, 22/12), rule 58 for folds.
+Classes and materials `leather` and `fabric`. Rule 52 (Poly Haven `Ottoman_01`, 22/12), rule 58 for folds, rule 60 for cloth (last section).
 Parameters: `library/materials/README.md`. Worked example: `examples/ottoman`.
 
 ```json
@@ -73,8 +73,30 @@ A board is wood in a leather wrap: a wood scan for the board, and a leather part
 `"where": {"islands": [30], "and": {"map": {"name": "island_edge", "above": 0.72}}}`. The build writes `island_edge.png` before
 the parts, so a part can use it. Small feet are plastic or painted wood, not leather.
 
-## Fabric
+## Fabric (rule 60)
 
-There is no fabric material. Use a scan with `"class": "fabric"` (`scan:denim_fabric` is 0.1 m wide, `scan:fabric_pattern_05` 0.5,
-`scan:dirty_carpet` 0.6), the weave at its real size, and the same rules: matte, faded where light falls, paler
-where rubbed, no scratches.
+Material and class `fabric`. Measured on six real cloths: coated nylon, webbing, linen, upholstery, felt and cotton.
+
+```json
+{"object": "orange padded cloth", "condition": "worn",
+ "parts": [{"name": "cloth", "material": "fabric", "color": "#e4633f", "roughness": 0.55, "params": {"thread": 0.0031, "ribs": 0.9, "weave": 0.4, "shade": 0.25}},
+           {"name": "straps", "material": "fabric", "color": "#d8d4c6", "roughness": 0.95,
+            "params": {"pattern": "herringbone", "direction": "grain", "thread": 0.0018, "weave": 1.3}, "where": {"islands": [9, 11]}}],
+ "stitches": [{"points": [[0.94, 0.61, 0.63], [0.61, 0.62, 0.65]], "facing": "depth", "pull_mm": 6}]}
+```
+
+- **The threads are the relief.** Straight along the UV axes, because a cloth is cut flat, 2.6-4.6 texels apart on a 2K map, tilt 0.03-0.25 at
+  one or two texels and almost none from there to the folds. General grain on top reads as leather or paper.
+- **What to ask for:** `weave` 0.4 coated nylon, 1 linen, 1.3 webbing, 2-3 sacking. `pattern` `twill` for denim and caps, `herringbone` with
+  `"direction": "grain"` for straps. `ribs` 0.9 tight, 0.3 loose. `shade` 0.25 dyed in the piece, 1.2 raw yarn.
+- **Gloss:** raw cloth 0.72-0.88, coated 0.5-0.6. The sides that face each other, the folds and what lies under a strap were never wiped: 0.85,
+  over a hand's width. The material does it (`sheltered`, on the form map `enclosed`).
+- **Sun takes the chroma and leaves the lightness:** 66 at the seams, 55 in the middle of a panel, the same L*. The seams, where the
+  cloth is double, keep the dye.
+- **Damp** marks 9-14 % of an old one: 2.5 L* darker, rougher by 0.1, torn, never brown. Dirt is a darker, greyer cloth whose threads still
+  show, not a film.
+- **Seams between points:** `"points"` are read from a picture, 0-1 of the box as x, up, depth; `"facing"` is the side you read them from. A box
+  round a strap's end needs three or four. `"closed": true` goes back to the first.
+- **Quilted seams:** `"pull_mm"` (5-6 on padded cloth) draws the padding in, with short puckers. The mesh usually has part of the valley, so
+  9 mm on top of it rendered as a black slit. The thread is laid in the bottom of the slit (`valley`), or it shows twice.
+- Not there: pile, fur, lace, prints. Scans for them, with `"class": "fabric"` (`scan:dirty_carpet` is 0.6 m wide, `scan:fabric_pattern_05` 0.5).

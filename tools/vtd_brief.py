@@ -28,7 +28,7 @@ MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic
                   "rubber": "rubber", "steel_bare": "metal", "steel_galvanized": "metal",
                   "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal", "cast_iron": "metal",
                   "chrome": "chrome", "wood_varnished": "wood", "cardboard": "paper", "packing_tape": "plastic", "concrete": "stone",
-                  "ceramic_glazed": "ceramic", "leather": "leather"}
+                  "ceramic_glazed": "ceramic", "leather": "leather", "fabric": "fabric"}
 # Which class a scan has when the part does not say (library/scans.json, "category").
 SCAN_CLASS = {"wood": "wood", "metal": "metal", "concrete_plaster": "stone", "brick_stone": "stone", "ground": "stone",
               "tiles_roof": "ceramic", "fabric_leather": "fabric"}
@@ -62,7 +62,7 @@ KEYS = {  # where a key may stand -> the keys known there
     "rest": PLACES["rest"],
     "decal": _words("text shape points image color font stencil align opacity under_wear cap_m text_m at at_m normal size_m up rotate "
                     "depth_m angle roughness metallic height bevel_px"),
-    "stitches": _words("islands band inset_mm stitch_mm gap_mm width_mm along and color roughness opacity seed"),
+    "stitches": _words("islands band points closed facing valley pull_mm pull_reach_mm inset_mm stitch_mm gap_mm width_mm along and color roughness opacity seed"),
 }
 # Words people use for a key, beside the ones that look like it.
 ALSO = {"colour": "color", "colors": "color", "basecolor": "color", "albedo": "color", "rough": "roughness", "gloss": "roughness", "metal": "metallic",
