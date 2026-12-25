@@ -14,6 +14,14 @@
    "parts": [
     {"name": "body", "material": "steel_painted", "color": "#2a4f7a", "roughness": 0.45}]
   },
+  "burnt_sheet": {
+   "keywords": ["brazier", "smoker", "incinerator", "chimney pipe", "stove pipe", "burn barrel", "fire drum", "braseiro", "fogareiro", "defumador", "incinerador", "tubo de chamine", "tambor de queima"],
+   "strong": ["brazier", "chimney pipe", "stove pipe", "burn barrel", "fire drum", "braseiro", "tubo de chamine", "tambor de queima"],
+   "condition": "heavy",
+   "parts": [
+    {"name": "sheet", "material": "steel_rusting", "color": "#808183", "roughness": 0.42, "params": {"rust": 0.7, "burnt": 1, "bare": 3.5}}],
+   "notes": "Sheet steel whose paint has burned off: dark red scale round the fire, bare blue-grey sheet above it, then rust in round spots with orange rims that closes toward the top. No bumps in the rust. burnt_zone and bare_zone are heights; turn them over when the heat is at the top (rule 64)."
+  },
   "toolbox": {
    "keywords": ["toolbox", "tool box", "tool chest", "chest", "case", "box", "caixa de ferramentas", "ferramentas", "maleta", "bau"],
    "condition": "used",
@@ -303,6 +311,7 @@
  },
  "materials": {
   "steel_bare": {"words": ["bare steel", "bare metal", "raw steel", "raw metal", "unpainted", "stainless", "stainless steel", "polished steel", "aco inox", "inox", "aco escovado", "metal cru", "aco cru", "sem pintura"], "color": "#a3a29d", "roughness": 0.35},
+  "steel_rusting": {"words": ["rusting steel", "rusting sheet", "rusty steel", "rusty sheet metal", "rusted sheet metal", "corten", "weathering steel", "aco enferrujado", "chapa enferrujada", "metal enferrujado", "lata enferrujada", "aco corten"], "color": "#808183", "roughness": 0.42},
   "steel_painted": {"words": ["painted steel", "painted metal", "enamel", "enameled", "enamelled", "powder coated", "aco pintado", "metal pintado", "ferro pintado", "esmaltado", "esmaltada"], "color": "#5f6660", "roughness": 0.45},
   "steel_galvanized": {"words": ["galvanized", "galvanised", "zinc", "galvanizado", "galvanizada", "zincado", "zincada", "zinco"], "color": "#a8aaa6", "roughness": 0.45},
   "aluminum": {"words": ["aluminum", "aluminium", "aluminio"], "color": "#b4b4b1", "roughness": 0.4},

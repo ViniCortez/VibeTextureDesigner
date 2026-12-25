@@ -80,6 +80,10 @@ Used about 0.012, worn 0.025, heavy 0.06.
              {"weight": -2, "mask": {"source": "map:shelter"}}]}
 ```
 
+Rust on bare steel, mold and lichen are no crumbs, they grow outward from points: `"shape": "colonies"`, `size_m` across the
+largest, `soft` in millimeters. The same mask with `"inset_m": 0.001` is that much smaller on every side, also where two of them
+met, so a layer with it over a layer without it makes a rim of one width.
+
 A coat that breaks off brittle (paint on wood, enamel, plaster) comes off in flakes, not in crumbs: `"stretch": 3.5`
 makes the marks that much longer than wide along the grain (`"direction"`: `grain`, `up`, `x` or `depth`; `size_m` is then
 their length), and `"facet_m": 0.011` runs the outline along the walls of cells of that size, straight for a

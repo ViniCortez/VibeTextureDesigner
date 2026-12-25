@@ -82,6 +82,7 @@ Several checks print two lines (a level and a spread, a recipe and a map).
 | 39 | on the parts of the class clay the gloss follows the red of the clay by less than 0.3 (or 0.7 of the reference's) | 61 | `"material": "terracotta"`; stains as tints that also change the roughness, never a dark fill |
 | 40 | old bare wood where something nearly touches it (AO under 0.65) is less than 4 L* darker or 0.1 rougher than the open wood, or greyer for its lightness (under 0.95 of its color) | 62 | `"material": "wood_aged"`; no dirt fill over it; bake the occlusion at 0.05-0.1 m |
 | 41 | polished stone where it is sheltered (AO under 0.65) is less than 3 L* darker or 0.05 rougher than the open stone, or not warmer (under 1.2 times as colored for its lightness) | 63 | `"material": "marble"`; no dirt fill over it; bake the occlusion at 0.05-0.1 m |
+| 42 | rust on bare sheet whose gloss does not follow its color (rough where it is orange, smoother where it is brown: a correlation of 0.4, or 0.6 of the original's), or that is over 2 times as bumpy as the steel round it | 64 | `"material": "steel_rusting"`; no `iron_rusted` on thin sheet |
 
 - Checks 23 and 24 leave out a kind of spot that covers over 8 % of the original: there it is the pattern and not a mark.
 - Crisp marks inside a library material are saved as `masks/<layer>.marks.png`; check 25 leaves them to the spot checks.

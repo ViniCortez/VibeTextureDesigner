@@ -737,6 +737,26 @@ def _outline(p, frame, idx, dx, dy, dz, h, r, amount, reach, seed):
     return distance / (r * np.maximum(1.0 + 2.2 * amount * bays, 0.2))
 
 
+def colonies(p: np.ndarray, size: float, seed: int = 0) -> np.ndarray:
+    """(2, N) meters: how far inside a round mark that grew outward from a point each place lies (negative between
+    the marks), and how far from the line where it met its neighbor. Rust, mold and lichen grow so.
+
+    A few old marks reach `size` across, many young ones are far smaller. Cut lower and every mark grows by the same
+    width until they meet; a band above the cut has one width everywhere, like the bright rim of a rust spot, and
+    the second value keeps the rims as a net where nothing is left between the marks."""
+    p = np.asarray(p, np.float32)
+    # their borders are not drawn with a compass: a slow bend and a small one
+    q = warp(warp(p, 0.09 * size, 1.0 / (0.45 * size), seed + 61), 0.035 * size, 1.0 / (0.11 * size), seed + 67)
+    young = _voronoi_natural(q, 0.4 * size, seed + 71)
+    first, second = -young["f1"], -young["f2"]
+    for k, (cell, count, chance, big, power) in enumerate(((2.0, 4, 0.5, 0.5, 1.3), (1.1, 3, 0.5, 0.26, 1.4))):
+        cell, big = cell * size, big * size
+        for idx, dx, dy, dz, h in _features(q, cell, seed + 73 + k, count, chance, reach=0.5 * cell):
+            deep, held = big * _u(h, 5) ** _F32(power) - np.sqrt(dx * dx + dy * dy + dz * dz), first[idx]
+            first[idx], second[idx] = np.maximum(held, deep), np.maximum(second[idx], np.minimum(held, deep))
+    return np.stack([first, 0.5 * (first - second)])
+
+
 # ---------------------------------------------------------------- spots
 @grunge("spots", "round soft spots of mixed sizes (1-5 cm)")
 def spots(meters, valid, rng, scale=1.0, density=0.35, softness=0.35, size=1.0, irregular=None, **_):

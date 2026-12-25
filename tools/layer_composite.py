@@ -241,6 +241,8 @@ Mask spec (every key optional except the source):
               out by density, never by fading. The wear level scales the share (light 0.5, medium 1,
               heavy 2.6). "uneven" 0.5: how much they gather in places (0 scatters them like salt),
               "keep" 0.95 crumbly to 0.6 smooth, "soft" 0.15: width of the outline, "seed".
+              "shape": "colonies" grows round marks from points until they meet, as rust does on bare steel;
+              "inset_m" 0.002 draws the same marks that much smaller, so two layers make a rim and a heart.
   "random" source: one value 0-1 for each "per": "face" (default, by the direction a place looks) |
               "island" | "board" (islands that go on in each other are one: no tone changes at a UV seam) |
               "part" (or the ids of a "map": "part_id"), "seed". For "detail": the faces of a
@@ -1057,14 +1059,21 @@ class MaskContext:
         stretch: how many times longer than wide the clumps are along "direction" (the "grain" of the boards,
         maps/grain_dir.png of vtd_prop.py, or "up", "x", "depth"); size_m is then their length. facet_m: a coat
         breaks into flakes, so half of the field is evened out over cells of this size, and the outline runs along
-        their walls, straight for a stretch and with sharp corners."""
+        their walls, straight for a stretch and with sharp corners.
+        shape "colonies": round marks that grow from points and meet (rust on bare steel, mold, lichen), size_m across
+        the largest, instead of the noise. uneven is then how much they gather over a hand's width, soft is their
+        border in millimeters, and inset_m draws the same marks smaller by that width: the difference is their rim."""
         share = float(spec.get("share", 0.01)) * self.share_gain
         valid, scope = self.position()[1], self.area()
         out = np.zeros(valid.shape, np.float32)
         if share <= 0.0 or not scope.any():
             return out
         seed, along = int(spec.get("seed", 0)), (float(spec.get("stretch", 1.0)), spec.get("direction", "grain"))
-        out = self.crumbs(spec.get("size_m", 0.012), float(spec.get("keep", 0.95)), seed, float(spec.get("uneven", 0.5)), along)
+        round_marks = one_of(spec, "shape", ("crumbs", "colonies")) == "colonies"
+        if round_marks:
+            out, met, spread = self.colonies(float(spec.get("size_m", 0.016)), seed, float(spec.get("uneven", 0.5)))
+        else:
+            out = self.crumbs(spec.get("size_m", 0.012), float(spec.get("keep", 0.95)), seed, float(spec.get("uneven", 0.5)), along)
         for driver in spec.get("drivers") or []:
             out += float(driver.get("weight", 1.0)) * self.evaluate(
                 driver.get("mask") or {k: v for k, v in driver.items() if k != "weight"})
@@ -1072,9 +1081,33 @@ class MaskContext:
             out[valid] = 0.5 * (out[valid] + self.faceted(out[valid], float(spec["facet_m"]), seed + 1, along))
         cut = float(np.quantile(out[scope], 1.0 - min(share, 1.0)))
         half = 0.5 * max(float(spec.get("soft", 0.15)), 1e-3)
+        if round_marks:
+            half, inset = 0.5 * max(0.001 * float(spec.get("soft", 0.15)), self.texel_m()) / spread, float(spec.get("inset_m", 0.0)) / spread
+            if inset:
+                out, cut = np.minimum(out - cut, met), inset
         wide = max(16.0, 2.0 * float(np.abs(out[scope]).max()) + 2.0 * half)  # into the 0-1 that levels() works in
         out = np.clip(out / wide + 0.5, 0.0, 1.0)
         return np.where(valid, self.levels(out, False, [(cut - half) / wide + 0.5, (cut + half) / wide + 0.5]), 0.0).astype(np.float32)
+
+    def colonies(self, size: float, seed: int, uneven: float) -> tuple:
+        """(depth inside marks that grow from points, distance from the line where two of them met, both in standard
+        deviations of the first; what one of those is in meters): vtd_grunge.colonies, the first raised here and
+        lowered there by a slow noise, `uneven` standard deviations of it."""
+        valid, made = self.position()[1], []
+
+        def make(which):
+            if not made:
+                points = np.ascontiguousarray(self.meters()[valid], np.float32)
+                parts = vtd_fast.run_all([lambda at=at: vtd_grunge.colonies(points[at:at + 262144], size, seed) for at in range(0, len(points), 262144)])
+                made.append(np.concatenate(parts, axis=1) if parts else np.zeros((2, 0), np.float32))
+            return made[0][which] / (4.0 * size) + 0.5
+        out, met = ((self.cached(kind, [size, seed], ("position",), lambda which=which: make(which)) - 0.5) * 4.0 * size
+                    for which, kind in enumerate(("colonies", "colonies_met")))
+        spread = max(float(out[valid].std()), 1e-9) if valid.any() else 1.0
+        out /= spread
+        if uneven:
+            out += uneven * self.crumbs(8.0 * size, 0.6, seed + 5, 0.0)
+        return out, met / spread, spread
 
     def crumbs(self, size_m, keep: float, seed: int, uneven: float = 0.5, along: tuple = (1.0, "grain")) -> np.ndarray:
         """Noise with every size from size_m down to two texels, each octave at `keep` of the one before,
@@ -1706,11 +1739,15 @@ def one_of(options: dict, key: str, choices: tuple) -> str:
 
 
 def substitute(value, params: dict):
-    """Replace "$name" strings anywhere in a library JSON value by params[name], and "$a*$b" by their product."""
+    """Replace "$name" strings anywhere in a library JSON value by params[name], and "$a*$b" by their product.
+    A parameter that is a mask spec may name other parameters in turn."""
     if isinstance(value, str) and value.startswith("$"):
         names = value[1:].split("*$")
         if all(name in params for name in names):
-            return params[names[0]] if len(names) == 1 else math.prod(float(params[name]) for name in names)
+            if len(names) == 1:
+                value = params[names[0]]
+                return substitute(value, {k: v for k, v in params.items() if k != names[0]}) if isinstance(value, dict) else value
+            return math.prod(float(params[name]) for name in names)
     if isinstance(value, dict):
         return {k: substitute(v, params) for k, v in value.items()}
     if isinstance(value, list):

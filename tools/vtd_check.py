@@ -76,6 +76,8 @@ LIMITS = {
     "contact": (4.0, 0.1, 0.95),  # check 40: wood where something touches it is this much darker (L*), rougher and, for its lightness,
     "drunk": (3.0, 0.05, 1.2),  # polished stone where it is sheltered: L* darker, rougher, times as colored for its lightness; old marble has 8, 0.21, 1.7
                              # as colored as the open wood: old oak 14, 0.31 and 1.10, under a grey film of dirt 6, 0.17 and 0.86
+    "rust_film": (0.4, 0.6, 2.0),  # check 42: how closely the gloss of rust on sheet follows its color (old sheet 0.75, clouds of one brown 0.15), the
+                             # share of the original's that will do, and its fine relief over the steel's (0.9; rust with bumps 6 to 9)
     "rust_relief": 1.1,      # rust must be rougher in the normal map than the paint around it
     "metal_min": 0.5,        # metal parts keep metallic after dirt
     "damage_ref": 1.5,       # damage share of a part at most this times the reference's (+1 %)
@@ -857,6 +859,48 @@ def stone_drinks_stains(job: Job) -> None:
         job.rep.add(words, all(m >= v for m, v in zip(mine, least)), f"{name}: {mine[0]:.1f} L* darker, {mine[1]:+.2f} rougher, {mine[2]:.2f} as colored"
                     + (f" vs ref {orig[0]:.1f}, {orig[1]:+.2f}, {orig[2]:.2f}" if orig is not None else "")
                     + f" (min {least[0]:.1f}, {least[1]:.2f}, {least[2]:.2f})")
+
+
+def rust_film(lab, rough, normal, metal, sel) -> tuple | None:
+    """(correlation of roughness with the chroma of the rust, its fine relief over that of the bare steel or None)."""
+    chroma = np.hypot(lab[..., 1], lab[..., 2])
+    rust = sel & (lab[..., 1] > 9) & (lab[..., 0] > 30) & (metal < 0.12)
+    steel = sel & (chroma < 8)
+    if rust.sum() < 5000 or rough[rust].std() < 1e-4:
+        return None
+    xy = normal[..., :2]
+    step = sum(np.abs(np.diff(xy, axis=a, prepend=xy.take([0], a))).sum(-1) for a in (0, 1))
+    ratio = float(step[rust].mean() / max(float(step[steel].mean()), 0.004)) if steel.sum() >= 5000 else None
+    return float(np.corrcoef(chroma[rust], rough[rust])[0, 1]), ratio
+
+
+@check(42, "gloss", "rust on bare sheet is a film with rims", needs=("basecolor", "roughness", "metallic", "normal"))
+def rust_is_a_film(job: Job) -> None:
+    """Rule 64: on bare sheet rust grows in spots with a rough orange rim and a smoother brown heart, so
+    its gloss follows its color, and it has no more relief than the steel. Clouds of one brown with bumps have neither. Per part
+    of the material steel_rusting, and any bare steel whose original shows it."""
+    words = "rust on bare sheet is a film with rims"
+    rusting = {p["name"] for p in job.parts if p.get("material") == "steel_rusting"}
+    names = {p["name"] for p in job.parts if p.get("material") in ("steel_rusting", "steel_bare", "iron_rusted")}
+    follow, share, bumps = LIMITS["rust_film"]
+    for name, sel in job.judged(words, job.covered, 20000):
+        if name not in names:
+            continue
+        of = lambda who: rust_film(job.lab(who), job.get(who, "roughness"), job.get(who, "normal"), job.get(who, "metallic"), sel)  # noqa: E731
+        orig = of("r") if all(job.get("r", k) is not None for k in ("basecolor", "roughness", "metallic", "normal")) else None
+        if orig is None and name not in rusting:
+            continue
+        mine = of("o")
+        if mine is None:
+            job.rep.skip(words, "hardly any rust on it", name)
+            continue
+        if orig is not None and (orig[0] < follow or (orig[1] or 0.0) > bumps):
+            job.rep.skip(words, "the original's rust is scale, not a film", name)
+            continue
+        need = min(follow, share * orig[0]) if orig is not None else follow
+        job.rep.add(words, mine[0] >= need and (mine[1] is None or mine[1] <= bumps), f"{name}: gloss follows color {mine[0]:.2f}"
+                    + (f" (ref {orig[0]:.2f})" if orig is not None else "") + f" (min {need:.2f})"
+                    + (f", relief {mine[1]:.1f}x the steel's (max {bumps:.0f})" if mine[1] is not None else ""))
 
 
 @check(6, "relief", "rust has relief", needs=("masks", "normal"))

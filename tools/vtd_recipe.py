@@ -47,7 +47,7 @@ SOURCES = {  # mask sources and the keys only they read
     "crease": _words("from side scale length texture pre_blur width threshold"),
     "material": _words("select class"),
     "streaks": _words("from length width depth falloff grid erode"),
-    "dissolve": _words("share size_m uneven keep soft seed drivers stretch direction facet_m"),
+    "dissolve": _words("share size_m uneven keep soft seed drivers stretch direction facet_m shape inset_m"),
     "random": _words("per seed map"),
     "sky": _words("spread"),
     "line": _words("points width_m soft_m ragged seed"),

@@ -554,6 +554,103 @@ def probe_distance(objects, size, distance, gain, tries=5) -> float:
     return distance
 
 
+def world_triangles(obj):
+    """(corners in the world, corners in UV, polygon) of an object's triangles: (N, 3, 3), (N, 3, 2), (N,)."""
+    mesh = obj.data
+    mesh.calc_loop_triangles()
+    tris, face = np.empty(len(mesh.loop_triangles) * 3, np.int64), np.empty(len(mesh.loop_triangles), np.int64)
+    mesh.loop_triangles.foreach_get("loops", tris)
+    mesh.loop_triangles.foreach_get("polygon_index", face)
+    loops = np.empty(len(mesh.loops), np.int64)
+    mesh.loops.foreach_get("vertex_index", loops)
+    co, uv = np.empty(len(mesh.vertices) * 3, np.float64), np.empty(len(mesh.loops) * 2, np.float64)
+    mesh.vertices.foreach_get("co", co)
+    mesh.uv_layers.active.data.foreach_get("uv", uv)
+    matrix, tris = np.array(obj.matrix_world), tris.reshape(-1, 3)
+    world = co.reshape(-1, 3) @ matrix[:3, :3].T + matrix[:3, 3]
+    return world[loops[tris]], uv.reshape(-1, 2)[tris], face
+
+
+def openness(points, normals, solid, rays=16) -> np.ndarray:
+    """How much of the sky over each face is free: 1 outside, little inside a vessel."""
+    from mathutils import Vector
+    turn, up = np.arange(rays) * 2.399963, 1.0 - (np.arange(rays) + 0.5) / rays * 0.9
+    ball = np.stack([np.cos(turn) * np.sqrt(1 - up * up), np.sin(turn) * np.sqrt(1 - up * up), up], 1)
+    side = np.where(np.abs(normals[:, 2:]) < 0.9, [[0.0, 0.0, 1.0]], [[1.0, 0.0, 0.0]])
+    e1 = np.cross(side, normals)
+    e1 /= np.maximum(np.linalg.norm(e1, axis=1, keepdims=True), 1e-12)
+    e2, lift = np.cross(normals, e1), 1e-4 * float(np.ptp(points, axis=0).max())
+    free = np.zeros(len(points))
+    for x, y, z in ball:
+        ways = x * e1 + y * e2 + z * normals
+        free += [solid.ray_cast(Vector(p), Vector(d))[0] is None for p, d in zip(points + lift * normals, ways)]
+    return free / rays
+
+
+def stacked(objects, grid=1024) -> tuple:
+    """Faces that share their texels with others: the two skins of a sheet, mirrored halves, repeated parts.
+
+    Left alone, each texel gets whichever face the baker met last, so the normals and the occlusion of the inside
+    and the outside of one wall alternate in blocks. The face that sees the most sky keeps its texels.
+    Returns ([polygons that lose, per object], share of the UV area that is painted more than once)."""
+    from mathutils.bvhtree import BVHTree
+    parts = [world_triangles(obj) for obj in objects]
+    world, uv = np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts])
+    e1, e2 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+    area = 0.5 * np.abs(e1[:, 0] * e2[:, 1] - e2[:, 0] * e1[:, 1])
+    owner = np.full((grid, grid), -1, np.int64)
+
+    def cells(i):
+        """The grid cells whose centers lie in a triangle; its middle one when it is smaller than a cell."""
+        t = uv[i] * grid - 0.5
+        lo, hi = np.maximum(np.ceil(t.min(0)), 0).astype(int), np.minimum(np.floor(t.max(0)), grid - 1).astype(int)
+        if area[i] * grid * grid > 0.2 and (hi >= lo).all():
+            x, y = np.meshgrid(np.arange(lo[0], hi[0] + 1), np.arange(lo[1], hi[1] + 1))
+            a, b = t[1] - t[0], t[2] - t[0]
+            det = a[0] * b[1] - b[0] * a[1]
+            u = ((x - t[0, 0]) * b[1] - (y - t[0, 1]) * b[0]) / det
+            v = ((y - t[0, 1]) * a[0] - (x - t[0, 0]) * a[1]) / det
+            inside = (u >= 0) & (v >= 0) & (u + v <= 1)
+            if inside.any():
+                return y[inside], x[inside]
+        mid = np.clip(np.rint(t.mean(0)), 0, grid - 1).astype(int)
+        return mid[1:2], mid[0:1]
+
+    loose = (uv.min((1, 2)) < -1e-4) | (uv.max((1, 2)) > 1 + 1e-4)  # they wrap: see uv_outside()
+    for i in np.flatnonzero(~loose):
+        owner[cells(i)] = i
+    painted = float((owner >= 0).mean())
+    twice = float(area[~loose].sum()) / max(painted, 1e-9) - 1.0
+    nothing = [np.zeros(0, np.int64) for _ in objects]
+    if twice < 0.1:
+        return nothing, 0.0
+    normals = np.cross(world[:, 1] - world[:, 0], world[:, 2] - world[:, 0])
+    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-20)
+    solid = BVHTree.FromPolygons(world.reshape(-1, 3).tolist(), np.arange(len(world) * 3).reshape(-1, 3).tolist())
+    # A whole island goes together, so a skin is not cut where one facet of the other sees a little more
+    ids = np.concatenate([faces[p[2]] for faces, p in zip(face_islands(objects), parts)])
+    weight = np.linalg.norm(np.cross(world[:, 1] - world[:, 0], world[:, 2] - world[:, 0]), axis=1) + 1e-20
+    sky = openness(world.mean(1), normals, solid)
+    sky = (np.bincount(ids, sky * weight) / np.maximum(np.bincount(ids, weight), 1e-20))[ids]
+    for i in sorted(np.flatnonzero(~loose), key=lambda i: (sky[i], -i)):
+        owner[cells(i)] = i
+    lost = np.zeros(len(world), bool)
+    for i in np.flatnonzero(~loose):
+        mine = owner[cells(i)]
+        lost[i] = (mine != i).mean() > 0.5 and np.median(ids[mine]) != ids[i]
+    ends = np.cumsum([0] + [len(p[2]) for p in parts])
+    return [np.unique(p[2][lost[a:b]]) for p, a, b in zip(parts, ends, ends[1:])], round(twice, 4)
+
+
+def set_aside(objects, faces) -> None:
+    """Move the UVs of some faces off the square: they get no texels, and the rays of the bake still meet them."""
+    for obj, picked in zip(objects, faces):
+        layer = obj.data.uv_layers.active.data
+        for i in picked:
+            for loop in obj.data.polygons[int(i)].loop_indices:
+                layer[loop].uv[0] += 16.0
+
+
 def main():
     args = parse_args()
     # Blender resolves relative image paths against the opened .blend, so pin both to absolute.
@@ -588,6 +685,13 @@ def main():
             f"0-1 square, on island(s) {', '.join(map(str, outside['islands'][:20]))}. They get no texels of their "
             f"own: they repeat what lies where they wrap to, so do not name these islands in a brief")
     meters_per_px = float(np.sqrt(surface / max(uv_area, 1e-9))) / args.size
+    hidden, twice = stacked(objects)
+    count = sum(map(len, hidden))
+    if count:
+        log(f"{twice:.0%} more surface than texels: {count} faces lie on the texels of others (the two skins of a sheet, "
+            f"mirrored halves). The maps are baked from the side that sees more sky, and the other one shows the same texels")
+        islands()
+        set_aside(objects, hidden)
     bpy.ops.object.select_all(action="DESELECT")
     for obj in objects:
         obj.select_set(True)
@@ -662,8 +766,9 @@ def main():
         "objects": [o.name for o in objects],
         "bake_size": args.size,
         "surface_m2": round(float(surface), 5),
-        "uv_coverage": round(float(uv_area if covered is None else covered.mean()), 5),
+        "uv_coverage": round(float(uv_area / (1.0 + twice) if covered is None else covered.mean()), 5),
         **({"uv_outside": outside} if outside else {}),
+        **({"uv_stacked": {"faces": count, "share": twice}} if count else {}),
         "meters_per_px": round(meters_per_px, 7),
     }
     (args.out / "mesh_info.json").write_text(json.dumps(info, indent=1), encoding="utf-8")

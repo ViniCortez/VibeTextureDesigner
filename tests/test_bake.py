@@ -52,6 +52,22 @@ def write_box(path: Path, wall: float | None = None, outside: bool = False) -> N
                               + ["f " + " ".join(f) for f in faces]) + "\n")
 
 
+def write_cup(path: Path) -> None:
+    """A square cup of 0.3 m, open at the top, whose inner skin lies on the texels of the outer one."""
+    points, uvs, faces = [], [], []
+    for inner, half in ((False, 0.15), (True, 0.14)):
+        low = 0.01 if inner else 0.0
+        corners = [(-half, -half), (half, -half), (half, half), (-half, half)]
+        base = len(points)
+        points += [(x, low, -y) for x, y in corners] + [(x, 0.3, -y) for x, y in corners]
+        for i, face in enumerate([(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (3, 2, 1, 0)]):
+            u, v, first = (i % 3) / 3 + 0.03, (i // 3) / 2 + 0.03, len(uvs)
+            uvs += [(u, v), (u + 0.27, v), (u + 0.27, v + 0.4), (u, v + 0.4)]
+            face = [f"{base + c + 1}/{first + j + 1}" for j, c in enumerate(face)]
+            faces.append(face[::-1] if inner else face)
+    path.write_text("\n".join(["v %f %f %f" % p for p in points] + ["vt %f %f" % t for t in uvs] + ["f " + " ".join(f) for f in faces]) + "\n")
+
+
 def blender(script: str, *args) -> str:
     done = subprocess.run([*BLENDER, str(ROOT / "tools/blender" / script), "--", *map(str, args)], capture_output=True, text=True)
     assert done.returncode == 0, done.stdout[-2000:] + done.stderr[-2000:]
@@ -100,6 +116,24 @@ def test_uvs_outside_the_square_are_reported(box):
     assert "island(s) 6" in log
     assert abs(info["uv_coverage"] - vr.coverage(maps, SIZE).mean()) < 1e-3
     assert 6 not in np.unique(vr.island_ids(maps, SIZE))
+
+
+def test_two_skins_on_the_same_texels_are_baked_from_outside(tmp_path):
+    write_cup(tmp_path / "cup.obj")
+    log = bake(tmp_path / "cup.obj", tmp_path / "maps", "--only", "world_space_normals", "--only", "position", "--only", "ambient_occlusion")
+    info = json.loads((tmp_path / "maps" / "mesh_info.json").read_text())
+    assert info["uv_stacked"]["faces"] == 5 and abs(info["uv_stacked"]["share"] - 1.0) < 0.1 and "more sky" in log
+    mesh = vr.coverage(tmp_path / "maps", SIZE)
+    assert abs(info["uv_coverage"] - mesh.mean()) < 0.02
+    place, way = (vr.read_image(tmp_path / "maps" / f"{k}.png")[mesh] for k in ("position", "world_space_normals"))
+    outward = ((place[:, [0, 2]] - 0.5) * (way[:, [0, 2]] - 0.5)).sum(-1)
+    side = np.abs(way[:, 1] - 0.5) < 0.1
+    assert (outward[side] > 0).all() and (way[~side][:, 1] < 0.1).all(), "a texel shows the inside"
+    assert np.median(vr.gray(vr.read_image(tmp_path / "maps" / "ambient_occlusion.png"))[mesh]) > 0.95
+
+
+def test_parts_apart_are_not_stacked(box):
+    assert "uv_stacked" not in json.loads((box[0] / "mesh_info.json").read_text())
 
 
 def test_thin_walls_get_a_shorter_curvature_probe(tmp_path):

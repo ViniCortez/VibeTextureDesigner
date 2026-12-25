@@ -54,6 +54,7 @@ MATERIALS = {
     "plastic": {"row": "plastic_new", "colors": ("#e8e6e0", "#141414"), "rough": (0.35, 0.12), "tone": (1.0, 2.5)},
     "rubber": {"row": "rubber_new", "colors": ("#7a4a3a", "#1c1c1c"), "rough": (0.75, 0.12), "tone": (1.0, 4.0)},
     "steel_bare": {"row": "steel_new", "colors": ("#c4c6c7", "#4a4c50"), "rough": (0.35, 0.12), "tone": (1.0, 4.0)},
+    "steel_rusting": {"row": "steel_dull", "colors": ("#808183", "#5d6066"), "rough": (0.42, 0.12), "tone": (4.0, 17.0), "params": {"rust": 0}},  # the rust: test_rusting
     "steel_galvanized": {"row": "zinc", "colors": ("#b8bbbe", "#7d8083"), "rough": (0.4, 0.2), "tone": (1.5, 7.0)},
     "steel_painted": {"row": "paint_new", "colors": ("#e6e2d6", "#1f4a30"), "rough": (0.35, 0.12), "tone": (1.0, 4.0)},
     "iron_forged": {"row": "iron_forged", "colors": ("#7a706a", "#453f3d"), "rough": (0.56, 0.14), "tone": (2.0, 7.0), "until": {"normal": 3}},  # then the hammer

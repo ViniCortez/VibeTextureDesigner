@@ -54,6 +54,30 @@ undersides of its shelves are dark brown steel. Give them their own part, color 
   dusty orange. `iron_rusted` works every tone out from its `color`.
 - A stain that ran out of rust is flat.
 
+## Bare sheet that rusts away (rule 64)
+
+A tank, a stove pipe, a panel or a roof whose paint is gone: `steel_rusting`. Measured on old sheet steel:
+
+- Rust starts in points and grows outward, so it stands in round spots of 3 to 25 mm that meet. Each has a rim about a
+  millimeter wide, orange (#ad6938) and rough (0.76), and a brown heart (#96664f) at 0.52. Where they have met, the rims stay as a
+  broken net and mottles of half a centimeter. The gloss follows the color (0.75): rough where it is orange.
+- **It is a film.** Its fine relief is that of the steel beside it (0.9 times). `iron_rusted`, thick scale with bumps and pits,
+  had 9 to 15 times too much; it is for castings, chains and plate that has rusted for decades.
+- The steel between is dull, blue-grey in clouds, roughness 0.42 and hardly metallic (0.33). Nothing on it is bright.
+- **Heat decides where.** Next to the fire lies dark red scale (#5e3c2f, 0.5); above it the sheet stays bare, since the
+  water was driven off; farther on it rusts all over. Ribs and seams rust first.
+
+```json
+{"object": "old brazier", "condition": "heavy",
+ "parts": [{"name": "sheet", "material": "steel_rusting", "params": {"rust": 0.7, "burnt": 1, "bare": 3.5}}]}
+```
+
+- `rust` is a share of the surface (the condition sets it: used 0.2, worn 0.45, heavy 0.8). `burnt_zone` and `bare_zone` are
+  heights. Read both off the photo.
+- With an original, give the places as soft masks instead: `"rust_where": {"source": "steel.png", "invert": true}`, its metallic map
+  stretched to 0-1 and blurred by 5 texels, and `"bare": 4, "gather": 0.5`. The spots then stand where its steel is not.
+- Mold and lichen grow the same way: `{"source": "dissolve", "shape": "colonies"}` (recipe.md).
+
 ## Cast iron
 
 Manhole covers, stoves, pans, bench ends, machine frames: `cast_iron`. Measured on a manhole cover (23/12):
