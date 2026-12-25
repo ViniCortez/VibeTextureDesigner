@@ -74,6 +74,7 @@ LIMITS = {
     "clay_stain": 0.3,       # check 39: how closely gloss follows redness on stained clay: a pot 0.89, floor tiles 0.81, roof tiles
                              # 0.36, a clay-colored glaze under brown dirt 0.03
     "contact": (4.0, 0.1, 0.95),  # check 40: wood where something touches it is this much darker (L*), rougher and, for its lightness,
+    "drunk": (3.0, 0.05, 1.2),  # polished stone where it is sheltered: L* darker, rougher, times as colored for its lightness; old marble has 8, 0.21, 1.7
                              # as colored as the open wood: old oak 14, 0.31 and 1.10, under a grey film of dirt 6, 0.17 and 0.86
     "rust_relief": 1.1,      # rust must be rougher in the normal map than the paint around it
     "metal_min": 0.5,        # metal parts keep metallic after dirt
@@ -817,6 +818,40 @@ def wood_is_stained(job: Job) -> None:
                 job.rep.skip(words, "the original is not stained there", name)
                 continue
             least = tuple(min(v, 0.5 * o) for v, o in zip(least[:2], orig)) + (least[2],)
+        elif name not in aged:
+            continue
+        job.rep.add(words, all(m >= v for m, v in zip(mine, least)), f"{name}: {mine[0]:.1f} L* darker, {mine[1]:+.2f} rougher, {mine[2]:.2f} as colored"
+                    + (f" vs ref {orig[0]:.1f}, {orig[1]:+.2f}, {orig[2]:.2f}" if orig is not None else "")
+                    + f" (min {least[0]:.1f}, {least[1]:.2f}, {least[2]:.2f})")
+
+
+@check(41, "color", "polished stone drinks its stains", needs=("basecolor", "roughness", "ambient_occlusion"))
+def stone_drinks_stains(job: Job) -> None:
+    """Rule 63: in the sheltered places of old marble a warm brown has soaked in. The stone is
+    a little darker there, clearly warmer and duller; grey dirt painted over it is only darker. Per part of the material marble,
+    and any stone whose original shows it: sheltered texels (AO under 0.65) against open ones."""
+    words, ao = "polished stone drinks its stains", job.map("ambient_occlusion")
+    aged = {p["name"] for p in job.parts if p.get("material") == "marble"}
+    names = {p["name"] for p in job.parts if vtd_brief.part_class(p) == "stone"}
+    if job.recipe.get("wear") == "none" or not any(x.get("name", "").startswith("soaked") for x in job.layers):
+        aged = set()  # new stone, or one that is kept clean
+    for name, sel in job.judged(words, job.covered, 20000):
+        if name not in names:
+            continue
+        have = job.get("r", "basecolor") is not None and job.get("r", "roughness") is not None
+        mine = contact_stain(job.lab("o"), job.get("o", "roughness"), ao, sel)
+        orig = contact_stain(job.lab("r"), job.get("r", "roughness"), ao, sel) if have else None
+        if mine is None:
+            job.rep.skip(words, "no sheltered place on it", name)
+            continue
+        if float(np.median(job.lab("o")[..., 0][sel])) < 40:
+            job.rep.skip(words, "a dark stone hides its stains", name)
+            continue
+        least = LIMITS["drunk"]
+        if orig is not None:
+            if not all(o >= v for o, v in zip(orig, least)):
+                job.rep.skip(words, "the original is not stained there", name)
+                continue
         elif name not in aged:
             continue
         job.rep.add(words, all(m >= v for m, v in zip(mine, least)), f"{name}: {mine[0]:.1f} L* darker, {mine[1]:+.2f} rougher, {mine[2]:.2f} as colored"

@@ -208,7 +208,9 @@ def interior(brief: dict, parts: list) -> list:
         tint = [0.76] * 3 if cls in ("metal", "chrome") else [0.84] * 3
         if "color" in spec:
             tint = [round(min(max(float(a) / max(float(b), 0.02), 0.05), 2.0), 3) for a, b in zip(hex_srgb(spec["color"]), own)]
-        rough = float(spec["roughness"]) - roughness_of(part) if "roughness" in spec else 0.3 * (cls == "ceramic") + 0.02
+        measured = {} if part.get("material") not in library("conditions")["exposure"] else exposed(part).get("inside", {})
+        tint = measured.get("tint", tint) if "color" not in spec else tint
+        rough = float(spec["roughness"]) - roughness_of(part) if "roughness" in spec else measured.get("roughness", 0.3 * (cls == "ceramic") + 0.02)
         inside = {"source": {"source": "map:ambient_occlusion_far", "invert": True, "levels": levels}, "ops": [dict(NO_EDGE)]}
         label = "" if len(names) == 1 else f" {part['name']}"
         layers.append({"name": "interior" + label, "effect": "fade", **PLAIN, "crisp": 0.15, "only": part_only(part["name"]),
@@ -429,9 +431,11 @@ def why_nothing(rows: list, parts: list, skipped: bool, features: bool) -> str:
         return "the object's own normal map (\"base_normal\") has this relief already"
     if all(row.get("rusts") for row in rows) and not any(map(rusts, parts)):
         return "only steel and iron rust"
+    if own := sorted({p["material"] for p in parts for row in rows if p.get("material") in row.get("not_on", ()) and p["material"] != "cast_iron"}):
+        return f"{', '.join(own)} ages in a way of its own, without it"
     if any(p.get("material") in row.get("not_on", ()) for p in parts for row in rows):
         return 'cast iron does not dent, and it rusts all over by its own "params": {"rust": 0.4}'
-    return "it is for " + ", ".join(sorted({c for row in rows for c in row.get("classes", [])})) + (" over metal" if all(row.get("over") == "metal" for row in rows) else "")
+    return "it is for " + ", ".join(sorted({c for row in rows for c in row.get("only_on", row.get("classes", []))})) + (" over metal" if all(row.get("over") == "metal" for row in rows) else "")
 
 
 def imperfections(parts: list, seeds: dict) -> list:

@@ -28,7 +28,7 @@ MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic
                   "rubber": "rubber", "steel_bare": "metal", "steel_galvanized": "metal",
                   "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal", "cast_iron": "metal", "iron_forged": "metal",
                   "chrome": "chrome", "wood_varnished": "wood", "wood_aged": "wood", "cardboard": "paper", "packing_tape": "plastic", "concrete": "stone",
-                  "ceramic_glazed": "ceramic", "leather": "leather", "fabric": "fabric", "terracotta": "clay"}
+                  "ceramic_glazed": "ceramic", "leather": "leather", "fabric": "fabric", "terracotta": "clay", "marble": "stone"}
 # Which class a scan has when the part does not say (library/scans.json, "category").
 SCAN_CLASS = {"wood": "wood", "metal": "metal", "concrete_plaster": "stone", "brick_stone": "stone", "ground": "stone",
               "tiles_roof": "ceramic", "fabric_leather": "fabric"}

@@ -234,7 +234,8 @@ def test_only_steel_and_iron_rust(part, rust):
     (STEEL, {"wear": {"dust": 1}, "skip": ["dust"]}, 'the brief\'s own "skip" drops it'),
     (STEEL, {"wear": {"dust": {"amount": 1, "off": ["body"]}}}, '"on", "off" and the amounts leave no part to it'),
     ({"material": "brass"}, {"wear": {"rust_edges": 1}}, "only steel and iron rust"),
-    ({"material": "brass"}, {"wear": {"chips": 1}}, "it is for paint"),
+    ({"material": "brass"}, {"wear": {"chips": 1}}, "it is for marble, paint"),
+    ({"material": "marble"}, {"wear": {"grime": 1}}, "marble ages in a way of its own, without it"),
     ({"material": "steel_painted", "substrate": {"material": "wood_varnished"}}, {"wear": {"dents": 1}}, "it is for metal, paint over metal")])
 def test_an_effect_that_was_asked_for_and_draws_nothing_says_why(part, brief, why):
     # An effect in "wear" and in "skip" printed an empty reason.

@@ -23,7 +23,7 @@ here in working order, then every rule the owner has given, then the known limit
 | glazed ceramic, terracotta | ceramic.md | | judging a result, any failed check | measuring.md |
 | cardboard, paper, tape | cardboard.md | | **dirt, dust, mud, stains: nearly always** | dirt.md |
 | leather, cloth | leather.md | | | |
-| concrete, plaster, stone | stone.md | | | |
+| concrete, plaster, stone, marble | stone.md | | | |
 
 ## 1. Setup, once per machine
 
@@ -274,6 +274,7 @@ day/month of December 2026; "owner" marks what Vini said himself.
 | 60 | Cloth is threads: straight, evenly spaced, felt at one or two texels, and smooth between them and the folds. It fades in color, not in lightness, and damp marks it without a brown film. | Cloth made as plastic had grain and no thread. | 38 | leather.md |
 | 61 | Bare clay is porous: water and soil change its red and its gloss together and leave its lightness. What it held left a level line inside; what passed through the wall dried outside, with salts. | Clay made as glaze had dark blotches and one gloss. | 39 | ceramic.md |
 | 62 | Old bare wood goes black and dull where iron, a nail or the next board touches it; the wood itself darkens and keeps its hue, no film lies on it. Its borders dry pale and ragged, each board has its tone. Forged iron stays satin, never bright. | Bare wood made as varnished wood wore grey dirt; forged iron made as steel had mirror spots. | 40 | wood.md |
+| 63 | Polished stone drinks its stains: folds, grooves and undersides are warm brown and duller, in a tint that fades out over centimeters; edges are paler. No grey film, no lines drawn round the form, no relief for a crack. | Marble made as concrete wore grey dirt, 16 L* too dark in its grooves. | 41 | stone.md |
 
 The research behind 22-27 and its sources: `docs/texturing_concepts.md`.
 
