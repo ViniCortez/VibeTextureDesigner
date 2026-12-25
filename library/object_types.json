@@ -216,7 +216,7 @@
    "condition": "used",
    "parts": [
     {"name": "body", "material": "terracotta", "color": "#ab6a50", "roughness": 0.6}],
-   "notes": "Fired clay without a glaze (Poly Haven planter_pot_clay, 23/12): warm red, matte (0.5 wiped, 0.75 new), level rings of the potter's fingers inside, soft lumps outside (\"rings\": 0 for pressed or cast clay). It is porous: water and soil change its hue and gloss and hardly its lightness. Outdoors for years: condition worn, which brings the brown film and the salts. A pot that held a plant: brief \"filled\": {\"with\": \"soil\", \"level\": 0.7}, needs --ao-far. A rubbed rim is a part of its own, more orange (rule 61)."
+   "notes": "Fired clay without a glaze: warm red, matte (0.5 wiped, 0.75 new), level rings of the potter's fingers inside, soft lumps outside (\"rings\": 0 for pressed or cast clay). It is porous: water and soil change its hue and gloss and hardly its lightness. Outdoors for years: condition worn, which brings the brown film and the salts. A pot that held a plant: brief \"filled\": {\"with\": \"soil\", \"level\": 0.7}, needs --ao-far. A rubbed rim is a part of its own, more orange (rule 61)."
   },
   "gas_cylinder": {
    "keywords": ["gas", "cylinder", "bottle", "lpg", "propane", "oxygen", "acetylene", "tank", "gas cylinder", "gas bottle", "botijao", "botijao de gas", "cilindro", "bujao", "oxigenio", "acetileno"],

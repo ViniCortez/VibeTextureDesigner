@@ -112,7 +112,7 @@ Several checks print two lines (a level and a spread, a recipe and a map).
 ## Do not break what works
 
 After any change to a material, mask, preset, rule or the compositor:
-`python tools/vtd_regress.py [prop] [--size 2048]`. It builds the 15 briefs of nine trained props and prints what
+`python tools/vtd_regress.py [prop] [--size 2048]`. It builds the 11 briefs of seven trained props and prints what
 moved against the stored numbers. `--accept` stores new ones, once you have looked. A prop marked `new` has no stored numbers at that size
 yet, and the last line says that nothing is known about it. Then run the related tests.
 
@@ -134,7 +134,3 @@ Built by `vtd_regress.py --size 2048` on 23/12; the same numbers are in `example
 | ottoman, photo | 56 | 26 | 12 of 104 | folds at the corners are heavier and in other places |
 | ottoman, original textures | 66 | 40 | 14 of 114 | wooden feet are twice as grainy |
 | gaming console, original textures | 70 | 54 | 12 of 123 | half of the original's fine gloss detail on the sides |
-| life jacket, photo | 49 | 33 | 7 of 97 | fewer small dark damp spots; corner folds sit elsewhere; the straps' sewn crosses are missing |
-| life jacket, original textures | 59 | 40 | 4 of 101 | fewer small dark damp spots; the yellowish patch is missing; the straps' sewn crosses are missing |
-| clay flower pot, photo | 58 | 36 | 10 of 111 | the film is smaller patches than the original's one belt; no stamped band under the rim; the rim's rough relief is missing |
-| clay flower pot, original textures | 67 | 48 | 8 of 114 | the film sits elsewhere; lime splashes are fewer; the relief is mostly the original's own normal map |

@@ -1020,7 +1020,7 @@ def _threads(ctx, direction, turn, seed) -> tuple:
     """(s, t, right, down): where every texel lies across the upright and across the level threads, in meters, and how far one
     texel to the right and one down moves both.
 
-    A piece of cloth is cut flat, and an UV island is that flat piece: on every cloth of Poly Haven looked at, the threads run
+    A piece of cloth is cut flat, and an UV island is that flat piece: on every cloth looked at, the threads run
     along the axes of the UVs, straight through folds and over bulges. So the threads are counted on the island, at
     its own size of a texel."""
     y, x = (a.astype(np.float32) for a in np.divmod(ctx.idx, ctx.shape[1]))
@@ -1062,7 +1062,7 @@ def _threads(ctx, direction, turn, seed) -> tuple:
 def weave(meters, valid, rng, scale=1.0, size=0.0008, pattern="plain", ribs=0.6, uneven=0.4, wander=0.35, turn=0.0,
           direction="uv", output="relief", least=3.5, **_):
     """The threads of a cloth, along the UV axes of every island, which are the threads of the piece it was cut as (_threads).
-    Measured on six Poly Haven cloths (life_jacket, ArmChair_01, GreenChair_01, Sofa_01, fishermans_hat, throw_pillows_01):
+    Measured on six real cloths:
     threads 2.6 to 4.6 texels of a 2048 map apart, straight and regular, and no relief at all between 8 texels and the folds.
 
     size       from one thread to the next in meters (0.0003 shirt, 0.0008 canvas and nylon, 0.0015 linen upholstery, 0.003 sacking;

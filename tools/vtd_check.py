@@ -754,8 +754,8 @@ def scratches_in_the_relief(job: Job) -> None:
 
 @check(38, "relief", "cloth shows its threads", needs=("normal",))
 def cloth_is_woven(job: Job) -> None:
-    """Rule 60, Poly Haven life_jacket (23/12): a cloth is told from plastic, paper and leather by its threads: straight,
-    evenly spaced, one next to the other. An orange vest in plastic had grain as strong as the original's and no thread in it. Per
+    """Rule 60: a cloth is told from plastic, paper and leather by its threads: straight,
+    evenly spaced, one next to the other. Cloth made as plastic had grain as strong as the original's and no thread in it. Per
     part of the class fabric, on whole squares of 64 texels: how much of the fine relief repeats at one distance."""
     names = {p["name"] for p in job.parts if vtd_brief.part_class(p) == "fabric"}
     for name, sel in job.judged("cloth shows its threads", job.covered, 4000):
@@ -773,7 +773,7 @@ def cloth_is_woven(job: Job) -> None:
 
 @check(39, "color", "clay is stained, not covered", needs=("basecolor", "roughness"))
 def clay_is_stained(job: Job) -> None:
-    """Rule 61, Poly Haven planter_pot_clay (23/12): what water and soil leave in unglazed clay takes its red and its gloss
+    """Rule 61: what water and soil leave in unglazed clay takes its red and its gloss
     together, and hardly touches its lightness. Clay under painted-on dirt had its gloss go its own way. Per part of the class
     clay, on means of 16 texels at 2048: how closely the roughness follows the redness (a*), either way."""
     names = {p["name"] for p in job.parts if vtd_brief.part_class(p) == "clay"}
