@@ -1,3 +1,0 @@
-{"cloth": {"class": "fabric", "basecolor": "#dc6849", "metallic": 0.0, "roughness": 0.6},
- "straps": {"class": "fabric", "basecolor": "#d5d1c1", "metallic": 0.0, "roughness": 0.97},
- "buckle": {"class": "metal", "basecolor": "#888888", "metallic": 1.0, "roughness": 0.25}}

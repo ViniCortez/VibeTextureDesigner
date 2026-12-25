@@ -69,17 +69,17 @@ Single-texel specks (check 31) are 2 to 6 times the original's, the lustre is to
 
 ## Bare clay: terracotta (rule 61)
 
-Class `clay`, material `terracotta`. Poly Haven `planter_pot_clay` (23/12), beside its roof tiles and floor tiles. Worked example: `examples/planter_pot`.
+Class `clay`, material `terracotta`. Measured on an old unglazed clay vessel, roof tiles and floor tiles.
 
 ```json
-{"object": "old terracotta flower pot", "condition": "worn",
- "parts": [{"name": "pot", "material": "terracotta", "color": "#a3644f", "roughness": 0.52},
+{"object": "old terracotta jar", "condition": "worn",
+ "parts": [{"name": "body", "material": "terracotta", "color": "#a3644f", "roughness": 0.52},
            {"name": "rim", "material": "terracotta", "color": "#a86a4c", "roughness": 0.68, "params": {"firing": 1},
             "where": {"band": {"axis": "up", "at": 1.0, "width_m": 0.034}}}],
  "filled": {"with": "soil", "level": 0.66}}
 ```
 
-- **Stains take the red and the gloss, not the light.** The whole pot stays within L* 43-51. Clean wall: a* 22, roughness 0.51. Under
+- **Stains take the red and the gloss, not the light.** The whole surface stays within L* 43-51. Clean wall: a* 22, roughness 0.51. Under
   the brown film: a* 12, roughness 0.62. Where the soil stood: a* 6, roughness 0.83. Redness and roughness go together (0.89);
   with a dark dirt fill they do not (0.03). So a stain on clay is an `adjust` with a tint, a lower saturation and more roughness. Check 39.
 - **The film sits where the wall was wet**: a belt round the belly, clear of the rim and the foot, with torn edges. Condition `worn`

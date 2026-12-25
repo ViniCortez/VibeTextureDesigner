@@ -62,7 +62,7 @@ def test_clay_is_a_class_of_its_own(name, cls):
     assert vtd_regions.classify({"material": name})[0] == cls
 
 
-@pytest.mark.parametrize("text", ["old terracotta flower pot", "vaso de barro velho", "clay jug"])
+@pytest.mark.parametrize("text", ["old terracotta jar", "vaso de barro velho", "clay jug"])
 def test_a_sentence_about_clay_is_bare_clay(text):
     brief, _ = vtd_brief.complete({"object": text})
     assert [p["material"] for p in brief["parts"]] == ["terracotta"]

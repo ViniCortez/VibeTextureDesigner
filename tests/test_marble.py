@@ -21,7 +21,7 @@ import vtd_wear  # noqa: E402
 
 N = 512
 MARKS = {"soaked", "soaked_grooves", "soaked_open", "pale_edges", "runs", "cracks", "hairlines"}
-BRIEF = {"object": "old marble bust", "condition": "worn", "parts": [{"name": "stone", "material": "marble", "color": "#a9a398", "roughness": 0.26}]}
+BRIEF = {"object": "old marble statue", "seed": 7160, "condition": "worn", "parts": [{"name": "stone", "material": "marble", "color": "#a9a398", "roughness": 0.26}]}
 
 
 @pytest.fixture(scope="module")
@@ -105,7 +105,7 @@ def test_only_a_broken_corner_has_relief():
         assert ("height" in row.get("fill", {}) or "detail" in row) == (row["name"] == "broken"), row["name"]
 
 
-@pytest.mark.parametrize("text", ["old marble bust", "busto de mármore velho", "estátua de mármore", "marble statue", "polished stone table"])
+@pytest.mark.parametrize("text", ["old marble slab", "piso de mármore velho", "estátua de mármore", "marble statue", "polished stone table"])
 def test_a_sentence_finds_marble(text):
     assert vtd_brief.complete({"object": text})[0]["parts"][0]["material"] == "marble"
 

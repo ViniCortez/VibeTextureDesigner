@@ -17,10 +17,10 @@ Class `wood`, and class `paint` with wood under it. Rules 31, 32, 33, 36, 62.
   color. Big noise masks on wood read as clouds: keep the noise of a sun or damp mask fine and its
   opacity low, and lift the scan's own contrast instead.
 
-## Old bare wood (rule 62, the bucket)
+## Old bare wood (rule 62)
 
-`{"material": "wood_aged", "color": "#72482a", "roughness": 0.52}`; "old wooden bucket" gives it by itself. Measured on Poly Haven's
-`wooden_bucket_01`, whose open boards lie at L* 35 and roughness 0.51:
+`{"material": "wood_aged", "color": "#72482a", "roughness": 0.52}`; "old bare wood" gives it by itself. Measured on old
+oiled oak whose open boards lie at L* 35 and roughness 0.51:
 
 - **Contact is black.** Under and beside a hoop, round a nail and in the joints water stays, and iron turns wet oak black: L* 17-24,
   roughness 0.75-0.9. The tone goes down in step with the occlusion, over about 2 cm, soft, and the grain shows through. It is a tint of

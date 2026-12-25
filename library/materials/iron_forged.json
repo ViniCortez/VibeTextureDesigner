@@ -1,6 +1,6 @@
 {
  "name": "iron_forged",
- "description": "Forged or wrought iron with its black oxide skin (barrel and bucket hoops, handles, hinges, nails, chains), clean: dark violet-grey metal, satin and even in gloss, soft hollows from the hammer, a faint red where the skin is thin. It is no bright steel under dirt: it never shows mirror spots. Rust belongs to the wear layers.",
+ "description": "Forged or wrought iron with its black oxide skin (hoops, handles, hinges, nails, chains), clean: dark violet-grey metal, satin and even in gloss, soft hollows from the hammer, a faint red where the skin is thin. It is no bright steel under dirt: it never shows mirror spots. Rust belongs to the wear layers.",
  "params": {
   "color": {"default": [0.373, 0.333, 0.314], "doc": "of the oxide skin (sRGB 0-1): #5f5550; blacker #453f3d"},
   "roughness": {"default": 0.56, "doc": "0.45 rubbed by hands .. 0.7 dry"},

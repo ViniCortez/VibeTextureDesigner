@@ -346,7 +346,7 @@ def of_material(part: dict, made_of: str | None, any_metal: bool, lib: dict) -> 
     """The part itself when it is made of that already, else one of that material with its usual color and gloss."""
     usual = part.get("material") or part.get("class")
     if made_of in (None, usual) or any_metal and usual in METALS or (made_of, usual) == ("wood_varnished", "wood_aged"):
-        return part  # "wood" alone says nothing about a varnish: a bucket's is bare
+        return part  # "wood" alone says nothing about a varnish: this kind's is bare
     entry = lib["materials"][made_of]
     if made_of in ("chrome", "glass"):  # no library material: a fill with the class of its own
         return {"name": part["name"], "fill": {"basecolor": entry["color"], "roughness": entry["roughness"], "metallic": float(made_of == "chrome")}, "class": made_of}

@@ -74,8 +74,8 @@ LIMITS = {
     "clay_stain": 0.3,       # check 39: how closely gloss follows redness on stained clay: a pot 0.89, floor tiles 0.81, roof tiles
                              # 0.36, a clay-colored glaze under brown dirt 0.03
     "contact": (4.0, 0.1, 0.95),  # check 40: wood where something touches it is this much darker (L*), rougher and, for its lightness,
-    "drunk": (3.0, 0.05, 1.2),  # polished stone where it is sheltered: L* darker, rougher, times as colored for its lightness; marble_bust_01 8, 0.21, 1.7
-                             # as colored as the open wood: the bucket 14, 0.31 and 1.10, under a grey film of dirt 6, 0.17 and 0.86
+    "drunk": (3.0, 0.05, 1.2),  # polished stone where it is sheltered: L* darker, rougher, times as colored for its lightness; old marble has 8, 0.21, 1.7
+                             # as colored as the open wood: old oak 14, 0.31 and 1.10, under a grey film of dirt 6, 0.17 and 0.86
     "rust_relief": 1.1,      # rust must be rougher in the normal map than the paint around it
     "metal_min": 0.5,        # metal parts keep metallic after dirt
     "damage_ref": 1.5,       # damage share of a part at most this times the reference's (+1 %)
@@ -757,8 +757,8 @@ def scratches_in_the_relief(job: Job) -> None:
 
 @check(38, "relief", "cloth shows its threads", needs=("normal",))
 def cloth_is_woven(job: Job) -> None:
-    """Rule 60, Poly Haven life_jacket (23/12): a cloth is told from plastic, paper and leather by its threads: straight,
-    evenly spaced, one next to the other. An orange vest in plastic had grain as strong as the original's and no thread in it. Per
+    """Rule 60: a cloth is told from plastic, paper and leather by its threads: straight,
+    evenly spaced, one next to the other. Cloth made as plastic had grain as strong as the original's and no thread in it. Per
     part of the class fabric, on whole squares of 64 texels: how much of the fine relief repeats at one distance."""
     names = {p["name"] for p in job.parts if vtd_brief.part_class(p) == "fabric"}
     for name, sel in job.judged("cloth shows its threads", job.covered, 4000):
@@ -776,7 +776,7 @@ def cloth_is_woven(job: Job) -> None:
 
 @check(39, "color", "clay is stained, not covered", needs=("basecolor", "roughness"))
 def clay_is_stained(job: Job) -> None:
-    """Rule 61, Poly Haven planter_pot_clay (23/12): what water and soil leave in unglazed clay takes its red and its gloss
+    """Rule 61: what water and soil leave in unglazed clay takes its red and its gloss
     together, and hardly touches its lightness. Clay under painted-on dirt had its gloss go its own way. Per part of the class
     clay, on means of 16 texels at 2048: how closely the roughness follows the redness (a*), either way."""
     names = {p["name"] for p in job.parts if vtd_brief.part_class(p) == "clay"}
@@ -795,7 +795,7 @@ def clay_is_stained(job: Job) -> None:
 
 @check(40, "color", "wood is stained where it is touched", needs=("basecolor", "roughness", "ambient_occlusion"))
 def wood_is_stained(job: Job) -> None:
-    """Rule 62, Poly Haven wooden_bucket_01 (24/12): where a hoop, a nail or the next board lies on old bare wood, water stays
+    """Rule 62: where a hoop, a nail or the next board lies on old bare wood, water stays
     and blackens it. The wood itself is darker and duller there and keeps its hue; dirt painted over it is grey. Per part of
     the material wood_aged, and any wood whose original shows it: near-hidden texels (AO under 0.65) against open ones."""
     words, ao = "wood is stained where it is touched", job.map("ambient_occlusion")
@@ -827,7 +827,7 @@ def wood_is_stained(job: Job) -> None:
 
 @check(41, "color", "polished stone drinks its stains", needs=("basecolor", "roughness", "ambient_occlusion"))
 def stone_drinks_stains(job: Job) -> None:
-    """Rule 63, Poly Haven marble_bust_01 (24/12): in the sheltered places of old marble a warm brown has soaked in. The stone is
+    """Rule 63: in the sheltered places of old marble a warm brown has soaked in. The stone is
     a little darker there, clearly warmer and duller; grey dirt painted over it is only darker. Per part of the material marble,
     and any stone whose original shows it: sheltered texels (AO under 0.65) against open ones."""
     words, ao = "polished stone drinks its stains", job.map("ambient_occlusion")

@@ -1,9 +1,9 @@
 {
  "name": "marble",
- "description": "Polished marble and other close, polished stone (busts, statues, table tops, mantelpieces), clean: a warm grey white in soft clouds, a few blue-grey veins, tiny brown grains and a hard polish that the clouds hardly change. What years leave on it (the brown that soaks into its recesses, rubbed pale edges, runs, broken corners) belongs to the wear layers.",
+ "description": "Polished marble and other close, polished stone (statues, table tops, mantelpieces), clean: a warm grey white in soft clouds, a few blue-grey veins, tiny brown grains and a hard polish that the clouds hardly change. What years leave on it (the brown that soaks into its recesses, rubbed pale edges, runs, broken corners) belongs to the wear layers.",
  "params": {
-  "color": {"default": [0.8, 0.78, 0.74], "doc": "stone color (sRGB 0-1): new white marble #cfcac0, an old bust #a9a398, cream marble #b8a88c, black marble #22211f"},
-  "roughness": {"default": 0.22, "doc": "of the open faces: a table top 0.12, an old bust 0.22, honed or rubbed by weather 0.45"},
+  "color": {"default": [0.8, 0.78, 0.74], "doc": "stone color (sRGB 0-1): new white marble #cfcac0, old and stained #a9a398, cream marble #b8a88c, black marble #22211f"},
+  "roughness": {"default": 0.22, "doc": "of the open faces: a table top 0.12, old polish 0.22, honed or rubbed by weather 0.45"},
   "clouds": {"default": 0.5, "doc": "soft drift of the stone, darker and warmer here, paler there, a hand wide"},
   "veins": {"default": 0.4, "doc": "blue-grey veins and smoky patches along them; 0 statuary marble, 1 Carrara, more on a slab"},
   "vein_size": {"default": 0.16, "doc": "meters between veins"},

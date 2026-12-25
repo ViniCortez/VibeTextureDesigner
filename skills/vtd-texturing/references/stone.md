@@ -24,12 +24,12 @@ Class `stone`, materials `concrete`, `plaster_painted` and `marble`; rough natur
 - Outside, dirt is a band of splash at the foot, streaks under ledges and joints, and dust or growth on
   what looks up. Damp stone is darker and smoother, not only darker.
 
-## Polished marble (rule 63, the bust)
+## Polished marble (rule 63)
 
-`{"material": "marble", "color": "#a9a398", "roughness": 0.26}`; "old marble bust" gives it by itself. Measured on Poly Haven's
-`marble_bust_01`, whose open faces lie at L* 66 and roughness 0.24:
+`{"material": "marble", "color": "#a9a398", "roughness": 0.26}`; "old marble statue" gives it by itself. Measured on old
+polished marble whose open faces lie at L* 66 and roughness 0.24:
 
-- **It is stained from inside.** Where water and dust rest (folds, behind an ear, under the chin, the grooves of the hair) the stone is
+- **It is stained from inside.** Where water and dust rest (folds, undersides, the grooves of a carving) the stone is
   8-10 L* darker, twice as colored for its lightness (b* 7 to 12) and rougher (0.24 to 0.45), all three together. The tone follows the
   occlusion from its first shade and fades out over centimeters; there is no outline. It is a tint (rows `soaked`, `soaked_grooves`).
   A grey-brown dirt fill there reads as concrete: the generic dirt, rim, ground and water films leave this material alone.

@@ -216,7 +216,7 @@
    "condition": "worn",
    "parts": [
     {"name": "body", "material": "marble", "color": "#a9a398", "roughness": 0.26}],
-   "notes": "Polished marble (Poly Haven marble_bust_01, 24/12): warm grey white, satin (0.22 open, 0.45 in its folds). Age soaks into it: a warm brown in every fold and groove, pale rubbed edges, hair-thin dirty cracks, a few grey runs. New marble: condition clean, color #cfcac0, roughness 0.12. A carved relief that the mesh lacks needs a base normal (rule 63)."
+   "notes": "Polished marble: warm grey white, satin (0.22 open, 0.45 in its folds). Age soaks into it: a warm brown in every fold and groove, pale rubbed edges, hair-thin dirty cracks, a few grey runs. New marble: condition clean, color #cfcac0, roughness 0.12. A carved relief that the mesh lacks needs a base normal (rule 63)."
   },
   "clay_pot": {
    "keywords": ["flower pot", "flowerpot", "plant pot", "planter", "pot", "jug", "vase", "urn", "jar", "bowl", "amphora", "roof tile", "clay", "terracotta", "vaso", "vaso de planta", "jarro", "jarra", "pote", "tigela", "moringa", "filtro", "telha", "barro", "terracota", "argila"],
@@ -224,7 +224,7 @@
    "condition": "used",
    "parts": [
     {"name": "body", "material": "terracotta", "color": "#ab6a50", "roughness": 0.6}],
-   "notes": "Fired clay without a glaze (Poly Haven planter_pot_clay, 23/12): warm red, matte (0.5 wiped, 0.75 new), level rings of the potter's fingers inside, soft lumps outside (\"rings\": 0 for pressed or cast clay). It is porous: water and soil change its hue and gloss and hardly its lightness. Outdoors for years: condition worn, which brings the brown film and the salts. A pot that held a plant: brief \"filled\": {\"with\": \"soil\", \"level\": 0.7}, needs --ao-far. A rubbed rim is a part of its own, more orange (rule 61)."
+   "notes": "Fired clay without a glaze: warm red, matte (0.5 wiped, 0.75 new), level rings of the potter's fingers inside, soft lumps outside (\"rings\": 0 for pressed or cast clay). It is porous: water and soil change its hue and gloss and hardly its lightness. Outdoors for years: condition worn, which brings the brown film and the salts. A pot that held a plant: brief \"filled\": {\"with\": \"soil\", \"level\": 0.7}, needs --ao-far. A rubbed rim is a part of its own, more orange (rule 61)."
   },
   "gas_cylinder": {
    "keywords": ["gas", "cylinder", "bottle", "lpg", "propane", "oxygen", "acetylene", "tank", "gas cylinder", "gas bottle", "botijao", "botijao de gas", "cilindro", "bujao", "oxigenio", "acetileno"],
