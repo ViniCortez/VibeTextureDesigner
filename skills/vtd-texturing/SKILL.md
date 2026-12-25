@@ -270,7 +270,7 @@ day/month of December 2026; "owner" marks what Vini said himself.
 | 57 | Judge what the eye sees, not medians. | A flat fill beat good textures in the old score (22/12). | by eye | measuring.md |
 | 58 | Relief is features (creases, dents, folds) with calm between, not bumps all over. | A board read as felt though its numbers fit (22/12). | 12, by eye | cardboard.md, measuring.md |
 | 59 | A library material is a clean surface; age is layers on top of it. | The old ones brought camouflage and white dashes to every prop (22/12). | 2, by eye | recipe.md |
-| 60 | Cloth is threads: straight, evenly spaced, felt at one or two texels, and smooth between them and the folds. It fades in color, not in lightness, and damp marks it without a brown film. | Life jacket: as plastic it had grain and no thread (23/12). | 38 | leather.md |
+| 60 | Cloth is threads: straight, evenly spaced, felt at one or two texels, and smooth between them and the folds. It fades in color, not in lightness, and damp marks it without a brown film. | Cloth made as plastic had grain and no thread. | 38 | leather.md |
 
 The research behind 22-27 and its sources: `docs/texturing_concepts.md`.
 

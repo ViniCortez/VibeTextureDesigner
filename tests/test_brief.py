@@ -130,7 +130,7 @@ def test_what_the_library_cannot_draw_stops_with_a_reason(text, reason):
         vtd_brief.complete({"object": text})
 
 
-@pytest.mark.parametrize("text", ["sofá de tecido cinza", "used orange life jacket", "colete salva-vidas laranja", "denim backpack"])
+@pytest.mark.parametrize("text", ["sofá de tecido cinza", "canvas tent", "mochila de lona", "denim backpack"])
 def test_a_sentence_about_cloth_is_cloth(text):
     brief, _ = vtd_brief.complete({"object": text})
     assert [p["material"] for p in brief["parts"]] == ["fabric"]

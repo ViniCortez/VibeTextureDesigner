@@ -752,8 +752,8 @@ def scratches_in_the_relief(job: Job) -> None:
 
 @check(38, "relief", "cloth shows its threads", needs=("normal",))
 def cloth_is_woven(job: Job) -> None:
-    """Rule 60, Poly Haven life_jacket (23/12): a cloth is told from plastic, paper and leather by its threads: straight,
-    evenly spaced, one next to the other. An orange vest in plastic had grain as strong as the original's and no thread in it. Per
+    """Rule 60: a cloth is told from plastic, paper and leather by its threads: straight,
+    evenly spaced, one next to the other. Cloth made as plastic had grain as strong as the original's and no thread in it. Per
     part of the class fabric, on whole squares of 64 texels: how much of the fine relief repeats at one distance."""
     names = {p["name"] for p in job.parts if vtd_brief.part_class(p) == "fabric"}
     for name, sel in job.judged("cloth shows its threads", job.covered, 4000):

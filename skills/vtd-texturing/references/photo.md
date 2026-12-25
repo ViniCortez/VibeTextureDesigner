@@ -48,7 +48,7 @@ box), which tells front from back without a render. To see the numbers on the me
   "fix" made the rack worse. `vtd_compare.py review` uses neutral light.
 - Sheen, wear and sun stand between the color you ask for and the one you see. When the photo's light is neutral, render your build in
   the same light, take the median of the same open face in both, and multiply your color by the ratio of the two in linear light. Two
-  rounds took the life jacket from 11 delta E to 3. Do it part by part, and not when the photo's light is colored.
+  rounds took a cloth from 11 delta E to 3. Do it part by part, and not when the photo's light is colored.
 - A stained surface's clean color is its calm area, not the median (ceramic.md).
 
 ## 4. Condition and wear

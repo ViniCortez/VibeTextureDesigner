@@ -33,7 +33,7 @@ An honest table: "yes" means that it is there and used on the trained props.
 | Decals in 3D | yes | no | yes, text and signs too |
 | Photo to material | no (Sampler) | no (Sampler) | partly: colors, gloss hints and parts are read, marks are placed by eye |
 | Score against an original | no | no | yes: character and match per channel, worst places on a board |
-| Rules that do not regress | no | no | yes: 60 rules, 39 numbered checks, 8 props rebuilt after a change |
+| Rules that do not regress | no | no | yes: 60 rules, 39 numbered checks, 7 props rebuilt after a change |
 | Real size in meters | partly | yes | yes |
 | 16-bit maps | yes | yes | yes |
 | Export presets (Unreal, Unity, glTF), UDIM | yes | yes | no: PBR maps and a packed ORM |
