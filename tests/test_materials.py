@@ -56,6 +56,8 @@ MATERIALS = {
     "steel_bare": {"row": "steel_new", "colors": ("#c4c6c7", "#4a4c50"), "rough": (0.35, 0.12), "tone": (1.0, 4.0)},
     "steel_rusting": {"row": "steel_dull", "colors": ("#808183", "#5d6066"), "rough": (0.42, 0.12), "tone": (4.0, 17.0), "params": {"rust": 0}},  # the rust: test_rusting
     "steel_galvanized": {"row": "zinc", "colors": ("#b8bbbe", "#7d8083"), "rough": (0.4, 0.2), "tone": (1.5, 7.0)},
+    "zinc_weathered": {"row": "zinc_old", "colors": ("#909397", "#6d7074"), "rough": (0.28, 0.12), "tone": (1.0, 5.0),  # its drift only brightens
+                       "params": {"bloom": 0, "grime": 0, "flakes": 0}},  # the oxide and the grime: test_zinc
     "steel_painted": {"row": "paint_new", "colors": ("#e6e2d6", "#1f4a30"), "rough": (0.35, 0.12), "tone": (1.0, 4.0)},
     "iron_forged": {"row": "iron_forged", "colors": ("#7a706a", "#453f3d"), "rough": (0.56, 0.14), "tone": (2.0, 7.0), "until": {"normal": 3}},  # then the hammer
     "wood_aged": {"row": "wood_aged", "colors": ("#9a7a55", "#72482a"), "rough": (0.52, 0.14), "tone": (3.0, 14.0), "until": {"normal": 3}},

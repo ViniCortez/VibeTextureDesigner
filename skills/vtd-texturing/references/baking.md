@@ -53,8 +53,10 @@ in creases; faces that look down are purple in `world_space_normals.png`.
 **Thin parts saturate the curvature (rule 45).** With 6 mm the console had 39 % of its texels pure black
 or white (vents, ports, thin ribs), and every curvature mask would have spread over whole faces; with
 1.5 mm, 28 %, all on the thin parts, and the big panels were mid grey again. The toolbox's 1 mm walls
-read 93 % edge at the default 12 mm. The baker tries a shorter distance by itself when over 40 % of a
-map is clipped; when chips or edge wear cover flat faces, it is this map and not the mask.
+read 93 % edge at the default 12 mm. When over 40 % of a map is clipped the baker first looks for walls thinner than the distance and
+bakes their two skins as objects of their own, so a flat sheet is flat and its rims, folds and joints show at full width (0.7 mm
+sheet: 88 % edge before; the old way out, a distance of 0.25 mm, left only hairlines). If that does not help it tries shorter distances.
+When chips or edge wear cover flat faces, it is this map and not the mask.
 
 **Bevels (rule 15).** `bevel_normal.png` is the rounded edge a high-poly bake would give. The build uses
 it as the base normal unless the brief names a `base_normal`. Without it a molded part reads as cut

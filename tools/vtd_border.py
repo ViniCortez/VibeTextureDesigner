@@ -88,6 +88,25 @@ def borders(lab: np.ndarray, sel: np.ndarray, valid: np.ndarray | None = None) -
     return out
 
 
+def haze(lab: np.ndarray, sel: np.ndarray, valid: np.ndarray | None = None) -> tuple | None:
+    """How a cloud of dirt or oxide ends (rule 66, check 44): (share of it that is neither one tone nor the other over a dozen texels,
+    how strongly single specks of both stand there). An airbrushed cloud has the first alone, a torn outline neither."""
+    valid, scale = np.ones(sel.shape, bool) if valid is None else valid, lab.shape[0] / 2048.0
+    found = two_tones(lab, sel)
+    if found is None:
+        return None
+    tones = found[1]
+    away = tones[1] - tones[0]
+    t = np.clip((lab - tones[0]) @ away / float(away @ away), 0.0, 1.0).astype(np.float32)
+    mean = lambda width: vtd_morph.gaussian_filter(np.where(valid, t, 0.0).astype(np.float32), width) / np.maximum(  # noqa: E731
+        vtd_morph.gaussian_filter(valid.astype(np.float32), width), 1e-3)
+    wide = mean(6.0 * scale)
+    passing, deep = sel & (wide > 0.25) & (wide < 0.75), sel & (wide >= 0.75)
+    if passing.sum() < 2000 * scale * scale:
+        return None
+    return float(passing.sum() / (passing.sum() + deep.sum())), float((t - mean(max(1.5 * scale, 1.0)))[passing].std())
+
+
 def describe(side: tuple) -> str:
     fades, lines, count = side
     return f"fade {' '.join(f'{v:4.2f}' for v in fades)}   line " + "  ".join(f"{l:+.1f} {a:+.1f} {b:+.1f}" for l, a, b in lines) + f"   ({count} texels)"
@@ -118,6 +137,8 @@ def main() -> None:
         for name, sel in parts.items():
             sides = borders(lab, sel, valid)
             print(f"{folder.name} {name}:" + (" one tone" if not sides else ""))
+            if (cloud := haze(lab, sel, valid)) is not None:
+                print(f"   {cloud[0]:.2f} of the marks lie between the two tones, with specks of {cloud[1]:.2f}")
             for side, found in sides.items():
                 print(f"   {side:8s}{describe(found)}")
 

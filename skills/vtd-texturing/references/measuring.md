@@ -42,7 +42,7 @@ Several checks print two lines (a level and a spread, a recipe and a map).
 |---|---|---|---|
 | 0 | a part's base layer covers nothing | 40 | its `where`, a later part that took it all, a layer that picks it by class |
 | 1 | a mask or map is missing, or roughness or metallic is white everywhere | 11 | `--save-masks`; fetch the map again |
-| 2 | a scratch, film or dirt layer has relief, in the recipe, in a library material, or in the normal map (over 1.25 times what is round it) | 1, 59 | remove its `height`; on a clean surface it can be a crease under the film |
+| 2 | a scratch, film or dirt layer has relief, in the recipe, in a library material, or in the normal map (over 1.25 times what is round it, unless the original is rougher there too) | 1, 59 | remove its `height`; on a clean surface it can be a crease under the film |
 | 3 | relief at 2-8 texels over 1.6 times the reference's (none: over 2.3 times its own finest); color per texel over 2.5 times (none: over 3.0 x100) | 2, 3 | `"relief"` or `"finish"` down; no blur on anything with a height |
 | 4 | a metal part's mean metallic is under 0.5 (only without a reference map) | 7 | dirt that is too opaque; `"class": "metal"` on oxidised steel belongs to check 14 |
 | 5 | an effect set to 0 still shows, or rust over 1.5 times the reference's plus 1 % | 5, 56 | `"wear": {"rust_edges": 0}`, or a smaller number |
@@ -65,7 +65,7 @@ Several checks print two lines (a level and a spread, a recipe and a map).
 | 22 | creases darken outside 0.4-2.5 times the reference | 38 | opacity of `grime` |
 | 23 | over half of a kind of spot sits where the reference has none | 39, 47 | the place of the marks, not their number |
 | 24 | spots per region outside 0.5-2 times the reference's | 39 | that region: rims, creases, cavities, open panels |
-| 25 | hard one-texel steps the reference lacks, over 1 % of an island or long | 46 | a fill with a hard mask, a part cut through dirt, a mask with levels too close |
+| 25 | hard one-texel steps the reference lacks, over 1 % of an island or long; an island whose original is specks all over (steps on 10 % of it) is judged by their number (1.6 times) | 46, 66 | a fill with a hard mask, a part cut through dirt, a mask with levels too close |
 | 26 | the gutter of a non-metal part carries metal | 48 | bake `island`, build again |
 | 27 | inside minus outside lightness off by over 6 L* | 49 | `interior` color or amount; `--ao-far` |
 | 28 | color detail runs another way than the reference's (off by over 0.15) | 50 | direction of streaks, brushing, throwing rings |
@@ -84,6 +84,7 @@ Several checks print two lines (a level and a spread, a recipe and a map).
 | 41 | polished stone where it is sheltered (AO under 0.65) is less than 3 L* darker or 0.05 rougher than the open stone, or not warmer (under 1.2 times as colored for its lightness) | 63 | `"material": "marble"`; no dirt fill over it; bake the occlusion at 0.05-0.1 m |
 | 42 | rust on bare sheet whose gloss does not follow its color (rough where it is orange, smoother where it is brown: a correlation of 0.4, or 0.6 of the original's), or that is over 2 times as bumpy as the steel round it | 64 | `"material": "steel_rusting"`; no `iron_rusted` on thin sheet |
 | 43 | a side of a border that does not change at 2-4 texels from it (2048 map) where the original's does: under a quarter of its fade towards the other tone, or, on metal, under 0.35 of its line (rust 1.5-6.8 in L\*a\*b\*) | 65 | `band_mm` on the layer's mask (recipe.md); `python tools/vtd_border.py ref maps_ref --result textures` shows both sides in millimeters |
+| 44 | on metal and paint, where at least 0.35 of the original's marks lie between its two tones (over 12 texels) with specks of 0.12 or more there: under 0.6 times either | 66 | `"shape": "spray"`, a wider `soft`, `specks` |
 
 - Checks 23 and 24 leave out a kind of spot that covers over 8 % of the original: there it is the pattern and not a mark.
 - Crisp marks inside a library material are saved as `masks/<layer>.marks.png`; check 25 leaves them to the spot checks.

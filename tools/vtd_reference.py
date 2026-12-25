@@ -615,6 +615,8 @@ def cmd_detail_curvature(args) -> None:
         shutil.copy(curv_path, mesh_curv)
     if (maps / "ambient_occlusion.png").is_file() and not mesh_ao.exists():
         shutil.copy(maps / "ambient_occlusion.png", mesh_ao)
+    for old in ("curvature_plain.png", "ambient_occlusion_plain.png"):  # what vtd_prop.py's beads were drawn over
+        (maps / old).unlink(missing_ok=True)
     base = read_image(mesh_curv)
     size = base.shape[0]
     n = read_image(Path(args.normal), size)[..., :3] * 2.0 - 1.0

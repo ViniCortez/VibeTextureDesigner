@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "library"
 MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic": "plastic",
                   "rubber": "rubber", "steel_bare": "metal", "steel_galvanized": "metal",
-                  "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal", "steel_rusting": "metal", "cast_iron": "metal", "iron_forged": "metal",
+                  "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal", "steel_rusting": "metal", "zinc_weathered": "metal", "cast_iron": "metal", "iron_forged": "metal",
                   "chrome": "chrome", "wood_varnished": "wood", "wood_aged": "wood", "cardboard": "paper", "packing_tape": "plastic", "concrete": "stone",
                   "ceramic_glazed": "ceramic", "leather": "leather", "fabric": "fabric", "terracotta": "clay", "marble": "stone"}
 # Which class a scan has when the part does not say (library/scans.json, "category").
@@ -43,7 +43,7 @@ RUSTS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted", "stee
 
 
 KEYS = {  # where a key may stand -> the keys known there
-    "brief": _words("object condition look seed size parts decals stitches skip tweak wear exposure rest occlusion interior filled underside "
+    "brief": _words("object condition look seed size parts decals beads stitches skip tweak wear exposure rest occlusion interior filled underside "
                     "layers crisp base_normal material_rules bevel relief finish grain effect_relief"),
     "part": _words("name material color roughness metallic params fill class where finish grain mottle mottle_scale relief wear "
                    "imperfections substrate exposure seed") + SCAN_KEYS,
@@ -63,6 +63,7 @@ KEYS = {  # where a key may stand -> the keys known there
     "rest": PLACES["rest"],
     "decal": _words("text shape points image color font stencil align opacity under_wear cap_m text_m at at_m normal size_m up rotate "
                     "depth_m angle roughness metallic height bevel_px"),
+    "beads": _words("at axis width_mm height_mm where"),
     "stitches": _words("islands band points closed facing valley pull_mm pull_reach_mm inset_mm stitch_mm gap_mm width_mm along and color roughness opacity seed"),
 }
 # Words people use for a key, beside the ones that look like it.
@@ -247,7 +248,7 @@ PAINTED = ("painted", "repainted", "pintado", "pintada")
 DARK, LIGHT = ("dark", "deep", "escuro", "escura"), ("light", "pale", "claro", "clara")
 SMALL = ("a an the of in on at to for from by is it its this that some made used as my our o os as um uma uns umas de do da dos das em no na nos nas para por que "
          "meu minha feito feita color colored colour coloured cor").split()
-METALS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted", "steel_rusting", "cast_iron", "iron_forged", "aluminum", "chrome")  # one kind of object can be made of any of them
+METALS = ("steel_painted", "steel_bare", "steel_galvanized", "zinc_weathered", "iron_rusted", "steel_rusting", "cast_iron", "iron_forged", "aluminum", "chrome")  # one kind of object can be made of any of them
 
 
 @functools.lru_cache(maxsize=None)
@@ -602,7 +603,7 @@ class Check:
         for name in brief.get("effect_relief") or {}:
             if name not in PLACES["wear"][1:]:
                 self.warnings.append(f'effect_relief: no effect "{name}"{nearest(name, PLACES["wear"][1:])}; there are {", ".join(PLACES["wear"][1:])}')
-        for key, place in (("decals", "decal"), ("stitches", "stitches")):
+        for key, place in (("decals", "decal"), ("beads", "beads"), ("stitches", "stitches")):
             for i, entry in enumerate(brief.get(key, [])):
                 self.keys(entry, place, f"{place} {i + 1}")
 

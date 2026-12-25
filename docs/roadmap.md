@@ -15,7 +15,7 @@ An honest table: "yes" means that it is there and used on the trained props.
 | Feature | Painter | Designer | VTD |
 |---|---|---|---|
 | A usable material in minutes, by hand or by words | smart materials | (sbsar) | **one sentence** (`{"object": "used green steel jerrycan"}`), or a brief |
-| Library | thousands of materials with Adobe's assets | the same | small: 23 materials, 48 scans, 19 mask presets, 19 grunges |
+| Library | thousands of materials with Adobe's assets | the same | small: 24 materials, 48 scans, 19 mask presets, 19 grunges |
 | Painting by hand | yes | no | no: places are named in words, by part, height, box or mask |
 | Layer stack with masks | yes | (graph) | yes (JSON recipe) |
 | Blend modes per channel, height blend | yes | yes | yes (`blend`, `height_blend`) |
@@ -24,7 +24,7 @@ An honest table: "yes" means that it is there and used on the trained props.
 | Mask generators | yes | yes | yes, by share of the surface (`dissolve`), in 3D, so nothing breaks at a seam |
 | Marks that run down the real surface | no | no | yes (`runs`), across UV islands |
 | Color and gloss that follow the shape | by hand or generators | by hand | yes, on every prop (`exposure`) |
-| Grain measured on real surfaces, one texel to a hand | no | by hand | yes (`library/spectra.json`, 35 surfaces) |
+| Grain measured on real surfaces, one texel to a hand | no | by hand | yes (`library/spectra.json`, 37 surfaces) |
 | Values per part, face or board | (UV or ID masks) | flood fill | yes (`random`) |
 | Filters | many | many | blur, warp, levels, gamma, torn softening, HSL and contrast shifts. No slope blur, sharpen or curves |
 | Tile sampler, shape splatter (rivets, grilles, weave) | alphas and stamps | yes | no |
@@ -33,7 +33,7 @@ An honest table: "yes" means that it is there and used on the trained props.
 | Decals in 3D | yes | no | yes, text and signs too |
 | Photo to material | no (Sampler) | no (Sampler) | partly: colors, gloss hints and parts are read, marks are placed by eye |
 | Score against an original | no | no | yes: character and match per channel, worst places on a board |
-| Rules that do not regress | no | no | yes: 65 rules, 44 numbered checks, 7 props rebuilt after a change |
+| Rules that do not regress | no | no | yes: 66 rules, 45 numbered checks, 7 props rebuilt after a change |
 | Real size in meters | partly | yes | yes |
 | 16-bit maps | yes | yes | yes |
 | Export presets (Unreal, Unity, glTF), UDIM | yes | yes | no: PBR maps and a packed ORM |
