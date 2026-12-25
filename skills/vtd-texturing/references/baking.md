@@ -5,9 +5,12 @@ whenever a mask lands in the wrong place. Rules 12, 15, 45 and part of 48.
 
 ## The mesh
 
-- One UV layout inside 0-1, no overlaps, islands padded, texel density as even as possible. Overlaps
-  are not detected: look at the layout. `mesh_info.json` gives `uv_coverage` and, under `uv_outside`,
-  the islands that leave the square; those get no texels of their own.
+- One UV layout inside 0-1, islands padded, texel density as even as possible. `mesh_info.json`
+  gives `uv_coverage` and, under `uv_outside`, the islands that leave the square; those get no texels of their own.
+- **Two skins on one island.** The inside and the outside of a drum, a box or a cup, and mirrored halves, often share their
+  texels. The bake then gave each texel whichever face came last: normals and occlusion in a checkerboard. Now the face that sees more
+  sky keeps the texels and the other shows them too; the baker says so, and `mesh_info.json` has `uv_stacked`. Both skins look alike, so what differs
+  between them (`interior`) needs UVs of its own.
 - Real size in meters. Presets, noise and marks keep their size in meters, so a wrong scale gives
   wrong chips and dirt.
 - Bevels where the real object has them (1-5 mm on metal, more on cast and molded parts). Wear only

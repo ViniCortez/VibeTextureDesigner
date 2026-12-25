@@ -54,6 +54,36 @@ undersides of its shelves are dark brown steel. Give them their own part, color 
   dusty orange. `iron_rusted` works every tone out from its `color`.
 - A stain that ran out of rust is flat.
 
+## Bare sheet that rusts away (rule 64)
+
+A tank, a stove pipe, a panel or a roof whose paint is gone: `steel_rusting`. Measured on old sheet steel:
+
+- Rust starts in points and grows outward, so it stands in round spots of 3 to 25 mm that meet. The gloss follows the
+  color (0.75): rough where it is orange, smoother where it is brown.
+- **Its border is not a cut (rule 65).** From the heart outward: brown gone grey (#876557, 0.47), then two or three millimeters of
+  deep orange (#906246, 0.65) with embers in it, and in that a thin, broken line that is the lightest and yellowest place of
+  all (#c98b4e, 0.77), once or twice round. The steel beside it is stained warm for half a centimeter and has no dark outline.
+  Where spots have met, some of their lines stay as a net; holes that the closed rust leaves have the same border.
+- The fire scale passes over too: smoke on the steel above it and a fringe of orange rust along its edge.
+- **It is a film.** Its fine relief is that of the steel beside it (0.9 times). `iron_rusted`, thick scale with bumps and pits,
+  had 9 to 15 times too much; it is for castings, chains and plate that has rusted for decades.
+- The steel between is dull, blue-grey in clouds, roughness 0.42 and hardly metallic (0.33). Nothing on it is bright.
+- **Heat decides where.** Next to the fire lies dark red scale (#5e3c2f, 0.5); above it the sheet stays bare, since the
+  water was driven off; farther on it rusts all over. Ribs and seams rust first.
+
+```json
+{"object": "old brazier", "condition": "heavy",
+ "parts": [{"name": "sheet", "material": "steel_rusting", "params": {"rust": 0.7, "burnt": 1, "bare": 3.5}}]}
+```
+
+- `rust` is a share of the surface (the condition sets it: used 0.2, worn 0.45, heavy 0.8). `burnt_zone` and `bare_zone` are
+  heights. Read both off the photo.
+- With an original, give the places as soft masks instead: `"rust_where": {"source": "steel.png", "invert": true}`, its metallic map
+  stretched to 0-1 and blurred by 5 texels, and `"bare": 4, "gather": 0.5`. The spots then stand where its steel is not.
+- Rust that breaks through paint has the same border: `rust_spots` brings its rim and a stain round it. On painted steel plate the
+  paint goes 27 % of the way to the rust at 2 mm and 12 % at 5 mm. Peeling paint on wood or plaster is a cut: 1 to 13 % at 2 mm.
+- Mold and lichen grow the same way: `{"source": "dissolve", "shape": "colonies"}` (recipe.md).
+
 ## Cast iron
 
 Manhole covers, stoves, pans, bench ends, machine frames: `cast_iron`. Measured on a manhole cover (23/12):

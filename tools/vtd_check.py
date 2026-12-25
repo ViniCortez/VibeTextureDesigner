@@ -76,6 +76,10 @@ LIMITS = {
     "contact": (4.0, 0.1, 0.95),  # check 40: wood where something touches it is this much darker (L*), rougher and, for its lightness,
     "drunk": (3.0, 0.05, 1.2),  # polished stone where it is sheltered: L* darker, rougher, times as colored for its lightness; old marble has 8, 0.21, 1.7
                              # as colored as the open wood: old oak 14, 0.31 and 1.10, under a grey film of dirt 6, 0.17 and 0.86
+    "rust_film": (0.4, 0.6, 2.0),  # check 42: how closely the gloss of rust on sheet follows its color (old sheet 0.75, clouds of one brown 0.15), the
+                             # share of the original's that will do, and its fine relief over the steel's (0.9; rust with bumps 6 to 9)
+    "border": (1.2, 0.35, 0.1, 0.25),  # check 43: L*a*b* change at 2-4 texels from a border that counts as a line of its own (rust on bare
+                             # and painted steel 1.5-6.8, paint chips 0.1-1.0), the share of the original's that will do; the same for the fade
     "rust_relief": 1.1,      # rust must be rougher in the normal map than the paint around it
     "metal_min": 0.5,        # metal parts keep metallic after dirt
     "damage_ref": 1.5,       # damage share of a part at most this times the reference's (+1 %)
@@ -857,6 +861,84 @@ def stone_drinks_stains(job: Job) -> None:
         job.rep.add(words, all(m >= v for m, v in zip(mine, least)), f"{name}: {mine[0]:.1f} L* darker, {mine[1]:+.2f} rougher, {mine[2]:.2f} as colored"
                     + (f" vs ref {orig[0]:.1f}, {orig[1]:+.2f}, {orig[2]:.2f}" if orig is not None else "")
                     + f" (min {least[0]:.1f}, {least[1]:.2f}, {least[2]:.2f})")
+
+
+def rust_film(lab, rough, normal, metal, sel) -> tuple | None:
+    """(correlation of roughness with the chroma of the rust, its fine relief over that of the bare steel or None)."""
+    chroma = np.hypot(lab[..., 1], lab[..., 2])
+    rust = sel & (lab[..., 1] > 9) & (lab[..., 0] > 30) & (metal < 0.12)
+    steel = sel & (chroma < 8)
+    if rust.sum() < 5000 or rough[rust].std() < 1e-4:
+        return None
+    xy = normal[..., :2]
+    step = sum(np.abs(np.diff(xy, axis=a, prepend=xy.take([0], a))).sum(-1) for a in (0, 1))
+    ratio = float(step[rust].mean() / max(float(step[steel].mean()), 0.004)) if steel.sum() >= 5000 else None
+    return float(np.corrcoef(chroma[rust], rough[rust])[0, 1]), ratio
+
+
+@check(42, "gloss", "rust on bare sheet is a film with rims", needs=("basecolor", "roughness", "metallic", "normal"))
+def rust_is_a_film(job: Job) -> None:
+    """Rule 64: on bare sheet rust grows in spots with a rough orange rim and a smoother brown heart, so
+    its gloss follows its color, and it has no more relief than the steel. Clouds of one brown with bumps have neither. Per part
+    of the material steel_rusting, and any bare steel whose original shows it."""
+    words = "rust on bare sheet is a film with rims"
+    rusting = {p["name"] for p in job.parts if p.get("material") == "steel_rusting"}
+    names = {p["name"] for p in job.parts if p.get("material") in ("steel_rusting", "steel_bare", "iron_rusted")}
+    follow, share, bumps = LIMITS["rust_film"]
+    for name, sel in job.judged(words, job.covered, 20000):
+        if name not in names:
+            continue
+        of = lambda who: rust_film(job.lab(who), job.get(who, "roughness"), job.get(who, "normal"), job.get(who, "metallic"), sel)  # noqa: E731
+        orig = of("r") if all(job.get("r", k) is not None for k in ("basecolor", "roughness", "metallic", "normal")) else None
+        if orig is None and name not in rusting:
+            continue
+        mine = of("o")
+        if mine is None:
+            job.rep.skip(words, "hardly any rust on it", name)
+            continue
+        if orig is not None and (orig[0] < follow or (orig[1] or 0.0) > bumps):
+            job.rep.skip(words, "the original's rust is scale, not a film", name)
+            continue
+        need = min(follow, share * orig[0]) if orig is not None else follow
+        job.rep.add(words, mine[0] >= need and (mine[1] is None or mine[1] <= bumps), f"{name}: gloss follows color {mine[0]:.2f}"
+                    + (f" (ref {orig[0]:.2f})" if orig is not None else "") + f" (min {need:.2f})"
+                    + (f", relief {mine[1]:.1f}x the steel's (max {bumps:.0f})" if mine[1] is not None else ""))
+
+
+@check(43, "dirt", "borders pass over as in the original", needs=("basecolor", "ref basecolor"))
+def borders_pass_over(job: Job) -> None:
+    """Rule 65: where two surfaces meet, each side changes before it gets there: it fades towards the other one, and rust turns
+    lighter and yellower in a line of its own. A build that goes from the plain color of one straight to that of the other
+    looks cut out, however ragged the outline is. Per part and side, what the original does at 2-4 texels of a 2048 map
+    from the border (tools/vtd_border.py) must be there in part. A border that is a cut in the original is not judged."""
+    import vtd_border
+    metal = {p["name"] for p in job.parts if p.get("class") == "metal"}  # a line is rust's; between glazes it is a third tone
+    words, (line, share, fade, part) = "borders pass over as in the original", LIMITS["border"]
+    middle = lambda rows: np.nanmean(rows[vtd_border.NEAR], axis=0)  # noqa: E731
+    for name, sel in job.judged(words, job.covered, 20000):
+        orig = vtd_border.borders(job.lab("r"), sel, job.covered)
+        wanted = {side: (middle(f), middle(l)) for side, (f, l, _) in orig.items() if np.isfinite(l[vtd_border.NEAR]).all()}
+        wanted = {side: (f, l) for side, (f, l) in wanted.items() if f >= fade or (name in metal and np.linalg.norm(l) >= line)}
+        if not wanted:
+            job.rep.skip(words, "one tone, or a border that is a cut in the original too", name)
+            continue
+        mine = vtd_border.borders(job.lab("o"), sel, job.covered)
+        lost, said = [], []
+        for side, (f, l) in wanted.items():
+            if side not in mine or not np.isfinite(mine[side][1][vtd_border.NEAR]).all():
+                continue
+            own_f, own_l, size = middle(mine[side][0]), middle(mine[side][1]), float(np.linalg.norm(l))
+            if f >= fade:
+                said.append(f"{side} side fades {own_f:.2f} (ref {f:.2f})")
+                lost += [side] * int(own_f < part * f)
+            if name in metal and size >= line:
+                along = float(own_l @ l) / size
+                said.append(f"{side} side has a line of {along:.1f} (ref {size:.1f})")
+                lost += [side] * int(along < share * size)
+        if said:
+            job.rep.add(words, not lost, f"{name}: " + ", ".join(said))
+        else:
+            job.rep.skip(words, "the marks of the build are too thin to have an inside", name)
 
 
 @check(6, "relief", "rust has relief", needs=("masks", "normal"))

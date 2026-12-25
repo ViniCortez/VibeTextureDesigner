@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "library"
 MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic": "plastic",
                   "rubber": "rubber", "steel_bare": "metal", "steel_galvanized": "metal",
-                  "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal", "cast_iron": "metal", "iron_forged": "metal",
+                  "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal", "steel_rusting": "metal", "cast_iron": "metal", "iron_forged": "metal",
                   "chrome": "chrome", "wood_varnished": "wood", "wood_aged": "wood", "cardboard": "paper", "packing_tape": "plastic", "concrete": "stone",
                   "ceramic_glazed": "ceramic", "leather": "leather", "fabric": "fabric", "terracotta": "clay", "marble": "stone"}
 # Which class a scan has when the part does not say (library/scans.json, "category").
@@ -39,7 +39,7 @@ SCAN_KEYS = ("textures", "tile", "uv_rotate", "part_offset", "part_variation", "
 # ammo can and TV paint are smooth (fine relief 0.1-0.3), the welding cart's tubes satin (1.0),
 # the fire alarm and the LPG tank textured (1.8-3.3). Scales the grain's height only.
 FINISH = {"smooth": 0.1, "satin": 1.0, "textured": 2.0, "rough": 3.5}
-RUSTS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted", "cast_iron", "iron_forged")
+RUSTS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted", "steel_rusting", "cast_iron", "iron_forged")
 
 
 KEYS = {  # where a key may stand -> the keys known there
@@ -247,7 +247,7 @@ PAINTED = ("painted", "repainted", "pintado", "pintada")
 DARK, LIGHT = ("dark", "deep", "escuro", "escura"), ("light", "pale", "claro", "clara")
 SMALL = ("a an the of in on at to for from by is it its this that some made used as my our o os as um uma uns umas de do da dos das em no na nos nas para por que "
          "meu minha feito feita color colored colour coloured cor").split()
-METALS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted", "cast_iron", "iron_forged", "aluminum", "chrome")  # one kind of object can be made of any of them
+METALS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted", "steel_rusting", "cast_iron", "iron_forged", "aluminum", "chrome")  # one kind of object can be made of any of them
 
 
 @functools.lru_cache(maxsize=None)

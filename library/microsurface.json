@@ -13,6 +13,7 @@
   "steel_galvanized":{"relief": 0.35, "surface": "satin", "roughness": [0.35, 0.6], "why": "zinc spangle is a crystal pattern in color and roughness with very little relief"},
   "copper":          {"relief": 0.2, "grain": {"color": 0.1, "roughness": 0.06, "height": 0.004},  "surface": "smooth", "roughness": [0.2, 0.5], "why": "polished or tarnished sheet: tarnish is a film"},
   "brass":           {"relief": 0.2, "grain": {"color": 0.1, "roughness": 0.06, "height": 0.004},  "surface": "smooth", "roughness": [0.2, 0.5], "why": "machined brass, as copper"},
+  "steel_rusting":   {"relief": 1.0,  "surface": "smooth", "roughness": [0.4, 0.8], "why": "rust on sheet steel is a film: its fine relief is that of the steel beside it; the forms are dents, which come from wear or the base normal"},
   "iron_rusted":     {"relief": 0.8,  "surface": "rough", "roughness": [0.75, 0.95], "why": "rust scale, flakes and pits are real relief"},
   "cast_iron":       {"relief": 1.0,  "surface": "rough", "roughness": [0.45, 0.85], "why": "a casting keeps the grain of its sand mold: real relief, the finest of it the strongest (0.135 of tilt at one texel on a manhole cover); \"skin\" says how much"},
   "concrete":        {"relief": 1.0,  "surface": "rough", "roughness": [0.75, 0.95], "why": "pores, aggregate and form marks are real relief"},
