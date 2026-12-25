@@ -36,7 +36,7 @@ Give a recipe of your own `"look": 2`: one without it, and without `noise_style`
 ## Masks
 
 Order of work: source, channel, ops, warp, blur, breakup, invert, levels, gamma, grow, edge_falloff,
-border, soften. What goes wrong with it:
+border, band_mm, soften. What goes wrong with it:
 
 - `invert` comes after `ops`, so it turns the product. For "crevices times noise" make the noise the
   source and put the inverted occlusion in an op. Inverting occlusion times noise is camouflage.
@@ -68,6 +68,7 @@ border, soften. What goes wrong with it:
 | rims of a panel | `map:island_edge`; folds inside an island: `map:fold_edge` |
 | one line you see in the photo: an open gap, a tear, a crack, a run | `line` with `points` in 0-1 of the box and a `width_m` per point |
 | puddles and stains that gather against a rim | `noise` averaged with an `edge_falloff` in `ops`, before the levels; `border` for a tide line |
+| the transition of a border (rule 65): a light line inside rust, the stain beside it | `"band_mm": [0.7, 1.5]` on `{"source": "layer:rust"}`: the strip between two distances from its outline, in millimeters, negative outside; `band_soft_mm` its fade, `band_rough` how it wanders. Break it with a `dissolve` in an op of the layer around it |
 | streaks from noise | `noise` with `"scale": [40, 4, 40]` (across, up, depth): long along the smaller number |
 
 `dissolve` cuts a noise with crumbs of every size where it leaves `share` of the surface; where a driver's

@@ -65,7 +65,7 @@ PLACES = {
                     "mask_channel opacity only except effect rules intensity thin shading soften edge crisp halo blend channels "
                     "height_blend height_offset step_mm height_edge normal_strength relief uv_rotate part_offset part_variation "
                     "height_from_color height_normal strips tile detile scan_res roughness_remap tint saturation brightness"),
-    "mask": _words("source mask name channel ops op warp wobble blur invert levels gamma grow breakup edge_falloff border soften"),
+    "mask": _words("source mask name channel ops op warp wobble blur invert levels gamma grow breakup edge_falloff border band_mm band_soft_mm band_rough band_seed soften"),
     "fill": CHANNELS[:4],
     "adjust": _words("saturation brightness contrast hue tint roughness metallic"),
     "halo": _words("fringe_mm fringe granular width_mm adjust strength noise noise_mm seed gain lip_mm lip"),
@@ -182,7 +182,7 @@ class Check:
                 self.spec(spec["where"], f"{where}, where")
             return
         self.keys(spec, (*spec_keys(spec), *(DETAIL if detail else ())), where)
-        self.number(spec, _words("blur gamma grow edge_falloff border wobble octaves gain seed"), where)
+        self.number(spec, _words("blur gamma grow edge_falloff border band_soft_mm band_rough band_seed wobble octaves gain seed"), where)
         if source is None:
             self.errors.append(f'{where}: no "source"')
         elif isinstance(source, dict):

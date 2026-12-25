@@ -291,6 +291,10 @@ Mask spec (every key optional except the source):
                              fitting (drum lid against its rim, floor against walls)
   "border": px               keeps only a soft band along the mask's edge: tide lines of
                              dried puddles, rings of stains
+  "band_mm": [from, to]      keeps the strip between two distances from the mask's outline, in millimeters:
+                             [0.5, 2] a bright line inside the edge, [-5, 0] the stained strip outside it.
+                             "band_soft_mm" (a texel) is how it fades on both sides, "band_rough" 0-1 (0.4) lets the
+                             outline of the strip wander ("band_seed"). The transition every coat, rust and stain has (rule 65)
   "soften": {"width": 24, "detail": 0.6, "scale": 30, "keep": 1.0, "seed": 0}
                              runs last (width in px of a 2048 map): a soft fade around the mask
                              with grain inside the fade, never a plain blur. The fade is
@@ -307,7 +311,7 @@ Mask spec (every key optional except the source):
               "erode" (px removed from the emitter mask border, default 2).
               Needs the recipe's "bbox_size": [x, up, depth] meters of the baked mesh.
 Ops: multiply, max, min, subtract, add, screen, average.
-Order: source, channel, ops, warp, blur, breakup, invert, levels, gamma, grow, edge_falloff, border, soften.
+Order: source, channel, ops, warp, blur, breakup, invert, levels, gamma, grow, edge_falloff, border, band_mm, soften.
 Paths are relative to the recipe file.
 
 Usage: python tools/layer_composite.py recipe.json --out <dir> [--size N] [--save-masks] [--strict]
@@ -1592,6 +1596,30 @@ class MaskContext:
         width = np.maximum(np.minimum(np.maximum(gx, gy), 0.25) * 0.75, max(half, 5e-6))
         return np.clip((mask - center) / (2.0 * width) + 0.5, 0.0, 1.0).astype(np.float32)
 
+    def edge_band(self, mask: np.ndarray, spec: dict) -> np.ndarray:
+        """1 between two distances from the outline of a mask (where it passes 0.5), in millimeters, positive inside.
+        A UV seam is no outline: only a change between two texels of one island counts."""
+        low, high = sorted(float(v) for v in spec["band_mm"])
+        texel = 1000.0 / mm_px(self, 1000.0)
+        on, labels = mask >= 0.5, self.labels()
+        distance = np.zeros(mask.shape, np.float32)
+        reach = int(max(abs(low), abs(high)) / texel * 1.5) + 4
+        for side, sign in ((on, 1.0), (~on, -1.0)):
+            start = np.zeros(mask.shape, bool)  # texels of the other side that touch this one within an island
+            for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+                beside = ~side & np.roll(side, step, axis)
+                start |= beside if labels is None else beside & (labels > 0) & (labels == np.roll(labels, step, axis))
+            away = vtd_morph.distance_transform_edt(~start) if start.any() else np.full(mask.shape, reach)
+            distance = np.where(side, sign * (np.minimum(away, reach) - 0.5), distance)
+        distance = self.island_blur(distance.astype(np.float32), 0.7) * texel
+        rough = float(spec.get("band_rough", 0.4))
+        if rough:
+            swing = 0.25 * min(high - low, 6.0)  # millimeters; nothing at the outline itself, which stays the mask's
+            wander = self.crumbs(0.016 * swing, 0.8, int(spec.get("band_seed", 0)) + 211)
+            distance = distance + wander * rough * swing * np.clip(np.abs(distance) / (1.2 * swing), 0.0, 1.0)
+        soft = max(float(spec.get("band_soft_mm", 0.0)), texel)
+        return (np.clip((distance - low) / soft + 0.5, 0.0, 1.0) * np.clip((high - distance) / soft + 0.5, 0.0, 1.0)).astype(np.float32)
+
     def evaluate(self, spec) -> np.ndarray:
         if isinstance(spec, str):
             spec = {"source": spec}
@@ -1684,12 +1712,14 @@ class MaskContext:
         if spec.get("border"):
             band = self.island_blur(mask, self.px(spec["border"]))
             mask = np.clip(4.0 * band * (1.0 - band), 0.0, 1.0)
+        if spec.get("band_mm"):
+            mask = self.edge_band(mask, spec)
         if spec.get("soften"):
             mask = self.soften(mask, spec["soften"])
         return mask.astype(np.float32)
 
 
-POST_KEYS = ("channel", "ops", "warp", "blur", "breakup", "invert", "levels", "gamma", "grow", "edge_falloff", "border", "soften")
+POST_KEYS = ("channel", "ops", "warp", "blur", "breakup", "invert", "levels", "gamma", "grow", "edge_falloff", "border", "band_mm", "band_soft_mm", "band_rough", "band_seed", "soften")
 
 
 def lint_spec(spec, layer_name: str, warp_above: bool = False) -> list:

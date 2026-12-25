@@ -83,6 +83,7 @@ Several checks print two lines (a level and a spread, a recipe and a map).
 | 40 | old bare wood where something nearly touches it (AO under 0.65) is less than 4 L* darker or 0.1 rougher than the open wood, or greyer for its lightness (under 0.95 of its color) | 62 | `"material": "wood_aged"`; no dirt fill over it; bake the occlusion at 0.05-0.1 m |
 | 41 | polished stone where it is sheltered (AO under 0.65) is less than 3 L* darker or 0.05 rougher than the open stone, or not warmer (under 1.2 times as colored for its lightness) | 63 | `"material": "marble"`; no dirt fill over it; bake the occlusion at 0.05-0.1 m |
 | 42 | rust on bare sheet whose gloss does not follow its color (rough where it is orange, smoother where it is brown: a correlation of 0.4, or 0.6 of the original's), or that is over 2 times as bumpy as the steel round it | 64 | `"material": "steel_rusting"`; no `iron_rusted` on thin sheet |
+| 43 | a side of a border that does not change at 2-4 texels from it (2048 map) where the original's does: under a quarter of its fade towards the other tone, or, on metal, under 0.35 of its line (rust 1.5-6.8 in L\*a\*b\*) | 65 | `band_mm` on the layer's mask (recipe.md); `python tools/vtd_border.py ref maps_ref --result textures` shows both sides in millimeters |
 
 - Checks 23 and 24 leave out a kind of spot that covers over 8 % of the original: there it is the pattern and not a mark.
 - Crisp marks inside a library material are saved as `masks/<layer>.marks.png`; check 25 leaves them to the spot checks.

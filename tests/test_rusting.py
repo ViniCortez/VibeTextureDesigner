@@ -1,4 +1,5 @@
-"""Rust that eats bare sheet steel (rule 64): marks that grow from points, the material, check 42. A wall 0.4 m wide."""
+"""Rust that eats bare sheet steel (rules 64 and 65): marks that grow from points, the material, its borders, checks 42 and 43.
+A wall 0.4 m wide."""
 import json
 import subprocess
 import sys
@@ -12,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import layer_composite as lc  # noqa: E402
+import vtd_border  # noqa: E402
 import vtd_brief  # noqa: E402
 import vtd_check  # noqa: E402
 import vtd_grunge  # noqa: E402
@@ -172,3 +174,80 @@ def test_a_parameter_may_be_a_mask_that_names_others():
     params = {"where": {"source": "map:position", "levels": "$zone"}, "zone": [0.1, 0.4], "a": 0.5, "b": 0.5}
     assert lc.substitute(layer, params) == {"mask": {"source": {"source": "map:position", "levels": [0.1, 0.4]}}, "opacity": 0.25}
     assert lc.substitute("$loop", {"loop": {"source": "$loop"}}) == {"source": "$loop"}
+
+
+# ---------------------------------------------------------------- borders (rule 65)
+def disc(ctx, **band):
+    """A round patch 0.2 m across in the middle of the wall, or a strip along its border."""
+    ctx.anchors = {"disc": (np.hypot(*(np.mgrid[0:N, 0:N] + 0.5 - N / 2)) < N / 4).astype(np.float32)}
+    return ctx.evaluate({"source": "layer:disc", **band})
+
+
+@pytest.mark.parametrize("low, high", [(3, 12), (-12, -3), (-6, 6)])
+def test_a_band_lies_between_two_distances_from_the_outline(ctx, low, high):
+    strip = disc(ctx, band_mm=[low, high], band_rough=0) > 0.5
+    inside = (N / 4 - np.hypot(*(np.mgrid[0:N, 0:N] + 0.5 - N / 2))) * TEXEL * 1000
+    assert abs(inside[strip].min() - low) < 1.6 * TEXEL * 1000 and abs(inside[strip].max() - high) < 1.6 * TEXEL * 1000
+
+
+def test_a_rough_band_wanders_and_keeps_its_width(ctx):
+    even, rough = (disc(ctx, band_mm=[4, 10], band_rough=r) for r in (0, 1))
+    assert 0.8 < rough.sum() / even.sum() < 1.25 and np.abs(rough - even).mean() > 0.1 * even.mean()
+
+
+def test_a_mask_without_a_border_has_no_band(ctx):
+    for value in (0.0, 1.0):
+        ctx.anchors = {"flat": np.full((N, N), value, np.float32)}
+        assert ctx.evaluate({"source": "layer:flat", "band_mm": [-5, 5]}).max() < 0.01
+
+
+def test_a_uv_seam_is_no_border(ctx, monkeypatch):
+    halves = np.ones((N, N), np.int32)
+    halves[:, N // 2:] = 2
+    monkeypatch.setattr(ctx, "labels", lambda: halves)
+    monkeypatch.setattr(ctx, "island_blur", lambda mask, pixels: mask)
+    ctx.anchors = {"half": (halves == 2).astype(np.float32)}
+    assert ctx.evaluate({"source": "layer:half", "band_mm": [-5, 5], "band_rough": 0}).max() == 0
+
+
+def patches(line=0.0, stain=0.0):
+    """Orange patches on gray; `line` is how much lighter they are at 1-5 texels from their border, `stain` how far the gray goes."""
+    lab = np.zeros((2048, 2048, 3), np.float32)
+    rows, cols = np.mgrid[0:2048, 0:2048]
+    depth = 70 - np.hypot(rows % 256 - 128, cols % 256 - 128)
+    lab[:] = (48, 1, 2)
+    lab[depth > 0] = (46, 17, 24)
+    lab[(depth > 1) & (depth < 5)] += np.float32([1, 0, 1]) * line
+    lab += np.float32([-2, 16, 22]) * (stain * np.exp(depth / 4) * (depth <= 0))[..., None]
+    return lab + np.random.default_rng(0).normal(0, 0.4, lab.shape).astype(np.float32)
+
+
+def test_the_border_of_a_cut_and_of_a_transition():
+    every = np.ones((2048, 2048), bool)
+    ring = lambda rows: rows[vtd_border.NEAR].mean(0)  # noqa: E731
+    cut = vtd_border.borders(patches(), every)
+    soft = vtd_border.borders(patches(3, 0.5), every)
+    assert np.linalg.norm(ring(cut["colored"][1])) < 0.5 and ring(cut["gray"][0]) < 0.03
+    assert np.allclose(ring(soft["colored"][1]), (3, 0, 3), atol=0.8) and 0.15 < ring(soft["gray"][0]) < 0.45
+    assert vtd_border.borders(np.zeros((256, 256, 3), np.float32), np.ones((256, 256), bool)) == {}
+
+
+def test_rust_is_lightest_and_yellowest_at_its_border(built):
+    """Beside the steel, against the hearts of the same spots; and the steel there is warm, not a dark outline."""
+    lab, _, _, metal = built
+    steel, zone = metal > 0.2, np.zeros((N, N), bool)
+    zone[band(0.2, 0.5)] = True
+    away = vtd_morph.distance_transform_edt(~vtd_morph.binary_opening(steel, 1))
+    rust, open_steel = zone & (metal < 0.05), zone & steel
+    border, heart = rust & (away >= 1.5) & (away < 3.5), rust & (away >= 6)
+    assert border.sum() > 300 and heart.sum() > 300
+    assert (lab[border] @ [1, 0, 1]).mean() > (lab[heart] @ [1, 0, 1]).mean() + 2
+    near = vtd_morph.distance_transform_edt(steel)
+    beside, far = open_steel & (near < 4), open_steel & (near > 12)
+    assert lab[beside][:, 2].mean() > lab[far][:, 2].mean() + 1.5 and lab[beside][:, 0].mean() > lab[far][:, 0].mean() - 4
+
+
+def test_rust_that_breaks_through_brings_its_border():
+    parts = [{"name": "w", "material": "steel_painted", "color": "#7d8a8c"}]
+    layers = [x["name"] for x in vtd_wear.wear({"object": "x", "parts": parts, "condition": "heavy"}, parts, "heavy", 1, [])[0]]
+    assert layers.index("rust_spots") < layers.index("rust_bleed") < layers.index("rust_rim")

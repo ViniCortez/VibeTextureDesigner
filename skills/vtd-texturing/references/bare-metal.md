@@ -58,9 +58,13 @@ undersides of its shelves are dark brown steel. Give them their own part, color 
 
 A tank, a stove pipe, a panel or a roof whose paint is gone: `steel_rusting`. Measured on old sheet steel:
 
-- Rust starts in points and grows outward, so it stands in round spots of 3 to 25 mm that meet. Each has a rim about a
-  millimeter wide, orange (#ad6938) and rough (0.76), and a brown heart (#96664f) at 0.52. Where they have met, the rims stay as a
-  broken net and mottles of half a centimeter. The gloss follows the color (0.75): rough where it is orange.
+- Rust starts in points and grows outward, so it stands in round spots of 3 to 25 mm that meet. The gloss follows the
+  color (0.75): rough where it is orange, smoother where it is brown.
+- **Its border is not a cut (rule 65).** From the heart outward: brown gone grey (#876557, 0.47), then two or three millimeters of
+  deep orange (#906246, 0.65) with embers in it, and in that a thin, broken line that is the lightest and yellowest place of
+  all (#c98b4e, 0.77), once or twice round. The steel beside it is stained warm for half a centimeter and has no dark outline.
+  Where spots have met, some of their lines stay as a net; holes that the closed rust leaves have the same border.
+- The fire scale passes over too: smoke on the steel above it and a fringe of orange rust along its edge.
 - **It is a film.** Its fine relief is that of the steel beside it (0.9 times). `iron_rusted`, thick scale with bumps and pits,
   had 9 to 15 times too much; it is for castings, chains and plate that has rusted for decades.
 - The steel between is dull, blue-grey in clouds, roughness 0.42 and hardly metallic (0.33). Nothing on it is bright.
@@ -76,6 +80,8 @@ A tank, a stove pipe, a panel or a roof whose paint is gone: `steel_rusting`. Me
   heights. Read both off the photo.
 - With an original, give the places as soft masks instead: `"rust_where": {"source": "steel.png", "invert": true}`, its metallic map
   stretched to 0-1 and blurred by 5 texels, and `"bare": 4, "gather": 0.5`. The spots then stand where its steel is not.
+- Rust that breaks through paint has the same border: `rust_spots` brings its rim and a stain round it. On painted steel plate the
+  paint goes 27 % of the way to the rust at 2 mm and 12 % at 5 mm. Peeling paint on wood or plaster is a cut: 1 to 13 % at 2 mm.
 - Mold and lichen grow the same way: `{"source": "dissolve", "shape": "colonies"}` (recipe.md).
 
 ## Cast iron

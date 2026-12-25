@@ -235,7 +235,13 @@
   "rust_spots": [
    {"classes": ["paint", "metal"], "rusts": true, "not_on": ["steel_rusting", "cast_iron", "iron_forged"], "effect": "rust", "amount": "share", "why": "rust breaks through on open faces in a few blooms",
     "material": "iron_rusted", "params": {"color": "#573a27"}, "opacity": 0.85,
-    "mask": {"source": "preset", "name": "rust_spots", "params": {"share": 0.015, "seed": 12}}}
+    "mask": {"source": "preset", "name": "rust_spots", "params": {"share": 0.015, "seed": 12}}},
+   {"classes": ["paint", "metal"], "rusts": true, "not_on": ["steel_rusting", "cast_iron", "iron_forged"], "name": "rust_bleed", "effect": "stains", "why": "and bleeds into what is round it: warm at the bloom, gone after half a centimeter, never a dark outline (rule 65)",
+    "fill": {"basecolor": "#80572f", "roughness": 0.7}, "opacity": 0.55, "crisp": 0, "soften": false,
+    "mask": {"source": {"source": "layer:rust_spots", "band_mm": [-2, 1], "band_soft_mm": 5, "band_seed": 12}, "ops": [{"op": "multiply", "source": "layer:rust_spots", "blur": 9, "levels": [0.02, 0.5]}, {"op": "multiply", "source": "layer:rust_spots", "invert": true}]}},
+   {"classes": ["paint", "metal"], "rusts": true, "not_on": ["steel_rusting", "cast_iron", "iron_forged"], "name": "rust_rim", "effect": "stains", "why": "the young edge of a bloom is lighter and yellower than its heart, in a broken line a millimeter or two wide",
+    "fill": {"basecolor": "#7c4c29", "roughness": 0.78}, "opacity": 0.55, "crisp": 0, "soften": false,
+    "mask": {"source": {"source": "layer:rust_spots", "band_mm": [-0.3, 1.6], "band_soft_mm": 1.4, "band_rough": 1, "band_seed": 13}, "ops": [{"op": "multiply", "source": "dissolve", "share": 0.55, "size_m": 0.006, "keep": 0.85, "uneven": 0.8, "soft": 0.9, "seed": 13}]}}
   ],
   "rub_marks": [
    {"classes": ["paint"], "over": "rest", "effect": "wear", "amount": "share", "why": "what rubbed past left its own: a thin pale film in lacy patches, a hand wide",
