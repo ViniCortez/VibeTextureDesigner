@@ -271,9 +271,9 @@ day/month of December 2026; "owner" marks what Vini said himself.
 | 57 | Judge what the eye sees, not medians. | A flat fill beat good textures in the old score (22/12). | by eye | measuring.md |
 | 58 | Relief is features (creases, dents, folds) with calm between, not bumps all over. | A board read as felt though its numbers fit (22/12). | 12, by eye | cardboard.md, measuring.md |
 | 59 | A library material is a clean surface; age is layers on top of it. | The old ones brought camouflage and white dashes to every prop (22/12). | 2, by eye | recipe.md |
-| 60 | Cloth is threads: straight, evenly spaced, felt at one or two texels, and smooth between them and the folds. It fades in color, not in lightness, and damp marks it without a brown film. | Life jacket: as plastic it had grain and no thread (23/12). | 38 | leather.md |
-| 61 | Bare clay is porous: water and soil change its red and its gloss together and leave its lightness. What it held left a level line inside; what passed through the wall dried outside, with salts. | Flower pot: as glaze it had dark blotches and one gloss (23/12). | 39 | ceramic.md |
-| 62 | Old bare wood goes black and dull where iron, a nail or the next board touches it; the wood itself darkens and keeps its hue, no film lies on it. Its borders dry pale and ragged, each board has its tone. Forged iron stays satin, never bright. | Bucket: grey dirt over varnished boards, mirror spots on the hoops (24/12). | 40 | wood.md |
+| 60 | Cloth is threads: straight, evenly spaced, felt at one or two texels, and smooth between them and the folds. It fades in color, not in lightness, and damp marks it without a brown film. | Cloth made as plastic had grain and no thread. | 38 | leather.md |
+| 61 | Bare clay is porous: water and soil change its red and its gloss together and leave its lightness. What it held left a level line inside; what passed through the wall dried outside, with salts. | Clay made as glaze had dark blotches and one gloss. | 39 | ceramic.md |
+| 62 | Old bare wood goes black and dull where iron, a nail or the next board touches it; the wood itself darkens and keeps its hue, no film lies on it. Its borders dry pale and ragged, each board has its tone. Forged iron stays satin, never bright. | Bare wood made as varnished wood wore grey dirt; forged iron made as steel had mirror spots. | 40 | wood.md |
 
 The research behind 22-27 and its sources: `docs/texturing_concepts.md`.
 

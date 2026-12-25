@@ -75,10 +75,10 @@ the parts, so a part can use it. Small feet are plastic or painted wood, not lea
 
 ## Fabric (rule 60)
 
-Material and class `fabric`. Poly Haven `life_jacket` (23/12), checked against five more of its cloths. Worked example: `examples/life_jacket`.
+Material and class `fabric`. Measured on six real cloths: coated nylon, webbing, linen, upholstery, felt and cotton.
 
 ```json
-{"object": "orange life jacket", "condition": "worn",
+{"object": "orange padded cloth", "condition": "worn",
  "parts": [{"name": "cloth", "material": "fabric", "color": "#e4633f", "roughness": 0.55, "params": {"thread": 0.0031, "ribs": 0.9, "weave": 0.4, "shade": 0.25}},
            {"name": "straps", "material": "fabric", "color": "#d8d4c6", "roughness": 0.95,
             "params": {"pattern": "herringbone", "direction": "grain", "thread": 0.0018, "weave": 1.3}, "where": {"islands": [9, 11]}}],
@@ -97,6 +97,6 @@ Material and class `fabric`. Poly Haven `life_jacket` (23/12), checked against f
   show, not a film.
 - **Seams between points:** `"points"` are read from a picture, 0-1 of the box as x, up, depth; `"facing"` is the side you read them from. A box
   round a strap's end needs three or four. `"closed": true` goes back to the first.
-- **Quilted seams:** `"pull_mm"` (5-6 on a jacket) draws the padding in, with short puckers. The mesh usually has part of the valley, so
+- **Quilted seams:** `"pull_mm"` (5-6 on padded cloth) draws the padding in, with short puckers. The mesh usually has part of the valley, so
   9 mm on top of it rendered as a black slit. The thread is laid in the bottom of the slit (`valley`), or it shows twice.
 - Not there: pile, fur, lace, prints. Scans for them, with `"class": "fabric"` (`scan:dirty_carpet` is 0.6 m wide, `scan:fabric_pattern_05` 0.5).

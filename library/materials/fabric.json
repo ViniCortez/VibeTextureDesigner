@@ -3,7 +3,7 @@
  "description": "Woven cloth (upholstery linen, canvas, coated nylon of vests and bags, denim, webbing), clean: one dye, matte, and the threads. All of its relief is the weave, one or two texels fine and straight along the piece it was cut from; between the threads and the folds there is nothing. Folds, bleached places, stains and rubbed seams belong to the wear layers.",
  "params": {
   "color": {"default": [0.52, 0.5, 0.45], "doc": "cloth albedo (sRGB 0-1): natural linen #968f85, a cotton hat #848070, bottle green upholstery #42493f, safety orange #e0623c"},
-  "roughness": {"default": 0.8, "doc": "of the open faces: linen, cotton and wool 0.72-0.88, coated or waxed cloth (life jackets, tents, tarps, bags) 0.5-0.6, satin 0.45"},
+  "roughness": {"default": 0.8, "doc": "of the open faces: linen, cotton and wool 0.72-0.88, coated or waxed cloth (tents, tarps, bags) 0.5-0.6, satin 0.45"},
   "thread": {"default": 0.0008, "doc": "from one thread to the next in meters: shirt 0.0003, canvas, nylon and denim 0.0008, upholstery 0.0015, sacking 0.003. Under 3.5 texels of a 2048 map it is drawn at that size, as the makers of finished assets do too"},
   "pattern": {"default": "plain", "doc": "plain, twill (denim, drill, caps), herringbone (webbing, straps, tapes) or basket (coarse canvas)"},
   "direction": {"default": "uv", "doc": "uv: the threads run along the UV axes, as on a piece of cloth laid flat; grain: along the length of every island (straps, belts, hems)"},
@@ -15,7 +15,7 @@
   "two_tone": {"default": 0.0, "doc": "the level threads are of weft_color: 1 = denim, chambray"},
   "weft_color": {"default": [0.8, 0.79, 0.75], "doc": "color of the level threads with two_tone"},
   "tone": {"default": 0.25, "doc": "the dye took a little deeper here than there, over a hand's width"},
-  "sheltered": {"default": 0.75, "doc": "in folds, under straps and flaps the cloth is never wiped or bleached: matte (0.85 against 0.55 on the open faces of a life jacket) and a shade darker, over a hand's width, not only in the crease"},
+  "sheltered": {"default": 0.75, "doc": "in folds, under straps and flaps the cloth is never wiped or bleached: matte (0.85 against 0.55 on the open faces) and a shade darker, over a hand's width, not only in the crease"},
   "seed": {"default": 0, "doc": "random seed; changes every noise pattern of the material"}
  },
  "layers": [

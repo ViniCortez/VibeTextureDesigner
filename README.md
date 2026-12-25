@@ -68,12 +68,12 @@ for agents in [`skills/`](skills/README.md), numbered, and most of them are chec
 
 ## How close it comes
 
-Seventeen builds of ten Poly Haven props, measured with `tools/vtd_look.py` (0 is a flat fill, 100 the original):
+Eleven builds of seven Poly Haven props, measured with `tools/vtd_look.py` (0 is a flat fill, 100 the original):
 
 | | Character: the same kind of surface | Match: the same marks in the same places |
 |---|---|---|
-| from the original's own maps (10 builds) | 57 to 76 | 40 to 54 |
-| from a photo (7 builds) | 43 to 65 | 26 to 45 |
+| from the original's own maps (7 builds) | 57 to 76 | 40 to 54 |
+| from a photo (4 builds) | 43 to 56 | 26 to 39 |
 
 The stool, the jerrycan and the console come closest, the ceramic pot is the weakest. What still differs, prop by prop, is in
 [measuring.md](skills/vtd-texturing/references/measuring.md).
@@ -91,9 +91,6 @@ every change. The numbers never replace the look: `tools/vtd_compare.py review` 
 | [**Painted stool**](examples/painted_stool) | Paint that leaves wood in torn flakes along the grain, where feet and hands reach |
 | [**Brass pot**](examples/brass_pot), [**ceramic pot**](examples/ceramic_pot) | Bare metal that ages by itself, an inside darker than the outside; glaze runs, pools and stains from above |
 | [**Cardboard box**](examples/cardboard_box), [**leather ottoman**](examples/ottoman) | Creases and crushed edges, tape and strap as parts; grain, folds and stitched seams |
-| [**Life jacket**](examples/life_jacket) | Woven cloth and webbing, sun-bleached dye, damp marks, sewn boxes and quilted seams |
-| [**Clay flower pot**](examples/planter_pot) | Unglazed terracotta: a brown film with salts where water dried on the wall, a rubbed rim, the line the soil left inside |
-| [**Wooden bucket**](examples/wooden_bucket) | Old oiled staves in forged iron: black where a hoop, a nail or the next board touches the wood, dry pale borders, thin scratches |
 | [**Rubber boots**](examples/rubber_boots_mud), [**dirty stove**](examples/dirty_stove) | Mud and grease added to textures that stay as they are |
 | [**Props from one photo**](examples/props_from_photo) | Fire alarm, welding cart, gas bottle, ammo can, television, cabinet and a worn metal rack from a single photo each |
 | [**Generator**](examples/polyhaven_generator), [**toolbox**](examples/polyhaven_toolbox) | A finished asset rebuilt: regions, shape detail and printed art from the original, all colors and wear new |

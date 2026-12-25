@@ -232,7 +232,7 @@ HELD = {  # what a vessel held for years: the stain below its line, the line, an
 
 
 def filled(brief: dict, parts: list, seed: int) -> list:
-    """What a vessel held has marked its inside up to a line (rule 61). On Poly Haven's planter_pot_clay the wall below the soil is
+    """What a vessel held has marked its inside up to a line (rule 61). On an old clay vessel the wall below the soil is
     one calm brown, as light as the clay and hardly red, rough (0.83 against 0.51) and even; along the line stands a band of green
     algae, 5 to 20 mm high and gone in places; above it salts creep up the wall. The line follows the soil, not the horizon."""
     spec = brief.get("filled")
