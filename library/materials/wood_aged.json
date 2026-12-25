@@ -1,0 +1,23 @@
+{
+ "name": "wood_aged",
+ "description": "Old bare or oiled boards (barrels, crates, tools, barn doors), clean: every board a little apart in tone, a cloudy drift along it, short open grain and pores in color and relief, and a satin polish from hands. No varnish film. What iron, water and rubbing leave on it (black contact stains, dry pale borders, scratches) belongs to the wear layers.",
+ "params": {
+  "color": {"default": [0.45, 0.28, 0.165], "doc": "wood albedo (sRGB 0-1) of the open boards: oiled oak #72482a, dry pine #9a7a55, weathered grey #8a8074"},
+  "roughness": {"default": 0.52, "doc": "of the open faces: rubbed or oiled 0.5, dry and raw 0.75"},
+  "direction": {"default": 0, "doc": "grain direction: \"grain\" follows every board (vtd_prop.py writes grain_dir.png for it), or degrees around the up axis, for flat parts only"},
+  "boards": {"default": 0.5, "min": 0, "max": 1, "doc": "how far the boards are apart in tone: 0 cut from one, 1 a patchwork"},
+  "clouds": {"default": 0.5, "min": 0, "max": 1, "doc": "drift of the tone over a hand's width inside a board"},
+  "streaks": {"default": 0.3, "min": 0, "max": 1, "doc": "contrast of the long lines along the grain; 0.8 for sawn or weathered boards"},
+  "pores": {"default": 0.4, "min": 0, "max": 1, "doc": "short dark dashes along the grain, a hair deep"},
+  "seed": {"default": 0, "doc": "random seed; changes every noise pattern of the material"}
+ },
+ "layers": [
+  {"name": "base", "fill": {"basecolor": "$color", "roughness": "$roughness", "metallic": 0.0, "height": 0.5}},
+  {"name": "boards", "opacity": "$boards", "crisp": 0, "adjust": {"brightness": 0.0, "roughness": 0.0}, "detail": {"source": "random", "per": "board", "seed": "$seed", "color": 0.3, "roughness": 0.05, "drift": 2.5}},
+  {"name": "clouds", "opacity": "$clouds", "crisp": 0, "adjust": {"brightness": 0.0, "roughness": 0.0}, "detail": {"source": "grunge", "name": "peel", "direction": "$direction", "size": 0.14, "stretch": 4, "gain": 0.66, "octaves": 6, "bend": 0.4, "noise_style": "natural", "seed": "$seed", "color": -0.3, "roughness": 0.05, "drift": 1}},
+  {"name": "streaks", "opacity": "$streaks", "crisp": 0, "adjust": {"brightness": 0.0, "roughness": 0.0}, "detail": {"source": "grunge", "name": "peel", "direction": "$direction", "size": 0.05, "stretch": 25, "gain": 0.8, "octaves": 4, "bend": 0.3, "noise_style": "natural", "seed": "$seed", "color": -0.35, "roughness": 0.05}},
+  {"name": "pores", "opacity": "$pores", "edge": "crisp", "adjust": {"tint": [0.6, 0.55, 0.5], "roughness": 0.05}, "fill": {"height": 0.45}, "mask": {"source": "grunge", "name": "fibers", "density": 0.8, "length": 0.009, "direction": "$direction", "spread": 2, "curl": 0.05, "noise_style": "natural", "seed": "$seed", "levels": [0.25, 0.9]}},
+  {"name": "grain", "adjust": {"brightness": 0.0, "roughness": 0.0}, "detail": [{"source": "spectrum", "of": "wood_aged_cracks", "seed": "$seed"},
+    {"source": "spectrum", "of": "wood_aged", "seed": "$seed", "amount": {"color": 1, "roughness": 1, "normal": 0.2, "hue": 1}}]}
+ ]
+}

@@ -65,6 +65,11 @@ Manhole covers, stoves, pans, bench ends, machine frames: `cast_iron`. Measured 
 - So a cover is two parts: `{"material": "cast_iron", "params": {"rust": 1, "skin": 1}}` for the body, and for the walked top
   `"where": {"position": {"axis": "up", "min": 0.95}}` with `"params": {"rust": 0.4, "skin": 0.4}` and a color toward blue (#484d50).
 
+## Forged iron (rule 62)
+
+Hoops, hinges, nails, chains and handles of a smith keep a black oxide skin: `iron_forged`, #5f5550 at 0.56, metallic 0.95, darker and
+rougher (0.74) where they are sheltered, smoother (0.48) along their edges, never bright. More in wood.md, "Old bare wood".
+
 ## Copper alloys (rule 48, brass pot)
 
 Real aged brass is one metal whose tone drifts between copper and a greenish beige in torn patches (`tone`), with

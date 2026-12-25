@@ -46,6 +46,71 @@ WORK_SIZE = 1024  # these maps are smooth: made at this size, enlarged inside th
 
 
 # ---------------------------------------------------------------- space
+def nearness(points: np.ndarray, normals: np.ndarray | None, source: np.ndarray, reach: float, step: float) -> np.ndarray:
+    """0-1 for every point: 1 where it touches one of the points `source`, 0 at `reach` meters. Measured in space, so it
+    crosses UV islands and parts. The way starts a little over the surface: what lies on the other side of a board is far.
+    `step`: meters between two neighbouring texels, the finest a cell can be."""
+    if not len(source) or not len(points):
+        return np.zeros(len(points), np.float32)
+    lo = source.min(axis=0) - 1.5 * reach
+    span = source.max(axis=0) + 1.5 * reach - lo
+    cell = max(reach / 6.0, 1.5 * step, float(np.cbrt(np.prod(span) / MOST_CELLS)))
+    dims = np.ceil(span / cell).astype(np.int64) + 2
+    side = int(np.ceil(reach / cell)) + 1
+    far = np.full(dims, np.float32((side + 1) ** 2))
+    far[tuple(((source - lo) / cell).astype(np.int64).T)] = 0.0
+    for axis in range(3):  # the squared distance to the nearest full cell, one axis after the other
+        flat = np.moveaxis(far, axis, 0)
+        best = flat.copy()
+        for k in range(1, side + 1):
+            np.minimum(best[k:], flat[:-k] + k * k, out=best[k:])
+            np.minimum(best[:-k], flat[k:] + k * k, out=best[:-k])
+        far = np.moveaxis(best, 0, axis)
+    far = np.sqrt(far)
+    at = points if normals is None else points + normals * (0.4 * reach)
+    at = (at - lo) / cell
+    inside = ((at >= 0.5) & (at < dims - 1.5)).all(axis=1)
+    out = np.zeros(len(points), np.float32)
+    away = np.zeros(int(inside.sum()), np.float32)
+    for index, weight in _corners(tuple(dims), at[inside]):
+        away += far.reshape(-1)[index] * weight
+    # Half a cell is how far the middle of a full cell lies from what filled it.
+    out[inside] = np.clip(1.0 - np.maximum(away - 0.5, 0.0) * cell / reach, 0.0, 1.0)
+    return out
+
+
+def boards(labels: np.ndarray, points: np.ndarray, normals: np.ndarray, step: float) -> np.ndarray:
+    """One number per board, plank or panel: UV islands that go on in each other without an edge (the seam down a turned
+    leg) count as one, so a tone per board never shows a UV seam. labels: (h, w), 0 off the mesh; points, normals: of
+    the texels on it."""
+    on = labels > 0
+    border = np.zeros(on.shape, bool)
+    for axis in (0, 1):
+        for shift in (1, -1):
+            border |= np.roll(labels, shift, axis) != labels
+    sel = border[on]
+    ids, at, facing = labels[on][sel].astype(np.int64), points[sel], normals[sel]
+    pairs = []
+    cell = 2.0 * step
+    for offset in np.stack(np.meshgrid(*[(0.0, 0.5)] * 3), -1).reshape(-1, 3):  # shifted grids: neighbours share a cell in one of them
+        key = np.floor((at - at.min(axis=0)) / cell + offset).astype(np.int64) if len(at) else np.zeros((0, 3), np.int64)
+        order = np.lexsort((ids, key[:, 2], key[:, 1], key[:, 0]))
+        a, b = order[:-1], order[1:]
+        meet = (key[a] == key[b]).all(axis=1) & (ids[a] != ids[b]) & ((facing[a] * facing[b]).sum(axis=1) > 0.985)
+        pairs.append(np.sort(np.stack([ids[a[meet]], ids[b[meet]]], 1), axis=1))
+    group = np.arange(int(labels.max()) + 1)
+
+    def root(i):
+        while group[i] != i:
+            i = group[i]
+        return i
+    known, count = np.unique(np.concatenate(pairs), axis=0, return_counts=True)
+    for (a, b), n in zip(known, count):
+        if n >= 24:  # some texels of a seam, not two corners that touch
+            group[max(root(a), root(b))] = min(root(a), root(b))
+    return np.array([root(i) for i in range(len(group))])[labels]
+
+
 def between(meters: np.ndarray, labels: np.ndarray) -> np.ndarray:
     """The points halfway between neighbouring texels of an island, so that a sparsely unwrapped wall
     leaves no holes in the grid."""

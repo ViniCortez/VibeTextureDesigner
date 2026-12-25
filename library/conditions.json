@@ -45,6 +45,7 @@
   "steel_painted": {"gloss_patches": 0.08, "dull_patches": 0.08},
   "plastic": {"scuffs": 0, "dull": 0.06, "smudge": 0},
   "wood_varnished": {"direction": "grain"},
+  "wood_aged": {"direction": "grain"},
   "cast_iron": {"rust": {"light": 0.04, "used": 0.12, "worn": 0.35, "heavy": 0.8}}
  },
  "exposure": {
@@ -53,6 +54,8 @@
   "metal":   {"shelter": {"tint": 0.76, "saturation": -0.05, "gloss": 0.05}, "touch": {"tint": 1.02, "gloss": -0.15}, "ground": {"tint": 0.94, "gloss": 0.12}, "face": {"color": 0.02, "roughness": 0.02, "drift": 0.6}},
   "chrome":  {"shelter": {"tint": 0.8, "gloss": 0.04}, "touch": {"tint": 1.0, "gloss": -0.1}, "ground": {"tint": 0.97, "gloss": 0.06}, "face": {"color": 0.01, "roughness": 0.01}},
   "wood":    {"shelter": {"tint": 0.8, "saturation": -0.05, "gloss": 0.2}, "touch": {"tint": 1.01, "gloss": -0.18}, "ground": {"tint": 0.92, "saturation": -0.06, "gloss": 0.2}, "face": {"color": 0.05, "roughness": 0.03, "drift": 1.2}},
+  "iron_forged": {"shelter": {"tint": 0.83, "gloss": 0.35}, "touch": {"tint": 1.02, "gloss": -0.1}, "ground": {"tint": 0.97, "gloss": 0.05}, "face": {"color": 0.02, "roughness": 0.015, "drift": 0.5}},
+  "wood_aged": {"shelter": {"tint": 0.94, "gloss": 0.05}, "touch": {"tint": 1.03, "gloss": -0.08}, "ground": {"tint": 0.97, "gloss": 0.05}, "face": {"color": 0.02, "roughness": 0.01, "per": "board"}},
   "rubber":  {"shelter": {"tint": 0.95, "saturation": -0.05, "gloss": 0.7}, "touch": {"tint": 1.0, "gloss": -0.12}, "ground": {"tint": 1.05, "gloss": 0.3}, "face": {"color": 0.03, "roughness": 0.02}},
   "ceramic": {"shelter": {"tint": 0.84, "saturation": 0.05, "gloss": 0.45}, "touch": {"tint": 1.02, "gloss": -0.12}, "ground": {"tint": 0.94, "gloss": 0.15}, "face": {"color": 0.05, "roughness": 0.04, "drift": 1.5}},
   "leather": {"shelter": {"tint": 0.94, "saturation": -0.05, "gloss": 0.35}, "touch": {"tint": 1.01, "gloss": -0.03}, "ground": {"tint": 0.98, "gloss": 0.04}, "face": {"color": 0.03, "roughness": 0.03, "drift": 0.5}},
@@ -97,7 +100,13 @@
     "detail": {"source": "grunge", "name": "folds", "size": 0.07, "slant": 0.8, "puff": 0.2, "seed": 34, "depth_mm": 13}}
   ],
   "tarnish": [
-   {"classes": ["metal"], "rusts": true, "not_on": ["cast_iron"], "effect": "stains", "why": "bare steel dulls in patches where it is not rubbed: darker, a little brown, rougher",
+   {"classes": ["wood"], "only_on": ["wood_aged"], "name": "contact", "effect": "stains", "why": "where iron, a nail or the next board lies on bare wood, water stays and turns it black: the wood itself darkens and goes dull, soft at its edge, and the grain shows through; there is no film to see",
+    "adjust": {"tint": [0.54, 0.5, 0.45], "roughness": 0.36}, "opacity": 1.0, "crisp": 0, "thin": false, "soften": false,
+    "mask": {"source": {"source": "map:ambient_occlusion", "levels": [1.0, 0.45]},
+             "ops": [{"op": "max", "source": "near", "of": {"source": "material", "class": ["metal"]}, "reach_m": 0.016, "levels": [0.1, 1.0]},
+                     {"op": "max", "source": {"source": "map:curvature", "levels": [0.515, 0.57]}, "blur": 9, "levels": [0.0, 1.5]},
+                     {"op": "average", "source": "noise", "size_m": 0.03, "octaves": 7, "gain": 0.65, "noise_detail": 0.9, "seed": 9, "levels": [-0.4, 1.4]}], "levels": [0.3, 0.82]}},
+   {"classes": ["metal"], "rusts": true, "not_on": ["cast_iron", "iron_forged"], "effect": "stains", "why": "bare steel dulls in patches where it is not rubbed: darker, a little brown, rougher",
     "adjust": {"tint": [0.84, 0.82, 0.78], "roughness": 0.16}, "opacity": 0.7, "crisp": 0.3, "soften": false,
     "mask": {"source": "noise", "size_m": 0.09, "octaves": 5, "gain": 0.65, "seed": 24, "levels": [0.4, 0.68],
      "ops": [{"op": "multiply", "source": "map:curvature_wide", "levels": [0.64, 0.54]}]}}
@@ -106,7 +115,7 @@
    {"classes": ["plastic"], "effect": "fade", "why": "plastic goes chalky where the sun reaches it",
     "adjust": {"brightness": 0.09, "saturation": -0.24, "roughness": 0.14}, "opacity": 0.8, "crisp": 0, "thin": false,
     "mask": {"source": "preset", "name": "sun_fade", "params": {"seed": 21}}},
-   {"classes": ["wood"], "effect": "fade", "why": "old wood greys and dries out",
+   {"classes": ["wood"], "not_on": ["wood_aged"], "effect": "fade", "why": "old wood greys and dries out",
     "adjust": {"brightness": 0.05, "saturation": -0.42, "roughness": 0.14}, "opacity": 0.85, "crisp": 0, "thin": false,
     "mask": {"source": "preset", "name": "sun_fade", "params": {"levels_high": 0.55, "seed": 21}}},
    {"classes": ["fabric"], "effect": "fade", "why": "the sun takes the color out of the dye and leaves its lightness: the middle of a panel first, the seams, where the cloth is double and turned away, last",
@@ -117,21 +126,30 @@
     "mask": {"source": "preset", "name": "sun_fade", "params": {"seed": 21}}}
   ],
   "handling": [
-   {"classes": ["paint", "plastic", "wood", "metal", "leather", "ceramic", "chrome", "unknown"], "effect": "wear", "why": "hands and sleeves rub raised and upper places smooth: gloss, hardly any color",
+   {"classes": ["paint", "plastic", "wood", "metal", "leather", "ceramic", "chrome", "unknown"], "not_on": ["wood_aged", "iron_forged"], "effect": "wear", "why": "hands and sleeves rub raised and upper places smooth: gloss, hardly any color",
     "fill": {"roughness": 0.0}, "adjust": {"brightness": -0.03}, "opacity": 0.3, "crisp": 0.3,
     "mask": {"source": "preset", "name": "handling_wear", "params": {"seed": 2}}}
   ],
   "edge_wear": [
+   {"classes": ["metal"], "only_on": ["iron_forged"], "name": "rubbed_skin", "effect": "wear", "why": "the oxide skin of forged iron is rubbed satin along its edges, never bright: a little smoother, hardly paler",
+    "adjust": {"brightness": 0.015, "roughness": -0.1}, "opacity": 0.6, "crisp": 0,
+    "mask": {"source": {"source": "map:curvature_wide", "levels": [0.54, 0.68]}, "ops": [{"op": "average", "source": "noise", "size_m": 0.03, "octaves": 5, "gain": 0.6, "seed": 3, "levels": [0.1, 0.9]}], "levels": [0.35, 0.8]}},
+   {"classes": ["wood"], "only_on": ["wood_aged"], "name": "dry_borders", "effect": "wear", "why": "the borders of a bare board dry out and are knocked: a ragged strip a few millimeters wide, greyer and duller than the face, hardly paler",
+    "adjust": {"tint": [1.14, 1.34, 1.47], "roughness": 0.17}, "opacity": 1.0, "crisp": 0, "soften": false,
+    "mask": {"source": {"source": "map:curvature", "levels": [0.51, 0.55], "blur": 3},
+             "ops": [{"op": "multiply", "source": "map:ambient_occlusion", "levels": [0.55, 0.85]},
+                     {"op": "multiply", "source": "near", "of": {"source": "material", "class": ["metal"]}, "reach_m": 0.012, "levels": [0.5, 0.1]},
+                     {"op": "average", "source": "noise", "size_m": 0.01, "octaves": 5, "gain": 0.6, "noise_detail": 0.7, "seed": 3, "levels": [0.2, 0.8]}], "levels": [0.38, 0.92]}},
    {"classes": ["paint"], "effect": "wear", "amount": "share", "why": "paint rubbed thin on the edges: paler, a little greyer and smoother",
     "adjust": {"brightness": 0.06, "saturation": -0.18, "roughness": -0.04}, "opacity": 0.8,
     "mask": {"source": "preset", "name": "edge_wear", "params": {"share": 0.035, "seed": 3}}},
    {"classes": ["plastic", "unknown"], "effect": "wear", "amount": "share", "why": "scuffed edges: paler and duller",
     "adjust": {"brightness": 0.14, "saturation": -0.2, "roughness": 0.14}, "opacity": 1.0,
     "mask": {"source": "preset", "name": "edge_wear", "params": {"share": 0.035, "seed": 3}}},
-   {"classes": ["metal", "chrome"], "effect": "wear", "amount": "share", "why": "metal is polished where it is rubbed",
+   {"classes": ["metal", "chrome"], "not_on": ["iron_forged"], "effect": "wear", "amount": "share", "why": "metal is polished where it is rubbed",
     "fill": {"roughness": 0.0}, "adjust": {"brightness": 0.14}, "opacity": 0.35,
     "mask": {"source": "preset", "name": "edge_wear", "params": {"share": 0.05, "seed": 3}}},
-   {"classes": ["wood"], "effect": "wear", "amount": "share", "why": "the finish goes first on the edges, in thin lines and slivers along the grain: paler, drier wood",
+   {"classes": ["wood"], "not_on": ["wood_aged"], "effect": "wear", "amount": "share", "why": "the finish goes first on the edges, in thin lines and slivers along the grain: paler, drier wood",
     "adjust": {"brightness": 0.09, "saturation": -0.1, "roughness": 0.12}, "opacity": 0.8,
     "mask": {"source": "preset", "name": "varnish_wear", "params": {"share": 0.022, "seed": 3}}},
    {"classes": ["paper"], "effect": "wear", "why": "the rims of a carried box are handled: a soft band, greyer than the board, with darker spots pressed into it",
@@ -190,18 +208,21 @@
     "mask": {"source": "preset", "name": "edge_chips", "params": {"share": 0.008, "seed": 5}}}
   ],
   "rust_edges": [
+   {"classes": ["metal"], "rusts": true, "only_on": ["iron_forged"], "name": "rust_bloom", "effect": "rust", "amount": "share", "why": "forged iron rusts under its skin: a dry red-brown breath where water stays, no orange flakes",
+    "adjust": {"tint": [1.0, 0.84, 0.74], "roughness": 0.1}, "opacity": 0.6, "crisp": 0, "soften": false,
+    "mask": {"source": "dissolve", "share": 0.07, "size_m": 0.012, "keep": 0.86, "uneven": 0.8, "soft": 0.9, "seed": 6, "drivers": [{"weight": 1.0, "mask": {"source": "map:shelter", "levels": [0.05, 0.4]}}]}},
    {"classes": ["paint"], "rusts": true, "effect": "stains", "name": "rust_stain", "amount": "share", "edge": "crisp", "why": "rust bleeds into the paint round the chips",
     "fill": {"basecolor": "#7a4526", "roughness": 0.8}, "opacity": 0.4, "thin": false,
     "mask": {"source": "preset", "name": "edge_chips", "params": {"share": 0.035, "soft": 1.6, "seed": 5}}},
    {"classes": ["paint"], "rusts": true, "effect": "rust", "amount": "share", "why": "the heart of the larger chips has rusted",
     "material": "iron_rusted", "params": {"color": "#573a27"}, "opacity": 0.9,
     "mask": {"source": "preset", "name": "edge_chips", "params": {"share": 0.009, "soft": 0.4, "seed": 5}}},
-   {"classes": ["metal"], "rusts": true, "not_on": ["cast_iron"], "effect": "rust", "amount": "share", "why": "bare steel rusts in clusters on knocked edges, in creases and at the foot",
+   {"classes": ["metal"], "rusts": true, "not_on": ["cast_iron", "iron_forged"], "effect": "rust", "amount": "share", "why": "bare steel rusts in clusters on knocked edges, in creases and at the foot",
     "material": "iron_rusted", "params": {"color": "#573a27"}, "opacity": 0.8,
     "mask": {"source": "preset", "name": "rust_edges", "params": {"share": 0.02, "soft": 0.6, "seed": 6}}}
   ],
   "rust_spots": [
-   {"classes": ["paint", "metal"], "rusts": true, "not_on": ["cast_iron"], "effect": "rust", "amount": "share", "why": "rust breaks through on open faces in a few blooms",
+   {"classes": ["paint", "metal"], "rusts": true, "not_on": ["cast_iron", "iron_forged"], "effect": "rust", "amount": "share", "why": "rust breaks through on open faces in a few blooms",
     "material": "iron_rusted", "params": {"color": "#573a27"}, "opacity": 0.85,
     "mask": {"source": "preset", "name": "rust_spots", "params": {"share": 0.015, "seed": 12}}}
   ],
@@ -216,6 +237,9 @@
              "drivers": [{"weight": 3.0, "mask": {"source": "noise", "size_m": 0.13, "octaves": 3, "gain": 0.6, "seed": 14, "levels": [0.55, 0.85]}}]}}
   ],
   "scratches": [
+   {"classes": ["wood"], "only_on": ["wood_aged"], "name": "scratches", "effect": "scratches", "amount": "area", "why": "what scraped along bare wood took its dark skin off: thin pale lines that cross the grain, a few",
+    "adjust": {"brightness": 0.17, "roughness": 0.16}, "opacity": 0.9,
+    "mask": {"source": "preset", "name": "surface_scratches", "params": {"area": 0.2, "length": 0.05, "seed": 11}}},
    {"classes": ["paint"], "over": "rest", "effect": "scratches", "amount": "area", "why": "a used drum has clusters of short, thin scratches side by side that run level, 5 to 16 mm long, some down to the steel: 0.2 % of it is over 20 L* paler",
     "fill": {"roughness": 0.75}, "adjust": {"brightness": 0.42, "saturation": -0.7}, "opacity": 0.5,
     "mask": {"source": "preset", "name": "surface_scratches", "params": {"area": 0.055, "density": 1.0, "length": 0.011, "width": 0.0011, "direction": "around", "spread": 5, "size": 0.045, "soft": 0.4, "levels_high": 0.6, "seed": 11}}},
@@ -225,7 +249,7 @@
    {"classes": ["paint"], "over": "wood", "effect": "scratches", "amount": "area", "why": "thin use scratches crossing in a few places: duller lines, barely lighter",
     "fill": {"roughness": 1.0}, "adjust": {"brightness": 0.16}, "opacity": 0.25,
     "mask": {"source": "preset", "name": "surface_scratches", "params": {"area": 0.25, "seed": 11}}},
-   {"classes": ["plastic", "wood", "leather", "ceramic", "glass", "lens", "unknown"], "effect": "scratches", "amount": "area", "why": "thin use scratches crossing in a few places: duller lines, barely lighter",
+   {"classes": ["plastic", "wood", "leather", "ceramic", "glass", "lens", "unknown"], "not_on": ["wood_aged"], "effect": "scratches", "amount": "area", "why": "thin use scratches crossing in a few places: duller lines, barely lighter",
     "fill": {"roughness": 1.0}, "adjust": {"brightness": 0.16}, "opacity": 0.25,
     "mask": {"source": "preset", "name": "surface_scratches", "params": {"area": 0.25, "seed": 11}}},
    {"classes": ["metal", "chrome"], "effect": "scratches", "amount": "area", "why": "on bare metal a scratch is a change of gloss; painted lighter it reads as a white dash",
@@ -245,7 +269,7 @@
    {"classes": ["clay"], "name": "film_warm", "effect": "stains", "amount": "share", "why": "and thinner, orange-brown stretches of it that run round the pot",
     "adjust": {"tint": [0.96, 0.99, 0.9], "saturation": -0.04, "roughness": 0.05}, "opacity": 1.0, "crisp": 0, "soften": false,
     "mask": {"source": "dissolve", "share": 0.25, "size_m": [0.12, 0.06, 0.12], "keep": 0.88, "uneven": 0.6, "soft": 1.2, "seed": 19}},
-   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "effect": "stains", "why": "dried water: a few pools on what looks up, thin runs from the edge above",
+   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["wood_aged", "iron_forged"], "effect": "stains", "why": "dried water: a few pools on what looks up, thin runs from the edge above",
     "fill": {"basecolor": "#3d3529", "roughness": 0.7}, "opacity": 0.14, "soften": {"style": "torn", "width": 12},
     "mask": {"source": "preset", "name": "water_stains", "params": {"seed": 9}}}
   ],
@@ -267,7 +291,7 @@
     "mask": {"source": "preset", "name": "drips", "params": {"count": 50, "seed": 13}}}
   ],
   "rim_dirt": [
-   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "effect": "dirt", "why": "dirt stays along the rims of upward faces, the middle is rubbed clean",
+   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["wood_aged", "iron_forged"], "effect": "dirt", "why": "dirt stays along the rims of upward faces, the middle is rubbed clean",
     "fill": {"basecolor": "#3a3229", "roughness": 0.82}, "opacity": 0.22,
     "mask": {"source": "preset", "name": "rim_dirt", "params": {"seed": 12}}}
   ],
@@ -278,7 +302,7 @@
    {"classes": ["clay"], "effect": "dirt", "why": "dirt soaks into unglazed clay: the hollows are browner and duller, there is no film to see",
     "adjust": {"tint": [0.8, 0.77, 0.72], "saturation": -0.05, "roughness": 0.08}, "opacity": 0.6, "soften": {"style": "torn", "width": 12, "tear": 0.35, "seed": 7},
     "mask": {"source": "preset", "name": "cavity_dirt", "params": {"seed": 7}}},
-   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "effect": "dirt", "why": "grime traces the creases and stays in deep corners",
+   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["wood_aged"], "effect": "dirt", "why": "grime traces the creases and stays in deep corners",
     "fill": {"basecolor": "#353128", "roughness": 0.8}, "opacity": 0.34, "soften": {"style": "torn", "width": 12, "tear": 0.35, "seed": 7},
     "mask": {"source": "preset", "name": "cavity_dirt", "params": {"seed": 7}}}
   ],
@@ -292,7 +316,7 @@
    {"classes": ["clay"], "effect": "dirt", "why": "the foot stands in the wet: a little browner",
     "adjust": {"tint": [0.92, 0.9, 0.86], "saturation": -0.15, "roughness": 0.05}, "opacity": 0.4, "soften": {"style": "torn", "width": 64, "seed": 8},
     "mask": {"source": "preset", "name": "ground_dirt", "params": {"seed": 8}}},
-   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "effect": "dirt", "why": "splashes and floor dirt in the lowest part",
+   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["wood_aged", "iron_forged"], "effect": "dirt", "why": "splashes and floor dirt in the lowest part",
     "fill": {"basecolor": "#4a4234", "roughness": 0.86}, "opacity": 0.42, "soften": {"style": "torn", "width": 64, "seed": 8},
     "mask": {"source": "preset", "name": "ground_dirt", "params": {"seed": 8}},
     "detail": {"source": "spectrum", "of": "concrete", "amount": {"color": 0.9, "roughness": 1, "normal": 0, "hue": 1}, "seed": 18}}

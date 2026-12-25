@@ -167,8 +167,8 @@
    "strong": ["wood", "wooden", "oak", "pine", "timber", "madeira", "carvalho", "pinho"],
    "condition": "used",
    "parts": [
-    {"name": "staves", "material": "wood_varnished", "color": "#5b371f", "roughness": 0.6},
-    {"name": "hoops", "material": "steel_bare", "color": "#50443e", "roughness": 0.6}],
+    {"name": "staves", "material": "wood_aged", "color": "#72482a", "roughness": 0.52},
+    {"name": "hoops", "material": "iron_forged", "color": "#5f5550", "roughness": 0.56}],
    "notes": "Boards held by hoops of dark iron (Poly Haven wooden_bucket_02): the grain runs up and down every stave, each a little apart in tone; dark gaps between them and a dark line under each hoop, the rim rubbed smooth."
   },
   "metal_bucket": {
@@ -298,11 +298,13 @@
   "steel_painted": {"words": ["painted steel", "painted metal", "enamel", "enameled", "enamelled", "powder coated", "aco pintado", "metal pintado", "ferro pintado", "esmaltado", "esmaltada"], "color": "#5f6660", "roughness": 0.45},
   "steel_galvanized": {"words": ["galvanized", "galvanised", "zinc", "galvanizado", "galvanizada", "zincado", "zincada", "zinco"], "color": "#a8aaa6", "roughness": 0.45},
   "aluminum": {"words": ["aluminum", "aluminium", "aluminio"], "color": "#b4b4b1", "roughness": 0.4},
-  "cast_iron": {"words": ["cast iron", "wrought iron", "ferro fundido", "ferro forjado"], "color": "#4b4643", "roughness": 0.6},
+  "iron_forged": {"words": ["wrought iron", "forged iron", "blacksmith", "ferro forjado", "ferro batido"], "color": "#5f5550", "roughness": 0.56},
+  "cast_iron": {"words": ["cast iron", "ferro fundido"], "color": "#4b4643", "roughness": 0.6},
   "brass": {"words": ["brass", "bronze", "latao"], "color": "#c59a5c", "roughness": 0.3},
   "copper": {"words": ["copper", "cobre"], "color": "#b8734f", "roughness": 0.3},
   "plastic": {"words": ["plastic", "pvc", "polymer", "acrylic", "bakelite", "plastico", "plastica", "polimero", "acrilico", "baquelite"], "color": "#8f918e", "roughness": 0.4},
   "rubber": {"words": ["rubber", "silicone", "borracha"], "color": "#2a2a2b", "roughness": 0.75},
+  "wood_aged": {"words": ["aged wood", "old wood", "bare wood", "weathered wood", "raw wood", "oiled wood", "driftwood", "barn wood", "madeira velha", "madeira envelhecida", "madeira crua", "madeira bruta"], "color": "#72482a", "roughness": 0.52},
   "wood_varnished": {"words": ["wood", "wooden", "oak", "pine", "walnut", "mahogany", "teak", "bamboo", "plywood", "timber", "madeira", "carvalho", "pinho", "mogno", "nogueira", "bambu", "compensado"], "color": "#7d5a38", "roughness": 0.5},
   "cardboard": {"words": ["cardboard", "carton", "kraft", "papelao"], "color": "#a58d5f", "roughness": 0.6},
   "leather": {"words": ["leather", "suede", "couro", "camurca"], "color": "#4a2e20", "roughness": 0.42},

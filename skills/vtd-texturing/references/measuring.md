@@ -80,6 +80,7 @@ Several checks print two lines (a level and a spread, a recipe and a map).
 | 37 | without a reference: long, straight, pale strokes on over 0.3 % of paint, 0.5 % of plastic or leather | 27 | `scratches` of today; a grunge of your own with shorter, fainter marks |
 | 38 | under 30 % of the fine relief of a cloth lies on threads at one regular distance (or half of the reference's share) | 60 | `"material": "fabric"`; `weave` up; `thread` at the size of the original |
 | 39 | on the parts of the class clay the gloss follows the red of the clay by less than 0.3 (or 0.7 of the reference's) | 61 | `"material": "terracotta"`; stains as tints that also change the roughness, never a dark fill |
+| 40 | old bare wood where something nearly touches it (AO under 0.65) is less than 4 L* darker or 0.1 rougher than the open wood, or greyer for its lightness (under 0.95 of its color) | 62 | `"material": "wood_aged"`; no dirt fill over it; bake the occlusion at 0.05-0.1 m |
 
 - Checks 23 and 24 leave out a kind of spot that covers over 8 % of the original: there it is the pattern and not a mark.
 - Crisp marks inside a library material are saved as `masks/<layer>.marks.png`; check 25 leaves them to the spot checks.

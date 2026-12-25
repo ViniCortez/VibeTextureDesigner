@@ -51,6 +51,7 @@ SOURCES = {  # mask sources and the keys only they read
     "random": _words("per seed map"),
     "sky": _words("spread"),
     "line": _words("points width_m soft_m ragged seed"),
+    "near": _words("of reach_m"),
     "rest": _words("share size_m seed interior flat"),
     "runs": tuple(vtd_runs.KEYS),
     "decal": _words("image at at_m normal size_m up rotate depth_m angle roughness metallic height bevel_px"),
@@ -195,11 +196,13 @@ class Check:
         for a, b in (("size_m", "scale"), ("range_m", "full"), ("range_m", "zero")):
             if source in ("noise", "height") and spec.get(a) is not None and spec.get(b) is not None:
                 self.warnings.append(f'{where}: "{a}" wins over "{b}", which is ignored')
-        for key in ("from", "map") if source in ("streaks", "runs") else ():
+        for key in ("from", "map") if source in ("streaks", "runs") else ("of",) if source == "near" else ():
             if isinstance(spec.get(key), dict):
                 self.spec(spec[key], f"{where}, {key}")
         if source in ("streaks", "runs") and "from" not in spec:
             self.errors.append(f'{where}: "{source}" needs "from", the mask of the places it starts at')
+        if source == "near" and "of" not in spec:
+            self.errors.append(f'{where}: "near" needs "of", the mask of what it is near to')
         for i, driver in enumerate(spec.get("drivers") or [] if source == "dissolve" else []):
             place = f"{where}, driver {i + 1}"
             if isinstance(driver, dict) and "mask" in driver:
@@ -432,7 +435,7 @@ def check_library() -> tuple[list, list]:
     conditions = LIBRARY / "conditions.json"
     if conditions.is_file():
         above = []
-        own = ("classes", "over", "rusts", "not_on", "feature", "amount", "why", "name")  # what vtd_wear.py reads itself
+        own = ("classes", "over", "rusts", "only_on", "not_on", "feature", "amount", "why", "name")  # what vtd_wear.py reads itself
         for effect, rows in json.loads(conditions.read_text(encoding="utf-8"))["effects"].items():
             walk = Check()
             for i, row in enumerate(rows):
