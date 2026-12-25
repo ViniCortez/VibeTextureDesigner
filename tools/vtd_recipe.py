@@ -431,11 +431,14 @@ def check_library() -> tuple[list, list]:
         errors, warnings = errors + walk.errors, warnings + walk.warnings
     conditions = LIBRARY / "conditions.json"
     if conditions.is_file():
+        above = []
         own = ("classes", "over", "rusts", "not_on", "feature", "amount", "why", "name")  # what vtd_wear.py reads itself
         for effect, rows in json.loads(conditions.read_text(encoding="utf-8"))["effects"].items():
             walk = Check()
             for i, row in enumerate(rows):
-                walk.layer({"name": row.get("name", effect), **{k: v for k, v in row.items() if k not in own}}, f"library/conditions.json, {effect} {i + 1}")
+                name = row.get("name", effect)
+                walk.layer({"name": name, **{k: v for k, v in row.items() if k not in own}}, f"library/conditions.json, {effect} {i + 1}", above)
+                above.append(name)
             errors, warnings = errors + walk.errors, warnings + walk.warnings
     return errors, warnings
 

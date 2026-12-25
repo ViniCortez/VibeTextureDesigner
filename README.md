@@ -143,7 +143,7 @@ Big assets with many materials (vehicles, machines) are handled for you:
 | | What | In a recipe |
 |---|---|---|
 | Scans | 48 scans of real surfaces (wood, metal, rust, concrete, plaster, brick, stone, ground, asphalt, tiles, roofing, fabric, leather), downloaded on first use and cached | `{"textures": "scan:rough_wood"}` |
-| Materials | 18 procedural materials (bare, painted and galvanized steel, cast iron, rusted iron, aluminum, copper, brass, rubber, plastic, varnished wood, concrete, painted plaster, glazed ceramic, leather, woven fabric, cardboard, packing tape) | `{"material": "steel_painted"}` |
+| Materials | 19 procedural materials (bare, painted and galvanized steel, cast iron, rusted iron, aluminum, copper, brass, rubber, plastic, varnished wood, concrete, painted plaster, glazed ceramic, terracotta, leather, woven fabric, cardboard, packing tape) | `{"material": "steel_painted"}` |
 | Mask presets | 19 mask presets for wear and dirt (edge wear, chips, flakes, handling, scratches, creases, rims, ground dirt, dust, water, drips, rust, sun fade, peeling paint) | `{"source": "preset", "name": "edge_wear"}` |
 | Grunges | 19 grunges (spots, speckle, pitting, blotches, mottle, scratches, fibers, smudges, cracks, leaks, dust, splatter, peel, pebble, creases, wrinkles, folds, weave, texel grain) | `{"source": "grunge", "name": "leaks"}` |
 
@@ -182,7 +182,7 @@ blender -b --factory-startup -P tools/blender/render_preview.py -- --mesh jerryc
 | `tools/layer_composite.py` | recipe to maps |
 | `tools/vtd_compare.py` | renders a result and its original in the same light and shows where they differ |
 | `tools/vtd_look.py` | two scores against an original: is it the same kind of surface, and are the marks where they were |
-| `tools/vtd_check.py` | 39 numbered checks for the rules in the skill, with or without an original |
+| `tools/vtd_check.py` | 40 numbered checks for the rules in the skill, with or without an original |
 | `tools/vtd_regress.py` | rebuilds the trained props and says what a change made better or worse |
 | `tools/vtd_reference.py` | reads regions, shape detail and printed art from finished textures |
 | `tools/vtd_recipe.py`, `tools/vtd_decals.py`, `tools/vtd_form.py` | check a recipe; find a spot for a decal; maps of shelter, sky and rounded edges |

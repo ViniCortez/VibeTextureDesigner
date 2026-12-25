@@ -23,7 +23,8 @@ its own baseline. The old score of vtd_reference.py compare is printed for the h
 The manifest names, per prop: asset, bake (one line of bake_mesh_maps.py options per pass), and where the
 default does not fit, ruler (a script, else vtd_reference.py ids with the example's swatches.json),
 swatches (in place of that file), parts (the build's own parts come from the swatches too), detail (true:
-the normal map's curvature for every brief, not only for those with a "base_normal"), after (scripts to run
+the normal map's curvature for every brief, not only for those with a "base_normal"), clean (the threshold of
+clean-normal, default 0.12; lower where the soft relief is the form, as on thrown clay), after (scripts to run
 once the ruler is there) and copy (files the briefs want in the work folder itself). Scripts run in the work
 folder, beside ref/, maps/ and maps_ref/.
 """
@@ -150,7 +151,7 @@ def prepare(home: Path, spec: dict, w: Work, baked: tuple | None) -> None:
     scripts = [REPO / line.split()[0] for line in [*([spec["ruler"]] if script else []), *spec.get("after", [])]]
     key = w.once("ruler", [source, *(spec.get(k) for k in ("ruler", "after", "parts", "copy")), text(measure, *scripts),
                            None if script else swatches.read_text(encoding="utf-8")], ["maps_ref"], ruler)
-    w.once("clean", [key], [CLEAN], lambda: w.run("clean", *python("tools/vtd_reference.py", "clean-normal", "ref/normal.png", CLEAN, "--threshold", "0.12")))
+    w.once("clean", [key] if "clean" not in spec else [key, spec["clean"]], [CLEAN], lambda: w.run("clean", *python("tools/vtd_reference.py", "clean-normal", "ref/normal.png", CLEAN, "--threshold", str(spec.get("clean", 0.12)))))
 
 
 # ---------------------------------------------------------------- one brief

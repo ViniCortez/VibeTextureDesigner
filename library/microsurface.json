@@ -15,6 +15,7 @@
   "cast_iron":       {"relief": 1.0,  "surface": "rough", "roughness": [0.45, 0.85], "why": "a casting keeps the grain of its sand mold: real relief, the finest of it the strongest (0.135 of tilt at one texel on a manhole cover); \"skin\" says how much"},
   "concrete":        {"relief": 1.0,  "surface": "rough", "roughness": [0.75, 0.95], "why": "pores, aggregate and form marks are real relief"},
   "ceramic_glazed":  {"relief": 0.1, "grain": {"color": 0.08, "roughness": 0.05, "height": 0.002}, "surface": "smooth", "roughness": [0.15, 0.75], "why": "a fired glaze is glass: smooth to the touch; runs, pooling, stains and crazing are color and roughness (Poly Haven ceramic_pot: fine relief 0.10 on the glaze against 0.58 for a plastic stand-in)"},
+  "terracotta":      {"relief": 1.0,  "surface": "rough", "roughness": [0.5, 0.85], "why": "fired clay without a glaze: the potter's rings, soft lumps of 2-3 mm and pits are real relief, tilt 0.06 outside and 0.1 inside, and under a millimeter it is nearly smooth"},
   "cardboard":       {"relief": 1.0,  "surface": "textured", "roughness": [0.5, 0.75], "why": "kraft liner is satin, not chalk (Poly Haven cardboard_box_01: 0.56-0.62); its relief is the paper's fine cockle, wrinkles and crushed edges (fine normal 3.1 x100 on the scan). The material draws the measured tooth and cockle of the paper; creases and wrinkles are layers (conditions.json)"},
   "fabric":          {"relief": 1.0,  "surface": "textured", "roughness": [0.45, 0.9], "why": "the weave is real relief, and all there is: tilt 0.03 to 0.25 at 1-2 texels and under 0.005 at 8 to 16 on six real cloths. The material draws it as measured; \"weave\" says how much"},
   "leather":         {"relief": 1.0,  "surface": "textured", "roughness": [0.35, 0.8], "why": "the grain is real relief you can feel (cells raised over a crevice network, fine normal about 0.016 at 1-3 texels on Poly Haven Ottoman_01); satin 0.36-0.44 where it is used and touched, 0.7-0.8 in the gaps nobody reaches (rule 52)"},
@@ -22,7 +23,7 @@
  },
  "classes": {
   "paint": 0.25, "metal": 0.15, "chrome": 0.05, "rubber": 0.2, "glass": 0.0, "lens": 0.0,
-  "plastic": 0.15, "wood": 0.8, "fabric": 0.6, "leather": 1.0, "ceramic": 0.1, "paper": 0.8, "stone": 1.0, "unknown": 1.0
+  "plastic": 0.15, "wood": 0.8, "fabric": 0.6, "leather": 1.0, "ceramic": 0.1, "clay": 1.0, "paper": 0.8, "stone": 1.0, "unknown": 1.0
  },
  "effects": {
   "scratches": {"relief": 0.0, "why": "use scratches (keys, tools, cleaning) are too shallow for the normal map: a brighter or duller line in roughness and a line of lighter color"},

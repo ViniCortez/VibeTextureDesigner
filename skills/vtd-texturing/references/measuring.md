@@ -79,6 +79,7 @@ Several checks print two lines (a level and a spread, a recipe and a map).
 | 36 | without a reference: soft blobs of 16-64 texels without fine detail in them, on more of a part than its class allows (paint 55 %, plastic 53, metal 45, cast iron 40, leather 60; originals 0-44) | 47 | what draws large patches: `mottle`, `exposure`, a stain with one size of noise. A cause for each mark |
 | 37 | without a reference: long, straight, pale strokes on over 0.3 % of paint, 0.5 % of plastic or leather | 27 | `scratches` of today; a grunge of your own with shorter, fainter marks |
 | 38 | under 30 % of the fine relief of a cloth lies on threads at one regular distance (or half of the reference's share) | 60 | `"material": "fabric"`; `weave` up; `thread` at the size of the original |
+| 39 | on the parts of the class clay the gloss follows the red of the clay by less than 0.3 (or 0.7 of the reference's) | 61 | `"material": "terracotta"`; stains as tints that also change the roughness, never a dark fill |
 
 - Checks 23 and 24 leave out a kind of spot that covers over 8 % of the original: there it is the pattern and not a mark.
 - Crisp marks inside a library material are saved as `masks/<layer>.marks.png`; check 25 leaves them to the spot checks.

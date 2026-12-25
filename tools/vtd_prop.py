@@ -87,6 +87,8 @@ Extra "layers": raw recipe layers appended last (e.g. grime placed from the refe
 Sheltered faces: "interior" (inside a vessel, box, lid or handle loop: far occlusion; metal,
 chrome and ceramic parts by default; true ages the part's own color, "color" says what it becomes) and "underside" (faces turned down under an overhang, like a
 lid's flange: world normal times the far occlusion, darken only), each {"color", "amount", "only"}.
+What it held: "filled": {"with": "soil" | "water", "level": 0.7}: the inside up to that height (0-1 of the object) has taken the
+soil's color, algae or lime stand along the line in stretches, salts above it (rule 61). "color", "line_color", "line" (0-1), "amount", "only".
 """
 from __future__ import annotations
 
@@ -1084,6 +1086,10 @@ def cmd_build(args) -> None:
     inside = brief.get("interior")
     if inside and not (maps / "ambient_occlusion_far.png").is_file():
         raise SystemExit("\"interior\" needs ambient_occlusion_far.png: bake with --ao-far <object size in m>")
+    if brief.get("filled") and not (maps / "ambient_occlusion_far.png").is_file():
+        raise SystemExit("\"filled\" needs ambient_occlusion_far.png: bake with --ao-far <object size in m>")
+    if brief.get("filled") and look == 1:
+        raise SystemExit("\"filled\" needs \"look\": 2")
     if look == 1:
         wear, levels = vtd_look1.wear(brief, parts, condition, protect)
         layers += wear + vtd_look1.imperfections(parts) + rest_layers(brief, 1, 0) + occlusion_layers(brief)
@@ -1095,7 +1101,7 @@ def cmd_build(args) -> None:
         wear, notes = vtd_wear.wear(brief, parts, condition, seed, protect, features="base_normal" not in brief)
         for line in notes:
             print(f"WARNING wear, {line}", file=sys.stderr)
-        layers += vtd_wear.interior(brief, parts) + vtd_wear.exposure(brief, parts, condition, seed) + wear
+        layers += vtd_wear.interior(brief, parts) + vtd_wear.exposure(brief, parts, condition, seed) + wear + vtd_wear.filled(brief, parts, seed)
         layers += vtd_wear.imperfections(parts, seeds) + rest_layers(brief, 2, seed) + occlusion_layers(brief)
     layers += underside_layers(brief, maps) + own_layers(brief)
     if look == 1:

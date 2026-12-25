@@ -42,7 +42,7 @@ def test_the_manifest_names_what_exists():
         assert "ruler" in spec or "swatches" in spec or (folder / "swatches.json").is_file(), prop
         for line in [spec[k] for k in ("ruler",) if k in spec] + spec.get("after", []):
             assert (ROOT / line.split()[0]).is_file(), line
-        assert set(spec) <= {"asset", "bake", "ruler", "swatches", "parts", "detail", "after", "copy", "size"}, prop
+        assert set(spec) <= {"asset", "bake", "ruler", "swatches", "parts", "detail", "after", "copy", "size", "clean"}, prop
 
 
 def test_a_whole_run_stores_a_baseline_and_sees_a_regression(tmp_path, capsys):

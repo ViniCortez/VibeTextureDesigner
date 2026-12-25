@@ -1,4 +1,6 @@
-# Glazed ceramic
+# Glazed ceramic and bare clay
+
+Bare clay (terracotta, flower pots, roof tiles) is at the end of this page.
 
 Class `ceramic`, material `ceramic_glazed`. Rule 50 (Poly Haven `ceramic_pot`, 21/12), and the sheltered faces of
 rule 49. Parameters: `library/materials/README.md`. Worked example: `examples/ceramic_pot`.
@@ -64,3 +66,31 @@ lighter. `lustre` 1.0 gives a median of only 0.2 on this lid (original 0.4), so 
 ## Still open
 
 Single-texel specks (check 31) are 2 to 6 times the original's, the lustre is too weak, and from a photo alone the pot has almost no relief.
+
+## Bare clay: terracotta (rule 61)
+
+Class `clay`, material `terracotta`. Measured on an old unglazed clay vessel, roof tiles and floor tiles.
+
+```json
+{"object": "old terracotta jar", "condition": "worn",
+ "parts": [{"name": "body", "material": "terracotta", "color": "#a3644f", "roughness": 0.52},
+           {"name": "rim", "material": "terracotta", "color": "#a86a4c", "roughness": 0.68, "params": {"firing": 1},
+            "where": {"band": {"axis": "up", "at": 1.0, "width_m": 0.034}}}],
+ "filled": {"with": "soil", "level": 0.66}}
+```
+
+- **Stains take the red and the gloss, not the light.** The whole surface stays within L* 43-51. Clean wall: a* 22, roughness 0.51. Under
+  the brown film: a* 12, roughness 0.62. Where the soil stood: a* 6, roughness 0.83. Redness and roughness go together (0.89);
+  with a dark dirt fill they do not (0.03). So a stain on clay is an `adjust` with a tint, a lower saturation and more roughness. Check 39.
+- **The film sits where the wall was wet**: a belt round the belly, clear of the rim and the foot, with torn edges. Condition `worn`
+  draws it (`stains`). It is twice as busy as the clay under a millimeter: its grain is `terracotta_film` in `library/spectra.json`.
+- **Salts gather inside the film** (`salts`): a thin ochre bloom, and in it pale crumbs of half a millimeter to three. Crumbs in one flat color
+  with one hard outline looked like glued-on paper.
+- **What it held left a line** (`filled`): below it one calm brown on every ring, along it a band of algae that comes and goes and is the
+  dullest place of all, above it damp and salts. `level` is the height of the line, 0-1 of the object. Leave `interior` out then.
+- **The potter's rings are level and stay inside**; outside they were wiped. `rings` and `rings_inside` are 0 for molded pots, bricks and tiles.
+  Against the original's own normal map set both to 0 and clean it with `--threshold 0.05`: at 0.12 the rings go.
+- **The rim is another color**: rubbed through the fired skin, more orange and duller. Give it a part.
+- Splashes of lime or paint are one-off marks: a layer of your own (`splatter`, blurred, then torn with fine noise), one to four of them, and only
+  if the photo shows them.
+- A sealed floor tile is the opposite: a dark even red, glossy where it is worn.

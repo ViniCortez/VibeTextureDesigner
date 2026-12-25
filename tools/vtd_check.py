@@ -71,6 +71,8 @@ LIMITS = {
     "film_floor": 0.3,       # x100 tilt a film may add on a near-smooth surface (noise, seams)
     "threads": 0.3,          # check 38: share of the fine relief of a cloth that lies on one regular thread: six Poly
     "threads_ref": 0.5,      # Haven cloths 0.39-0.94, paint, wood and brass 0.08-0.16, noise 0.02. Or this share of the reference's
+    "clay_stain": 0.3,       # check 39: how closely gloss follows redness on stained clay: a pot 0.89, floor tiles 0.81, roof tiles
+                             # 0.36, a clay-colored glaze under brown dirt 0.03
     "rust_relief": 1.1,      # rust must be rougher in the normal map than the paint around it
     "metal_min": 0.5,        # metal parts keep metallic after dirt
     "damage_ref": 1.5,       # damage share of a part at most this times the reference's (+1 %)
@@ -769,6 +771,25 @@ def cloth_is_woven(job: Job) -> None:
                     + (f" vs ref {orig:.0%}" if orig is not None else "") + f" (min {least:.0%})")
 
 
+@check(39, "color", "clay is stained, not covered", needs=("basecolor", "roughness"))
+def clay_is_stained(job: Job) -> None:
+    """Rule 61: what water and soil leave in unglazed clay takes its red and its gloss
+    together, and hardly touches its lightness. Clay under painted-on dirt had its gloss go its own way. Per part of the class
+    clay, on means of 16 texels at 2048: how closely the roughness follows the redness (a*), either way."""
+    names = {p["name"] for p in job.parts if vtd_brief.part_class(p) == "clay"}
+    for name, sel in job.judged("clay is stained, not covered", job.covered, 20000):
+        if name not in names:
+            continue
+        mine = stain_link(job.lab("o"), job.get("o", "roughness"), sel)
+        orig = stain_link(job.lab("r"), job.get("r", "roughness"), sel) if job.get("r", "basecolor") is not None and job.get("r", "roughness") is not None else None
+        if mine is None:
+            job.rep.skip("clay is stained, not covered", "one even red, no stain on it", name)
+            continue
+        least = LIMITS["clay_stain"] if orig is None else min(LIMITS["clay_stain"], 0.7 * orig)
+        job.rep.add("clay is stained, not covered", mine >= least, f"{name}: gloss follows the red of the clay by {mine:.2f}"
+                    + (f" vs ref {orig:.2f}" if orig is not None else "") + f" (min {least:.2f})")
+
+
 @check(6, "relief", "rust has relief", needs=("masks", "normal"))
 def rust_has_relief(job: Job) -> None:
     """Rust has relief where there is rust (ammo box rust was flat, 15/12)."""
@@ -1431,6 +1452,22 @@ def sheltered_gloss(rough: np.ndarray, ao: np.ndarray, sel: np.ndarray, min_texe
     if shel.sum() < min_texels or open_.sum() < min_texels:
         return None
     return float(np.median(rough[shel]) - np.median(rough[open_]))
+
+
+def stain_link(lab: np.ndarray, rough: np.ndarray, sel: np.ndarray) -> float | None:
+    """|correlation| of redness and roughness over square means of 1/128 of the map; None where the red hardly varies."""
+    side = max(sel.shape[0] // 128, 2)
+    rows, cols = sel.shape[0] // side, sel.shape[1] // side
+
+    def means(field: np.ndarray) -> np.ndarray:
+        return field[:rows * side, :cols * side].astype(np.float32).reshape(rows, side, cols, side).mean(axis=(1, 3))
+    whole = means(sel) > 0.98
+    if whole.sum() < 50:
+        return None
+    red, dull = means(lab[..., 1])[whole], means(rough)[whole]
+    if np.percentile(red, 90) - np.percentile(red, 10) < 3.0 or dull.std() < 1e-4:
+        return None
+    return float(abs(np.corrcoef(red, dull)[0, 1]))
 
 
 def thread_share(normal: np.ndarray, sel: np.ndarray, most: int = 60) -> float | None:
