@@ -47,6 +47,7 @@ Maps baked before 22/12 on a single object have no padding: `vtd_reference.py pa
 """
 
 import argparse
+import contextlib
 import json
 import sys
 from pathlib import Path
@@ -54,6 +55,7 @@ from pathlib import Path
 import numpy as np
 
 import bpy
+import bmesh  # after bpy: the module finds it only then
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from vtd_maps import grow, write_png16  # noqa: E402  (numpy only: this runs in Blender's Python)
@@ -61,8 +63,8 @@ from vtd_maps import grow, write_png16  # noqa: E402  (numpy only: this runs in 
 # What other tools derive from a baked map and then read instead of it, or never write twice:
 # baking the map again must delete them, or the old bake comes back.
 DERIVED = {
-    "curvature": ("curvature_mesh.png", "curvature_detail.png"),
-    "ambient_occlusion": ("ambient_occlusion_mesh.png",),
+    "curvature": ("curvature_mesh.png", "curvature_detail.png", "curvature_plain.png"),
+    "ambient_occlusion": ("ambient_occlusion_mesh.png", "ambient_occlusion_plain.png"),
     "material_id": ("material_id_mesh.png", "material_ids_mesh.json"),
     "island": ("island_edge.png", "fold_edge.png", "grain_dir.png"),
     "world_space_normals": ("fold_edge.png", "grain_dir.png"),
@@ -536,22 +538,149 @@ def clipped_share(pixels, covered) -> float:
     return float(((values > 0.97) | (values < 0.03)).mean()) if values.size else 0.0
 
 
-def probe_distance(objects, size, distance, gain, tries=5) -> float:
+def probe_distance(objects, size, distance, gain, tries=5) -> float | None:
     """The --curvature-distance that this mesh's walls allow. On thin-walled meshes (sheet metal: a
     box, a fender, a tank shell) the other side of the wall is inside the convex probe's reach, so
-    every face reads as a sharp edge. Small quick bakes look for a distance shorter than the wall."""
+    every face reads as a sharp edge. Small quick bakes look for a distance shorter than the wall.
+    With one try it only looks: None when the distance does not suit."""
     for attempt in range(tries):
         curvature = emission_material(f"M_probe{attempt}", curvature_builder(distance, gain))
         share = clipped_share(*bake(objects, min(size, 512), "curvature_probe", "EMIT", curvature))
         if share < THIN_WALL:
             break
         text = f"curvature: {share:.0%} of the mesh reads as a full edge or crease at {distance * 1000:.2f} mm"
+        if tries == 1:
+            log(f"{text} (thin walls?)")
+            return None
         if attempt == tries - 1:
             log(f"WARNING {text}, whatever the distance (doubled faces?): the edge masks will be useless")
             break
         distance /= 4
         log(f"{text} (thin walls?), trying --curvature-distance {distance:.5f}")
     return distance
+
+
+def skin_colors(points, normals, area, pairs, against) -> np.ndarray:
+    """A number per face so that the two skins of a thin wall never share one.
+
+    pairs: (a, b, length) of faces that share an edge; against: (a, b) of faces that lie back to back. Faces joined
+    by a soft bend form a patch; a patch that meets itself behind the wall (a sheet rolled round its rim) is cut
+    at softer and softer bends. Then the patches are numbered from the largest down, each like the neighbours it
+    shares most border with, unless one of those lies behind it."""
+    count = len(points)
+    patch = np.zeros(count, np.int64)
+    bend = (normals[pairs[:, 0].astype(int)] * normals[pairs[:, 1].astype(int)]).sum(1) if len(pairs) else np.zeros(0)
+    joined = np.zeros(len(pairs), bool)
+    broken = np.ones(count, bool)  # faces whose patch is not settled yet
+    for limit in (0.5, 0.77, 0.9, 0.97, 0.995, 2.0):
+        a, b = pairs[:, 0].astype(int), pairs[:, 1].astype(int)
+        open_ = broken[a] & broken[b]
+        joined[open_] = bend[open_] > limit
+        root = list(range(count))
+
+        def find(i):
+            while root[i] != i:
+                root[i] = root[root[i]]
+                i = root[i]
+            return i
+        for x, y in zip(a[joined], b[joined]):
+            root[find(int(x))] = find(int(y))
+        patch = np.array([find(i) for i in range(count)])
+        own = patch[against[:, 0]] == patch[against[:, 1]]
+        broken = np.isin(patch, np.unique(patch[against[own, 0]]))
+        if not own.any():
+            break
+    names, patch = np.unique(patch, return_inverse=True)
+    size = np.bincount(patch, area)
+    beside, behind = {}, {}
+    for (x, y, length) in pairs:
+        x, y = patch[int(x)], patch[int(y)]
+        if x != y:
+            for m, n in ((x, y), (y, x)):
+                beside.setdefault(m, {})[n] = beside.setdefault(m, {}).get(n, 0.0) + length
+    for x, y in against:
+        x, y = patch[x], patch[y]
+        behind.setdefault(x, set()).add(y)
+        behind.setdefault(y, set()).add(x)
+    color, waiting = np.full(len(names), -1, np.int64), set(range(len(names)))
+    while waiting:  # the next one is what touches the numbered ones most, else the largest left
+        pull = {m: sum(v for n, v in beside.get(m, {}).items() if color[n] >= 0) for m in waiting}
+        m = max(waiting, key=lambda m: (pull[m], size[m], -m))
+        votes = {}
+        for n, length in beside.get(m, {}).items():
+            if color[n] >= 0:
+                votes[color[n]] = votes.get(color[n], 0.0) + length
+        banned = {color[n] for n in behind.get(m, ())}
+        free = [c for c in range(int(color.max()) + 2) if c not in banned]
+        color[m] = max(free, key=lambda c: (votes.get(c, 0.0), -c))
+        waiting.remove(m)
+    return color[patch]
+
+
+def part_skins(objects, reach) -> list:
+    """The objects with the two skins of every wall thinner than `reach` taken apart, or [] when there are none.
+
+    The curvature probe looks through the material, so on sheet metal it meets the far side of the wall and reads
+    all of it as an edge. It only sees its own object: with each skin an object of its own, a flat sheet is flat
+    again and its rims, folds and joints show at the full distance."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    made, found = [], False
+    for obj in objects:
+        mesh, place = obj.data, obj.matrix_world
+        corners = [np.array([place @ mesh.vertices[v].co for v in p.vertices]) for p in mesh.polygons]
+        points = np.array([c.mean(0) for c in corners])
+        turn = place.to_3x3().inverted_safe().transposed()
+        normals = np.array([(turn @ p.normal).normalized() for p in mesh.polygons])
+        flat = np.concatenate(corners)
+        starts = np.cumsum([0] + [len(c) for c in corners])
+        solid = BVHTree.FromPolygons(flat.tolist(), [list(range(a, b)) for a, b in zip(starts, starts[1:])])
+        against, lift = [], 1e-5 * float(np.ptp(flat, axis=0).max())
+        for i, (point, normal) in enumerate(zip(points, normals)):
+            hit = solid.ray_cast(Vector(point - lift * normal), Vector(-normal), reach)
+            if hit[0] is not None and hit[2] != i and float(np.dot(normals[hit[2]], normal)) < -0.5:
+                against.append((i, hit[2]))
+        area = np.array([p.area for p in mesh.polygons])
+        if not against or area[np.unique(np.array(against))].sum() < 0.2 * area.sum():
+            made.append(obj)
+            continue
+        found = True
+        _, weld = np.unique(np.round(flat / (4.0 * lift)).astype(np.int64), axis=0, return_inverse=True)
+        weld, sides, pairs = weld.reshape(-1), {}, []
+        for i, (a, b) in enumerate(zip(starts, starts[1:])):
+            for k in range(a, b):
+                n = a + (k - a + 1) % (b - a)
+                edge = tuple(sorted((int(weld[k]), int(weld[n]))))
+                pairs += [(i, j, float(np.linalg.norm(flat[k] - flat[n]))) for j in sides.setdefault(edge, [])]
+                sides[edge].append(i)
+        color = skin_colors(points, normals, area, np.array(pairs, float).reshape(-1, 3), np.array(against))
+        for c in range(int(color.max()) + 1):
+            copy = obj.copy()
+            copy.data = mesh.copy()
+            bpy.context.scene.collection.objects.link(copy)
+            edit = bmesh.new()
+            edit.from_mesh(copy.data)
+            edit.faces.ensure_lookup_table()
+            bmesh.ops.delete(edit, geom=[f for f in edit.faces if color[f.index] != c], context="FACES")
+            edit.to_mesh(copy.data)
+            edit.free()
+            made.append(copy)
+    return made if found else []
+
+
+@contextlib.contextmanager
+def only_selected(objects):
+    """Bakes go to the selected objects: these, for the length of the block."""
+    before, active = list(bpy.context.selected_objects), bpy.context.view_layer.objects.active
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objects:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+    yield
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in before:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = active
 
 
 def world_triangles(obj):
@@ -720,10 +849,18 @@ def main():
     scene.cycles.samples = args.samples
     if wanted("curvature"):
         scene.cycles.samples = min(args.samples, 8)
-        distance = probe_distance(objects, args.size, args.curvature_distance, args.curvature_gain)
-        scene.cycles.samples = args.samples
-        save("curvature", *bake(objects, args.size, "curvature", "EMIT",
-                                emission_material("M_curv", curvature_builder(distance, args.curvature_gain))))
+        distance = probe_distance(objects, args.size, args.curvature_distance, args.curvature_gain, tries=1)
+        skins = part_skins(objects, args.curvature_distance) if distance is None else []
+        if skins:
+            log(f"the skins of the thin walls were taken apart for the curvature: {len(objects)} object(s) -> {len(skins)}")
+        with only_selected(skins or objects):
+            distance = distance or probe_distance(skins or objects, args.size, args.curvature_distance, args.curvature_gain)
+            scene.cycles.samples = args.samples
+            save("curvature", *bake(skins or objects, args.size, "curvature", "EMIT",
+                                    emission_material("M_curv", curvature_builder(distance, args.curvature_gain))))
+        for obj in skins:
+            if obj not in objects:
+                bpy.data.objects.remove(obj)
     if wanted("ambient_occlusion"):
         save("ambient_occlusion", *bake(objects, args.size, "ambient_occlusion", "AO"))
     if args.ao_far and wanted("ambient_occlusion_far"):

@@ -80,6 +80,8 @@ LIMITS = {
                              # share of the original's that will do, and its fine relief over the steel's (0.9; rust with bumps 6 to 9)
     "border": (1.2, 0.35, 0.1, 0.25),  # check 43: L*a*b* change at 2-4 texels from a border that counts as a line of its own (rust on bare
                              # and painted steel 1.5-6.8, paint chips 0.1-1.0), the share of the original's that will do; the same for the fade
+    "haze": (0.35, 0.12, 0.6),  # check 44: a cloud that thins out has this much of it between the two tones, specks of this contrast there,
+    # and a build must have this share of both; old zinc 0.59 and 0.16, a torn mask on it 0.41 and 0.09
     "rust_relief": 1.1,      # rust must be rougher in the normal map than the paint around it
     "metal_min": 0.5,        # metal parts keep metallic after dirt
     "damage_ref": 1.5,       # damage share of a part at most this times the reference's (+1 %)
@@ -702,8 +704,12 @@ def films_have_no_relief(job: Job) -> None:
             job.rep.skip("films have no relief (maps)", "under 500 flat texels in or around the film", layer["name"])
             continue
         ti, tn = float(np.median(t[inside])) * 100, float(np.median(t[near])) * 100
-        job.rep.add("films have no relief (maps)", ti <= tn * LIMITS["film_relief"] + LIMITS["film_floor"],
-                    f"{layer['name']}: tilt inside {ti:.2f}, around {tn:.2f} (x100)")
+        most, orig = tn * LIMITS["film_relief"] + LIMITS["film_floor"], ""
+        if job.get("r", "normal") is not None:
+            # Where the original is rougher in that place too, it is the surface (oxide in a sheltered corner), not the film.
+            ri, rn = (float(np.median(job.tilt("r")[where])) * 100 for where in (inside, near))
+            most, orig = max(most, tn * min(ri / max(rn, 1e-6), 2.0)), f", ref {ri:.2f} and {rn:.2f}"
+        job.rep.add("films have no relief (maps)", ti <= most, f"{layer['name']}: tilt inside {ti:.2f}, around {tn:.2f} (x100){orig}")
 
 
 @check(3, "relief", "relief is crisp, not blobs", needs=("normal",))
@@ -939,6 +945,29 @@ def borders_pass_over(job: Job) -> None:
             job.rep.add(words, not lost, f"{name}: " + ", ".join(said))
         else:
             job.rep.skip(words, "the marks of the build are too thin to have an inside", name)
+
+
+@check(44, "dirt", "clouds thin out into specks as in the original", needs=("basecolor", "ref basecolor"))
+def clouds_thin_out(job: Job) -> None:
+    """Rule 66: oxide on zinc and the grime that settles at its foot have no outline. They thin out over centimeters, and what
+    thins out is the number of specks: a torn mask there reads as a sticker, a blurred one as an airbrush. Per part, the share
+    of the marks that lies between both tones and the contrast of the specks in it (vtd_border.haze), where the original has both."""
+    import vtd_border
+    words, (least_wide, least_specks, part) = "clouds thin out into specks as in the original", LIMITS["haze"]
+    names = {p["name"] for p in job.parts if vtd_brief.part_class(p) in ("metal", "paint")}
+    for name, sel in job.judged(words, job.covered, 20000):
+        if name not in names:
+            continue
+        orig = vtd_border.haze(job.lab("r"), sel, job.covered)
+        if orig is None or orig[0] < least_wide or orig[1] < least_specks:
+            job.rep.skip(words, "the original's marks have an outline, or one tone", name)
+            continue
+        mine = vtd_border.haze(job.lab("o"), sel, job.covered)
+        if mine is None:
+            job.rep.skip(words, "one tone in the build", name)
+            continue
+        job.rep.add(words, all(m >= part * o for m, o in zip(mine, orig)),
+                    f"{name}: {mine[0]:.2f} of the marks between the two tones (ref {orig[0]:.2f}), specks of {mine[1]:.2f} (ref {orig[1]:.2f})")
 
 
 @check(6, "relief", "rust has relief", needs=("masks", "normal"))
@@ -1404,8 +1433,13 @@ def hard_edges(job: Job) -> None:
     line = drawn & (box(drawn.astype(np.float32), 3) * 49 >= 6.9)  # 7 or more of them in 7x7 texels
     length = np.bincount(ids[line].ravel(), minlength=len(area)) / np.sqrt(np.maximum(area, 1))
     big = [int(i) for i in np.nonzero(area >= 2000)[0] if i > 0]
-    bad = [i for i in big if share[i] > LIMITS["hard_drawn"] or length[i] > LIMITS["hard_length"]]
-    worst = sorted(big, key=lambda i: -max(share[i] / LIMITS["hard_drawn"], length[i] / LIMITS["hard_length"]))[:3]
+    # An original that is specks all over (oxide on zinc: a step on every fourth texel) says nothing about where a
+    # step may be, only how many there are.
+    steps = lambda k: sum((np.bincount(ids[inner & (step(p[k]) > p[2])].ravel(), minlength=len(area)) for p in pairs), 0) / np.maximum(area, 1)  # noqa: E731
+    mine, orig = steps(0), steps(1)
+    specks = (orig > 0.1) & (mine <= 1.6 * orig)
+    bad = [i for i in big if (share[i] > LIMITS["hard_drawn"] or length[i] > LIMITS["hard_length"]) and not specks[i]]
+    worst = sorted(bad or big, key=lambda i: -max(share[i] / LIMITS["hard_drawn"], length[i] / LIMITS["hard_length"]))[:3]
     job.rep.add("no hard edge where the reference is soft", not bad,
                 f"{len(bad)} of {len(big)} islands over {LIMITS['hard_drawn'] * 100:.0f} % of their texels or length {LIMITS['hard_length']} ("
                 + ", ".join(f"island {i}: {share[i] * 100:.1f} %, length {length[i]:.2f}" for i in worst) + ")")

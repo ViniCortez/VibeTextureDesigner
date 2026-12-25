@@ -435,7 +435,10 @@ def why_nothing(rows: list, parts: list, skipped: bool, features: bool) -> str:
         return f"{', '.join(own)} ages in a way of its own, without it"
     if any(p.get("material") in row.get("not_on", ()) for p in parts for row in rows):
         return 'cast iron does not dent, and it rusts all over by its own "params": {"rust": 0.4}'
-    return "it is for " + ", ".join(sorted({c for row in rows for c in row.get("only_on", row.get("classes", []))})) + (" over metal" if all(row.get("over") == "metal" for row in rows) else "")
+    wide = [row for row in rows if "only_on" not in row]  # a row for one material of a class adds nothing to say
+    classes = {c for row in wide for c in row.get("classes", [])}
+    classes |= {m for row in rows if not classes & set(row.get("classes", [])) for m in row.get("only_on", [])}
+    return "it is for " + ", ".join(sorted(classes)) + (" over metal" if all(row.get("over") == "metal" for row in wide or rows) else "")
 
 
 def imperfections(parts: list, seeds: dict) -> list:

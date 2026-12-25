@@ -108,6 +108,7 @@ the others; `palette` reads colors and a gloss hint from the photo.
 | `occlusion` | 0.2-0.35 darkens deep recesses; from 0.5 it replaces the shelter tone |
 | `interior`, `underside` | `true` ages the inside of vessels, and faces that look down under an overhang. `interior` needs `--ao-far` |
 | `filled` | what a vessel held left its color inside, a line and salts above it: `{"with": "soil", "level": 0.7}` or `"water"`. Needs `--ao-far` |
+| `beads` | ribs pressed into sheet metal that the mesh leaves out: `[{"at": [0.56, 0.63], "width_mm": 7, "height_mm": 0.9}]` |
 | `decals`, `stitches` | printed or molded text and signs; rows of thread along islands, a band or `points`, `pull_mm` for a quilted seam |
 | `base_normal` | the original's cleaned normal map; the baked bevels are taken without it |
 | `tweak`, `skip` | change or drop a layer the build writes, by its name in the recipe: `"tweak": {"grime": {"opacity": 0.3}}` |
@@ -277,6 +278,7 @@ day/month of December 2026; "owner" marks what Vini said himself.
 | 63 | Polished stone drinks its stains: folds, grooves and undersides are warm brown and duller, in a tint that fades out over centimeters; edges are paler. No grey film, no lines drawn round the form, no relief for a crack. | Marble made as concrete wore grey dirt, 16 L* too dark in its grooves. | 41 | stone.md |
 | 64 | Rust on bare sheet grows in round spots from points: a rough orange rim, a smoother brown heart, one width everywhere; where they met their rims stay as a net. It is a film without relief. Heat decides where: red scale, then bare sheet, then rust. | Rust as clouds of one color with bumps, 9 times the steel's relief. | 42 | bare-metal.md |
 | 65 | Where two surfaces meet, each side changes before it gets there. Rust turns lighter and yellower in a broken line 1-3 mm inside its border, its heart stays browner, and it stains the steel or paint beside it for half a centimeter. Chips, stains and worn metal fade a few millimeters into each other. Paint that peels off wood or plaster is a real cut: measure first, never add a line the original lacks. | The rust of one orange up to its border, then a thin dark outline, then grey steel: it looked cut out and pasted on. | 43 | bare-metal.md |
+| 66 | Oxide on zinc, and the grime that settles at a foot, in a joint or under a handle, have no outline: a slow cloud thins out over centimeters into single specks of a millimeter and less, with nothing between those two sizes. The color goes only part of the way there, the gloss nearly all of it. | Torn islands of brown on zinc sheet, all with the same crisp edge: camouflage. Blurred, they were an airbrush. | 44 | bare-metal.md |
 
 The research behind 22-27 and its sources: `docs/texturing_concepts.md`.
 

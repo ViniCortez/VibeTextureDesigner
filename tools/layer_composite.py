@@ -243,6 +243,8 @@ Mask spec (every key optional except the source):
               "keep" 0.95 crumbly to 0.6 smooth, "soft" 0.15: width of the outline, "seed".
               "shape": "colonies" grows round marks from points until they meet, as rust does on bare steel;
               "inset_m" 0.002 draws the same marks that much smaller, so two layers make a rim and a heart.
+              "shape": "spray" is a cloud that thins out into specks, for oxide, soot and settled grime:
+              "specks" 0.5 of their strength, "specks_mm" 0.8 their size, with a "soft" of 2 to 3.
   "random" source: one value 0-1 for each "per": "face" (default, by the direction a place looks) |
               "island" | "board" (islands that go on in each other are one: no tone changes at a UV seam) |
               "part" (or the ids of a "map": "part_id"), "seed". For "detail": the faces of a
@@ -1066,16 +1068,26 @@ class MaskContext:
         their walls, straight for a stretch and with sharp corners.
         shape "colonies": round marks that grow from points and meet (rust on bare steel, mold, lichen), size_m across
         the largest, instead of the noise. uneven is then how much they gather over a hand's width, soft is their
-        border in millimeters, and inset_m draws the same marks smaller by that width: the difference is their rim."""
+        border in millimeters, and inset_m draws the same marks smaller by that width: the difference is their rim.
+        shape "spray": a cloud that thins out into specks (oxide on zinc, grime blown or splashed on, soot, overspray): the
+        slow noise alone, keep 0.5, and over it specks of `specks_mm` (0.8) and finer, `specks` (0.5) standard deviations of it,
+        with nothing between the two sizes. A wide soft (1 to 2.5) then turns a border into a haze of dots; crumbs
+        there draw torn islands."""
         share = float(spec.get("share", 0.01)) * self.share_gain
         valid, scope = self.position()[1], self.area()
         out = np.zeros(valid.shape, np.float32)
         if share <= 0.0 or not scope.any():
             return out
         seed, along = int(spec.get("seed", 0)), (float(spec.get("stretch", 1.0)), spec.get("direction", "grain"))
-        round_marks = one_of(spec, "shape", ("crumbs", "colonies")) == "colonies"
+        shape = one_of(spec, "shape", ("crumbs", "colonies", "spray"))
+        round_marks = shape == "colonies"
         if round_marks:
             out, met, spread = self.colonies(float(spec.get("size_m", 0.016)), seed, float(spec.get("uneven", 0.5)))
+        elif shape == "spray":
+            out = self.crumbs(spec.get("size_m", 0.05), float(spec.get("keep", 0.5)), seed, 0.0, along)
+            if (dots := float(spec.get("specks", 0.5))) > 0.0:
+                size = max(0.001 * float(spec.get("specks_mm", 0.8)), 2.3 * self.texel_m())  # at 2.0 a flat wall is read at the noise's zeros
+                out = (out + dots * self.crumbs(size, 1.0, seed + 7, 0.0)) / math.hypot(1.0, dots)
         else:
             out = self.crumbs(spec.get("size_m", 0.012), float(spec.get("keep", 0.95)), seed, float(spec.get("uneven", 0.5)), along)
         for driver in spec.get("drivers") or []:

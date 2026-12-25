@@ -142,7 +142,10 @@ def test_thin_walls_get_a_shorter_curvature_probe(tmp_path):
     log = bake(tmp_path / "thin.obj", tmp_path / "maps", "--only", "curvature")
     assert "thin walls?" in log
     values = vr.gray(vr.read_image(tmp_path / "maps" / "curvature.png"))[vr.coverage(tmp_path / "maps", SIZE)]
-    assert ((values > 0.97) | (values < 0.03)).mean() < 0.1
+    # The skins are taken apart, so the probe keeps its length: rims of 12 mm on both, and flat walls between them.
+    assert ((values > 0.97) | (values < 0.03)).mean() < 0.2
+    assert "taken apart for the curvature" in log and "trying" not in log
+    assert 0.48 < np.median(values) < 0.52 and (np.abs(values - 0.5) < 0.04).mean() > 0.4
 
 
 def test_coverage_alone_and_padding_an_old_folder(tmp_path):

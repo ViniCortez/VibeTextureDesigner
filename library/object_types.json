@@ -314,6 +314,7 @@
   "steel_rusting": {"words": ["rusting steel", "rusting sheet", "rusty steel", "rusty sheet metal", "rusted sheet metal", "corten", "weathering steel", "aco enferrujado", "chapa enferrujada", "metal enferrujado", "lata enferrujada", "aco corten"], "color": "#808183", "roughness": 0.42},
   "steel_painted": {"words": ["painted steel", "painted metal", "enamel", "enameled", "enamelled", "powder coated", "aco pintado", "metal pintado", "ferro pintado", "esmaltado", "esmaltada"], "color": "#5f6660", "roughness": 0.45},
   "steel_galvanized": {"words": ["galvanized", "galvanised", "zinc", "galvanizado", "galvanizada", "zincado", "zincada", "zinco"], "color": "#a8aaa6", "roughness": 0.45},
+  "zinc_weathered": {"words": ["weathered zinc", "old zinc", "old galvanized", "aged galvanized", "weathered galvanized", "zinco velho", "zinco gasto", "galvanizado velho", "zincado velho", "chapa zincada velha", "zinco envelhecido"], "color": "#909397", "roughness": 0.28},
   "aluminum": {"words": ["aluminum", "aluminium", "aluminio"], "color": "#b4b4b1", "roughness": 0.4},
   "iron_forged": {"words": ["wrought iron", "forged iron", "blacksmith", "ferro forjado", "ferro batido"], "color": "#5f5550", "roughness": 0.56},
   "cast_iron": {"words": ["cast iron", "ferro fundido"], "color": "#4b4643", "roughness": 0.6},

@@ -935,6 +935,42 @@ def base_layers(brief: dict, look: int, condition: str, seeds: dict, base: Path)
     return layers
 
 
+def bead_layers(brief: dict, maps: Path, size: int, cache: dict) -> list:
+    """Beads pressed or rolled into sheet metal (buckets, cans, drums, ducts), which a game mesh leaves out (rule 66).
+    Each is a round ridge along a plane across "axis", `width_mm` from foot to foot, `height_mm` proud of the sheet (negative: a
+    groove). The crest and the feet also go into the curvature and occlusion maps, so whatever wears the edges or gathers
+    in the creases of the mesh finds them too."""
+    beads = brief.get("beads", [])
+    if not beads:
+        return []
+    pos = read_image(maps / "position.png", size)[..., :3]
+    dims = np.asarray(mesh_info(maps).get("bbox_size_m", [1.0, 1.0, 1.0]), np.float64)
+    valid, facing = pos.max(-1) > 0, read_image(maps / "world_space_normals.png", size)[..., :3] * 2.0 - 1.0
+    crest, foot, layers = np.zeros((size, size), np.float32), np.zeros((size, size), np.float32), []
+    for k, spec in enumerate(beads):
+        axis, half, deep = AXES[spec.get("axis", "up")], 0.0005 * float(spec.get("width_mm", 8)), float(spec.get("height_mm", 1.0))
+        where = part_mask(spec.get("where"), maps, size, cache) & valid & (np.abs(facing[..., axis]) < 0.6)
+        away = np.full((size, size), 9.0, np.float32)
+        for at in spec["at"] if isinstance(spec["at"], list) else [spec["at"]]:
+            away = np.minimum(away, np.abs(pos[..., axis] - float(at)) * float(dims[axis]) / half)
+        profile = np.where(where & (away < 1.0), 0.5 + 0.5 * np.cos(np.pi * np.clip(away, 0.0, 1.0)), 0.0)
+        path = maps / f"bead_{k}.png"  # 16 bits: 8 would show their steps in the slope
+        Image.fromarray((profile * 65535).astype(np.uint16)).save(path)
+        layers.append({"name": f"bead {k}", "effect": "base", "rules": False, "intensity": False, "thin": False, "crisp": 0, "relief": 1,
+                       "detail": [{"source": str(path), "blur": 1, "depth_mm": deep}]})
+        at_foot = np.where(where, np.exp(-((away - 1.0) / 0.3) ** 2), 0.0)
+        up, down = (profile ** 2, at_foot) if deep > 0 else (0.6 * at_foot, profile ** 2)
+        crest, foot = np.maximum(crest, up), np.maximum(foot, down)
+        print(f"  beads {k}: {100.0 * (profile > 0.05).mean():.2f} % of the texels")
+    for name, change in (("curvature", lambda a: a + 0.4 * crest - 0.14 * foot), ("ambient_occlusion", lambda a: a * (1.0 - 0.25 * foot))):
+        file, own = maps / f"{name}.png", maps / f"{name}_plain.png"
+        if file.is_file():
+            if not own.exists():  # built twice, a bead is not drawn twice
+                shutil.copy(file, own)
+            write_png16(file, np.clip(change(gray(read_image(own, size))), 0.0, 1.0))
+    return layers
+
+
 def stitch_layers(brief: dict, maps: Path, size: int, cache: dict) -> list:
     """Thread along the seams (rule 52). Part of the object, under the wear: a crisp raised thread over a
     faint pulled groove in the hide on each side."""
@@ -1080,7 +1116,8 @@ def cmd_build(args) -> None:
     cache = paint_parts(brief, maps, size, args.brief, part_class if look > 1 else vtd_look1.part_class)
     seeds = {p["name"]: int(p["seed"]) if p.get("seed") is not None else vtd_brief.part_seed(seed, p["name"]) for p in parts}
 
-    layers = base_layers(brief, look, condition, seeds, out.parent) + stitch_layers(brief, maps, size, cache)
+    beads = bead_layers(brief, maps, size, cache)
+    layers = base_layers(brief, look, condition, seeds, out.parent) + beads + stitch_layers(brief, maps, size, cache)
     printed, protect = decal_layers(brief, out.parent)
     layers += printed
     inside = brief.get("interior")

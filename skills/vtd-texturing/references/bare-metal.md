@@ -1,6 +1,6 @@
 # Bare metal
 
-Steel, iron, zinc, aluminum, copper, brass, chrome: classes `metal` and `chrome`. Rules 6, 7, 19, 20, 21, 42, 48, 49.
+Steel, iron, zinc, aluminum, copper, brass, chrome: classes `metal` and `chrome`. Rules 6, 7, 19, 20, 21, 42, 48, 49, 62, 64, 65, 66.
 Under paint see painted-metal.md. Parameters: `library/materials/README.md`.
 
 ```json
@@ -84,6 +84,35 @@ A tank, a stove pipe, a panel or a roof whose paint is gone: `steel_rusting`. Me
   paint goes 27 % of the way to the rust at 2 mm and 12 % at 5 mm. Peeling paint on wood or plaster is a cut: 1 to 13 % at 2 mm.
 - Mold and lichen grow the same way: `{"source": "dissolve", "shape": "colonies"}` (recipe.md).
 
+## Old zinc (rule 66)
+
+Buckets, cans, tubs, ducts, gutters, roofing after years outdoors: `zinc_weathered`. `steel_galvanized` is the new sheet; its crystals
+are gone by then. Measured on old zinc sheet:
+
+- **Smooth zinc** is what is left where nothing sat: #909397, roughness 0.28, metallic 0.74. About a third of the open walls.
+- **Oxide** grows on it, pale and chalky, in clouds of 3 to 6 cm. It is hardly lighter (5 L*) and far duller (0.28 to 0.85), so a highlight breaks
+  up into satin and chalk while the color stays calm. Draw it in the gloss first.
+- **Grime** gathers in the lowest sixth, in joints, on rims, under handles and where a spout meets the wall: #5c5550, fully rough, not metallic.
+  Its gloss goes ahead of its color: where it is half as brown, it is already 0.95 rough.
+- **Neither has an outline.** Over 1 to 3 cm the number of specks falls, each a millimeter or less. That is the mask
+  `{"source": "dissolve", "shape": "spray"}` with a `soft` of 2 to 3 (recipe.md). Check 44 measures it.
+- **The inside** never dries as fast: no smooth zinc at all, 0.93 rough, metallic 0.25, a quarter of it brown at every height.
+- **Small crisp flakes** in trails and clusters where the coat came off, under 1 % of the surface.
+- **It is soft sheet**: shallow dents of one to three centimeters all over (the `dents` of a brief; they come with the original's normal map).
+
+```json
+{"object": "old galvanized bucket", "condition": "worn",
+ "parts": [{"name": "sheet", "material": "zinc_weathered"}],
+ "beads": [{"at": [0.56, 0.63], "width_mm": 7, "height_mm": 0.9, "where": {"islands": [1]}}]}
+```
+
+- The condition sets `bloom` (oxide), `grime` and `flakes`. The clean one is only a little dull.
+- **Beads.** Sheet is stiffened with pressed ribs that a game mesh leaves out. `"beads"` draws them from the photo as relief, at heights 0-1 along
+  `axis` (default `up`), and puts their crest and feet into the curvature and occlusion maps, so wear and grime find them as they
+  find the mesh's own edges: a broken brown line runs along each. Limit them to one wall with `where`, or they cross handles and spouts.
+  A negative `height_mm` is a groove.
+- With an original, `"grime_where": {"source": "grime.png"}`: its dark places, blurred by 14 texels. Its normal map brings beads and dents.
+
 ## Cast iron
 
 Manhole covers, stoves, pans, bench ends, machine frames: `cast_iron`. Measured on a manhole cover (23/12):
@@ -128,9 +157,9 @@ Check 31 finds the swarm: texels that stand out alone, over twice the original's
 
 - Finishing lines are in the gloss, never grooves. They are 2 mm and finer, so a map whose texel is over
   1 mm does not show them.
-- Thin sheet needs `--curvature-distance` near the sheet's thickness, or every face counts as an edge
-  (baking.md). The bake flattens bevels whose rays hit the other side of the sheet.
-- Zinc: patches of 1-4 cm, each with its own gloss and grey, jagged, with no line round them.
+- On thin sheet the baker takes the two skins of the wall apart for the curvature (baking.md). The bake flattens bevels whose rays hit the other side of the sheet.
+- Zinc: patches of 1-4 cm, each with its own gloss and grey, jagged, with no line round them. That is new zinc; for
+  years outdoors see "Old zinc".
 - Chrome does not fade, and takes little dirt and next to no rust.
 - A small polished part that the original paints flat (a logo, a lock) is a fill with `"class": "metal"` and
   `"mottle": 0.2`, not `steel_bare` with its lines. Read small inlays per texel: original-textures.md (rule 42).

@@ -1,0 +1,30 @@
+{
+ "name": "zinc_weathered",
+ "description": "Zinc-coated sheet that has stood outdoors for years (buckets, cans, tubs, ducts, roofing, gutters): smooth blue-grey zinc, chalky pale oxide that grows on it in clouds of fine specks, brown-grey grime at the foot, in the joints and under the handles that thins out into a spray, and small flakes where the coat has come off.",
+ "params": {
+  "color": {"default": [0.566, 0.576, 0.592], "doc": "of the smooth zinc (sRGB 0-1): blue-grey #909397"},
+  "roughness": {"default": 0.28, "doc": "of the smooth zinc; the oxide goes to 0.85 and the grime to 1"},
+  "metallic": {"default": 0.74, "doc": "of the smooth zinc; the grime has none"},
+  "bloom": {"default": 0.4, "min": 0, "max": 1, "doc": "share of the surface that is more oxide than smooth zinc"},
+  "bloom_size": {"default": 0.04, "doc": "meters across the clouds of oxide"},
+  "grime": {"default": 0.15, "min": 0, "max": 1, "doc": "share of the surface under brown-grey grime"},
+  "grime_color": {"default": [0.36, 0.335, 0.312], "doc": "of the grime where it is thick: #5c5550"},
+  "grime_where": {"default": {"source": "height", "full": 0.0, "zero": 0.34, "ops": [{"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.1, 0.35]}, {"op": "multiply", "source": "map:enclosed", "levels": [0.8, 0.4]}]}, "doc": "a mask of your own for where grime gathers besides joints, folds and rims; default the foot, not the underside or the inside"},
+  "flakes": {"default": 0.008, "min": 0, "max": 0.1, "doc": "share of the surface where the coat came off in small crisp flakes"},
+  "seed": {"default": 0, "doc": "random seed; changes every noise pattern of the material"}
+ },
+ "layers": [
+  {"name": "base", "fill": {"basecolor": "$color", "roughness": "$roughness", "metallic": "$metallic", "height": 0.5}},
+  {"name": "joints", "crisp": 0, "adjust": {"brightness": 0.0}, "mask": {"source": {"source": "map:ambient_occlusion", "levels": [0.92, 0.45]}, "ops": [{"op": "max", "source": {"source": "map:curvature", "levels": [0.44, 0.24]}}, {"op": "max", "source": {"source": "map:curvature", "levels": [0.6, 0.9]}}, {"op": "max", "source": {"source": "map:curvature", "blur": 10, "levels": [0.52, 0.72]}}, {"op": "multiply", "source": "map:enclosed", "levels": [0.8, 0.4]}, {"op": "multiply", "source": "noise", "size_m": 0.03, "octaves": 4, "gain": 0.6, "noise_style": "natural", "seed": 36, "levels": [0.22, 0.52]}], "blur": 2}},
+  {"name": "low", "crisp": 0, "adjust": {"brightness": 0.0}, "mask": {"source": "$grime_where"}},
+  {"name": "drift", "crisp": 0, "adjust": {"brightness": 0.012, "roughness": 0.04}, "mask": {"source": "noise", "size_m": 0.08, "octaves": 5, "gain": 0.5, "noise_style": "natural", "seed": "$seed", "levels": [0.35, 0.65]}},
+  {"name": "bloom", "crisp": 0, "thin": false, "adjust": {"tint": [1.15, 1.145, 1.135], "roughness": 0.57, "metallic": 0.12}, "mask": {"source": "dissolve", "shape": "spray", "share": "$bloom", "size_m": "$bloom_size", "keep": 0.84, "specks": 0.3, "specks_mm": 0.7, "soft": 2.7, "seed": "$seed"}},
+  {"name": "chalk", "crisp": 0, "thin": false, "adjust": {"tint": [1.07, 1.07, 1.07], "roughness": 0.35}, "mask": {"source": "dissolve", "shape": "spray", "share": 0.08, "size_m": 0.03, "keep": 0.6, "specks": 1.2, "specks_mm": 0.8, "soft": 0.9, "seed": 31, "drivers": [{"weight": 0.8, "mask": {"source": "layer:bloom"}}], "ops": [{"op": "multiply", "source": {"source": "layer:bloom", "blur": 40, "levels": [0.0, 0.12]}}]}},
+  {"name": "within", "crisp": 0, "thin": false, "adjust": {"tint": [1.0, 0.995, 0.985], "roughness": 0.36, "metallic": -0.35}, "mask": {"source": "map:enclosed", "levels": [0.4, 0.85]}},
+  {"name": "grime_film", "crisp": 0, "thin": false, "adjust": {"roughness": 0.4, "metallic": -0.1}, "mask": {"source": "dissolve", "shape": "spray", "share": "$grime", "size_m": 0.06, "keep": 0.7, "specks": 0.3, "specks_mm": 0.6, "soft": 3.8, "seed": 32, "drivers": [{"weight": 2.1, "mask": {"source": "layer:low"}}, {"weight": 2.0, "mask": {"source": "layer:joints"}}, {"weight": 1.1, "mask": {"source": "map:enclosed", "levels": [0.4, 0.85]}}, {"weight": 0.8, "mask": {"source": {"source": "map:island_edge", "levels": [0.1, 0.7]}, "ops": [{"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.82, 0.95]}]}}]}},
+  {"name": "grime", "crisp": 0, "thin": false, "fill": {"basecolor": "$grime_color", "roughness": 1.0, "metallic": 0.01}, "mask": {"source": "dissolve", "shape": "spray", "share": "$grime", "size_m": 0.06, "keep": 0.7, "specks": 0.36, "specks_mm": 0.6, "soft": 2.7, "seed": 32, "drivers": [{"weight": 2.1, "mask": {"source": "layer:low"}}, {"weight": 2.0, "mask": {"source": "layer:joints"}}, {"weight": 1.1, "mask": {"source": "map:enclosed", "levels": [0.4, 0.85]}}, {"weight": 0.8, "mask": {"source": {"source": "map:island_edge", "levels": [0.1, 0.7]}, "ops": [{"op": "multiply", "source": "map:world_space_normals", "channel": "g", "levels": [0.82, 0.95]}]}}]}},
+  {"name": "flakes", "crisp": 0, "edge": "crisp", "fill": {"basecolor": "$grime_color", "roughness": 0.95, "metallic": 0.05}, "opacity": 0.75, "mask": {"source": "dissolve", "share": "$flakes", "size_m": 0.005, "keep": 0.95, "uneven": 1.0, "soft": 0.5, "seed": 33, "drivers": [{"weight": 1.6, "mask": {"source": "noise", "size_m": 0.06, "octaves": 4, "gain": 0.6, "noise_style": "natural", "seed": 34, "levels": [0.5, 0.72]}}]}},
+  {"name": "crust", "crisp": 0, "adjust": {"brightness": 0.0}, "mask": {"source": {"source": "layer:bloom", "ops": [{"op": "max", "source": "layer:grime"}]}, "levels": [-0.8, 1.0]}, "detail": {"source": "spectrum", "of": "zinc_crust", "seed": 35}},
+  {"name": "grain", "adjust": {"brightness": 0.0, "roughness": 0.0}, "detail": {"source": "spectrum", "of": "zinc_old", "seed": "$seed"}}
+ ]
+}
