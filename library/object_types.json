@@ -330,6 +330,7 @@
   "ceramic_glazed": {"words": ["ceramic", "ceramics", "porcelain", "stoneware", "earthenware", "glazed", "ceramica", "porcelana", "faianca"], "color": "#a79065", "roughness": 0.4},
   "terracotta": {"words": ["terracotta", "clay", "unglazed", "terracota", "barro", "argila"], "color": "#ab6a50", "roughness": 0.6},
   "marble": {"words": ["marble", "alabaster", "travertine", "polished stone", "marmore", "alabastro", "travertino", "pedra polida"], "color": "#a9a398", "roughness": 0.26},
+  "stone_weathered": {"words": ["weathered stone", "weathered concrete", "old concrete", "old stone", "cast stone", "mossy", "moss", "algae", "lichen", "pedra velha", "concreto velho", "pedra gasta", "musgo", "limo", "liquen"], "color": "#9c8f7d", "roughness": 0.98},
   "concrete": {"words": ["concrete", "cement", "stone", "brick", "concreto", "cimento", "pedra", "tijolo"], "color": "#9a968c", "roughness": 0.9},
   "plaster_painted": {"words": ["plaster", "stucco", "drywall", "gesso", "reboco"], "color": "#c9c4b6", "roughness": 0.75},
   "chrome": {"words": ["chrome", "chromed", "cromado", "cromada", "cromo"], "color": "#c9cbcc", "roughness": 0.08},

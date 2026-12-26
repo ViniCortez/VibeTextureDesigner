@@ -40,11 +40,12 @@ that from its maps so a VTD recipe can rebuild them procedurally and be measured
       normal map; without this, edge wear and cavity dirt never find them. The mesh-only
       maps are kept as curvature_mesh.png and ambient_occlusion_mesh.png.
 
-  python tools/vtd_reference.py clean-normal <normal map> <out.png> [--threshold 0.1]
+  python tools/vtd_reference.py clean-normal <normal map> <out.png> [--threshold 0.1] [--wider 16 --maps <maps dir>]
       the reference's normal map with its shallow slopes flattened: dents, scratches, chip
       edges and surface grain go, bolts, ribs, vents, panel lines and embossed letters stay
       (they tilt the normal much more). Use it as the recipe's "base_normal" and as the
       input of detail-curvature, so the old wear neither shows through nor steers the new.
+      On rough stone the grain is as steep as the form: --wider N keeps what is wider than N texels.
 
   python tools/vtd_reference.py labels <reference dir> --boxes boxes.json --out <dir>
       cuts printed art (stickers, stencilled names, gauge faces) out of the reference into a
@@ -656,8 +657,19 @@ def cmd_clean_normal(args) -> None:
     rgb = read_image(Path(args.normal))[..., :3]
     n = rgb * 2.0 - 1.0
     xy = n[..., :2]
+    if args.wider:
+        # Grain as steep as the form (cast stone, bark, scale) passes any threshold: only its size tells it apart.
+        # Slopes are averaged, inside the UV islands, so what is narrower cancels out and what is wider stays.
+        inside = coverage(Path(args.maps), n.shape[0]) if args.maps else None
+        weight = np.ones(n.shape[:2], np.float32) if inside is None else inside.astype(np.float32)
+        slope, r = xy / np.maximum(n[..., 2:3], 0.1) * weight[..., None], max(1, int(round(args.wider * n.shape[0] / 4096)))
+        for _ in range(2):
+            slope = np.stack([box(slope[..., k], r) for k in (0, 1)], axis=-1)
+            weight = box(weight, r)
+        slope = slope / np.maximum(weight[..., None], 1e-3) * (weight[..., None] > 1e-3)
+        xy = slope / np.sqrt(1.0 + np.sum(slope * slope, axis=-1, keepdims=True))
     m = np.linalg.norm(xy, axis=-1, keepdims=True)
-    t = args.threshold
+    t = args.threshold if args.threshold is not None else (0.01 if args.wider else 0.1)
     # Soft knee: below t the tilt goes to 0, above 2t it is kept as is. A groove is one shape with two walls: when each
     # texel went by its own tilt, the gentler wall came and went along the groove and its dirt line broke into dashes
     # (Poly Haven's brass pot). So a slope goes by the steepest one within 3 texels, at most 3 times its own.
@@ -767,7 +779,9 @@ def main() -> None:
     p = sub.add_parser("clean-normal")
     p.add_argument("normal")
     p.add_argument("out")
-    p.add_argument("--threshold", type=float, default=0.1, help="tilt (0-1) under which a slope is flattened")
+    p.add_argument("--threshold", type=float, help="tilt (0-1) under which a slope is flattened (default 0.1, 0.01 with --wider)")
+    p.add_argument("--wider", type=float, default=0.0, help="keep only shapes wider than this many texels of a 2048 map: rough stone, where grain is as steep as the form")
+    p.add_argument("--maps", help="the baked maps folder: --wider then never averages over the border of a UV island")
     p.set_defaults(func=cmd_clean_normal)
 
     p = sub.add_parser("labels")

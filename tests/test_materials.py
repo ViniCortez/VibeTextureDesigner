@@ -43,6 +43,8 @@ MATERIALS = {
     "cast_iron": {"row": "cast_iron", "colors": ("#6a625d", "#2b2928"), "rough": (0.6, 0.12), "tone": (1.5, 4.0)},
     "concrete": {"row": "concrete_new", "colors": ("#a8a59e", "#5a5854"), "rough": (0.82, 0.12), "tone": (2.0, 10.0)},
     "marble": {"row": "marble", "colors": ("#cfcac0", "#6f6b63"), "rough": (0.3, 0.12), "tone": (2.0, 9.0)},
+    "stone_weathered": {"row": "stone_open", "colors": ("#9f9384", "#8a8378"), "rough": (0.97, 0.17), "tone": (3.0, 22.0),  # every grain its own, a few glint
+                        "params": {"algae": 0, "crust": 0, "lichen": 0}},  # the growth: test_stone
     "copper": {"row": "copper", "colors": ("#edb89e", "#b27359"), "rough": (0.3, 0.12), "tone": (4.0, 12.0)},
     "leather": {"row": "leather", "colors": ("#8a5936", "#2b2420"), "rough": (0.4, 0.12), "tone": (1.5, 9.0), "params": {"grain": 1.0},  # the row is of a pebbled hide
                 "until": {"normal": 5}},  # from there on the original's relief is the folds of the cushion, which wear brings

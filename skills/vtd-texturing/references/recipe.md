@@ -69,6 +69,7 @@ border, band_mm, soften. What goes wrong with it:
 | one line you see in the photo: an open gap, a tear, a crack, a run | `line` with `points` in 0-1 of the box and a `width_m` per point |
 | puddles and stains that gather against a rim | `noise` averaged with an `edge_falloff` in `ops`, before the levels; `border` for a tide line |
 | oxide, soot, settled grime: a cloud without an outline (rule 66) | `dissolve` with `"shape": "spray"` and a `soft` of 2 to 3 |
+| growth on open grain: algae, crust, frost (rule 67) | the same, with the `tone` and `gaps` of the grunge `grains` as drivers |
 | the transition of a border (rule 65): a light line inside rust, the stain beside it | `"band_mm": [0.7, 1.5]` on `{"source": "layer:rust"}`: the strip between two distances from its outline, in millimeters, negative outside; `band_soft_mm` its fade, `band_rough` how it wanders. Break it with a `dissolve` in an op of the layer around it |
 | streaks from noise | `noise` with `"scale": [40, 4, 40]` (across, up, depth): long along the smaller number |
 
@@ -90,6 +91,10 @@ Oxide, soot, overspray and settled grime are no crumbs either, they are clouds: 
 `keep` 0.5 to 0.8) and adds specks (`specks` 0.3 to 0.6 of its strength, `specks_mm` 0.6 to 0.8), with nothing between. Give it a wide `soft`
 (2 to 3): the border is then a haze of dots a few centimeters wide. A second layer with the same seed and a wider `soft`
 that only dulls the gloss goes under it (rule 66).
+
+Where something grows on a grain (algae, crust and frost on stone, dust on a rough coat), let the grain decide: the grunge `grains` gives
+`relief`, `tone` and `gaps` of the same grains for one `size` and `seed`. Paint the surface with them, then hand `tone` (weight -2) and
+`gaps` (0.8) to the `dissolve` as drivers. The cloud then ends grain by grain (rule 67).
 
 A coat that breaks off brittle (paint on wood, enamel, plaster) comes off in flakes, not in crumbs: `"stretch": 3.5`
 makes the marks that much longer than wide along the grain (`"direction"`: `grain`, `up`, `x` or `depth`; `size_m` is then

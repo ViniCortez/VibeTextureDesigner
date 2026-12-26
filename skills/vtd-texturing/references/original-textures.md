@@ -69,6 +69,8 @@ python tools/vtd_reference.py detail-curvature <job>/clean_normal.png <job>/maps
 
 - `clean-normal` keeps bolts, ribs, letters and panel lines, and flattens grain, scratches and dents, so
   the old wear does not show through the new. Put it in the brief: `"base_normal": "clean_normal.png"`.
+- On rough stone, bark or scale the grain is as steep as the form and no threshold tells them apart: `--wider 12 --maps <job>/maps`
+  keeps what is wider than 12 texels of a 2K map.
 - `detail-curvature` adds those shapes to the curvature and occlusion, or edge wear and cavity dirt never
   find them. It keeps the mesh's own as `curvature_mesh.png` and `ambient_occlusion_mesh.png`.
 - With a `base_normal` the condition's own dents, creases, wrinkles and folds stay off: the original has them.
