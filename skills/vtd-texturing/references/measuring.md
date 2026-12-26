@@ -86,6 +86,7 @@ Several checks print two lines (a level and a spread, a recipe and a map).
 | 43 | a side of a border that does not change at 2-4 texels from it (2048 map) where the original's does: under a quarter of its fade towards the other tone, or, on metal, under 0.35 of its line (rust 1.5-6.8 in L\*a\*b\*) | 65 | `band_mm` on the layer's mask (recipe.md); `python tools/vtd_border.py ref maps_ref --result textures` shows both sides in millimeters |
 | 44 | on metal and paint, where at least 0.35 of the original's marks lie between its two tones (over 12 texels) with specks of 0.12 or more there: under 0.6 times either | 66 | `"shape": "spray"`, a wider `soft`, `specks` |
 | 45 | on stone whose original is 10 L* paler where it sees the sky than where it does not, and drifts in hue by 2.5 or more over 24 texels: under half of either | 67 | `stone_weathered`; its `weather`, `algae` and `crust` |
+| 46 | on metal whose original is covered in places (metallic under 0.45) and bare in others (over 0.85), the covered ones duller by 0.05 and with 1.5x the fine relief: under half of either, or hardly any of one of the two | 68 | `bronze`; its `patina` and `rubbed` |
 
 - Checks 23 and 24 leave out a kind of spot that covers over 8 % of the original: there it is the pattern and not a mark.
 - Crisp marks inside a library material are saved as `masks/<layer>.marks.png`; check 25 leaves them to the spot checks.

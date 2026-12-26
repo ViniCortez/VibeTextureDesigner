@@ -1,0 +1,37 @@
+{
+ "name": "bronze",
+ "description": "Cast bronze with an aged skin (statues, plaques, bells, door handles, fountains): a smooth dark brown metal, a grey-green patina that sits in the hollows and lies over the open faces in crumbly clouds, dull and finely pitted, black in the deepest places, and bright golden metal where hands have rubbed it for years. Color, gloss, metal and relief change together at every border (rule 68).",
+ "params": {
+  "color": {"default": [0.249, 0.205, 0.178], "doc": "of the smooth dark metal (sRGB 0-1): chocolate brown #40342d; new and unpatinated #b08a5a"},
+  "roughness": {"default": 0.21, "doc": "of the smooth metal, brown or golden; the patina is 0.15 to 0.25 duller"},
+  "patina": {"default": 0.5, "min": 0, "max": 1, "doc": "share of the surface that is more patina than metal: 0 a new casting, 0.3 indoors, 0.55 handled for a century, 0.9 outdoors"},
+  "patina_color": {"default": [0.275, 0.262, 0.243], "doc": "of the thin film: greenish grey #46433e"},
+  "patina_where": {"default": {"source": "map:curvature_wide", "levels": [0.56, 0.4]}, "doc": "a mask of your own for where the patina lies (white = more); default what is hollow"},
+  "follow": {"default": 1.0, "doc": "how closely the patina keeps to its mask, in standard deviations of its own clouds: 1 leans to it, 5 follows a mask made from the original"},
+  "verdigris": {"default": 0.2, "min": 0, "max": 1, "doc": "share under the greener crumbs that grow in the film"},
+  "verdigris_color": {"default": [0.275, 0.295, 0.275], "doc": "of the crumbs, dark grey-green #464b46; a statue in the rain #6f9a87"},
+  "size": {"default": 0.4, "doc": "meters across the clouds of patina"},
+  "rubbed": {"default": 0.03, "min": 0, "max": 1, "doc": "share of the surface where hands have rubbed it down to the bright metal"},
+  "rubbed_color": {"default": [0.508, 0.448, 0.362], "doc": "of the bright metal: old gold #81725c; freshly polished #c9a26a"},
+  "rubbed_where": {"default": {"source": "map:curvature_wide", "levels": [0.6, 0.85]}, "doc": "a mask of your own for where hands go (white = bright): the tips, the nose, the knee, the handle you see in the photo, as `line` points; default what sticks out most"},
+  "black": {"default": 0.08, "min": 0, "max": 1, "doc": "share under the black of the deepest hollows"},
+  "seed": {"default": 0, "doc": "random seed; changes every noise pattern of the material"}
+ },
+ "layers": [
+  {"name": "base", "fill": {"basecolor": "$color", "roughness": "$roughness", "metallic": 1.0, "height": 0.5}},
+  {"name": "drift", "crisp": 0, "adjust": {"tint": [1.12, 1.1, 1.08]}, "mask": {"source": "noise", "size_m": 0.12, "octaves": 5, "gain": 0.6, "noise_style": "natural", "seed": 41, "levels": [0.4, 0.75]}},
+  {"name": "ridges", "crisp": 0, "adjust": {"tint": [1.12, 1.11, 1.1]}, "mask": {"source": {"source": "map:curvature", "blur": 2, "levels": [0.52, 0.72]}, "ops": [{"op": "max", "source": {"source": "map:curvature_wide", "levels": [0.56, 0.82]}}]}},
+  {"name": "hollows", "crisp": 0, "adjust": {"brightness": 0.0}, "mask": {"source": {"source": "map:curvature", "blur": 1, "levels": [0.49, 0.3]}, "ops": [{"op": "max", "source": {"source": "map:ambient_occlusion", "levels": [0.93, 0.5]}}, {"op": "max", "source": {"source": "map:curvature_wide", "levels": [0.47, 0.25]}}]}},
+  {"name": "patina", "crisp": 0, "thin": false, "fill": {"basecolor": "$patina_color", "roughness": 0.36}, "mask": {"source": "dissolve", "shape": "spray", "share": "$patina", "size_m": "$size", "keep": 0.62, "specks": 0.25, "specks_mm": 2.2, "soft": 3, "seed": 42, "drivers": [{"weight": -1.8, "mask": {"source": "layer:ridges"}}, {"weight": 1.4, "mask": {"source": "layer:hollows"}}, {"weight": "$follow", "mask": {"source": "$patina_where"}}]}},
+  {"name": "verdigris", "crisp": 0, "thin": false, "fill": {"basecolor": "$verdigris_color", "roughness": 0.42}, "opacity": 0.9, "mask": {"source": "dissolve", "shape": "spray", "share": "$verdigris", "size_m": 0.25, "keep": 0.65, "specks": 0.7, "specks_mm": 2.4, "soft": 2.8, "seed": 43, "drivers": [{"weight": 2, "mask": {"source": "layer:patina"}}, {"weight": 0.8, "mask": {"source": "layer:hollows"}}, {"weight": -1.5, "mask": {"source": "layer:ridges"}}]}},
+  {"name": "bloom", "crisp": 0, "thin": false, "adjust": {"tint": [1.16, 1.15, 1.15], "roughness": 0.03}, "mask": {"source": "dissolve", "shape": "spray", "share": 0.2, "size_m": 0.4, "keep": 0.65, "specks": 0.3, "specks_mm": 2, "soft": 3.4, "seed": 44, "drivers": [{"weight": 0.8, "mask": {"source": "map:sky"}}]}},
+  {"name": "black", "crisp": 0, "thin": false, "adjust": {"tint": [0.58, 0.58, 0.58], "roughness": -0.06}, "mask": {"source": "dissolve", "shape": "spray", "share": "$black", "size_m": 0.3, "keep": 0.65, "specks": 0.4, "specks_mm": 2, "soft": 3, "seed": 45, "drivers": [{"weight": 0.3, "mask": {"source": "layer:hollows"}}]}},
+  {"name": "film", "crisp": 0, "thin": false, "fill": {"metallic": 0.24}, "mask": {"source": "layer:patina", "blur": 6, "levels": [0.08, 0.85]}},
+  {"name": "chalky", "crisp": 0, "thin": false, "adjust": {"brightness": 0.0, "roughness": 0.15}, "mask": {"source": {"source": "noise", "size_m": 0.03, "octaves": 4, "gain": 0.75, "noise_style": "natural", "seed": 48, "levels": [0.48, 0.8]}, "ops": [{"op": "multiply", "source": {"source": "layer:patina", "levels": [0.0, 0.7]}}]}},
+  {"name": "polished", "crisp": 0, "thin": false, "adjust": {"brightness": 0.0, "roughness": -0.2}, "mask": {"source": {"source": "noise", "size_m": 0.03, "octaves": 4, "gain": 0.75, "noise_style": "natural", "seed": 49, "levels": [0.48, 0.8]}, "ops": [{"op": "multiply", "source": {"source": "layer:patina", "levels": [0.0, 0.7]}}]}},
+  {"name": "skin", "crisp": 0, "adjust": {"brightness": 0.0, "roughness": 0.0}, "mask": {"source": "layer:patina", "levels": [0.03, 0.8]}, "detail": {"source": "spectrum", "of": "bronze_patina", "seed": 46}},
+  {"name": "handled", "crisp": 0, "adjust": {"brightness": 0.0}, "mask": {"source": "dissolve", "shape": "spray", "share": "$rubbed", "size_m": 0.08, "keep": 1.0, "specks": 0.06, "specks_mm": 2.2, "soft": 6, "seed": 47, "drivers": [{"weight": 6, "mask": {"source": "$rubbed_where"}}]}},
+  {"name": "rubbed", "crisp": 0, "thin": false, "fill": {"basecolor": "$rubbed_color", "roughness": "$roughness", "metallic": 0.97}, "mask": {"source": {"source": {"source": "layer:handled", "blur": 12, "levels": [0.05, 0.85]}, "ops": [{"op": "multiply", "source": {"source": "noise", "size_m": 0.012, "octaves": 5, "gain": 0.8, "noise_style": "natural", "seed": 50, "levels": [-0.35, 0.5]}}, {"op": "max", "source": {"source": "layer:handled", "blur": 16, "levels": [0.45, 1.0]}}]}, "ops": [{"op": "multiply", "source": {"source": "$rubbed_where", "blur": 10, "levels": [0.02, 0.35]}}]}},
+  {"name": "grain", "crisp": 0, "adjust": {"brightness": 0.0, "roughness": 0.0}, "mask": {"source": "layer:patina", "invert": true, "levels": [0.1, 0.9]}, "detail": {"source": "spectrum", "of": "bronze", "seed": "$seed", "top_up": false}}
+ ]
+}

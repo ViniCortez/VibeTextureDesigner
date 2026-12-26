@@ -45,7 +45,7 @@ SIZE = 2048
 FILM_EFFECTS = ("scratches", "wear", "dirt", "dust", "stains", "fade")
 DAMAGE_EFFECTS = ("chips", "rust")
 SOFT_EFFECTS = ("dirt", "dust", "stains")
-METALS = ("steel_bare", "aluminum", "brass", "copper", "chrome")
+METALS = ("steel_bare", "aluminum", "brass", "copper", "chrome")  # bronze is left out: its patina covers the metal
 
 LIMITS = {
     "color_texel": 3.0,      # basecolor 1-texel band x100 without a reference: 13 Poly Haven props reach 2.8 (at
@@ -83,6 +83,7 @@ LIMITS = {
     "haze": (0.35, 0.12, 0.6),  # check 44: a cloud that thins out has this much of it between the two tones, specks of this contrast there,
     # and a build must have this share of both; old zinc 0.59 and 0.16, a torn mask on it 0.41 and 0.09
     "weathering": (10.0, 2.5, 0.5),  # check 45: an original this much paler above (L*) whose hue drifts this far stood outdoors; share of both a build must show
+    "patina": (0.05, 0.05, 1.5, 0.5),  # check 46: least share of a part under patina and bare, an original this much duller (roughness) and this many times rougher in relief under it; share of both a build must show
     "rust_relief": 1.1,      # rust must be rougher in the normal map than the paint around it
     "metal_min": 0.5,        # metal parts keep metallic after dirt
     "damage_ref": 1.5,       # damage share of a part at most this times the reference's (+1 %)
@@ -1000,6 +1001,39 @@ def stone_is_weathered(job: Job) -> None:
         mine = weathering(job.lab("o"), sky, sel, job.px(24))
         job.rep.add(words, all(m >= part * o for m, o in zip(mine, orig)),
                     f"{name}: {mine[0]:.0f} L* paler above (ref {orig[0]:.0f}), hue drifts by {mine[1]:.1f} (ref {orig[1]:.1f})")
+
+
+def patina(metal: np.ndarray, rough: np.ndarray, tilt: np.ndarray, sel: np.ndarray, reach: int = 4) -> tuple:
+    """(share of a part whose metal is covered, share that lies bare, how much duller the covered part is, how many times rougher
+    its fine relief is). The last two are None without 1000 texels of each."""
+    near = box(metal * sel, reach) / np.maximum(box(sel.astype(np.float32), reach), 1e-3)
+    film, bare = sel & (near < 0.45), sel & (near > 0.85)
+    share = [float(m.sum() / max(sel.sum(), 1)) for m in (film, bare)]
+    if min(film.sum(), bare.sum()) < 1000:
+        return (*share, None, None)
+    return (*share, float(rough[film].mean() - rough[bare].mean()), float(np.median(tilt[film]) / max(np.median(tilt[bare]), 1e-4)))
+
+
+@check(46, "metal", "patina changes gloss and relief too", needs=("metallic", "ref metallic", "roughness", "ref roughness", "normal", "ref normal"))
+def patina_is_a_skin(job: Job) -> None:
+    """Rule 68: the patina of old bronze is a skin over the metal. Where the metal is gone the surface is dull and finely pitted,
+    where hands or weather keep it bare it is a smooth mirror. A green tint on one gloss reads as paint. Per part of the class
+    metal, where the original has both: how much duller and how many times rougher its covered places are than its bare ones."""
+    words, (least, least_gap, least_pits, part) = "patina changes gloss and relief too", LIMITS["patina"]
+    names = {p["name"] for p in job.parts if vtd_brief.part_class(p) == "metal"}
+    for name, sel in job.judged(words, job.covered, 20000):
+        if name not in names:
+            continue
+        orig = patina(job.get("r", "metallic"), job.get("r", "roughness"), job.tilt("r"), sel, job.px(4))
+        if min(orig[:2]) < least or orig[2] is None or orig[2] < least_gap or orig[3] < least_pits:
+            job.rep.skip(words, "the original has no patina beside bare metal", name)
+            continue
+        mine = patina(job.get("o", "metallic"), job.get("o", "roughness"), job.tilt("o"), sel, job.px(4))
+        if min(mine[:2]) < part * least or mine[2] is None:
+            job.rep.add(words, False, f"{name}: covered {mine[0] * 100:.0f} %, bare {mine[1] * 100:.0f} % (ref {orig[0] * 100:.0f} and {orig[1] * 100:.0f} %)")
+            continue
+        job.rep.add(words, all(m >= part * o for m, o in zip(mine[2:], orig[2:])),
+                    f"{name}: under it {mine[2]:.2f} duller (ref {orig[2]:.2f}), {mine[3]:.1f}x the fine relief (ref {orig[3]:.1f}x)")
 
 
 @check(6, "relief", "rust has relief", needs=("masks", "normal"))
