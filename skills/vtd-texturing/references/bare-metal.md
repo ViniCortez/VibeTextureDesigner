@@ -141,6 +141,31 @@ bend the highlight a little: a perfectly smooth highlight looks like plastic.
 
 Check 31 finds the swarm: texels that stand out alone, over twice the original's share.
 
+## Aged bronze (rule 68)
+
+Statues, plaques, bells and door handles that nobody polishes grow a skin. `bronze` draws it in three states that differ in every channel,
+measured on cast bronze handled for decades:
+
+| | color (Lab) | roughness | metallic | fine relief |
+|---|---|---|---|---|
+| bare, brown | 23 / 4 / 6 | 0.21 | 0.98 | 1 |
+| under patina | 29 / 0 / 3 | 0.38 | 0.33 | 7 to 12 times that |
+| rubbed, golden | 48 / 2 / 14 | 0.21 | 0.98 | 3 |
+
+- **Where.** Patina keeps to the hollows and leaves what stands out (its metallic follows the curvature of the form with +0.5), then lies over
+  open faces in clouds of 0.3 to 0.5 m. Clouds half that size look like camouflage, so look at the whole object first.
+- **Its border.** The metal fades evenly over a centimeter and the color ends in crumbs of 2 mm. Greener crumbs (`verdigris`) are only the
+  strongest part of the same skin.
+- **Gold.** Look in the photo for what people touch: tips, nose, knee, handle, the raised lines of a face. Give those places as `rubbed_where`, a
+  `line` or several joined with `max`, and their share as `rubbed`. No gold shows outside the mask, and dark crumbs keep to its thin border: spread over
+  the whole gold they look like a leopard's coat. Both sides of a figure are seldom exact mirror
+  images: check each line against the position map.
+- **With the original's textures.** Make `patina_where` from 1 - metallic and `rubbed_where` from its yellow, both blurred a few texels, and set
+  `follow` to 5.
+- **Not on it.** Scratches, polished edges, dust and grime of the condition table: the skin is its aging.
+
+A photo with a bright green statue: `verdigris` 0.5 or more and a paler `verdigris_color` (#6f9a87).
+
 ## The inside ages apart (rule 49, brass pot)
 
 - Outside, polished and handled, the original is L* 65-77. The inside walls, the inside floor and the underside of the

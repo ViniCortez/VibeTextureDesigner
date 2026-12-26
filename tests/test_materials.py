@@ -37,6 +37,8 @@ SHIFT = 2  # octaves of the table that a map of 512 is too coarse for
 MATERIALS = {
     "aluminum": {"row": "aluminum", "colors": ("#f0f0f1", "#8c8d90"), "rough": (0.35, 0.14), "tone": (2.0, 5.0)},
     "brass": {"row": "brass", "colors": ("#eed9a8", "#a8794a"), "rough": (0.24, 0.12), "tone": (2.0, 12.0)},
+    "bronze": {"row": "bronze", "colors": ("#6a5a4c", "#40342d"), "rough": (0.23, 0.12), "tone": (4.0, 12.0),  # its drift only brightens
+               "params": {"patina": 0, "verdigris": 0, "rubbed": 0, "black": 0}},  # the skin: test_bronze
     "ceramic_glazed": {"row": "glaze", "colors": ("#a99468", "#54402a"), "rough": (0.45, 0.2), "tone": (4.0, 18.0)},
     "cardboard": {"row": "cardboard", "colors": ("#c9b48a", "#8a6f45"), "rough": (0.6, 0.1), "tone": (1.5, 8.0), "scale": {"normal": 0.5}},
     "packing_tape": {"row": "tape", "colors": ("#9b8562", "#d8d8d2"), "rough": (0.45, 0.1), "tone": (1.5, 7.0), "scale": {"normal": 0.5}},

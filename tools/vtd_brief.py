@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "library"
 MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic": "plastic",
                   "rubber": "rubber", "steel_bare": "metal", "steel_galvanized": "metal",
-                  "aluminum": "metal", "brass": "metal", "copper": "metal", "iron_rusted": "metal", "steel_rusting": "metal", "zinc_weathered": "metal", "cast_iron": "metal", "iron_forged": "metal",
+                  "aluminum": "metal", "brass": "metal", "bronze": "metal", "copper": "metal", "iron_rusted": "metal", "steel_rusting": "metal", "zinc_weathered": "metal", "cast_iron": "metal", "iron_forged": "metal",
                   "chrome": "chrome", "wood_varnished": "wood", "wood_aged": "wood", "cardboard": "paper", "packing_tape": "plastic", "concrete": "stone", "stone_weathered": "stone",
                   "ceramic_glazed": "ceramic", "leather": "leather", "fabric": "fabric", "terracotta": "clay", "marble": "stone"}
 # Which class a scan has when the part does not say (library/scans.json, "category").
@@ -368,7 +368,7 @@ def paint(part: dict, words: list, lib: dict) -> set:
         if dark or light:
             part["color"] = shade(part["color"], 0.62 if dark else 1.35, 0.95 if dark else 0.8)
         return used
-    if part.get("material") in ("brass", "copper") or cls in ("chrome", "metal") and name in ("silver", "grey", "gold", None) or cls == "chrome":
+    if part.get("material") in ("brass", "bronze", "copper") or cls in ("chrome", "metal") and name in ("silver", "grey", "gold", None) or cls == "chrome":
         return used if name in ("silver", "grey", "gold") else painted  # a metal's own color
     color = lib["colors"].get(name, {})
     if cls == "glass":
@@ -432,7 +432,7 @@ def describe(text: str) -> dict:
         read |= read_piece(name, words, parts, lib)
     known = library("conditions")
     read |= {*SMALL, *LINKS, *MORE, *COAT} | taken(state, (*known["conditions"], *known["aliases"]))
-    read |= taken(own, [*kind.get("keywords", []), *kind.get("strong", []), *lib["exact"].get(made_of, []), *(sum(lib["any_metal"].values(), []) if made_of in (*METALS, "brass", "copper") else [])])
+    read |= taken(own, [*kind.get("keywords", []), *kind.get("strong", []), *lib["exact"].get(made_of, []), *(sum(lib["any_metal"].values(), []) if made_of in (*METALS, "brass", "bronze", "copper") else [])])
     unused = [w for w in dict.fromkeys(norm(text).split()) if w not in read and not w.isdigit()]
     out = {"type": best or "generic", "condition": words_condition(" ".join(state)) or kind.get("condition", "used"), "parts": parts,
            **({"unused": " ".join(unused)} if unused else {})}
