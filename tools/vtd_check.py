@@ -82,6 +82,7 @@ LIMITS = {
                              # and painted steel 1.5-6.8, paint chips 0.1-1.0), the share of the original's that will do; the same for the fade
     "haze": (0.35, 0.12, 0.6),  # check 44: a cloud that thins out has this much of it between the two tones, specks of this contrast there,
     # and a build must have this share of both; old zinc 0.59 and 0.16, a torn mask on it 0.41 and 0.09
+    "weathering": (10.0, 2.5, 0.5),  # check 45: an original this much paler above (L*) whose hue drifts this far stood outdoors; share of both a build must show
     "rust_relief": 1.1,      # rust must be rougher in the normal map than the paint around it
     "metal_min": 0.5,        # metal parts keep metallic after dirt
     "damage_ref": 1.5,       # damage share of a part at most this times the reference's (+1 %)
@@ -968,6 +969,37 @@ def clouds_thin_out(job: Job) -> None:
             continue
         job.rep.add(words, all(m >= part * o for m, o in zip(mine, orig)),
                     f"{name}: {mine[0]:.2f} of the marks between the two tones (ref {orig[0]:.2f}), specks of {mine[1]:.2f} (ref {orig[1]:.2f})")
+
+
+def weathering(lab: np.ndarray, sky: np.ndarray, sel: np.ndarray, reach: int = 24) -> tuple:
+    """(L* between the sixth of a part that sees most sky and the sixth that sees least, how far its hue drifts over areas
+    wider than `reach` texels: the spread of a* and b*)."""
+    low, high = np.quantile(sky[sel], (1 / 6, 5 / 6))
+    tone = lab[..., 0]
+    weight = np.maximum(box(sel.astype(np.float32), reach), 1e-3)
+    hue = [float((box(lab[..., k] * sel, reach) / weight)[sel].std()) for k in (1, 2)]
+    return float(tone[sel & (sky >= high)].mean() - tone[sel & (sky <= low)].mean()), float(np.hypot(*hue))
+
+
+@check(45, "color", "old stone is washed above and grown over", needs=("basecolor", "ref basecolor"))
+def stone_is_weathered(job: Job) -> None:
+    """Rule 67: rain washes old stone pale where it sees the sky and leaves it dark below, and algae turn whole sides of it
+    green without making them much darker. A grey stone with dirt in its folds has neither. Per part of the class stone, where
+    the original shows both: how much paler the top is than the underside, and how far its hue drifts from side to side."""
+    words, (least_tone, least_hue, part) = "old stone is washed above and grown over", LIMITS["weathering"]
+    sky = job.map("sky")
+    sky = job.map("world_space_normals", 1) if sky is None else sky
+    names = {p["name"] for p in job.parts if vtd_brief.part_class(p) == "stone"}
+    for name, sel in job.judged(words, job.covered, 20000):
+        if name not in names or sky is None:
+            continue
+        orig = weathering(job.lab("r"), sky, sel, job.px(24))
+        if orig[0] < least_tone or orig[1] < least_hue:
+            job.rep.skip(words, "the original did not stand outdoors", name)
+            continue
+        mine = weathering(job.lab("o"), sky, sel, job.px(24))
+        job.rep.add(words, all(m >= part * o for m, o in zip(mine, orig)),
+                    f"{name}: {mine[0]:.0f} L* paler above (ref {orig[0]:.0f}), hue drifts by {mine[1]:.1f} (ref {orig[1]:.1f})")
 
 
 @check(6, "relief", "rust has relief", needs=("masks", "normal"))

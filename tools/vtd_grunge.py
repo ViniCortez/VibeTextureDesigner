@@ -1323,6 +1323,40 @@ def texel_grain(meters, valid, rng, scale=1.0, mix=0.3, **_):
         out = out + w * (h >> 8).astype(np.float32) * _INV24
     return ctx.image(out)
 
+# ---------------------------------------------------------------- grains (weathered stone, concrete, sandpaper)
+@grunge("grains", "open grain of stone and concrete: every grain a rounded bump with a tone of its own")
+def grains(meters, valid, rng, scale=1.0, size=0.0012, lost=0.15, small=0.6, output="relief", **_):
+    """Grains of sand or gravel that stand free where the paste between them is washed out: large ones and,
+    between them, small ones. Noise has no grains: its bumps have no border, and no tone or growth can stop at one.
+
+    size    meters across a large grain (never under 2.7 texels); the small ones are half of it.
+    lost    0-1 share of the large grains that fell out and left a hole.
+    small   0-1 how high the small grains stand beside the large ones, 0 = none.
+    output  "relief": height, 0 in the gaps, 0.2-1 on top of a grain (few stand high); "tone": one value 0-1 for each grain,
+            darker toward its border; "gaps": 1 between the grains. The last two are also drivers of a "dissolve", for
+            what grows from grain to grain (rule 67).
+    """
+    if output not in ("relief", "tone", "gaps"):
+        raise SystemExit(f'grunge "grains": "output" is "relief", "tone" or "gaps", not {output!r}')
+    ctx = _Ctx(meters, valid)
+    seed, large = _seed(rng), max(size * scale, 2.7 * ctx.lattice)
+    layers = [(large, 1.0, lost)] + [(max(0.55 * large, 1.9 * ctx.lattice), float(small), 0.0)] * (small > 0)
+
+    def fn(p, n):
+        top, tone = np.zeros(len(p), np.float32), np.zeros(len(p), np.float32)
+        for k, (cell, height, gone) in enumerate(layers):
+            v = surface_cells(p, n, cell, seed + 31 * k, flat=1.5)
+            t = np.clip(v["near"] / _F32(0.36 * cell), 0.0, 1.0)
+            own = _u(v["site_id"], 3)
+            stands = own >= gone
+            dome = np.sqrt(t * (_F32(2.0) - t)) * _F32(height) * (_F32(0.2) + _F32(0.8) * own * own) * stands
+            above = dome >= top
+            # it darkens toward its border: a flat tone up to the border is a chip of confetti
+            top, tone = np.where(above, dome, top), np.where(above, _u(v["site_id"], 4) * smoothstep(-0.25, 0.9, t) * stands, tone)
+        return top if output == "relief" else tone if output == "tone" else _F32(1.0) - smoothstep(0.02, 0.2, top)
+    return ctx.image(ctx.map(fn, ctx.normals))
+
+
 # ---------------------------------------------------------------- smudges
 @grunge("smudges", "soft rubbed smears")
 def smudges(meters, valid, rng, scale=1.0, density=0.35, length=0.14, direction="random",
