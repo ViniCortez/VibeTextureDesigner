@@ -63,6 +63,7 @@
     "plaster_painted": "plaster",
     "plastic": "plastic_new",
     "rubber": "rubber_new",
+    "rubber_aged": "rubber_new",
     "steel_bare": "steel_new",
     "iron_forged": "iron_forged",
     "wood_aged": "wood_aged",

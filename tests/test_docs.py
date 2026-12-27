@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import vtd_brief  # noqa: E402
 import vtd_grunge  # noqa: E402
+import vtd_molded  # noqa: E402
 import vtd_recipe  # noqa: E402
 
 SKILL = ROOT / "skills/vtd-texturing/SKILL.md"
@@ -163,7 +164,8 @@ def test_no_command_that_works_on_one_machine_only(page):
 def known_keys() -> frozenset:
     """Every key a brief, a recipe or a mask can have, and the names that stand as keys (effects, classes, parameters)."""
     groups = [*vtd_brief.KEYS.values(), *vtd_recipe.PLACES.values(), *vtd_recipe.SOURCES.values(), vtd_recipe.CHANNELS, vtd_recipe.DETAIL,
-              vtd_recipe.vtd_regions.CLASSES, vtd_recipe.vtd_regions.EFFECTS, vtd_recipe.NOTES, ("op", "source", "map", "mask")]
+              vtd_recipe.vtd_regions.CLASSES, vtd_recipe.vtd_regions.EFFECTS, vtd_recipe.NOTES, vtd_molded.KEYS,
+              ("op", "source", "map", "mask")]
     library = vtd_brief.library("conditions")
     groups += [library["effects"], library["names"], [row["name"] for rows in library["effects"].values() for row in rows if "name" in row],
                vtd_brief.library("imperfections")["kinds"], vtd_brief.materials(), vtd_brief.library("spectra")["rows"]]

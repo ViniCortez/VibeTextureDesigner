@@ -64,6 +64,7 @@ border, band_mm, soften. What goes wrong with it:
 | drops and streaks that run down the real surface | `runs` (across UV seams), `streaks` below emitters such as nail heads |
 | a value per face, board or part | `random` as a detail, or `map:part_id` |
 | a share of the pieces of such a field | `"upper": 0.1` or `"lower": 0.1` on it, in place of `levels` |
+| grooves or ribs a mold repeats round an axis | `molded` with `pattern` (names of library/molded.json or strokes of your own), `output` grooves, ribs or relief |
 | cord or cane wound round a rim, a handle, a pole | `wound` with `lines` of points, `every_m`, `cover` |
 | what an earlier layer painted | `layer:<name>`; the stack so far: `stack:height`, `stack:roughness`, `stack:luminance` |
 | the inside of a vessel | `map:ambient_occlusion_far`, inverted |
@@ -191,6 +192,8 @@ have none; they are gloss and color. A chip keeps a shallow step, rust some scal
 
 - `{"decal": {"image": "label.png", "at": [0.42, 0.55, 0.0], "normal": [0, 0, -1], "size_m": 0.2}}`, below the wear so it ages with the
   paint. `python tools/vtd_decals.py locate <maps> <x> <y>` turns a texel into `at` and `normal`.
+- Lettering on a wheel, a lid or a dial: `"around": [0.5, 0.5, 1.0]` bends it on a circle round that point; `at` gives the radius, `turn` slides it
+  along in degrees.
 - `python tools/vtd_grunge.py` lists the noises and their parameters. Contact sheets: `tools/grunge_sheet.py`,
   `tools/mask_sheet.py`, `tools/material_sheet.py` (a material on a box and a cylinder in two lights, `--original` beside it).
 - `vtd seamless fix in.png out.png`, `vtd seamless check`, `vtd pbr normal height.png normal.png`,

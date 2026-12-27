@@ -118,8 +118,8 @@
    "keywords": ["tire", "tyre", "tires", "tyres", "wheel", "pneu", "pneus", "roda"],
    "condition": "used",
    "parts": [
-    {"name": "rubber", "material": "rubber", "color": "#2a2a2b", "roughness": 0.75}],
-   "notes": "Rubber is matte and grey with dust in the tread; the tread that touches the road is cleaner and smoother (Poly Haven old_tyre)."
+    {"name": "rubber", "material": "rubber_aged", "color": "#0f0e0b", "roughness": 0.76, "params": {"pattern": ["road", "sidewall"]}}],
+   "notes": "Tread and side walls come from library/molded.json: ribs or blocks for a tractor or a truck. For a new tire: bloom 0, dust 0, cracks 0, color #1c1c1c. Split the side walls (bloom 0.4, film 0.55) and the inside (roughness 1, no dust) from the tread when the islands allow it."
   },
   "barrier": {
    "keywords": ["barrier", "road barrier", "jersey barrier", "bollard", "block", "kerb", "curb", "pillar", "column", "planter", "barreira", "mureta", "bloco", "guia", "meio fio", "pilar", "coluna"],
@@ -323,6 +323,7 @@
   "brass": {"words": ["brass", "latao"], "color": "#c59a5c", "roughness": 0.3},
   "copper": {"words": ["copper", "cobre"], "color": "#b8734f", "roughness": 0.3},
   "plastic": {"words": ["plastic", "pvc", "polymer", "acrylic", "bakelite", "plastico", "plastica", "polimero", "acrilico", "baquelite"], "color": "#8f918e", "roughness": 0.4},
+  "rubber_aged": {"words": ["old rubber", "aged rubber", "weathered rubber", "perished rubber", "borracha velha", "borracha ressecada"], "color": "#0f0e0b", "roughness": 0.76},
   "rubber": {"words": ["rubber", "silicone", "borracha"], "color": "#2a2a2b", "roughness": 0.75},
   "wood_aged": {"words": ["aged wood", "old wood", "bare wood", "weathered wood", "raw wood", "oiled wood", "driftwood", "barn wood", "madeira velha", "madeira envelhecida", "madeira crua", "madeira bruta"], "color": "#72482a", "roughness": 0.52},
   "wood_varnished": {"words": ["wood", "wooden", "oak", "pine", "walnut", "mahogany", "teak", "bamboo", "plywood", "timber", "madeira", "carvalho", "pinho", "mogno", "nogueira", "bambu", "compensado"], "color": "#7d5a38", "roughness": 0.5},

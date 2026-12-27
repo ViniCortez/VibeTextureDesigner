@@ -1,0 +1,411 @@
+{
+ "name": "rubber_aged",
+ "description": "Old rubber: tires, tracks, mats, seals and hoses after years of sun and dirt. The black of the rubber shows only in torn places; the rest wears a grey-brown bloom that ends in crumbs, with pale dust caught in it. Grooves and ribs that a mold repeats around the axis are drawn with `pattern`; their floors stay dark and fully dull (rule 70).",
+ "params": {
+  "color": {
+   "default": [
+    0.058,
+    0.053,
+    0.045
+   ],
+   "doc": "of the bare rubber (sRGB 0-1): #0f0e0b, darker than it looks in a photo"
+  },
+  "bloom_color": {
+   "default": [
+    0.17,
+    0.157,
+    0.142
+   ],
+   "doc": "of the grey film of old rubber: #2b2824 in the middle, 1.35 times that where it is thick"
+  },
+  "roughness": {
+   "default": 0.76,
+   "doc": "of the bare rubber; the film is 0.1 glossier where the road or hands polished it"
+  },
+  "bloom": {
+   "default": 0.6,
+   "doc": "share of the surface under the film: 0.75 a tread, 0.35 a side wall that looks away from the sun, 0 new"
+  },
+  "bloom_size": {
+   "default": 0.05,
+   "doc": "meters across a torn place"
+  },
+  "bloom_where": {
+   "default": {
+    "source": "sky"
+   },
+   "doc": "where the film gathers first: what looks up at sun and rain, or a mask of your own"
+  },
+  "torn": {
+   "default": 0.86,
+   "doc": "how torn the edge of the film is: 0.86 a tread, bitten at every size; 0.7 a side wall, wide soft patches"
+  },
+  "film": {
+   "default": 1.0,
+   "doc": "how closed the film is: 1 covers the black and tears with crumbs, as on a tread; 0.5 a side wall, where it is a veil"
+  },
+  "polish": {
+   "default": 1.0,
+   "doc": "how much glossier the film is where road and hands reach it: 1 outside, 0 inside a tire"
+  },
+  "dust": {
+   "default": 0.05,
+   "doc": "share of pale crumbs of dry mud caught in the film"
+  },
+  "dust_color": {
+   "default": [
+    0.33,
+    0.305,
+    0.24
+   ],
+   "doc": "of the crumbs: pale clay #544e3d"
+  },
+  "pattern": {
+   "default": "none",
+   "doc": "what the mold repeats around the axis: names of library/molded.json (\"road\", \"ribs\", \"blocks\", \"sidewall\"; a list draws several) or strokes of your own"
+  },
+  "axis": {
+   "default": "short",
+   "doc": "the axis it turns round: short (the shortest side of the object), x, up, depth or [x, up, depth]"
+  },
+  "grooves_from": {
+   "default": {
+    "source": "molded",
+    "pattern": "$pattern",
+    "axis": "$axis",
+    "output": "grooves"
+   },
+   "doc": "a mask of your own for where the grooves are, when the original's normal already shows them"
+  },
+  "groove_color": {
+   "default": [
+    0.05,
+    0.027,
+    0.016
+   ],
+   "doc": "of the floor of a groove: damp earth on black"
+  },
+  "depth_mm": {
+   "default": 1.3,
+   "doc": "of the grooves in the relief; ribs stand out as far. 0 when the original's normal has them"
+  },
+  "cracks": {
+   "default": 0.3,
+   "doc": "fine cracks of dried rubber, 0 = none .. 1"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   },
+   "detail": {
+    "source": "noise",
+    "size_m": 0.12,
+    "octaves": 6,
+    "gain": 0.7,
+    "noise_style": "natural",
+    "seed": "$seed",
+    "color": 0.05,
+    "roughness": 0.05,
+    "drift": 0.5
+   }
+  },
+  {
+   "name": "veil",
+   "crisp": 0,
+   "fill": {
+    "basecolor": "$bloom_color"
+   },
+   "opacity": 0.45,
+   "mask": {
+    "source": "dissolve",
+    "share": "$bloom",
+    "size_m": "$bloom_size",
+    "keep": 0.75,
+    "uneven": 0.8,
+    "soft": 2,
+    "seed": "$seed",
+    "drivers": [
+     {
+      "weight": 1.0,
+      "mask": "$bloom_where"
+     }
+    ]
+   }
+  },
+  {
+   "name": "film",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$film",
+   "fill": {
+    "basecolor": "$bloom_color"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$bloom",
+    "size_m": "$bloom_size",
+    "keep": "$torn",
+    "uneven": 0.8,
+    "soft": 0.12,
+    "seed": "$seed",
+    "drivers": [
+     {
+      "weight": 1.0,
+      "mask": "$bloom_where"
+     }
+    ]
+   }
+  },
+  {
+   "name": "polish",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "roughness": -0.11
+   },
+   "opacity": "$polish",
+   "mask": {
+    "source": "layer:film"
+   }
+  },
+  {
+   "name": "film_tone",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     1.36,
+     1.36,
+     1.36
+    ],
+    "roughness": 0.0
+   },
+   "mask": {
+    "source": "noise",
+    "size_m": 0.03,
+    "octaves": 6,
+    "gain": 0.7,
+    "noise_style": "natural",
+    "seed": "$seed",
+    "levels": [
+     0.42,
+     0.68
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:film"
+     }
+    ]
+   }
+  },
+  {
+   "name": "film_thin",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     0.74,
+     0.74,
+     0.74
+    ],
+    "roughness": 0.03
+   },
+   "mask": {
+    "source": {
+     "source": "noise",
+     "size_m": 0.05,
+     "octaves": 7,
+     "gain": 0.72,
+     "noise_style": "natural",
+     "seed": 77
+    },
+    "levels": [
+     0.5,
+     0.85
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:film"
+     }
+    ]
+   }
+  },
+  {
+   "name": "crumbs",
+   "crisp": 0,
+   "edge": "crisp",
+   "fill": {
+    "basecolor": "$dust_color"
+   },
+   "adjust": {
+    "roughness": 0.06
+   },
+   "opacity": 0.8,
+   "mask": {
+    "source": "dissolve",
+    "share": "$dust",
+    "size_m": 0.004,
+    "keep": 0.95,
+    "uneven": 1.8,
+    "soft": 0.3,
+    "seed": "$seed",
+    "drivers": [
+     {
+      "weight": 0.8,
+      "mask": "layer:film"
+     }
+    ]
+   }
+  },
+  {
+   "name": "grooves",
+   "crisp": 0,
+   "thin": false,
+   "fill": {
+    "basecolor": "$groove_color",
+    "roughness": 1.0
+   },
+   "mask": {
+    "source": "$grooves_from",
+    "levels": [
+     0.2,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "groove_feet",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     0.6,
+     0.55,
+     0.5
+    ],
+    "roughness": 0.08
+   },
+   "opacity": 0.7,
+   "mask": {
+    "source": {
+     "source": "$grooves_from"
+    },
+    "blur": 2.5,
+    "levels": [
+     0.02,
+     0.6
+    ]
+   }
+  },
+  {
+   "name": "rib_tops",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     1.7,
+     1.68,
+     1.62
+    ],
+    "roughness": -0.05
+   },
+   "opacity": 0.7,
+   "mask": {
+    "source": {
+     "source": "molded",
+     "pattern": "$pattern",
+     "axis": "$axis",
+     "output": "ribs"
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.012,
+       "octaves": 6,
+       "gain": 0.7,
+       "noise_style": "natural",
+       "seed": "$seed",
+       "levels": [
+        0.35,
+        0.6
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "cracks",
+   "crisp": 0,
+   "edge": "crisp",
+   "adjust": {
+    "tint": [
+     0.45,
+     0.42,
+     0.4
+    ],
+    "roughness": 0.1
+   },
+   "fill": {
+    "height": 0.44
+   },
+   "opacity": "$cracks",
+   "mask": {
+    "source": "grunge",
+    "name": "cracks",
+    "density": 0.3,
+    "width": 0.0006,
+    "fine": 0.4,
+    "noise_style": "natural",
+    "seed": "$seed"
+   }
+  },
+  {
+   "name": "mold",
+   "crisp": 0,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "detail": {
+    "source": "molded",
+    "pattern": "$pattern",
+    "axis": "$axis",
+    "output": "relief",
+    "depth_mm": "$depth_mm"
+   }
+  },
+  {
+   "name": "grain",
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "rubber_new",
+    "seed": "$seed",
+    "top_up": false,
+    "amount": {
+     "color": 1.3,
+     "roughness": 1.5,
+     "normal": 2.6,
+     "hue": 1
+    }
+   }
+  }
+ ]
+}

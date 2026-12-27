@@ -12,6 +12,9 @@ your own. Wear layers above it (chips, dirt, dust) then age the decal with the p
       "size_m": [0.6, 0.2],                width and height in meters (one number: width,
                                            height from the image's aspect)
       "up": [0, 1, 0],                     decal "up" (default world up), "rotate": degrees
+      "around": [0.5, 0.5, 0],             optional: lettering on a circle round this point (0-1 of
+                                           the box), as on a tire, lid or dial; "at" gives the
+                                           radius, "turn" slides it along (degrees, clockwise)
       "depth_m": 0.1,                      how far in front of / behind the center plane it
                                            still projects (default half its smaller side)
       "angle": 60,                         faces turned further than this from "normal" get
@@ -128,6 +131,19 @@ def project(spec: dict, ctx) -> tuple[dict, np.ndarray]:
     rel = meters - center
     u = rel @ right / width + 0.5
     v = rel @ up / height + 0.5
+    if spec.get("around") is not None:
+        # Lettering that runs round a wheel, a lid or a dial: its baseline is a circle.
+        hub = np.asarray(spec["around"], np.float64) * extent
+        arm = center - hub
+        radius = float(np.hypot(arm @ right, arm @ up))
+        if radius < height:
+            raise SystemExit("a decal \"around\" a point needs its place (\"at\") away from that point: the distance is the radius of the circle")
+        out = meters - hub
+        x, y = out @ right, out @ up
+        turn = np.arctan2(x, y) - np.radians(float(spec.get("turn", 0.0))) - np.arctan2(arm @ right, arm @ up)
+        turn = (turn + np.pi) % (2.0 * np.pi) - np.pi
+        u = turn * radius / width + 0.5
+        v = (np.hypot(x, y) - radius) / height + 0.5
     d = rel @ n
     inside = valid & (u >= 0) & (u <= 1) & (v >= 0) & (v <= 1) & (np.abs(d) <= depth)
     cos_limit = np.cos(np.radians(float(spec.get("angle", 60.0))))

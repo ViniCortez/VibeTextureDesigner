@@ -8,6 +8,7 @@ map, so it lives in object space: it never repeats and has no UV seams.
 from __future__ import annotations
 
 import json
+import re
 import struct
 import zlib
 from pathlib import Path
@@ -19,6 +20,11 @@ import vtd_fast
 
 
 # ---------------------------------------------------------------- loading and saving
+def file_name(layer: str) -> str:
+    """The name of a layer as a file name: a decal is called after its text, and "165/80 R13" would be a folder."""
+    return re.sub(r'[/\\:*?"<>|]', "-", layer)
+
+
 def mesh_info(maps: Path) -> dict:
     """What the bake wrote about the mesh (size in meters, meters per texel), {} when it wrote nothing."""
     path = maps / "mesh_info.json"
