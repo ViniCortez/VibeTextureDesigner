@@ -1709,6 +1709,9 @@ def main() -> None:
     ap.add_argument("--json", action="store_true", help="print every row as JSON")
     a = ap.parse_args()
     recipe, _ = vtd_recipe.read(a.recipe)
+    if recipe.get("style"):
+        raise SystemExit("this recipe has a \"style\": the checks measure realism and would fail what the brush does on purpose. "
+                         "Check it without the style first, then judge the painted maps with tools/vtd_paint.py judge")
     rep = run(recipe, a.out, a.maps or recipe_maps(a.recipe, recipe), a.ref, a.ref_clean, a.size, tuple(a.only))
     print(json.dumps(rep.rows, indent=1) if a.json else rep.text(a.all))
     if a.only and not a.json:
