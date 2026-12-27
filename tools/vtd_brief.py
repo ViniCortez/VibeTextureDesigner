@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "library"
 MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic": "plastic",
                   "rubber": "rubber", "steel_bare": "metal", "steel_galvanized": "metal",
-                  "aluminum": "metal", "brass": "metal", "bronze": "metal", "copper": "metal", "iron_rusted": "metal", "steel_rusting": "metal", "zinc_weathered": "metal", "cast_iron": "metal", "iron_forged": "metal",
+                  "aluminum": "metal", "brass": "metal", "bronze": "metal", "copper": "metal", "iron_rusted": "metal", "steel_rusting": "metal", "zinc_weathered": "metal", "cast_iron": "metal", "iron_forged": "metal", "wicker": "wood", "cane_bound": "wood",
                   "chrome": "chrome", "wood_varnished": "wood", "wood_aged": "wood", "cardboard": "paper", "packing_tape": "plastic", "concrete": "stone", "stone_weathered": "stone",
                   "ceramic_glazed": "ceramic", "leather": "leather", "fabric": "fabric", "terracotta": "clay", "marble": "stone"}
 # Which class a scan has when the part does not say (library/scans.json, "category").
@@ -48,11 +48,12 @@ KEYS = {  # where a key may stand -> the keys known there
     "part": _words("name material color roughness metallic params fill class where finish grain mottle mottle_scale relief wear "
                    "imperfections substrate exposure seed") + SCAN_KEYS,
     "fill": PLACES["fill"],
-    "where": _words("islands position band mesh_material map mask and"),
+    "where": _words("islands position band line mesh_material map mask and"),
     "where, islands": _words("max_share min_share center except plus"),
     "where, position": _words("axis min max"),
     "where, map": _words("name channel above"),
     "where, band": _words("axis at at_m width_m ragged_m torn_m seed along"),
+    "where, line": _words("points width_m"),
     "along": _words("axis min max torn_m"),
     "wear": _words("amount on off where color"),
     "wear, where": _words("x up depth fade cavity"),
@@ -516,6 +517,8 @@ class Check:
         for band in where["band"] if isinstance(where.get("band"), list) else [where["band"]] if "band" in where else []:
             if self.keys(band, "where, band", f"{label}, band") and "along" in band:
                 self.keys(band["along"], "along", f"{label}, along")
+        for line in where["line"] if isinstance(where.get("line"), list) else [where["line"]] if "line" in where else []:
+            self.keys(line, "where, line", f"{label}, line")
         for sub in where["and"] if isinstance(where.get("and"), list) else [where["and"]] if "and" in where else []:
             self.place(sub, f"{label}, and")
 

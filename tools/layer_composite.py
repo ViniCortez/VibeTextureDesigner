@@ -204,7 +204,7 @@ Recipe keys:
 
 Mask spec (every key optional except the source):
   "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "height" | "crease" | "material" | "decal"
-             | "streaks" | "runs" | "dissolve" | "random" | "sky" | "rest" | "line" | "near"
+             | "streaks" | "runs" | "dissolve" | "random" | "sky" | "rest" | "line" | "wound" | "near"
              | "layer:<name>" | "stack:<channel>" | another spec
              ("mask" is accepted as an alias of "source"). "map:curvature" reads
              <maps>/curvature.png from the recipe's maps folder. Four maps of the form are worked out from
@@ -253,6 +253,10 @@ Mask spec (every key optional except the source):
               box, "width_m" wide (0.01, or one width per point; one point is a dot): the open gap between two
               flaps, a tear, a cut, a drip seen in the photo. "ragged" 0-1 tears its outline (0), "soft_m" is the
               width of the outline (a texel; centimeters for a driver of "dissolve"), "seed".
+  "wound" source: a strip wound round a line, as cane round the rim of a basket or cord round a handle: "lines", each a list
+              of points as in "line" (first and last the same: a ring), "every_m" (0.008) from turn to turn, "cover" (0.35) the
+              share the turns hide, "lean" (1) turns it climbs on its way round, "uneven" (0.4), "seed"; "flat": true for the rim of a sheet, not a pole. "output": "turns" (1 on
+              a turn), "relief" (each a small cord), "tone" (a value for every turn) or "streaks" (0-1, along strip and rim).
   "near" source: 1 where the surface touches what "of" (a mask spec) covers, 0 at "reach_m" (0.02) from it, measured
               in space over UV islands and parts and not through a board: the black an iron nail leaves in wood
               ({"source": "near", "of": {"source": "material", "class": ["metal"]}, "reach_m": 0.015}).
@@ -280,6 +284,8 @@ Mask spec (every key optional except the source):
                              bends the position plane with 3D noise so region bands never
                              cut a straight line across tubes, rims and panels. 0 = off.
   "blur": px, "invert": bool, "levels": [low, high] ([high, low] reversed = a falling ramp), "gamma": g,
+  "upper": 0.1 or "lower": 0.1 in place of "levels": the tenth with the highest or the lowest values, of a field that has one
+                             value 0-1 for every piece ("random", grunge strips "piece"). A material parameter can set it.
   "grow": px                 spreads the mask out (rust creeping from chips)
   "breakup": {"amount": 0.35, "spread": 16, "scale": 20, "detail": 0.6, "seed": 0}
                              runs before the levels (spread in px of a 2048 map, scaled with size): spreads the mask into a gradient
@@ -1227,18 +1233,45 @@ class MaskContext:
             raise SystemExit('"line" needs "points": [[x, up, depth], ...], each 0-1 of the bounding box')
         half = 0.5 * np.broadcast_to(np.asarray(spec.get("width_m", 0.01), np.float32), (len(points),))
         valid = self.position()[1]
-        places, short = self.meters()[valid], np.full(int(valid.sum()), np.inf, np.float32)
-        ends = range(1, len(points)) if len(points) > 1 else [0]
-        for k in ends:
-            start, way = points[k - 1], points[k] - points[k - 1]
-            along = np.clip((places - start) @ way / max(float(way @ way), 1e-12), 0.0, 1.0)
-            away = np.linalg.norm(places - start - along[:, None] * way, axis=1)
-            short = np.minimum(short, away - (half[k - 1] + along * (half[k] - half[k - 1])))
+        short = vtd_form.along_line(self.meters()[valid], points, half)[0]
         if spec.get("ragged"):
             wide = float(2.0 * half.mean())
             short += float(spec["ragged"]) * 0.25 * wide * self.crumbs(wide, 0.65, int(spec.get("seed", 0)), 0.0)[valid]
         out = np.zeros(valid.shape, np.float32)
         out[valid] = np.clip(0.5 - short / max(float(spec.get("soft_m", 0.0)), 1.5 * self.texel_m(), 1e-6), 0.0, 1.0)
+        return out
+
+    def wound(self, spec: dict) -> np.ndarray:
+        """{"source": "wound", "lines": [[[x, up, depth], ...], ...], "every_m": 0.008}: the turns of a strip that is wound
+        round a rim or a handle. The other keys are in the module's docstring."""
+        lines = spec.get("lines") or ([spec["points"]] if spec.get("points") else [])
+        output = one_of(spec, "output", ("turns", "relief", "tone", "streaks"))
+        if not lines:
+            raise SystemExit('"wound" needs "lines": [[[x, up, depth], ...], ...], each 0-1 of the bounding box')
+        valid = self.position()[1]
+        places, seed = self.meters()[valid], int(spec.get("seed", 0))
+        best, value = np.full(len(places), np.inf, np.float32), np.zeros(len(places), np.float32)
+        every = max(float(spec.get("every_m", 0.008)), 5.0 * self.texel_m())
+        for number, line in enumerate(lines):
+            points = np.asarray(line, np.float32).reshape(-1, 3) * np.asarray(self.extent, np.float32)
+            half = np.full(len(points), 0.5 * float(spec.get("width_m", 0.02)), np.float32)
+            short, across, own, run = vtd_form.wound(places, points, half, every, float(spec.get("cover", 0.35)), float(spec.get("lean", 1)),
+                                                     float(spec.get("uneven", 0.4)), seed + 17 * number, bool(spec.get("flat", False)))
+            if output == "turns":
+                soft = np.clip(1.5 * self.texel_m() / (0.5 * every * max(float(spec.get("cover", 0.35)), 0.02)), 0.05, 1.5)
+                new = np.clip(0.5 + (1.0 - across) / soft, 0.0, 1.0)
+            elif output == "relief":  # a small round cord on the rim, and the rim itself a little lower beside it
+                new = np.sqrt(np.clip(1.0 - np.minimum(across, 1.0) ** 2, 0.0, 1.0))
+            elif output == "tone":
+                new = own
+            else:  # along the turns on a turn, along the rim between them
+                fine = np.where(across < 1.0, 5.0 * across, 0.0)
+                q = np.stack([fine, np.where(across < 1.0, 97.0 * own, run / (4.0 * every)), np.where(across < 1.0, 0.0, 1.0) * short / (0.12 * every)], -1)
+                new = vtd_grunge.noise3(q.astype(np.float32), seed + 5)
+            nearer = short < best
+            best[nearer], value[nearer] = short[nearer], new[nearer]
+        out = np.zeros(valid.shape, np.float32)
+        out[valid] = value
         return out
 
     def calm(self, spec: dict | None = None) -> np.ndarray:
@@ -1664,6 +1697,8 @@ class MaskContext:
             mask = self.calm(spec)
         elif source == "line":
             mask = self.line(spec)
+        elif source == "wound":
+            mask = self.wound(spec)
         elif source == "near":
             mask = self.near(spec)
         elif source == "runs":
@@ -1713,7 +1748,7 @@ class MaskContext:
             mask = self.island_blur(mask, self.px(spec["blur"]))
         if spec.get("breakup"):
             mask = self.breakup(mask, spec["breakup"])
-        mask = self.levels(mask, bool(spec.get("invert")), spec.get("levels"))
+        mask = self.levels(mask, bool(spec.get("invert")), share_levels(spec))
         if spec.get("gamma"):
             mask = np.power(mask, float(spec["gamma"]))
         if spec.get("grow"):
@@ -1731,7 +1766,7 @@ class MaskContext:
         return mask.astype(np.float32)
 
 
-POST_KEYS = ("channel", "ops", "warp", "blur", "breakup", "invert", "levels", "gamma", "grow", "edge_falloff", "border", "band_mm", "band_soft_mm", "band_rough", "band_seed", "soften")
+POST_KEYS = ("channel", "ops", "warp", "blur", "breakup", "invert", "levels", "upper", "lower", "gamma", "grow", "edge_falloff", "border", "band_mm", "band_soft_mm", "band_rough", "band_seed", "soften")
 
 
 def lint_spec(spec, layer_name: str, warp_above: bool = False) -> list:
@@ -1778,6 +1813,16 @@ def one_of(options: dict, key: str, choices: tuple) -> str:
     if value not in choices:
         raise SystemExit(f"\"{key}\": {value!r}: use {' or '.join(choices)}")
     return value
+
+
+def share_levels(spec: dict):
+    """The levels of a mask: its own, or those that keep the "upper" or "lower" share of a field with one value per piece."""
+    for key in ("upper", "lower"):
+        if key in spec:
+            share = min(max(float(spec[key]), 0.0), 1.0)
+            low, high = 1.0 - share * 1.02 + 0.0, 1.0 - share * 1.02 + 0.02
+            return [low, high] if key == "upper" else [1.0 - low, 1.0 - high]
+    return spec.get("levels")
 
 
 def substitute(value, params: dict):

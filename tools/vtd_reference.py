@@ -688,6 +688,30 @@ def cmd_clean_normal(args) -> None:
           f"{100 * (near[..., 0] < t).mean():.1f} % flattened")
 
 
+# ---------------------------------------------------------------- pieces
+def cmd_pieces(args) -> None:
+    import vtd_pieces
+
+    maps, out = Path(args.maps), Path(args.out)
+    info = json.loads((maps / "mesh_info.json").read_text(encoding="utf-8"))
+    normal = read_image(Path(args.normal))[..., :3] * 2.0 - 1.0
+    if args.directx:
+        normal[..., 1] *= -1.0
+    size = normal.shape[0]
+    width = args.width / (info["meters_per_px"] * info["bake_size"] / size)
+    if width < 5:
+        raise SystemExit(f"pieces: {args.width} m is {width:.1f} texels of this texture: too narrow to find")
+    islands = island_ids(maps, size) * coverage(maps, size)
+    light = srgb_to_lab(read_image(Path(args.colors), size)[..., :3])[..., 0] if args.colors else None
+    found = vtd_pieces.read(normal, islands.astype(np.int32), width, light, args.groove, seed=args.seed)
+    out.mkdir(parents=True, exist_ok=True)
+    for name in ("tone", "specks", "gaps", "streaks"):
+        write_gray8(out / f"{name}.png", found[name])
+    area = np.bincount(found["pieces"].ravel())[1:]
+    print(f"pieces: {len(area)} pieces, half of them over {np.median(area) * (args.width / width) ** 2 * 1e4:.2f} cm2, grooves on "
+          f"{100 * (found['gaps'][islands > 0] > 0.5).mean():.1f} % -> {out}")
+
+
 # ---------------------------------------------------------------- labels
 def cmd_labels(args) -> None:
     ref_dir = Path(args.reference)
@@ -783,6 +807,17 @@ def main() -> None:
     p.add_argument("--wider", type=float, default=0.0, help="keep only shapes wider than this many texels of a 2048 map: rough stone, where grain is as steep as the form")
     p.add_argument("--maps", help="the baked maps folder: --wider then never averages over the border of a UV island")
     p.set_defaults(func=cmd_clean_normal)
+
+    p = sub.add_parser("pieces", help="the strips, bricks or tiles an original normal shows, as masks (vtd_pieces.py)")
+    p.add_argument("normal")
+    p.add_argument("maps")
+    p.add_argument("--width", type=float, required=True, help="of one piece in meters")
+    p.add_argument("--colors", help="the original's base color: tone and specks of every piece follow it; without, they are random")
+    p.add_argument("--groove", type=float, default=1.0, help="lower when pieces run together, higher when they are cut up")
+    p.add_argument("--directx", action="store_true", help="the normal map is DirectX (green down)")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--out", required=True)
+    p.set_defaults(func=cmd_pieces)
 
     p = sub.add_parser("labels")
     p.add_argument("reference")

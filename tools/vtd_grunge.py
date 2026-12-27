@@ -1142,6 +1142,89 @@ def weave(meters, valid, rng, scale=1.0, size=0.0008, pattern="plain", ribs=0.6,
     return ctx.image(1.0 - depth * (1.0 - field))
 
 
+@grunge("strips", "woven strips of bamboo, cane, palm or bark: flat ribbons that pass over and under each other, each piece you see with its own tone")
+def strips(meters, valid, rng, scale=1.0, size=0.01, pattern="twill", gap=0.06, uneven=0.4, wander=0.35, fray=0.35, turn=0.0,
+           direction="uv", output="relief", least=6.0, **_):
+    """Flat strips, along the UV axes of every island as in `weave`, but wide enough to see what each of them is made of.
+
+    size       from one strip to the next in meters (0.003 fine hats, 0.006 mats and caskets, 0.01 baskets, 0.03 fences; times scale)
+    pattern    as in weave: twill (over two, under two) is the usual basket, plain a chair seat, herringbone and basket too
+    gap        share of the pitch that stays open between two strips
+    uneven     0-1: how much one strip differs from the next in width and tone
+    wander     how far they stray from a straight line, in strips
+    fray       0-1: how ragged their edges are; split and used strips are never cut straight
+    turn, direction  as in weave
+    output     "relief" (the surface; for a "detail" with "depth_mm"), "gaps" (1 between the strips and where one dives under
+               another), "piece" (0-1, an own value for every piece that shows between two crossings), "tone" (an own value
+               for every strip), "upright" (1 where an upright strip lies on top) or "fiber" (0-1: streaks that run along whatever
+               strip lies on top)
+    """
+    outputs = ("relief", "gaps", "piece", "tone", "upright", "fiber")
+    if pattern not in WEAVES:
+        raise SystemExit(f"strips: unknown pattern {pattern!r}; it has {', '.join(WEAVES)}")
+    if output not in outputs:
+        raise SystemExit(f"strips: unknown output {output!r}; it has {', '.join(outputs)}")
+    ctx = _Ctx(meters, valid)
+    seed = _seed(rng)
+    pitch = max(float(size) * float(scale), float(least) * ctx.lattice)
+    s, t, right, down = _threads(ctx, direction, turn, seed)
+    top = WEAVES[pattern]
+    half = _F32(0.5 * (1.0 - float(gap)))
+
+    def value(a, b, salt):
+        h = a.astype(np.uint32) * np.uint32(0x8DA6B343) ^ b.astype(np.uint32) * np.uint32(0xD8163841)
+        return _u(_fmix(h ^ np.uint32((seed * 0x9E3779B1 + salt) & _M32)), 3)
+
+    def fn(p, s_, t_, right_, down_):
+        stray = [_F32(wander * 2.0) * (noise3(p * _F32(1.0 / (9.0 * pitch)) + _F32(9.1 * k), seed + k) - _F32(0.5)) for k in range(2)]
+        rag = [_F32(fray * 0.36) * (fbm(p, 1.0 / (0.55 * pitch), 3, seed + 7 + k, 0.6) - _F32(0.5)) for k in range(2)] if fray else [_F32(0.0)] * 2
+        out = np.zeros(len(p), np.float32)
+        for a, b in ((-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)):
+            i_, j_ = ((v + a * right_[:, k] + b * down_[:, k]) / _F32(pitch) + stray[k] for k, v in enumerate((s_, t_)))
+            i, j = np.floor(i_), np.floor(j_)
+            fi, fj = i_ - i - _F32(0.5), j_ - j - _F32(0.5)
+            i, j = i.astype(np.int32), j.astype(np.int32)
+            zero = np.zeros_like(i)
+            own = [value(i, zero, 11), value(j, zero, 23)]
+            over = np.where(top(i, j), _F32(1.0), _F32(-1.0))
+            wide = [half * (_F32(1.0) - _F32(0.3 * uneven) * o) + r for o, r in zip(own, rag)]
+            inside = [np.abs(f) < w for f, w in zip((fi, fj), wide)]
+            upright = np.where(over > 0, inside[0] | ~inside[1], inside[0] & ~inside[1])
+            if output in ("piece", "fiber"):  # walk back along the strip to where this piece comes up
+                start = [i.copy(), j.copy()]
+                for k, (row, col) in enumerate(((i, j - 1), (i - 1, j))):
+                    going = np.ones(len(i), bool)
+                    for back in range(6):
+                        lies = top(row, col - back) if k == 0 else ~np.asarray(top(row - back, col), bool)
+                        going &= np.asarray(lies, bool)
+                        start[1 - k] -= going
+                piece = np.where(upright, value(i, start[1], 37), value(start[0], j, 53))
+            if output == "piece":
+                out += piece
+            elif output == "tone":
+                out += np.where(upright, own[0], own[1])
+            elif output == "upright":
+                out += upright
+            elif output == "fiber":
+                across, along = np.where(upright, i_, j_), np.where(upright, j_, i_)
+                q = np.stack([across * _F32(9.0), along * _F32(0.35), piece * _F32(97.0) + np.where(upright, _F32(0.0), _F32(131.0))], axis=-1).astype(np.float32)
+                out += _F32(0.6) * noise3(q, seed + 5) + _F32(0.4) * noise3(q * _F32(2.3), seed + 6)
+            else:
+                next_j = np.where(top(i, j + np.where(fj > 0, 1, -1)), _F32(1.0), _F32(-1.0))
+                next_i = np.where(top(i + np.where(fi > 0, 1, -1), j), _F32(1.0), _F32(-1.0))
+                bend = [over + (nxt - over) * smoothstep(0.22, 0.78, np.abs(f)) for nxt, f in ((next_j, fj), (next_i, fi))]
+                # a ribbon: level across, its two edges rounded off
+                flat = [np.sqrt(np.clip(1.0 - np.clip((np.abs(f) / w - _F32(0.72)) / _F32(0.28), 0.0, 1.0) ** 2, 0.0, 1.0)) for f, w in ((fi, wide[0]), (fj, wide[1]))]
+                up = flat[0] * (_F32(0.55) + _F32(0.45) * bend[0]) * inside[0]
+                level = flat[1] * (_F32(0.55) - _F32(0.45) * bend[1]) * inside[1]
+                out += np.maximum(up, level)
+        return out * _F32(0.25)
+    field = ctx.map(fn, s, t, right, down)
+    if output == "gaps":
+        return ctx.image(np.clip((0.72 - field) / 0.6, 0.0, 1.0))
+    return ctx.image(field)
+
+
 # ---------------------------------------------------------------- scratches
 @grunge("scratches", "thin random line segments")
 def scratches(meters, valid, rng, scale=1.0, density=0.4, length=0.05, direction="random",
