@@ -68,6 +68,12 @@ Against the original textures of the trained props:
 6. **Export presets**: Unreal (ORM, DirectX normal), Unity mask map, glTF, 8 or 16 bits, file names, UDIM.
 7. **Change by words or by marking**: "more dirt on the left handle", or a scribble on a render that becomes a mask.
 8. **A live viewport** in the browser with the brief's keys as sliders.
+
+## Beside the main road: stylized (experimental)
+
+Realistic is what VTD is for. A hand-painted style runs beside it since 27/12, opt-in (`"style": "painted"`, `tools/vtd_paint.py`). Before it can
+drop the word experimental: light that does not come from one fixed side, lettering that survives the brush, painted chips and cracks with a shape of their
+own, and checks with numbers for it, as the realistic side has.
 9. **Filters**: slope blur, directional warp, sharpen, curves.
 10. **Saved looks**: a finished brief as a named preset with parameters (what a smart material is).
 

@@ -60,7 +60,10 @@ SOURCES = {  # mask sources and the keys only they read
 PLACES = {
     "recipe": _words("size maps layers bbox_size base_normal base_normal_directx ambient_occlusion height_normal_strength normal_bits "
                      "wear microsurface physical_scale material_classes material_rules ground_m antialias crisp dirt_soften "
-                     "noise_style noise_detail noise_space look"),
+                     "noise_style noise_detail noise_space look style"),
+    "style": _words("name seed stroke simplify saturation contrast lift key light warm cool shadow darkest marks keep color_play gloss_from_color metal "
+                    "normal_from_strokes detail_normal relief brushes edges creases"),
+    "brush": _words("name width spacing aspect opacity dry gate sway cross taper where error from amount lighter darker"),
     "layer": _words("name material params textures fill decal adjust detail rest mask mask_ops mask_invert mask_levels mask_blur "
                     "mask_channel opacity only except effect rules intensity thin shading soften edge crisp halo blend channels "
                     "height_blend height_offset step_mm height_edge normal_strength relief uv_rotate part_offset part_variation "
@@ -391,6 +394,12 @@ class Check:
         self.options(recipe, "dirt_soften", "recipe", "soften")
         if recipe.get("look", 2) not in (1, 2):
             self.errors.append(f'recipe: "look" is 2 (the mask presets of today) or 1 (those from before December 2026), got {json.dumps(recipe["look"])[:60]}')
+        if recipe.get("style"):
+            import vtd_paint  # only a stylized recipe needs it
+            try:
+                vtd_paint.load_style(recipe["style"])
+            except SystemExit as error:
+                self.errors.append(f"recipe: {error}")
         classes = recipe.get("material_classes") if isinstance(recipe.get("material_classes"), dict) else {}
         rules = recipe.get("material_rules") if isinstance(recipe.get("material_rules"), dict) else {}
         for key, name in [("material_classes", c) for c in classes.values()] + [("material_rules", c) for c in rules]:

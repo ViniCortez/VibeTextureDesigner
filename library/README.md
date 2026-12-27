@@ -10,6 +10,7 @@ What the tools draw with, and what they know. All of it is plain JSON; the files
 | [`materials/`](materials/README.md) | 22 materials, clean surfaces to age | `{"material": "steel_painted"}` with `params` |
 | [`masks/`](masks/README.md) | 19 mask presets for wear and dirt | `{"source": "preset", "name": "edge_wear"}` |
 | `../tools/vtd_grunge.py` | 19 grunges, evaluated in 3D | `{"source": "grunge", "name": "leaks"}` |
+| `styles/` | experimental: `painted` (hand-painted strokes) and `kuwahara` (its clean-up filter alone); the default is no style, realistic | `{"style": "painted"}`, see [`vtd-stylized`](../skills/vtd-stylized/SKILL.md) |
 
 `python tools/vtd_scans.py list` shows the scans with their real size in meters; `just fetch-scans` downloads all of them (about
 700 MB at 2k) for offline work. They are CC0 1.0 and not stored in this repository; the tool takes them from Poly Haven's public API.

@@ -101,6 +101,18 @@ every change. The numbers never replace the look: `tools/vtd_compare.py review` 
 The models come from [Poly Haven](https://polyhaven.com) (CC0) and are not in the repository; the crate, the drum and the
 excavator are modelled in it. Each folder has its brief or recipe and the steps to rebuild it.
 
+## A second style, experimental
+
+VTD is made for realistic textures and that stays the default. An opt-in style, still **experimental**, repaints a finished set
+with flat brush strokes that follow the form, warm light and cool shadow, painted edges, and gloss and relief from the same strokes.
+
+```json
+{"object": "used red steel cash box", "style": "painted"}
+```
+
+`tools/vtd_paint.py` does the same to textures you already have. How it works, its keys and its limits are in
+[`vtd-stylized`](skills/vtd-stylized/SKILL.md).
+
 ## How it works
 
 1. **Bake** the mesh in Blender: position, normals, curvature, near and far occlusion, UV islands, material ids and rounded
@@ -161,7 +173,7 @@ Python 3.11+ and Blender 4.2+, on Linux, macOS or Windows. Rust 1.85+ only for t
 | Blender | `blender` on the PATH | the folder of `blender.exe` on the PATH |
 | Scans for offline work | `just fetch-scans` (about 700 MB) | the same |
 
-numba is optional: without it everything still runs on numpy, several times slower. `cargo build --release` builds the `vtd` tool:
+numba is optional: without it everything still runs on numpy, several times slower (only the experimental painted style needs it). `cargo build --release` builds the `vtd` tool:
 `vtd seamless fix`, `vtd tiling check`, `vtd pbr normal` and `vtd pbr pack-orm`.
 
 The first prop, with `python` standing for the one in `.venv`:
@@ -186,6 +198,7 @@ blender -b --factory-startup -P tools/blender/render_preview.py -- --mesh jerryc
 | `tools/vtd_regress.py` | rebuilds the trained props and says what a change made better or worse |
 | `tools/vtd_reference.py` | reads regions, shape detail and printed art from finished textures |
 | `tools/vtd_recipe.py`, `tools/vtd_decals.py`, `tools/vtd_form.py` | check a recipe; find a spot for a decal; maps of shelter, sky and rounded edges |
+| `tools/vtd_paint.py` | experimental: paints a finished set over with brush strokes |
 | `tools/vtd_scans.py`, `tools/fetch_material.py` | the scan library; other CC0 materials and models |
 | `tools/material_sheet.py`, `tools/vtd_swatch.py`, `tools/mask_sheet.py`, `tools/grunge_sheet.py` | contact sheets of the library |
 | `tools/token_report.py` | what a job cost in tokens |
@@ -194,7 +207,7 @@ blender -b --factory-startup -P tools/blender/render_preview.py -- --mesh jerryc
 
 [`skills/`](skills/README.md) holds agent skills (`SKILL.md` files). `vtd-texturing` is the whole job in order, with all rules in one
 table and one page per material; `vtd-realistic` says what belongs on a surface and why; `vtd-render-compare` is the look every
-result gets before anyone calls it done. Point your agent at them and describe the object.
+result gets before anyone calls it done. `vtd-stylized` is the experimental painted style. Point your agent at them and describe the object.
 
 ## Credits
 

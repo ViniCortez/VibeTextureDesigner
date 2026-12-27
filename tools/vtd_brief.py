@@ -43,7 +43,7 @@ RUSTS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted", "cast
 
 
 KEYS = {  # where a key may stand -> the keys known there
-    "brief": _words("object condition look seed size parts decals stitches skip tweak wear exposure rest occlusion interior filled underside "
+    "brief": _words("object condition look style seed size parts decals stitches skip tweak wear exposure rest occlusion interior filled underside "
                     "layers crisp base_normal material_rules bevel relief finish grain effect_relief"),
     "part": _words("name material color roughness metallic params fill class where finish grain mottle mottle_scale relief wear "
                    "imperfections substrate exposure seed") + SCAN_KEYS,

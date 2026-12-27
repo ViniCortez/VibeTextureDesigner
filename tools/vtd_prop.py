@@ -1114,8 +1114,8 @@ def cmd_build(args) -> None:
         recipe.update(look=2, noise_style="natural", noise_detail=0.9, noise_space="isotropic", dirt_soften={"style": "torn"})
     if (maps / "ambient_occlusion.png").is_file():
         recipe["ambient_occlusion"] = str(maps / "ambient_occlusion.png")
-    for key in ("base_normal", "material_rules"):
-        if key in brief:
+    for key in ("base_normal", "material_rules", "style"):
+        if brief.get(key) is not None:
             recipe[key] = brief[key]
     # Bevels: bake_mesh_maps --bevel-radius rounds every hard edge of the low-poly (raised
     # letters, panel and lever edges), the part of a Poly Haven normal map that comes from its
@@ -1145,6 +1145,8 @@ def cmd_build(args) -> None:
     for kind, lines in zip(("ERROR", "WARNING"), vtd_recipe.check(recipe, out.parent)):
         for line in lines:
             print(f"{kind} recipe, {line}", file=sys.stderr)
+    if recipe.get("style"):
+        print("style: painted over at the end, stroke by stroke (EXPERIMENTAL; without \"style\" the result is the realistic one)")
     print(f"recipe {out}: {len(layers)} layers, condition {condition}, look {look}" + (f", seed {seed}" if look > 1 else "")
           + (f", relief x{relief:.2f} ({mm:.2f} mm texels)" if mm else ""))
 

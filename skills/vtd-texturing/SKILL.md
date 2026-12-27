@@ -112,6 +112,7 @@ the others; `palette` reads colors and a gloss hint from the photo.
 | `base_normal` | the original's cleaned normal map; the baked bevels are taken without it |
 | `tweak`, `skip` | change or drop a layer the build writes, by its name in the recipe: `"tweak": {"grime": {"opacity": 0.3}}` |
 | `layers` | recipe layers of your own, on top (recipe.md) |
+| `style` | leave it out: realistic. `"painted"` is a hand-painted look, **experimental**, only when the user asks for it: open [`vtd-stylized`](../vtd-stylized/SKILL.md) |
 | `seed`, `look` | every `object` gets its own stains, `"seed": 1` others; `"look": 1` gives a recipe as before December 2026 |
 
 - The wear is a share of the surface, on any object: chips 0.8 % used, 2.5 worn, 6 heavy; rubbed edges 3.5, 6.3, 9; rust

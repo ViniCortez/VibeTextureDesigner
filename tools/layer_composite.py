@@ -40,6 +40,8 @@ Recipe keys:
                               overrides entries.
   look                        2: the mask presets of today; vtd_prop.py build writes it. 1, and a recipe with neither
                               "look" nor "noise_style": those from before December 2026 (vtd_look1.py)
+  style                       EXPERIMENTAL, off by default: "painted" repaints the finished maps in brush strokes, {"name":
+                              "painted", "stroke": 1.3, ...} changes its keys (tools/vtd_paint.py, library/styles/)
   physical_scale              true (default): presets and noise keep their real size in meters
                               on any object. A preset tuned on a 1.6 m prop gets the same
                               centimeter-sized patches on a 9 m machine instead of patches 6x
@@ -3023,10 +3025,16 @@ def run(args, recipe: dict, base: Path, contexts: list) -> dict:
                                       on_layer=keep_frame, until=args.until)
     regions = ctx.regions.report() if ctx.regions is not None else []
     if args.preview:
+        if recipe.get("style"):
+            log("the preview shows the layers only: \"style\" repaints the full maps")
         Image.fromarray(to_8bit(result["basecolor"])).save(args.out / "basecolor.png")
         return {"out": str(args.out), "size": size, "preview": str(preview_sheet(frames, args.out)), "layers": report,
                 "materials": regions}
-    save_maps(finish(result, recipe, base, ctx, size), args.out, int(recipe.get("normal_bits", 16)))
+    maps = finish(result, recipe, base, ctx, size)
+    if recipe.get("style") and not args.until:
+        import vtd_paint  # nothing of it is loaded for a realistic recipe
+        maps = vtd_paint.paint(maps, ctx.maps, vtd_paint.load_style(recipe["style"]))
+    save_maps(maps, args.out, int(recipe.get("normal_bits", 16)))
     trim_cache(work)
     return {"out": str(args.out), "size": size, "normal": "OpenGL", "layers": report, "materials": regions}
 
