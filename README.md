@@ -143,7 +143,7 @@ Big assets with many materials (vehicles, machines) are handled for you:
 | | What | In a recipe |
 |---|---|---|
 | Scans | 48 scans of real surfaces (wood, metal, rust, concrete, plaster, brick, stone, ground, asphalt, tiles, roofing, fabric, leather), downloaded on first use and cached | `{"textures": "scan:rough_wood"}` |
-| Materials | 28 procedural materials (bare, painted, galvanized and rusting steel, weathered zinc, cast iron, forged iron, rusted iron, aluminum, copper, brass, aged bronze, rubber, plastic, varnished wood, old bare wood, woven strips of bamboo or cane, cane binding, concrete, weathered stone, marble, painted plaster, glazed ceramic, terracotta, leather, woven fabric, cardboard, packing tape) | `{"material": "steel_painted"}` |
+| Materials | 29 procedural materials (bare, painted, galvanized and rusting steel, weathered zinc, cast iron, forged iron, rusted iron, aluminum, copper, brass, aged bronze, rubber, old rubber with a molded tread, plastic, varnished wood, old bare wood, woven strips of bamboo or cane, cane binding, concrete, weathered stone, marble, painted plaster, glazed ceramic, terracotta, leather, woven fabric, cardboard, packing tape) | `{"material": "steel_painted"}` |
 | Mask presets | 19 mask presets for wear and dirt (edge wear, chips, flakes, handling, scratches, creases, rims, ground dirt, dust, water, drips, rust, sun fade, peeling paint) | `{"source": "preset", "name": "edge_wear"}` |
 | Grunges | 21 grunges (grains, spots, speckle, pitting, blotches, mottle, scratches, fibers, smudges, cracks, leaks, dust, splatter, peel, pebble, creases, wrinkles, folds, weave, strips, texel grain) | `{"source": "grunge", "name": "leaks"}` |
 
@@ -182,7 +182,7 @@ blender -b --factory-startup -P tools/blender/render_preview.py -- --mesh jerryc
 | `tools/layer_composite.py` | recipe to maps |
 | `tools/vtd_compare.py` | renders a result and its original in the same light and shows where they differ |
 | `tools/vtd_look.py` | two scores against an original: is it the same kind of surface, and are the marks where they were |
-| `tools/vtd_check.py` | 48 numbered checks for the rules in the skill, with or without an original |
+| `tools/vtd_check.py` | 49 numbered checks for the rules in the skill, with or without an original |
 | `tools/vtd_border.py` | what the color does on both sides of a border (rust and steel, a chip and its paint), in millimeters, and how a cloud of dirt thins out |
 | `tools/vtd_regress.py` | rebuilds the trained props and says what a change made better or worse |
 | `tools/vtd_reference.py` | reads regions, shape detail and printed art from finished textures |

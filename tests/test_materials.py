@@ -57,6 +57,8 @@ MATERIALS = {
     "plaster_painted": {"row": "plaster", "colors": ("#e6e0d2", "#4a5d52"), "rough": (0.7, 0.12), "tone": (1.5, 5.0)},
     "plastic": {"row": "plastic_new", "colors": ("#e8e6e0", "#141414"), "rough": (0.35, 0.12), "tone": (1.0, 2.5)},
     "rubber": {"row": "rubber_new", "colors": ("#7a4a3a", "#1c1c1c"), "rough": (0.75, 0.12), "tone": (1.0, 4.0)},
+    "rubber_aged": {"row": "rubber_new", "colors": ("#7a4a3a", "#1c1c1c"), "rough": (0.76, 0.12), "tone": (1.0, 7.0), "until": {"normal": 3},
+                    "params": {"bloom": 0, "dust": 0, "cracks": 0}},  # the film, the crumbs and the pattern: test_molded
     "steel_bare": {"row": "steel_new", "colors": ("#c4c6c7", "#4a4c50"), "rough": (0.35, 0.12), "tone": (1.0, 4.0)},
     "steel_rusting": {"row": "steel_dull", "colors": ("#808183", "#5d6066"), "rough": (0.42, 0.12), "tone": (4.0, 17.0), "params": {"rust": 0}},  # the rust: test_rusting
     "steel_galvanized": {"row": "zinc", "colors": ("#b8bbbe", "#7d8083"), "rough": (0.4, 0.2), "tone": (1.5, 7.0)},

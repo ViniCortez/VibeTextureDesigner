@@ -36,10 +36,12 @@ from PIL import Image, ImageFilter
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtd_brief  # noqa: E402
 import vtd_look  # noqa: E402
+import vtd_molded  # noqa: E402
 import vtd_morph  # noqa: E402
 import vtd_pieces  # noqa: E402
 from vtd_reference import (box, broken_maps, coverage, find_map, gray, island_ids, lines, material_ids, pale_lines, read_image,  # noqa: E402
                            read_map, region_names, srgb_to_lab)
+from vtd_image import file_name  # noqa: E402
 import vtd_recipe  # noqa: E402
 import vtd_regions  # noqa: E402
 
@@ -85,6 +87,7 @@ LIMITS = {
     "haze": (0.35, 0.12, 0.6),  # check 44: a cloud that thins out has this much of it between the two tones, specks of this contrast there,
     # and a build must have this share of both; old zinc 0.59 and 0.16, a torn mask on it 0.41 and 0.09
     "weathering": (10.0, 2.5, 0.5),  # check 45: an original this much paler above (L*) whose hue drifts this far stood outdoors; share of both a build must show
+    "mold": (0.2, 0.5),  # check 48: share of the original's fine change that comes back a whole number of times round the axis (color 0.28, gloss 0.63 on a tread; 0.00-0.09 on sixteen other props), share of it a build must show
     "pieces": (0.115, 0.15, 0.5),  # check 47: how sharp the original's grooves are (0.12-0.22 on woven strips, 0.00-0.11 on fourteen other props), how much more its color steps across them than elsewhere (0.18-0.33), share of both a build must show
     "patina": (0.05, 0.05, 1.5, 0.5),  # check 46: least share of a part under patina and bare, an original this much duller (roughness) and this many times rougher in relief under it; share of both a build must show
     "rust_relief": 1.1,      # rust must be rougher in the normal map than the paint around it
@@ -276,7 +279,7 @@ class Job:
 
     def mask(self, name: str) -> np.ndarray | None:
         if name not in self._mask:
-            path = self.out / "masks" / f"{name}.png"
+            path = self.out / "masks" / f"{file_name(name)}.png"
             self._mask[name] = gray(read_image(path, self.size)) if path.is_file() else None
         return self._mask[name]
 
@@ -763,9 +766,14 @@ def scratches_in_the_relief(job: Job) -> None:
     mine, orig = (lines(normal_xy(job.get(side, "normal"))) for side in "or")
     least, times = LIMITS["scratch_slope"]
     woven = {p["name"] for p in job.parts if p.get("material") in ("wicker", "cane_bound")}
+    molded = {p["name"] for p in job.parts if (p.get("params") or {}).get("pattern", "none") not in ("none", None, [])
+              and (p.get("params") or {}).get("depth_mm", 1.0)}
     for name, sel in job.judged("no scratches in the normal map", flat, 20000):
         if name in woven:  # its strips are straight edges, and in a photo's version they lie elsewhere
             job.rep.skip("no scratches in the normal map", "woven strips are straight edges themselves (check 47 judges them)", name)
+            continue
+        if name in molded:
+            job.rep.skip("no scratches in the normal map", "the grooves of its mold are lines themselves (check 48 judges them)", name)
             continue
         limit = max(least, times * max(float(np.median(x[sel])) for x in (mine, orig)))
         new = float((sel & (mine > limit) & ~near_mask(orig > 0.6 * limit, 3)).sum() / sel.sum())
@@ -1077,6 +1085,34 @@ def tone_steps_at_grooves(job: Job) -> None:
         mine = piecewise(job.lightness("o"), job.get("o", "normal") * 2.0 - 1.0, sel, unit)
         job.rep.add(words, mine[0] >= part * orig[0] and mine[1] - 1.0 >= part * (orig[1] - 1.0),
                     f"{name}: the color steps {mine[1]:.2f}x as much across a groove as elsewhere (ref {orig[1]:.2f}x), grooves {mine[0]:.3f} sharp (ref {orig[0]:.3f})")
+
+
+@check(48, "detail", "what a mold repeats is drawn", needs=("ref basecolor", "position", "world_space_normals"))
+def mold_repeats(job: Job) -> None:
+    """Rule 70: grooves and ribs that a mold repeats round the axis (a tread, a roller, a knurled knob) are counted by the eye, and
+    their floors are dark and dull. A mesh leaves them out, so a build without a pattern was a smooth black ring; with the original's
+    normal alone the grooves had the color and the gloss of the top. On the whole object: where the original's color or gloss comes
+    back a whole number of times round the axis, so does the build's. No other object of the training repeats over 0.1."""
+    words, (least, part) = "what a mold repeats is drawn", LIMITS["mold"]
+    info = job.maps / "mesh_info.json"
+    if not info.is_file():
+        job.rep.skip(words, "no mesh_info.json in the baked maps")
+        return
+    extent = np.asarray(json.loads(info.read_text(encoding="utf-8"))["bbox_size_m"], np.float64)
+    step = np.s_[::job.px(2), ::job.px(2)]
+    on = job.covered[step]
+    where = vtd_molded.unroll(job.map("position", None)[step][on][:, :3] * extent, job.map("world_space_normals", None)[step][on][:, :3] * 2.0 - 1.0,
+                              *vtd_molded.frame(extent))
+    for channel, word in (("basecolor", "color"), ("roughness", "gloss")):
+        if job.get("r", channel) is None or job.get("o", channel) is None:
+            continue
+        mine, orig = (vtd_molded.repeats((job.lightness(side) if channel == "basecolor" else job.get(side, channel))[step][on], where) for side in "or")
+        if orig[0] < least:
+            job.rep.skip(words, f"the original's {word} does not repeat round the axis ({orig[0]:.2f}, from {least:.2f} it does)")
+            continue
+        need = min(least, part * orig[0])
+        job.rep.add(words, mine[0] >= need, f"{word}: {mine[0]:.0%} of its fine change comes back {mine[1]} times round the axis vs ref {orig[0]:.0%}, "
+                    f"{orig[1]} times (min {need:.0%})")
 
 
 @check(6, "relief", "rust has relief", needs=("masks", "normal"))

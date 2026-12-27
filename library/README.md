@@ -7,8 +7,9 @@ What the tools draw with, and what they know. All of it is plain JSON; the files
 | Folder / file | What | Used as |
 |---|---|---|
 | `scans.json` | 48 scans of real surfaces from Poly Haven (CC0), downloaded on first use into `.cache/scans` | `{"textures": "scan:rough_wood"}` |
-| [`materials/`](materials/README.md) | 28 materials, clean surfaces to age | `{"material": "steel_painted"}` with `params` |
+| [`materials/`](materials/README.md) | 29 materials, clean surfaces to age | `{"material": "steel_painted"}` with `params` |
 | [`masks/`](masks/README.md) | 19 mask presets for wear and dirt | `{"source": "preset", "name": "edge_wear"}` |
+| [`molded.json`](molded.json) | 4 patterns a mold repeats round an axis: a road tread, ribs, blocks, the side wall of a tire | `{"source": "molded", "pattern": "road"}`, `"pattern"` of `rubber_aged` |
 | `../tools/vtd_grunge.py` | 21 grunges, evaluated in 3D | `{"source": "grunge", "name": "leaks"}` |
 
 `python tools/vtd_scans.py list` shows the scans with their real size in meters; `just fetch-scans` downloads all of them (about

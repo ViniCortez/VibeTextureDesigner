@@ -1,6 +1,6 @@
 # Plastic, rubber, glass and screens
 
-Classes `plastic`, `rubber`, `glass`, `lens`. Rules 8, 13, 15, 34, 43, 44.
+Classes `plastic`, `rubber`, `glass`, `lens`. Rules 8, 13, 15, 34, 43, 44, 70.
 
 ```json
 {"object": "old television", "condition": "light",
@@ -67,8 +67,35 @@ dust and hand smudges: a few L* on top, up to 7 on the front, which faces the us
 
 - Even, matte and very dark: L* 13 at roughness 0.75 on rubber tiles, 0.46 on glossy boots. New rubber
   has no flecks and no brown clouds; they come from dust and age.
-- Tread, ribs and knurling belong to the mesh. A smooth tyre wall takes `"relief": 0`.
+- Tread, ribs and knurling that the mesh lacks are drawn round the axis: next section.
 - Sheltered rubber is much rougher (+0.24 on a tyre), contact makes it smoother.
 - Its own texture set gets no grain (rule 34): a green stipple over the smooth boots came from that.
   The build leaves a part alone whose `"textures"` is a folder; `"grain"` on the part forces it.
 - Dust on glossy rubber stays at 0.15, water stains at 0 (dirt.md).
+
+## Old rubber and what a mold repeats (rule 70)
+
+Tires, tracks, rollers, mats, hoses and seals after years outside. Material `rubber_aged`; measured on an old road tire:
+
+- **The film.** Three quarters of a tread lie under a grey-brown film (L* 17 to 21, #37332f, roughness 0.60). Where it tore, the rubber is
+  nearly black (L* 4, #0e0d0b, 0.72). The edge is bitten at every size and holds pale crumbs of mud. One grey all over is a new tire in fog.
+- **The side wall** is darker (median L* 4) and carries the film as a veil in wide soft patches, more of it toward the rim, where water stood:
+  `"bloom": 0.4, "film": 0.55, "torn": 0.7, "bloom_size": 0.16`. The same torn film as on the tread looks like camouflage there.
+- **The inside** never saw sun or road: brown, dull everywhere (roughness 1), hardly any relief. Give it `"polish": 0, "dust": 0, "cracks": 0`.
+- **The grooves** take a fifth of a tread. Floor L* 3, brown-black, roughness 1, whatever lies on top.
+
+`pattern` draws them in space round the axis, so no seam cuts them: `road` (car), `ribs`, `blocks` (truck, tractor), `sidewall` (teeth,
+rings, seams of the mold); `["road", "sidewall"]` on a tire in one part. Count the blocks in the photo: 30 round a car tire, 75 lugs at the
+shoulder. For another count or shape write strokes in place of the name, one repeat each:
+
+```json
+{"pattern": [{"points": [[0.5, 0.8], [0.54, 0.7], [0.27, 0.55, 0.3]], "times": 60, "width_mm": 5, "mirror": true}]}
+```
+
+`points` are [along one repeat, across, depth]: across is 0 in the middle of the tread and 1 at the shoulder; with `"on": "side"` 0 is the
+rim and 1 the shoulder. A roller, a knob or a ribbed cap takes the mask source `molded` in a layer of any material.
+
+**With the original's normal** the grooves have their relief: `"depth_mm": 0`, and a black and white mask of them in `grooves_from`, else
+their floors stay the color and gloss of the blocks. In the original's roughness they are the whitest part of the tread.
+
+Molded letters are a decal with `"around"`, a `height` and the color of the film; side walls carry them on a circle.

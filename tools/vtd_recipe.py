@@ -52,10 +52,11 @@ SOURCES = {  # mask sources and the keys only they read
     "sky": _words("spread"),
     "line": _words("points width_m soft_m ragged seed"),
     "wound": _words("lines points width_m every_m cover lean uneven flat output seed"),
+    "molded": _words("pattern axis center tread_m side_m wall_mm output"),
     "near": _words("of reach_m"),
     "rest": _words("share size_m seed interior flat"),
     "runs": tuple(vtd_runs.KEYS),
-    "decal": _words("image at at_m normal size_m up rotate depth_m angle roughness metallic height bevel_px"),
+    "decal": _words("image at at_m around turn normal size_m up rotate depth_m angle roughness metallic height bevel_px"),
     "spectrum": tuple(k for k in vtd_spectrum.KEYS if k != "source") + ("where",),
 }
 PLACES = {

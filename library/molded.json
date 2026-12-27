@@ -1,0 +1,43 @@
+{
+ "about": "Patterns a mold repeats around an axis, drawn as strokes by tools/vtd_molded.py: [along one repeat, across the band, depth]. Used by the material rubber_aged (\"pattern\") and by the mask source \"molded\". Widths are for a wheel 0.6 m across.",
+ "patterns": {
+  "road": {
+   "doc": "car tire: a wavy middle rib, a row of six-sided blocks on each side of it, slanted lugs, small shoulder blocks",
+   "strokes": [
+    {"points": [[0, 0.12], [0.15, 0.1], [0.3, 0.155], [0.5, 0.125], [0.7, 0.155], [0.85, 0.1], [1, 0.12]], "times": 30, "width_mm": 4.4, "mirror": true},
+    {"points": [[0, 0.405], [0.2, 0.36], [0.35, 0.4], [0.5, 0.385], [0.65, 0.4], [0.8, 0.36], [1, 0.405]], "times": 30, "width_mm": 4, "mirror": true},
+    {"points": [[0.3, 0.155], [0.2, 0.36]], "times": 30, "width_mm": 4.4, "mirror": true},
+    {"points": [[0.7, 0.155], [0.8, 0.36]], "times": 30, "width_mm": 4.4, "mirror": true},
+    {"points": [[0.5, 0.125], [0.5, 0.2], [0.5, 0.235, 0.2]], "times": 30, "width_mm": 4, "mirror": true},
+    {"points": [[0, 0.4], [0, 0.33], [0, 0.3, 0.2]], "times": 30, "width_mm": 4, "mirror": true},
+    {"points": [[0.15, 0.1], [0.24, 0.0], [0.26, -0.02, 0.2]], "times": 30, "width_mm": 4.5, "mirror": true},
+    {"points": [[0.85, 0.1], [0.76, 0.0], [0.74, -0.02, 0.2]], "times": 30, "width_mm": 4.5, "mirror": true},
+    {"points": [[0.5, 0.8], [0.54, 0.7], [0.47, 0.645], [0.27, 0.55], [0.17, 0.5, 0.15]], "times": 75, "width_mm": 5, "mirror": true},
+    {"points": [[0, 0.79], [0.5, 0.81], [1, 0.79]], "times": 75, "width_mm": 2.6, "mirror": true},
+    {"points": [[0, 0.79], [0.2, 0.9], [0.05, 1.02]], "times": 75, "width_mm": 3, "mirror": true},
+    {"points": [[0.5, 0.85, 0.7], [0.68, 0.91], [0.52, 0.97, 0.6]], "times": 75, "width_mm": 3, "mirror": true}]},
+  "ribs": {
+   "doc": "old or front tire: four straight grooves with a slight wave, thin cuts at the shoulder",
+   "strokes": [
+    {"points": [[0, 0.17], [0.5, 0.2], [1, 0.17]], "times": 60, "width_mm": 6, "mirror": true},
+    {"points": [[0, 0.52], [0.5, 0.55], [1, 0.52]], "times": 60, "width_mm": 6, "mirror": true},
+    {"points": [[0.4, 0.78], [0.6, 1.05]], "times": 90, "width_mm": 2.2, "mirror": true}]},
+  "blocks": {
+   "doc": "truck, jeep or tractor: big blocks, wide open grooves across the shoulders",
+   "strokes": [
+    {"points": [[0, 0.0], [0.5, 0.13], [1, 0.0]], "times": 18, "width_mm": 11, "mirror": true},
+    {"points": [[0, 0.5], [0.5, 0.42], [1, 0.5]], "times": 18, "width_mm": 10, "mirror": true},
+    {"points": [[0.5, 0.13], [0.5, 0.42]], "times": 18, "width_mm": 10, "mirror": true},
+    {"points": [[0, 0.5], [0.12, 0.8], [0.12, 1.05]], "times": 18, "width_mm": 17, "mirror": true}]},
+  "sidewall": {
+   "doc": "both side walls of a tire: two bands of fine teeth between rings, the inner one a little deeper, thin seams of the mold",
+   "strokes": [
+    {"points": [[0, 0.205, 0.5], [1, 0.205, 0.5]], "on": "side", "width_mm": 8},
+    {"points": [[0, 0.16], [1, 0.16]], "on": "side", "width_mm": 1.6, "raised": true},
+    {"points": [[0, 0.25], [1, 0.25]], "on": "side", "width_mm": 1.6, "raised": true},
+    {"points": [[0, 0.76], [1, 0.76]], "on": "side", "width_mm": 1.6, "raised": true},
+    {"points": [[0.5, 0.175, 0.7], [0.5, 0.235, 0.7]], "on": "side", "times": 580, "width_mm": 1.0},
+    {"points": [[0.5, 0.78, 0.5], [0.5, 1.02, 0.5]], "on": "side", "times": 720, "width_mm": 1.0},
+    {"points": [[0.5, 0.0, 0.8], [0.5, 1.05, 0.8]], "on": "side", "times": 16, "width_mm": 1.3, "raised": true}]}
+ }
+}

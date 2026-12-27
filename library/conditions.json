@@ -135,7 +135,7 @@
    {"classes": ["fabric"], "effect": "fade", "why": "the sun takes the color out of the dye and leaves its lightness: the middle of a panel first, the seams, where the cloth is double and turned away, last",
     "adjust": {"saturation": -0.2, "brightness": 0.04, "roughness": 0.02}, "opacity": 1.0, "crisp": 0, "thin": false,
     "mask": {"source": {"source": "map:island_edge", "levels": [0.95, 0.0]}, "ops": [{"op": "average", "source": "noise", "size_m": 0.14, "octaves": 6, "gain": 0.5, "noise_detail": 0.3, "seed": 21, "levels": [0.3, 0.7]}], "levels": [0.12, 0.92]}},
-   {"classes": ["paint", "paper", "rubber", "leather"], "effect": "fade", "why": "sun and rain bleach what looks up at the sky first, the walls less",
+   {"classes": ["paint", "paper", "rubber", "leather"], "not_on": ["rubber_aged"], "effect": "fade", "why": "sun and rain bleach what looks up at the sky first, the walls less",
     "adjust": {"brightness": 0.055, "saturation": -0.22, "roughness": 0.06}, "opacity": 0.8, "crisp": 0, "thin": false,
     "mask": {"source": "preset", "name": "sun_fade", "params": {"seed": 21}}}
   ],
@@ -197,14 +197,14 @@
    {"classes": ["fabric"], "effect": "wear", "amount": "share", "why": "the dye rubs off along welts and corners",
     "adjust": {"tint": [1.25, 1.22, 1.2], "saturation": -0.1, "roughness": -0.03}, "opacity": 0.8,
     "mask": {"source": "preset", "name": "edge_wear", "params": {"share": 0.03, "seed": 3}}},
-   {"classes": ["rubber"], "effect": "wear", "amount": "share", "why": "rubber scuffs grey",
+   {"classes": ["rubber"], "not_on": ["rubber_aged"], "effect": "wear", "amount": "share", "why": "rubber scuffs grey",
     "adjust": {"brightness": 0.08, "saturation": -0.2, "roughness": -0.06}, "opacity": 1.0,
     "mask": {"source": "preset", "name": "edge_wear", "params": {"share": 0.04, "seed": 3}}},
    {"classes": ["clay"], "effect": "wear", "amount": "share", "why": "the rim and the foot are rubbed to the raw clay under its fired skin: a little paler and more orange, duller",
     "adjust": {"tint": [1.04, 1.07, 0.93], "roughness": 0.1}, "opacity": 0.9, "crisp": 0,
     "mask": {"source": "preset", "name": "edge_wear", "params": {"share": 0.045, "seed": 3, "soft": 0.5}},
     "mask_ops": [{"op": "multiply", "source": "noise", "size_m": 0.05, "octaves": 3, "seed": 5, "levels": [0.3, 0.6]}]},
-   {"classes": ["stone"], "not_on": ["marble", "stone_weathered"], "effect": "wear", "amount": "share", "why": "corners crumble to the paler inside",
+   {"classes": ["stone"], "not_on": ["marble", "stone_weathered", "rubber_aged"], "effect": "wear", "amount": "share", "why": "corners crumble to the paler inside",
     "adjust": {"brightness": 0.06, "saturation": -0.05, "roughness": 0.05}, "opacity": 0.8,
     "mask": {"source": "preset", "name": "edge_wear", "params": {"share": 0.03, "seed": 3, "soft": 0.4}}},
    {"classes": ["ceramic"], "effect": "wear", "amount": "share", "why": "a glaze rubs matte and pale on its rims",
@@ -315,7 +315,7 @@
    {"classes": ["clay"], "name": "film_warm", "effect": "stains", "amount": "share", "why": "and thinner, orange-brown stretches of it that run round the pot",
     "adjust": {"tint": [0.96, 0.99, 0.9], "saturation": -0.04, "roughness": 0.05}, "opacity": 1.0, "crisp": 0, "soften": false,
     "mask": {"source": "dissolve", "share": 0.25, "size_m": [0.12, 0.06, 0.12], "keep": 0.88, "uneven": 0.6, "soft": 1.2, "seed": 19}},
-   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["steel_rusting", "zinc_weathered", "bronze", "wood_aged", "wicker", "cane_bound", "iron_forged", "marble", "stone_weathered"], "effect": "stains", "why": "dried water: a few pools on what looks up, thin runs from the edge above",
+   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["steel_rusting", "zinc_weathered", "bronze", "wood_aged", "wicker", "cane_bound", "iron_forged", "marble", "stone_weathered", "rubber_aged"], "effect": "stains", "why": "dried water: a few pools on what looks up, thin runs from the edge above",
     "fill": {"basecolor": "#3d3529", "roughness": 0.7}, "opacity": 0.14, "soften": {"style": "torn", "width": 12},
     "mask": {"source": "preset", "name": "water_stains", "params": {"seed": 9}}}
   ],
@@ -337,7 +337,7 @@
     "mask": {"source": "preset", "name": "drips", "params": {"count": 50, "seed": 13}}}
   ],
   "rim_dirt": [
-   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["steel_rusting", "zinc_weathered", "bronze", "wood_aged", "wicker", "cane_bound", "iron_forged", "marble", "stone_weathered"], "effect": "dirt", "why": "dirt stays along the rims of upward faces, the middle is rubbed clean",
+   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["steel_rusting", "zinc_weathered", "bronze", "wood_aged", "wicker", "cane_bound", "iron_forged", "marble", "stone_weathered", "rubber_aged"], "effect": "dirt", "why": "dirt stays along the rims of upward faces, the middle is rubbed clean",
     "fill": {"basecolor": "#3a3229", "roughness": 0.82}, "opacity": 0.22,
     "mask": {"source": "preset", "name": "rim_dirt", "params": {"seed": 12}}}
   ],
@@ -348,7 +348,7 @@
    {"classes": ["clay"], "effect": "dirt", "why": "dirt soaks into unglazed clay: the hollows are browner and duller, there is no film to see",
     "adjust": {"tint": [0.8, 0.77, 0.72], "saturation": -0.05, "roughness": 0.08}, "opacity": 0.6, "soften": {"style": "torn", "width": 12, "tear": 0.35, "seed": 7},
     "mask": {"source": "preset", "name": "cavity_dirt", "params": {"seed": 7}}},
-   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["steel_rusting", "zinc_weathered", "bronze", "wood_aged", "wicker", "cane_bound", "marble", "stone_weathered"], "effect": "dirt", "why": "grime traces the creases and stays in deep corners",
+   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["steel_rusting", "zinc_weathered", "bronze", "wood_aged", "wicker", "cane_bound", "marble", "stone_weathered", "rubber_aged"], "effect": "dirt", "why": "grime traces the creases and stays in deep corners",
     "fill": {"basecolor": "#353128", "roughness": 0.8}, "opacity": 0.34, "soften": {"style": "torn", "width": 12, "tear": 0.35, "seed": 7},
     "mask": {"source": "preset", "name": "cavity_dirt", "params": {"seed": 7}}}
   ],
@@ -362,13 +362,13 @@
    {"classes": ["clay"], "effect": "dirt", "why": "the foot stands in the wet: a little browner",
     "adjust": {"tint": [0.92, 0.9, 0.86], "saturation": -0.15, "roughness": 0.05}, "opacity": 0.4, "soften": {"style": "torn", "width": 64, "seed": 8},
     "mask": {"source": "preset", "name": "ground_dirt", "params": {"seed": 8}}},
-   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["steel_rusting", "zinc_weathered", "bronze", "wood_aged", "wicker", "cane_bound", "iron_forged", "marble", "stone_weathered"], "effect": "dirt", "why": "splashes and floor dirt in the lowest part",
+   {"classes": ["paint", "metal", "chrome", "plastic", "rubber", "wood", "ceramic", "leather", "paper", "stone", "glass", "lens", "unknown"], "not_on": ["steel_rusting", "zinc_weathered", "bronze", "wood_aged", "wicker", "cane_bound", "iron_forged", "marble", "stone_weathered", "rubber_aged"], "effect": "dirt", "why": "splashes and floor dirt in the lowest part",
     "fill": {"basecolor": "#4a4234", "roughness": 0.86}, "opacity": 0.42, "soften": {"style": "torn", "width": 64, "seed": 8},
     "mask": {"source": "preset", "name": "ground_dirt", "params": {"seed": 8}},
     "detail": {"source": "spectrum", "of": "concrete", "amount": {"color": 0.9, "roughness": 1, "normal": 0, "hue": 1}, "seed": 18}}
   ],
   "dust": [
-   {"not_on": ["steel_rusting", "zinc_weathered", "bronze", "stone_weathered"], "effect": "dust", "why": "a film where it settles: open upward faces, thicker in their corners; color only",
+   {"not_on": ["steel_rusting", "zinc_weathered", "bronze", "stone_weathered", "rubber_aged"], "effect": "dust", "why": "a film where it settles: open upward faces, thicker in their corners; color only",
     "fill": {"basecolor": "#8f897b"}, "opacity": 0.16, "soften": false, "crisp": 0.3,
     "mask": {"source": "preset", "name": "top_dust", "params": {"seed": 4}}}
   ]

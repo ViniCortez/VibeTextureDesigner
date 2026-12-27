@@ -204,7 +204,7 @@ Recipe keys:
 
 Mask spec (every key optional except the source):
   "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "height" | "crease" | "material" | "decal"
-             | "streaks" | "runs" | "dissolve" | "random" | "sky" | "rest" | "line" | "wound" | "near"
+             | "streaks" | "runs" | "dissolve" | "random" | "sky" | "rest" | "line" | "wound" | "near" | "molded"
              | "layer:<name>" | "stack:<channel>" | another spec
              ("mask" is accepted as an alias of "source"). "map:curvature" reads
              <maps>/curvature.png from the recipe's maps folder. Four maps of the form are worked out from
@@ -257,6 +257,12 @@ Mask spec (every key optional except the source):
               of points as in "line" (first and last the same: a ring), "every_m" (0.008) from turn to turn, "cover" (0.35) the
               share the turns hide, "lean" (1) turns it climbs on its way round, "uneven" (0.4), "seed"; "flat": true for the rim of a sheet, not a pole. "output": "turns" (1 on
               a turn), "relief" (each a small cord), "tone" (a value for every turn) or "streaks" (0-1, along strip and rim).
+  "molded" source: grooves and ribs that repeat around an axis, drawn in space: the tread and side walls of a tire, a roller, a
+              knob. "pattern": a name of library/molded.json ("road", "ribs", "blocks", "sidewall"), a list of names, or strokes of
+              your own (tools/vtd_molded.py). "output": "grooves" (1 in a groove), "ribs" (1 on what stands out) or "relief" (0.5 the
+              surface, 0 the floor of a groove, 1 the top of a rib); "wall_mm" (1.5) the slope beside a groove, "axis" (short, the
+              shortest side of the object), "center", and by hand, for a tire on its rim: "tread_m" half its width, "side_m" [inner,
+              outer] radius of the side wall.
   "near" source: 1 where the surface touches what "of" (a mask spec) covers, 0 at "reach_m" (0.02) from it, measured
               in space over UV islands and parts and not through a board: the black an iron nail leaves in wood
               ({"source": "near", "of": {"source": "material", "class": ["metal"]}, "reach_m": 0.015}).
@@ -344,6 +350,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtd_grunge  # noqa: E402
 import vtd_look1  # noqa: E402
+import vtd_molded  # noqa: E402
 import vtd_fast  # noqa: E402
 import vtd_morph  # noqa: E402
 import vtd_scans  # noqa: E402
@@ -356,7 +363,7 @@ import vtd_spectrum  # noqa: E402
 
 LIBRARY = Path(__file__).resolve().parent.parent / "library"
 MATERIAL_CRISP = 0.5  # grain on the soft mask edges inside library materials (crisp_transition)
-from vtd_image import (PNG_LEVEL, fbm3_values, hex_detile, mesh_info, pick_index, read_float, resize_plain, resize_tileable,  # noqa: E402
+from vtd_image import (PNG_LEVEL, fbm3_values, file_name, hex_detile, mesh_info, pick_index, read_float, resize_plain, resize_tileable,  # noqa: E402
                        resize_within, sample_wrap, to_8bit, uv_grid, write_png16)
 
 CHANNELS = ("basecolor", "roughness", "metallic", "height", "normal")
@@ -367,7 +374,7 @@ def log(message: str) -> None:
 
 
 # ---------------------------------------------------------------- cache
-ENGINE = ("layer_composite", "vtd_decals", "vtd_fast", "vtd_form", "vtd_grunge", "vtd_image", "vtd_morph", "vtd_regions", "vtd_runs",
+ENGINE = ("layer_composite", "vtd_decals", "vtd_fast", "vtd_form", "vtd_molded", "vtd_grunge", "vtd_image", "vtd_morph", "vtd_regions", "vtd_runs",
           "vtd_spectrum")
 CACHE_LIMIT_MB = 600  # of the work folder; VTD_CACHE_MB changes it
 _STAMPS: dict = {}
@@ -1274,6 +1281,26 @@ class MaskContext:
         out[valid] = value
         return out
 
+    def molded(self, spec: dict) -> np.ndarray:
+        """{"source": "molded", "pattern": "road"}: what a mold repeats around an axis. The other keys are in the module's docstring."""
+        output, drawn = one_of(spec, "output", ("grooves", "relief", "ribs")), vtd_molded.strokes(spec.get("pattern"))
+        valid, normals = self.position()[1], self.world_normals()
+        flat = 0.5 if output == "relief" else 0.0
+        if not drawn:
+            return np.full(valid.shape, flat, np.float32)
+        if normals is None:
+            raise SystemExit('"molded" needs world_space_normals.png in the maps folder')
+
+        def make():
+            center, axis = vtd_molded.frame(self.extent, spec.get("axis", "short"), spec.get("center", (0.5, 0.5, 0.5)))
+            where = vtd_molded.unroll(self.meters()[valid], normals[valid], center, axis, spec.get("tread_m"), spec.get("side_m"))
+            grooves, ribs = vtd_molded.carve(where, drawn, 0.001 * float(spec.get("wall_mm", 1.5)), self.texel_m())
+            out = np.full(valid.shape, flat, np.float32)
+            out[valid] = {"grooves": grooves, "ribs": ribs, "relief": 0.5 - 0.5 * grooves + 0.5 * ribs * (grooves < 0.5)}[output]
+            return out
+        keys = [spec.get(k) for k in ("axis", "center", "tread_m", "side_m", "wall_mm")]
+        return self.cached("molded", [output, vtd_molded.strokes_key(drawn), keys], ("position", "world_space_normals"), make)
+
     def calm(self, spec: dict | None = None) -> np.ndarray:
         """{"source": "rest"}: 1 in the rest zones of the recipe (its rest layer's keys, or this spec's own)."""
         own = {k: v for k, v in (spec or {}).items() if k in REST_AREA_KEYS}
@@ -1699,6 +1726,8 @@ class MaskContext:
             mask = self.line(spec)
         elif source == "wound":
             mask = self.wound(spec)
+        elif source == "molded":
+            mask = self.molded(spec)
         elif source == "near":
             mask = self.near(spec)
         elif source == "runs":
@@ -2723,7 +2752,7 @@ def _composite(layers, ctx, base, work, size, mask_dir, story, on_layer, until, 
     def save_mask(name, mask):
         if mask_dir is not None:
             mask_dir.mkdir(parents=True, exist_ok=True)
-            Image.fromarray(to_8bit(mask)).save(mask_dir / f"{name}.png", compress_level=PNG_LEVEL)
+            Image.fromarray(to_8bit(mask)).save(mask_dir / f"{file_name(name)}.png", compress_level=PNG_LEVEL)
 
     outer, read_later = ctx.where, {word[6:] for word in strings(layers) if word.startswith("layer:")}
     for number, layer in enumerate(layers):
