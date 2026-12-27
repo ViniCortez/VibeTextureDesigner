@@ -51,6 +51,7 @@ SOURCES = {  # mask sources and the keys only they read
     "random": _words("per seed map"),
     "sky": _words("spread"),
     "line": _words("points width_m soft_m ragged seed"),
+    "wound": _words("lines points width_m every_m cover lean uneven flat output seed"),
     "near": _words("of reach_m"),
     "rest": _words("share size_m seed interior flat"),
     "runs": tuple(vtd_runs.KEYS),
@@ -65,7 +66,7 @@ PLACES = {
                     "mask_channel opacity only except effect rules intensity thin shading soften edge crisp halo blend channels "
                     "height_blend height_offset step_mm height_edge normal_strength relief uv_rotate part_offset part_variation "
                     "height_from_color height_normal strips tile detile scan_res roughness_remap tint saturation brightness"),
-    "mask": _words("source mask name channel ops op warp wobble blur invert levels gamma grow breakup edge_falloff border band_mm band_soft_mm band_rough band_seed soften"),
+    "mask": _words("source mask name channel ops op warp wobble blur invert levels upper lower gamma grow breakup edge_falloff border band_mm band_soft_mm band_rough band_seed soften"),
     "fill": CHANNELS[:4],
     "adjust": _words("saturation brightness contrast hue tint roughness metallic"),
     "halo": _words("fringe_mm fringe granular width_mm adjust strength noise noise_mm seed gain lip_mm lip"),

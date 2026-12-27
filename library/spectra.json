@@ -66,6 +66,8 @@
     "steel_bare": "steel_new",
     "iron_forged": "iron_forged",
     "wood_aged": "wood_aged",
+    "wicker": "wood_aged",
+    "cane_bound": "wood_aged",
     "steel_galvanized": "zinc",
     "steel_painted": "paint_new",
     "wood_varnished": "wood_varnished"

@@ -94,4 +94,4 @@ Your own words win over `library/object_types.json`.
 - Rust, scratches, dents or "old" set the condition, unless they speak of a piece with a material of its own ("worn wooden legs").
 - "Metal", "steel" and "aço" alone are painted steel, or what that object is usually made of. "Iron" and "ferro" are cast iron, on a gate or a chair
   painted steel. Say "cast iron", "ferro fundido", "galvanized" or "stainless" when it matters.
-- For cloth, paper and wicker the library has no material: the build stops and says what to use instead.
+- For paper, fur and velvet the library has no material: the build stops and says what to use instead.

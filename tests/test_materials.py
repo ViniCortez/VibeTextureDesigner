@@ -65,6 +65,10 @@ MATERIALS = {
     "steel_painted": {"row": "paint_new", "colors": ("#e6e2d6", "#1f4a30"), "rough": (0.35, 0.12), "tone": (1.0, 4.0)},
     "iron_forged": {"row": "iron_forged", "colors": ("#7a706a", "#453f3d"), "rough": (0.56, 0.14), "tone": (2.0, 7.0), "until": {"normal": 3}},  # then the hammer
     "wood_aged": {"row": "wood_aged", "colors": ("#9a7a55", "#72482a"), "rough": (0.52, 0.14), "tone": (3.0, 14.0), "until": {"normal": 3}},
+    "wicker": {"row": "wood_aged", "colors": ("#b38554", "#8c6a44"), "rough": (0.42, 0.14), "tone": (4.0, 14.0), "until": {"normal": 3},
+               "params": {"pieces": 0, "specks": 0, "streaks": 0, "shade": 0, "relief": 0}},  # the strips: test_wicker
+    "cane_bound": {"row": "wood_aged", "colors": ("#cca875", "#8c6a44"), "rough": (0.5, 0.14), "tone": (6.0, 22.0), "until": {"normal": 3},
+                   "params": {"cover": 0, "relief": 0}},  # the turns: test_wicker
     "wood_varnished": {"row": "wood_varnished", "colors": ("#c08a52", "#6b3f22"), "rough": (0.4, 0.24), "tone": (3.5, 16.0)},
 }
 
@@ -406,3 +410,20 @@ def test_threads_run_straight_and_nothing_lies_between_them_and_the_folds(close,
 def test_denim_has_two_colors_and_a_coated_nylon_one(close, tmp_path):
     light = {two: lightness(build(close, tmp_path, "fabric", color=rgb("#2c3a55"), pattern="twill", two_tone=two, thread=0.0016)["basecolor"]) for two in (0.0, 1.0)}
     assert light[1.0].std() > 2.5 * light[0.0].std()
+
+
+UNHEARD = {("cardboard", "wrinkles"), ("fabric", "yarn"), ("packing_tape", "wrinkles")}  # their looks were tuned without it: change them with their originals
+
+
+@pytest.mark.parametrize("name", MATERIALS)
+def test_a_detail_reaches_what_it_names(name):
+    """A layer's detail only reaches the channels its fill or adjust names. A color swing on a layer without one does nothing,
+    and nothing says so: write "brightness": 0.0 or "roughness": 0.0 in its adjust."""
+    for layer in layers_of(name):
+        adjust = set(layer.get("adjust", {}))
+        has = set(layer.get("fill", {})) | adjust | ({"basecolor"} if adjust & {"saturation", "brightness", "contrast", "hue", "tint"} else set())
+        details = layer.get("detail") or []
+        for detail in details if isinstance(details, list) else [details]:
+            wants = {channel for key, channel in (("color", "basecolor"), ("roughness", "roughness")) if detail.get(key)}
+            if detail.get("source") != "spectrum" and (name, layer["name"]) not in UNHEARD:
+                assert wants <= has, (layer["name"], wants - has)

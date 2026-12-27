@@ -36,6 +36,8 @@ from PIL import Image, ImageFilter
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtd_brief  # noqa: E402
 import vtd_look  # noqa: E402
+import vtd_morph  # noqa: E402
+import vtd_pieces  # noqa: E402
 from vtd_reference import (box, broken_maps, coverage, find_map, gray, island_ids, lines, material_ids, pale_lines, read_image,  # noqa: E402
                            read_map, region_names, srgb_to_lab)
 import vtd_recipe  # noqa: E402
@@ -83,6 +85,7 @@ LIMITS = {
     "haze": (0.35, 0.12, 0.6),  # check 44: a cloud that thins out has this much of it between the two tones, specks of this contrast there,
     # and a build must have this share of both; old zinc 0.59 and 0.16, a torn mask on it 0.41 and 0.09
     "weathering": (10.0, 2.5, 0.5),  # check 45: an original this much paler above (L*) whose hue drifts this far stood outdoors; share of both a build must show
+    "pieces": (0.115, 0.15, 0.5),  # check 47: how sharp the original's grooves are (0.12-0.22 on woven strips, 0.00-0.11 on fourteen other props), how much more its color steps across them than elsewhere (0.18-0.33), share of both a build must show
     "patina": (0.05, 0.05, 1.5, 0.5),  # check 46: least share of a part under patina and bare, an original this much duller (roughness) and this many times rougher in relief under it; share of both a build must show
     "rust_relief": 1.1,      # rust must be rougher in the normal map than the paint around it
     "metal_min": 0.5,        # metal parts keep metallic after dirt
@@ -759,7 +762,11 @@ def scratches_in_the_relief(job: Job) -> None:
         flat &= box((np.abs(curve - 0.5) >= 0.06).astype(np.float32), 6) < 0.01  # bevels are lines of the shape
     mine, orig = (lines(normal_xy(job.get(side, "normal"))) for side in "or")
     least, times = LIMITS["scratch_slope"]
+    woven = {p["name"] for p in job.parts if p.get("material") in ("wicker", "cane_bound")}
     for name, sel in job.judged("no scratches in the normal map", flat, 20000):
+        if name in woven:  # its strips are straight edges, and in a photo's version they lie elsewhere
+            job.rep.skip("no scratches in the normal map", "woven strips are straight edges themselves (check 47 judges them)", name)
+            continue
         limit = max(least, times * max(float(np.median(x[sel])) for x in (mine, orig)))
         new = float((sel & (mine > limit) & ~near_mask(orig > 0.6 * limit, 3)).sum() / sel.sum())
         a, b = (float((x[sel] > limit).mean()) for x in (mine, orig))
@@ -1034,6 +1041,42 @@ def patina_is_a_skin(job: Job) -> None:
             continue
         job.rep.add(words, all(m >= part * o for m, o in zip(mine[2:], orig[2:])),
                     f"{name}: under it {mine[2]:.2f} duller (ref {orig[2]:.2f}), {mine[3]:.1f}x the fine relief (ref {orig[3]:.1f}x)")
+
+
+def piecewise(light: np.ndarray, normal: np.ndarray, sel: np.ndarray, unit: int) -> tuple | None:
+    """(how sharp the sharpest twelfth of a part's grooves is, how much more the color steps across them than elsewhere).
+    `unit` is one texel of a 1024 map."""
+    turn = vtd_morph.gaussian_filter(vtd_pieces.bend(normal, float(unit)), 0.8 * unit) * unit
+    tone, far = vtd_morph.gaussian_filter(light.astype(np.float32), 1.5 * unit), 5 * unit
+    inner = vtd_morph.binary_erosion(sel, far)
+    if inner.sum() < 5000:
+        return None
+    slant = int(round(0.71 * far))
+    step = np.maximum.reduce([np.abs(np.roll(tone, way, (0, 1)) - np.roll(tone, (-way[0], -way[1]), (0, 1)))
+                              for way in ((far, 0), (0, far), (slant, slant), (slant, -slant))])
+    limit, calm = np.percentile(turn[inner], (92, 70))
+    return float(limit), float(step[inner & (turn >= limit)].mean() / max(float(step[inner & (turn < calm)].mean()), 0.3))
+
+
+@check(47, "color", "every piece has its own tone", needs=("basecolor", "ref basecolor", "normal", "ref normal"))
+def tone_steps_at_grooves(job: Job) -> None:
+    """Rule 69: what is made of pieces (a weave, bricks, tiles, planks) changes tone from piece to piece, so its color steps where
+    its relief has a groove. A wood or stone texture drawn over the pieces changes anywhere else, and a flat one has no grooves.
+    Per part where the original is cut up by sharp grooves and its color steps there: the same share of it in the build. Cloth is
+    left out: its threads are finer than a tone, and webbing has grooves as sharp as a basket's."""
+    words, (sharp, steps, part) = "every piece has its own tone", LIMITS["pieces"]
+    unit = job.px(2)
+    for name, sel in job.judged(words, job.covered, 20000):
+        if job.kind(name) == "fabric":
+            job.rep.skip(words, "cloth: its threads are finer than a tone", name)
+            continue
+        orig = piecewise(job.lightness("r"), job.get("r", "normal") * 2.0 - 1.0, sel, unit)
+        if orig is None or orig[0] < sharp or orig[1] < 1.0 + steps:
+            job.rep.skip(words, "the original is not made of pieces of their own tone", name)
+            continue
+        mine = piecewise(job.lightness("o"), job.get("o", "normal") * 2.0 - 1.0, sel, unit)
+        job.rep.add(words, mine[0] >= part * orig[0] and mine[1] - 1.0 >= part * (orig[1] - 1.0),
+                    f"{name}: the color steps {mine[1]:.2f}x as much across a groove as elsewhere (ref {orig[1]:.2f}x), grooves {mine[0]:.3f} sharp (ref {orig[0]:.3f})")
 
 
 @check(6, "relief", "rust has relief", needs=("masks", "normal"))

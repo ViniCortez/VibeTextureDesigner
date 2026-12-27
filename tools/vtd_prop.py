@@ -35,6 +35,7 @@ The brief (sRGB hex colors; "where" is checked in order, later parts win):
      {"name": "body", "material": "plastic", "color": "#b3201c", "roughness": 0.25},
      {"name": "panel", "material": "plastic", "color": "#e6e3da", "where": {"islands": [4, 7]}},
      {"name": "lever", "material": "steel_bare", "where": {"position": {"axis": "up", "max": 0.2}}},
+     {"name": "rim", "material": "cane_bound", "where": {"line": {"points": [[0.1, 0.9, 0.5], ...], "width_m": 0.02}}},
      {"name": "screen", "fill": {"basecolor": "#101312", "roughness": 0.05}, "class": "glass",
       "where": {"mask": "screen.png"}}],
    "decals": [{"text": "FIRE ALARM", "color": "#f2efe6", "at": [0.5, 0.86, 0.0],
@@ -106,6 +107,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtd_brief  # noqa: E402
+import vtd_form  # noqa: E402
 import vtd_look1  # noqa: E402
 import vtd_morph  # noqa: E402
 import vtd_recipe  # noqa: E402
@@ -511,6 +513,15 @@ def part_mask(where, maps: Path, size: int, ids_cache: dict) -> np.ndarray:
         elif key == "band":  # straps and packing tape: a strip across the object (rule 51)
             for spec in (value if isinstance(value, list) else [value]):
                 mask |= band_mask(spec, maps, size)
+        elif key == "line":  # a rim, a pole, a seam: what lies along a line you trace on the object
+            pos = read_image(maps / "position.png", size)[..., :3]
+            valid, dims = pos.max(-1) > 0, np.asarray(mesh_info(maps).get("bbox_size_m", [1.0, 1.0, 1.0]), np.float32)
+            for spec in (value if isinstance(value, list) else [value]):
+                points = np.asarray(spec.get("points", []), np.float32).reshape(-1, 3) * dims
+                if not len(points):
+                    raise SystemExit('"where", "line" needs "points": [[x, up, depth], ...], each 0-1 of the bounding box')
+                half = 0.5 * np.broadcast_to(np.asarray(spec.get("width_m", 0.01), np.float32), (len(points),))
+                mask[valid] |= vtd_form.along_line((pos[valid] * dims).astype(np.float32), points, half)[0] < 0.0
         elif key == "mesh_material":  # a material slot of the mesh itself (bake_mesh_maps.py)
             from vtd_regions import load_ids
             meta = maps / ("material_ids_mesh.json" if (maps / "material_ids_mesh.json").is_file() else "material_ids.json")
@@ -527,7 +538,7 @@ def part_mask(where, maps: Path, size: int, ids_cache: dict) -> np.ndarray:
             data = data if data.ndim == 2 else data[..., "rgb".index(spec.get("channel", "r"))]
             mask |= data > float(spec.get("above", 0.5))
         else:
-            raise SystemExit(f"unknown \"where\" key {key!r}: islands, position, band, mesh_material, map, mask or and")
+            raise SystemExit(f"unknown \"where\" key {key!r}: islands, position, band, line, mesh_material, map, mask or and")
     if "and" in where:
         for sub in (where["and"] if isinstance(where["and"], list) else [where["and"]]):
             mask &= part_mask(sub, maps, size, ids_cache)

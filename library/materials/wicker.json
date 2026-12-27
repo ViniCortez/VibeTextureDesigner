@@ -1,0 +1,41 @@
+{
+ "name": "wicker",
+ "description": "Woven strips of bamboo, cane, palm or bark (baskets, hats, mats, blinds, chair seats): flat ribbons a few millimeters to a few centimeters wide that pass over and under each other. Every piece that shows between two crossings has a tone of its own, streaks run along it, and it dives under its neighbour into a dark gap: color, streaks, gaps and relief follow the same strips (rule 69).",
+ "params": {
+  "color": {"default": [0.7, 0.52, 0.33], "doc": "of the strips on average (sRGB 0-1): honey bamboo #b38554, fresh palm #cdb98c, old cane #8c6a44, grey sun-bleached #a39b8b"},
+  "roughness": {"default": 0.42, "doc": "of the strips: bamboo skin 0.4, lacquered 0.25, split inside 0.5, palm and bark 0.75"},
+  "strip": {"default": 0.01, "doc": "from one strip to the next in meters: hats 0.003, mats and caskets 0.006, baskets 0.01, fences 0.03"},
+  "pattern": {"default": "twill", "doc": "twill (over two, under two: most baskets and mats), plain (chair seats), herringbone or basket"},
+  "direction": {"default": "uv", "doc": "uv: along the UV axes, as the piece lies flat; grain: along the length of every island"},
+  "turn": {"default": 0, "doc": "degrees the strips are turned; 45 for mats cut on the bias"},
+  "gap": {"default": 0.06, "doc": "share that stays open between strips"},
+  "uneven": {"default": 0.4, "doc": "how much one strip differs from the next in width: 0.2 cut by machine, 0.4 by hand"},
+  "pieces": {"default": 1.0, "doc": "how much the pieces differ in tone: 0.3 new and sorted, 1 a used basket"},
+  "dark": {"default": 0.14, "min": 0, "max": 1, "doc": "share of pieces that are red-brown, cut from the outside of the cane"},
+  "pale": {"default": 0.1, "min": 0, "max": 1, "doc": "share of pieces that are pale"},
+  "specks": {"default": 0.18, "min": 0, "max": 1, "doc": "share of pieces with the dark specks of the bark"},
+  "streaks": {"default": 1.0, "doc": "how clear the streaks along the strips are, in color and relief"},
+  "shade": {"default": 0.8, "doc": "how dark the gaps are: 0.5 tight and lacquered, 1 an open weave"},
+  "relief": {"default": 1.0, "doc": "how far the strips stand out: 0.5 a flat mat, 1 a basket"},
+  "tone_from": {"default": {"source": "grunge", "name": "strips", "size": "$strip", "pattern": "$pattern", "direction": "$direction", "turn": "$turn", "gap": "$gap", "uneven": "$uneven", "output": "piece", "noise_style": "natural", "seed": "$seed"}, "doc": "a mask of your own with one value 0-1 for every piece, dark to pale: tone.png of `vtd_reference.py pieces` when the original's normal already shows the strips"},
+  "specks_from": {"default": {"source": "grunge", "name": "strips", "size": "$strip", "pattern": "$pattern", "direction": "$direction", "turn": "$turn", "gap": "$gap", "uneven": "$uneven", "output": "piece", "noise_style": "natural", "seed": 37}, "doc": "the same for which pieces carry specks: specks.png"},
+  "gaps_from": {"default": {"source": "grunge", "name": "strips", "size": "$strip", "pattern": "$pattern", "direction": "$direction", "turn": "$turn", "gap": "$gap", "uneven": "$uneven", "output": "gaps", "noise_style": "natural", "seed": "$seed"}, "doc": "where the gaps lie: gaps.png"},
+  "streaks_from": {"default": {"source": "grunge", "name": "strips", "size": "$strip", "pattern": "$pattern", "direction": "$direction", "turn": "$turn", "gap": "$gap", "uneven": "$uneven", "output": "fiber", "noise_style": "natural", "seed": "$seed"}, "doc": "the streaks along the strips: streaks.png"},
+  "seed": {"default": 0, "doc": "random seed; changes every noise pattern of the material"}
+ },
+ "layers": [
+  {"name": "base", "fill": {"basecolor": "$color", "roughness": "$roughness", "metallic": 0.0, "height": 0.5}},
+  {"name": "age", "crisp": 0, "adjust": {"tint": [0.91, 0.87, 0.8], "roughness": 0.045}, "mask": {"source": "noise", "size_m": 0.16, "octaves": 5, "gain": 0.65, "noise_style": "natural", "seed": 61, "levels": [0.42, 0.8]}},
+  {"name": "underside", "crisp": 0, "thin": false, "adjust": {"tint": [0.86, 0.74, 0.6], "roughness": 0.07}, "mask": {"source": {"source": "map:world_space_normals", "channel": "g", "levels": [0.4, 0.12]}, "ops": [{"op": "multiply", "source": {"source": "noise", "size_m": 0.08, "octaves": 5, "gain": 0.65, "noise_style": "natural", "seed": 65, "levels": [0.1, 0.6]}}]}},
+  {"name": "pieces", "opacity": "$pieces", "crisp": 0, "adjust": {"brightness": 0.0, "roughness": 0.0}, "detail": {"source": "$tone_from", "color": 0.165, "roughness": -0.06}},
+  {"name": "bleached", "opacity": "$pieces", "crisp": 0, "adjust": {"tint": [0.97, 1.0, 1.1]}, "mask": {"source": "$tone_from", "levels": [0.35, 1.0]}},
+  {"name": "dark", "opacity": "$pieces", "crisp": 0, "adjust": {"tint": [0.94, 0.84, 0.74], "roughness": 0.03}, "mask": {"source": {"source": "$tone_from"}, "lower": "$dark"}},
+  {"name": "pale", "opacity": "$pieces", "crisp": 0, "adjust": {"tint": [1.03, 1.05, 1.12], "roughness": -0.01}, "mask": {"source": {"source": "$tone_from"}, "upper": "$pale"}},
+  {"name": "bark", "crisp": 0, "adjust": {"tint": [0.66, 0.54, 0.46], "roughness": 0.07}, "mask": {"source": {"source": {"source": "$specks_from"}, "upper": "$specks"}, "ops": [{"op": "multiply", "source": {"source": "noise", "size_m": 0.0016, "octaves": 3, "gain": 0.6, "noise_style": "natural", "seed": 63, "levels": [0.54, 0.64]}}, {"op": "multiply", "source": {"source": "noise", "size_m": 0.02, "octaves": 5, "gain": 0.65, "noise_style": "natural", "seed": 64, "levels": [0.35, 0.6]}}]}},
+  {"name": "streaks", "opacity": "$streaks", "crisp": 0, "adjust": {"brightness": 0.0, "roughness": 0.0}, "detail": {"source": "$streaks_from", "color": 0.12, "roughness": -0.03}},
+  {"name": "gaps", "opacity": "$shade", "crisp": 0, "thin": false, "adjust": {"tint": [0.7, 0.64, 0.62], "roughness": 0.1}, "mask": {"source": "$gaps_from"}},
+  {"name": "ribbons", "opacity": "$relief", "crisp": 0, "detail": {"source": "grunge", "name": "strips", "size": "$strip", "pattern": "$pattern", "direction": "$direction", "turn": "$turn", "gap": "$gap", "uneven": "$uneven", "output": "relief", "noise_style": "natural", "seed": "$seed", "depth_mm": 1.0}},
+  {"name": "fibers", "opacity": "$relief", "crisp": 0, "detail": {"source": "$streaks_from", "depth_mm": 0.12}},
+  {"name": "grain", "adjust": {"brightness": 0.0, "roughness": 0.0}, "detail": {"source": "spectrum", "of": "wood_aged", "seed": "$seed", "top_up": false}}
+ ]
+}

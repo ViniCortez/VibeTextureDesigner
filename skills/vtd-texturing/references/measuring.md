@@ -87,6 +87,7 @@ Several checks print two lines (a level and a spread, a recipe and a map).
 | 44 | on metal and paint, where at least 0.35 of the original's marks lie between its two tones (over 12 texels) with specks of 0.12 or more there: under 0.6 times either | 66 | `"shape": "spray"`, a wider `soft`, `specks` |
 | 45 | on stone whose original is 10 L* paler where it sees the sky than where it does not, and drifts in hue by 2.5 or more over 24 texels: under half of either | 67 | `stone_weathered`; its `weather`, `algae` and `crust` |
 | 46 | on metal whose original is covered in places (metallic under 0.45) and bare in others (over 0.85), the covered ones duller by 0.05 and with 1.5x the fine relief: under half of either, or hardly any of one of the two | 68 | `bronze`; its `patina` and `rubbed` |
+| 47 | on parts whose original is cut up by sharp grooves (0.115 and more; woven strips lay at 0.12 to 0.22, fourteen other props at 0.11 and less; cloth is left out) and whose color steps 1.15 times as much across them as elsewhere: under half of either | 69 | `wicker` with the right `strip`; with the original's normal, the masks of `vtd_reference.py pieces` |
 
 - Checks 23 and 24 leave out a kind of spot that covers over 8 % of the original: there it is the pattern and not a mark.
 - Crisp marks inside a library material are saved as `masks/<layer>.marks.png`; check 25 leaves them to the spot checks.

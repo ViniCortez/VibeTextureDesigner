@@ -94,3 +94,34 @@ millimeters wide (preset `varnish_wear`): 2 % of the surface when used, 4 % worn
   Multiplying the finished mask by a soft ramp left half-transparent, smeared paint.
 - `levels` like [-0.8, 1] on the use mask keep a floor of wear everywhere else.
 - Check 8 compares the profile by height.
+
+## Woven strips (rule 69)
+
+Baskets, hats, mats, blinds and chair seats of bamboo, cane, palm or bark. `wicker` draws them as strips that pass over and under each other,
+along the UV axes of every island. Look in the photo for these, in this order:
+
+- **The strip.** Count strips along something you know the size of and set `strip` in meters. Outside and inside of a basket are two parts: the
+  outside is the skin of the cane (narrow strips, red-brown and speckled pieces), the inside its split face (wider, paler, streaked, no specks:
+  `"specks": 0, "streaks": 1.5`).
+- **The pieces.** Measured on old bamboo: the darkest tenth of the pieces lies 13 L* under the middle and is redder, the palest 8 over it and less
+  yellow. Gloss follows lightness: roughness 0.30 on pale pieces, 0.49 on dark ones. `dark`, `pale` and `specks` are shares of the pieces.
+- **The gaps** are narrow and only 10 to 15 L* darker. Black ones make a drawing of a basket.
+- **The underside** and what stands on the ground are browner and duller; the material does that by itself.
+- **The rim.** Make it a part of its own with `"where": {"line": {"points": [...], "width_m": 0.013}}` and the material `cane_bound` with the same points
+  as `lines`. A ring needs 20 points or more, the first again at the end. `flat` is true for the edge of a sheet and false for a pole.
+- `cane_bound` turns thin and close together look right; wide stripes in strong contrast look like a candy cane.
+
+```json
+{"name": "rim", "material": "cane_bound", "where": {"line": {"points": [[0.5, 0.97, 0.4], "..."], "width_m": 0.013}},
+ "params": {"lines": [[[0.5, 0.97, 0.4], "..."]], "every": 0.007, "cover": 0.34}}
+```
+
+**With the original's normal** the strips are there already, so strips of your own lie across them. Read them first:
+
+```
+python tools/vtd_reference.py pieces <job>/ref/normal.png <maps> --width 0.009 --colors <job>/ref/basecolor.png --out <job>/pieces
+```
+
+Then `"relief": 0, "tone_from": {"source": "pieces/tone.png"}, "specks_from": {"source": "pieces/specks.png"}, "gaps_from": {"source": "pieces/gaps.png"},
+"streaks_from": {"source": "pieces/streaks.png"}`. Without `--colors` every piece gets a random tone. If pieces run together, lower `--groove`; if they are cut up,
+raise it. It reads bricks, tiles and planks too, for masks in layers of your own.

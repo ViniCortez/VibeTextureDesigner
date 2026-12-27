@@ -46,6 +46,55 @@ WORK_SIZE = 1024  # these maps are smooth: made at this size, enlarged inside th
 
 
 # ---------------------------------------------------------------- space
+def along_line(places: np.ndarray, points: np.ndarray, half: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(short, along, away) of every place to the line through `points`, all in meters: how far outside the line, `half` wide on
+    both sides, it lies (under 0 inside), how far along the line its nearest point is, and the way from that point to the place."""
+    short, run = np.full(len(places), np.inf, np.float32), np.zeros(len(places), np.float32)
+    off = np.zeros((len(places), 3), np.float32)
+    start_at = 0.0
+    for k in range(1, len(points)) if len(points) > 1 else [0]:
+        start, way = points[k - 1], points[k] - points[k - 1]
+        along = np.clip((places - start) @ way / max(float(way @ way), 1e-12), 0.0, 1.0)
+        away = places - start - along[:, None] * way
+        gap = np.linalg.norm(away, axis=1) - (half[k - 1] + along * (half[k] - half[k - 1]))
+        near = gap < short
+        short[near], run[near], off[near] = gap[near], (start_at + along * float(np.linalg.norm(way)))[near], away[near]
+        start_at += float(np.linalg.norm(way))
+    return short, run, off
+
+
+def wound(places: np.ndarray, points: np.ndarray, half: np.ndarray, every: float, cover: float, lean: float, uneven: float,
+          seed: int, flat: bool = False) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """(short, across, own, along) of a strip wound round the line through `points`: how far outside the line each place lies, how
+    far it is from the middle of its turn (0 the middle, 1 its edge, over 1 between the turns), a value 0-1 of its own for every
+    turn, and how far along the line it is. The strip climbs `lean` turns on its way round: a whole number closes on itself.
+    `flat`: the line runs along the edge of a sheet, over which the strip goes up one side and down the other."""
+    short, run, off = along_line(places, points, half)
+    length = float(np.linalg.norm(np.diff(points, axis=0), axis=1).sum()) if len(points) > 1 else every
+    closed = len(points) > 2 and float(np.linalg.norm(points[0] - points[-1])) < 0.02 * length
+    turns = max(1.0, round(length / every))
+    axis = np.linalg.svd(points - points.mean(0))[2][2] if len(points) > 2 else np.array([0.0, 1.0, 0.0])
+    if len(points) <= 2 and abs(float(((points[-1] - points[0]) @ axis))) > 0.9 * length:
+        axis = np.array([1.0, 0.0, 0.0])
+    out = places - off - points.mean(0)
+    out = out - (out @ axis)[:, None] * axis if closed else np.broadcast_to(np.cross(points[-1] - points[0], axis), off.shape)
+    out = out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
+    up, side = off @ axis, (off * out).sum(1)
+    inside = short < 0.0
+    if flat and inside.any():  # its free edge is where the surface ends first
+        up = up if up[inside].max() < -up[inside].min() else -up
+        around = np.where(side > 0, 1.0, -1.0) * np.clip(np.percentile(up[inside], 98.0) - up, 0.0, None) / (4.0 * float(half.mean()))
+    else:
+        around = np.arctan2(up, side) / (2.0 * np.pi)
+    q = run / length * turns + lean * around
+    q = q + 0.7 * uneven * (vtd_grunge.noise3((places / (3.0 * every)).astype(np.float32), seed + 3) - 0.5)
+    own = np.random.default_rng([seed & 0x7FFFFFFF, 71]).random(int(turns) + 8)[np.floor(q).astype(np.int64) % (int(turns) if closed else int(turns) + 8)]
+    across = np.abs(q - np.floor(q) - 0.5) / (0.5 * max(cover, 0.02) * (1.0 + 0.6 * uneven * (own - 0.5)))
+    if cover <= 0.0:
+        across = np.full(len(places), 9.0)
+    return short, across.astype(np.float32), own.astype(np.float32), run
+
+
 def nearness(points: np.ndarray, normals: np.ndarray | None, source: np.ndarray, reach: float, step: float) -> np.ndarray:
     """0-1 for every point: 1 where it touches one of the points `source`, 0 at `reach` meters. Measured in space, so it
     crosses UV islands and parts. The way starts a little over the surface: what lies on the other side of a board is far.
