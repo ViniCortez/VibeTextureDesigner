@@ -23,7 +23,7 @@ here in working order, then every rule the owner has given, then the known limit
 | glazed ceramic, terracotta | ceramic.md | | judging a result, any failed check | measuring.md |
 | cardboard, paper, tape | cardboard.md | | **dirt, dust, mud, stains: nearly always** | dirt.md |
 | leather, cloth | leather.md | | | |
-| concrete, plaster, stone, marble | stone.md | | | |
+| concrete, plaster, stone, marble, rock | stone.md | | | |
 
 ## 1. Setup, once per machine
 
@@ -284,6 +284,7 @@ day/month of December 2026; "owner" marks what Vini said himself.
 | 69 | What is made of pieces shows its pieces. In a weave of strips, a wall or a floor, every piece between two joints has a tone of its own, its grain runs along it, and color, gloss and relief change at the same joint. A strip wound round a rim follows the rim in space. With the original's normal, read the pieces out of it first (`vtd_reference.py pieces`). | A basket in one plank of wood grain read as painted board, and wood drawn over the original's woven relief had streaks running across the strips. | 47 | wood.md |
 | 70 | What a mold repeats is counted, never noise. The grooves of a tread, the ribs of a roller, the teeth of a knob or a side wall come round the axis a whole number of times, and a mesh leaves them out: draw them in space (`molded`). Their floors are darker and fully dull, whether the relief is yours or the original's. Old rubber is black only where its grey film tore. | A tire was a smooth ring, one grey all over. With the original's normal it had grooves in the color and gloss of the blocks, and still read as smooth. | 48 | plastic-rubber-glass.md |
 | 71 | What grew has a direction, and it bends. Cracks, fibers, streaks and stains of a trunk, a branch or a root run along the limb and follow every curve: `"direction": "limb"`. Bark is plates over another material, not a brown wood: long cracks along, short ones across, torn off in strips along the fibers, and the wood under it streaked and paler. Growth takes sides: crust and moss above, bare wood at a break or a knot. | A log got the texture of a plank, one brown all over: no plate, no torn edge, no wood under it. | 49 | wood.md |
+| 72 | Rock breaks, it does not swell. Its relief is flat chips of all sizes, each tilted its own way, that meet in sharp edges: nearly all the bending sits in the edges, and a few borders stand open as cracks. Noise of any strength bends everywhere and reads as clay. What lives on it takes the weathered side together, but no two kinds ever cover each other: one fills what the other leaves. What lay in the ground is bare, earthy and a little smoother. | A rock made as old stone was a lump of green sponge: even grain all over, no chip, no edge, no crack, no lichen of its own color. | 50 | stone.md |
 
 The research behind 22-27 and its sources: `docs/texturing_concepts.md`.
 

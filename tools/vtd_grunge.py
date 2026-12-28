@@ -1458,6 +1458,82 @@ def bark(meters, valid, rng, scale=1.0, size=0.045, stretch=2.6, width=0.003, wa
     return ctx.image(ctx.map(fn, reach))
 
 
+@grunge("fracture", "broken rock: flat chips that meet in sharp edges, each tilted its own way, smaller ones on the large ones, and open cracks")
+def fracture(meters, valid, rng, scale=1.0, size=0.12, levels=4, flatten=1.8, beds="up", width=0.003, open=0.35, ragged=0.5, steps=0.3, output="relief", **_):
+    """The face of rock, slate, coal or a chipped block. Noise makes lumps: soft in every place, as if water had worn them. Rock breaks along
+    planes, so its face is made of flats that meet in edges, and a step or a crack runs where two of them do.
+
+    size      of the largest flats, in meters
+    levels    how many sizes of flats lie on each other; each is 2.6 times smaller than the one before
+    flatten   how many times longer the flats are along the beds than across them: 1 for granite, 1.8 for most rock, 4 for slate
+    beds      the way the beds are stacked: "up", "x", "depth" or [x, up, depth]
+    width     of an open crack, in meters
+    open      0-1: the share of borders of the two largest sizes that stand open as cracks
+    ragged    0-1: how far the edges stray from straight
+    steps     0-1: how often one flat stands higher than the next instead of meeting it in an edge
+    output    "relief" (0-1), "crack" (1 in a crack), "edge" (1 on the rim of a flat that stands higher, fading inward),
+              "foot" (1 in the corner below such a rim, where shade and dirt sit) or "tone" (one value for
+              each of the largest flats, 0-1)
+    """
+    ctx = _Ctx(meters, valid)
+    seed = _seed(rng)
+    axis = {"up": (0.0, 1.0, 0.0), "x": (1.0, 0.0, 0.0), "depth": (0.0, 0.0, 1.0)}.get(beds) if isinstance(beds, str) else beds
+    if axis is None:
+        raise SystemExit('fracture: "beds" is "up", "x", "depth" or [x, up, depth]')
+    axis = np.asarray(axis, np.float32)
+    axis = axis / max(float(np.linalg.norm(axis)), 1e-6)
+    thin = 0.7 * ctx.texel
+
+    squash = np.eye(3, dtype=np.float32) + _F32(float(flatten) - 1.0) * np.outer(axis, axis)  # across the beds everything is thinner
+
+    def fn(p, n):
+        height, crack, rim, foot = (np.zeros(len(p), np.float32) for _ in range(4))
+        total, nowhere = 0.0, np.zeros_like(n)
+        for k in range(int(levels)):
+            cell = float(size) * float(scale) * float(flatten) ** (1.0 / 3.0) / 2.6 ** k
+            if cell < 5.0 * ctx.texel:  # flats that small are the grain's business
+                break
+            stray = _F32(0.30 * ragged * cell)
+            q = p + stray * np.stack([fbm(p, 1.6 / cell, 3, seed + 31 * k + c, 0.6) - _F32(0.5) for c in range(3)], axis=1)
+            q = q @ squash
+            v = surface_cells(q, nowhere, cell, seed + 7 * k, 0.95)  # blocks in space: a crack is a plane that goes on through the rock
+            wall = v["wall_dir"] @ squash
+            steep = np.sqrt(np.maximum((wall * wall).sum(-1) - (wall * n).sum(-1) ** 2, 1e-9))
+            near = v["near"] / steep  # along the surface
+            clear = smoothstep(0.25, 0.5, steep)  # a wall that grazes the surface would smear over it
+
+            def plane(way):  # of the flat whose middle lies `way` from here; the same from both sides of a border, so flats meet in edges
+                site = (q + way) * _F32(2.7 / cell)
+                lean = np.stack([noise3(site, seed + 70 + c) for c in range(3)], axis=1) * _F32(3.2) - _F32(1.6)
+                off = noise3(site, seed + 73) * _F32(2.0) - _F32(1.0)
+                return -(way * lean).sum(-1) / _F32(cell) + _F32(2.2 * steps) * off * off * off
+            face, other = plane(v["site"]), plane(v["beside"])
+            level = face - other
+            face = np.minimum(face, other + _F32(0.5 * steps))
+            part = _F32((0.8, 1.2, 1.2, 0.25)[min(k, 3)] * 2.6 ** -k)  # flats of one to five centimeters lean most (measured)
+            height += part * face
+            total += float(part)
+            if k < 2:
+                gate = smoothstep(open + 0.12, open - 0.12, _F32(0.6) * _u(v["wall_id"], 15) + _F32(0.4) * noise3(p * _F32(1.4 / cell), seed + 60 + k))
+                half = np.maximum(_F32(0.5 * width * (1.0 if k == 0 else 0.45)) * (_F32(0.3) + gate), _F32(thin))
+                full = np.minimum(_F32(0.5 * width * (1.0 if k == 0 else 0.45)) * (_F32(0.3) + gate) / _F32(thin), 1.0)  # thinner than a texel: fainter
+                crack = np.maximum(crack, np.exp(-(near / half) ** 2) * gate * clear * full)
+            if k < 3:
+                sharp = smoothstep(0.45, 0.8, _F32(0.6) * _u(v["wall_id"], 17) + _F32(0.4) * noise3(p * _F32(1.7 / cell), seed + 80 + k))
+                foot = np.maximum(foot, sharp * smoothstep(-0.08, -0.45, level) * np.exp(-(near / max(0.03 * cell, thin)) ** 2) * _F32((1.0, 0.9, 0.7)[k]) * clear)
+                rim = np.maximum(rim, (_F32(0.35) + _F32(0.65) * sharp) * smoothstep(-0.05, 0.3, level) * np.exp(-near / max(0.035 * cell, 1.5 * thin)) * _F32((1.0, 0.9, 0.7)[k]) * clear)
+            if k == 0 and output == "tone":
+                return _u(v["site_id"], 16)
+        if output == "crack":
+            return crack
+        if output == "edge":
+            return rim * (_F32(1.0) - crack)
+        if output == "foot":
+            return foot
+        return _F32(0.5) + _F32(0.42) * height / _F32(max(total, 1e-6)) - _F32(0.08) * crack
+    return ctx.image(ctx.map(fn, ctx.normals))
+
+
 # ---------------------------------------------------------------- texel grain
 @grunge("texel_grain", "per-texel grain: the 1-texel relief of real paint and plastic")
 def texel_grain(meters, valid, rng, scale=1.0, mix=0.3, **_):

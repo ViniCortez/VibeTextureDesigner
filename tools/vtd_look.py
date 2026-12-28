@@ -48,6 +48,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vtd_morph  # noqa: E402
 from vtd_reference import coverage, gray, material_ids, read_image, read_map, region_names, srgb_to_lab  # noqa: E402
 
 CHANNELS = ("color", "gloss", "relief")
@@ -74,6 +75,25 @@ def pool(x: np.ndarray, w: np.ndarray) -> tuple:
 
 def twice(a: np.ndarray) -> np.ndarray:
     return np.repeat(np.repeat(a, 2, 0), 2, 1)
+
+
+def bending(normal: np.ndarray, area: np.ndarray) -> tuple[float, float]:
+    """(share of all the bending of a relief that the sharpest tenth of its texels holds, mean bending per texel of a 1024 map).
+
+    Even noise bends everywhere: 0.196, whatever its strength and size. Flats that meet in edges keep it in the edges: rock 0.25,
+    a chipped or folded sheet 0.3 to 0.5. `normal` is 0-1, `area` texels well inside the islands."""
+    size = normal.shape[0]
+    on = area.astype(np.float32)
+    blur = lambda a: vtd_morph.gaussian_filter((a * on).astype(np.float32), 1.5 * size / 1024)  # noqa: E731
+    way = normal[..., :3] * 2.0 - 1.0
+    up = np.maximum(way[..., 2], 0.2)
+    near = np.maximum(blur(on), 1e-3)
+    x, y = (blur(a / up) / near for a in (way[..., 0], -way[..., 1]))
+    bend = np.sqrt(np.gradient(x, axis=1) ** 2 + 2.0 * np.gradient(x, axis=0) ** 2 + np.gradient(y, axis=0) ** 2)[area > 0] * (size / 1024)
+    if not bend.size or float(bend.sum()) <= 0.0:
+        return 0.0, 0.0
+    cut = len(bend) - max(1, len(bend) // 10)
+    return float(np.partition(bend, cut)[cut:].sum() / bend.sum()), float(bend.mean()) * (1024 / size) ** 0.2  # a finer map shows a little more
 
 
 def octaves(a: np.ndarray, w: np.ndarray, count: int = OCTAVES):
