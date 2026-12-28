@@ -89,6 +89,7 @@ LIMITS = {
     # and a build must have this share of both; old zinc 0.59 and 0.16, a torn mask on it 0.41 and 0.09
     "weathering": (10.0, 2.5, 0.5),  # check 45: an original this much paler above (L*) whose hue drifts this far stood outdoors; share of both a build must show
     "limb": (0.56, 0.5, 4.0),  # check 49: share of the original's color change that goes across the limb (0.5 = no direction), how much of its lead over 0.5 a build must have, and how many times longer than thick a limb is
+    "broken": (0.196, 0.5, 0.062),  # check 50: share of a relief's bending that its sharpest tenth holds in even noise (broken rock 0.25), how much of the original's lead over it a build must have, and how much an original bends per texel to count as broken (rock 0.070, cast and carved stone 0.055 and less)
     "mold": (0.2, 0.5),  # check 48: share of the original's fine change that comes back a whole number of times round the axis (color 0.28, gloss 0.63 on a tread; 0.00-0.09 on sixteen other props), share of it a build must show
     "pieces": (0.115, 0.15, 0.5),  # check 47: how sharp the original's grooves are (0.12-0.22 on woven strips, 0.00-0.11 on fourteen other props), how much more its color steps across them than elsewhere (0.18-0.33), share of both a build must show
     "patina": (0.05, 0.05, 1.5, 0.5),  # check 46: least share of a part under patina and bare, an original this much duller (roughness) and this many times rougher in relief under it; share of both a build must show
@@ -769,6 +770,7 @@ def scratches_in_the_relief(job: Job) -> None:
     least, times = LIMITS["scratch_slope"]
     woven = {p["name"] for p in job.parts if p.get("material") in ("wicker", "cane_bound")}
     cracked = {p["name"] for p in job.parts if p.get("material") == "tree_bark" and (p.get("params") or {}).get("relief", 1.0)}
+    broken = {p["name"] for p in job.parts if p.get("material") == "rock" and (p.get("params") or {}).get("relief", 1.0)}
     molded = {p["name"] for p in job.parts if (p.get("params") or {}).get("pattern", "none") not in ("none", None, [])
               and (p.get("params") or {}).get("depth_mm", 1.0)}
     for name, sel in job.judged("no scratches in the normal map", flat, 20000):
@@ -777,6 +779,9 @@ def scratches_in_the_relief(job: Job) -> None:
             continue
         if name in cracked:
             job.rep.skip("no scratches in the normal map", "the cracks of bark are lines themselves (check 49 judges them)", name)
+            continue
+        if name in broken:
+            job.rep.skip("no scratches in the normal map", "the edges and cracks of broken rock are lines themselves (check 50 judges them)", name)
             continue
         if name in molded:
             job.rep.skip("no scratches in the normal map", "the grooves of its mold are lines themselves (check 48 judges them)", name)
@@ -1153,6 +1158,25 @@ def marks_follow_the_limb(job: Job) -> None:
         need = 0.5 + part * (0.5 - orig)
         job.rep.add(words, 1.0 - mine >= need, f"{name}: {1.0 - mine:.0%} of the color detail's change goes across the limb vs ref {1.0 - orig:.0%} "
                     f"(50% = no direction, min {need:.0%})")
+
+
+@check(50, "relief", "stone breaks in flats and edges", needs=("normal", "ref normal"))
+def stone_is_broken(job: Job) -> None:
+    """Rule 72: rock breaks along planes, so its relief is flats that meet in edges, and nearly all of its bending sits in those edges.
+    Noise bends everywhere alike, however strong it is, and reads as clay, sponge or concrete. Per part of the class stone whose
+    original is broken: how much of all bending the sharpest tenth of the texels holds."""
+    words, (even, part, rough) = "stone breaks in flats and edges", LIMITS["broken"]
+    stones = {p["name"] for p in job.parts if vtd_brief.part_class(p) == "stone"}
+    inner = job.covered & (box(job.covered.astype(np.float32), 6) > 0.999)
+    for name, sel in job.judged(words, inner, 20000):
+        if name not in stones:
+            continue
+        mine, orig = (vtd_look.bending(job.get(side, "normal"), sel) for side in "or")
+        if orig[1] < rough or orig[0] <= even:
+            job.rep.skip(words, f"the original is not broken: it bends by {orig[1]:.3f} a texel (from {rough})", name)
+            continue
+        need = even + part * (orig[0] - even)
+        job.rep.add(words, mine[0] >= need, f"{name}: the sharpest tenth holds {mine[0]:.0%} of all bending vs ref {orig[0]:.0%} (even noise {even:.0%}, min {need:.0%})")
 
 
 @check(6, "relief", "rust has relief", needs=("masks", "normal"))

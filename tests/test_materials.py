@@ -66,6 +66,8 @@ MATERIALS = {
                        "params": {"bloom": 0, "grime": 0, "flakes": 0}},  # the oxide and the grime: test_zinc
     "steel_painted": {"row": "paint_new", "colors": ("#e6e2d6", "#1f4a30"), "rough": (0.35, 0.12), "tone": (1.0, 4.0)},
     "iron_forged": {"row": "iron_forged", "colors": ("#7a706a", "#453f3d"), "rough": (0.56, 0.14), "tone": (2.0, 7.0), "until": {"normal": 3}},  # then the hammer
+    "rock": {"row": "rock", "colors": ("#857464", "#5f564e"), "rough": (0.86, 0.12), "tone": (8.0, 26.0), "scale": {"normal": 0.5},  # a flat wall shows its broken side only in part
+             "params": {"earth": 0, "rust": 0, "lichen": 0, "grey_lichen": 0, "moss": 0}},  # the chips, the earth and the lichens: test_rock
     "tree_bark": {"row": "bark", "colors": ("#8a7a62", "#64523a"), "rough": (0.77, 0.14), "tone": (8.0, 26.0), "until": {"normal": 3},
                   "params": {"bare": 0, "pale": 0, "crust": 0, "moss": 0, "lichen": 0}},  # the wood, the crust and the lichen: test_bark
     "wood_aged": {"row": "wood_aged", "colors": ("#9a7a55", "#72482a"), "rough": (0.52, 0.14), "tone": (3.0, 14.0), "until": {"normal": 3}},

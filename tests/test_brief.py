@@ -43,7 +43,7 @@ def test_every_alias_is_a_condition():
     ("metal chair", "metal_furniture", "steel_painted"), ("leather armchair", "leather_furniture", "leather"), ("fridge", "appliance", "steel_painted"),
     ("tire", "tire", "rubber_aged"), ("concrete barrier", "barrier", "concrete"), ("gate", "gate", "steel_painted"), ("wrench", "hand_tool", "steel_bare"),
     ("wooden barrel", "barrel", "wood_varnished"), ("ammo box", "ammo_box", "steel_painted"), ("used green steel jerrycan", "jerrycan", "steel_painted"),
-    ("dead tree trunk", "tree_trunk", "tree_bark"), ("tronco de árvore", "tree_trunk", "tree_bark"), ("fallen log", "tree_trunk", "tree_bark"),
+    ("boulder", "rock", "rock"), ("pedra bruta", "rock", "rock"), ("slate cliff", "rock", "rock"), ("dead tree trunk", "tree_trunk", "tree_bark"), ("tronco de árvore", "tree_trunk", "tree_bark"), ("fallen log", "tree_trunk", "tree_bark"),
     ("old wooden table", "wooden_furniture", "wood_varnished"), ("old wooden bucket with iron hoops", "wooden_bucket", "wood_aged"),
     ("balde de madeira com aros de ferro", "wooden_bucket", "wood_aged"), ("blue bucket", "plastic_container", "plastic"),
     ("balde", "plastic_container", "plastic"), ("metal bucket", "metal_bucket", "steel_galvanized"), ("balde de aço", "metal_bucket", "steel_galvanized")])

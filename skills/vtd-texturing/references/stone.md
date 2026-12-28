@@ -1,6 +1,6 @@
 # Concrete, plaster and stone
 
-Class `stone`, materials `concrete`, `plaster_painted`, `marble` and `stone_weathered`; rough natural stone and brick come from scans.
+Class `stone`, materials `concrete`, `plaster_painted`, `marble`, `stone_weathered` and `rock` (last section); brick comes from scans.
 
 ```json
 {"object": "concrete road barrier", "condition": "worn",
@@ -70,3 +70,29 @@ Measured on cast stone of that age:
 - **With the original's textures**: make masks from it, blurred by a centimeter, for `algae_where` (how green) and `crust_where` (how much darker
   than its sky explains), with a `follow` of 4 to 8. Its grain is as steep as its form, so clean the normal by width (original-textures.md).
 - The shapes are the mesh's. Folds and wrinkles that a game mesh leaves out come only with the original's normal.
+
+## Natural rock (rule 72)
+
+Boulders, cliffs, outcrops, rubble, slate: `rock`; "mossy boulder" or "rock face" gives it by itself. A scan still wins on a flat wall of rock seen from near.
+
+```json
+{"object": "boulder", "parts": [{"name": "rock", "material": "rock", "params": {
+  "lichen": 0.08, "grey_lichen": 0.06, "beds": [0.2, 0.75, -0.5],
+  "lichen_where": {"source": "map:position", "channel": "r", "levels": [0.35, 0.75]}, "grey_where": {"source": "map:position", "channel": "r", "levels": [0.35, 0.75]}}}]}
+```
+
+Measured on a broken boulder of 1.8 m:
+
+- **The relief is chips, not lumps.** It is strongest from 3 to 15 mm, half as strong at a hand's width, and over it lies a grain that is felt at one
+  texel. The grunge `fracture` cuts the rock into blocks in space, so a crack is a plane that goes on round the corner; `flatten` and
+  `beds` stack them. Its lines are softened by a texel (`blur` 1.3) and the grain runs over everything: without both, the flats
+  looked like cut glass and the edges like scratches.
+- **Color does not follow the chips.** The boulder's own faces explain less of its color than blobs of the same size laid anywhere. Only a thin pale line on
+  each raised edge (+4 L*) and shade below a step do. A tone per face reads as a mosaic.
+- **Stone, earth, iron.** Grey-brown stone (L* 46, b* 11), clouds of warm earth (41, 16.5) and rust-brown around cracks (38, 21), all with soft borders.
+- **Two lichens, one side.** The orange one (L* 44, a* 13, b* 33) and the pale blue-grey one (50, 0, 3) share a side of the rock over a hand's width and never lie
+  on each other at a finger's: the second is driven away from the first. Lacy, crisp borders. 4 and 3 % of the whole surface already read as "covered".
+- **Dark only in the joints.** Open joints are L* 15 and the roughest part (0.97); a plain hollow is hardly darker than an open face. Occlusion painted
+  over all hollows made it dirty.
+- The gloss follows the shelter: 0.82 where it is open to all sides, 0.92 in deep gaps. The underside and the lowest hand's width are bare and 0.81.
+- **With the original's textures**: `relief` 0, masks from its color for each `_where` and for `gaps_where` (the dark lines), `follow` 9.
