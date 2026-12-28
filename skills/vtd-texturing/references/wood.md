@@ -1,6 +1,6 @@
 # Wood, bare and painted
 
-Class `wood`, and class `paint` with wood under it. Rules 31, 32, 33, 36, 62.
+Class `wood`, and class `paint` with wood under it. Rules 31, 32, 33, 36, 62, 71.
 
 ## Bare wood
 
@@ -8,6 +8,7 @@ Class `wood`, and class `paint` with wood under it. Rules 31, 32, 33, 36, 62.
   Boards need the grain along their length: `uv_rotate`, `part_offset`, and for crates `strips` and
   `part_variation` with a baked `part_id`, so no two planks match (`examples/wooden_crate`).
 - **`wood_aged`** for old boards without a varnish: buckets, barrels, tools, barn doors (next section).
+- **`tree_bark`** for what still looks like a tree: trunks, logs, branches, stumps, roots (section below).
 - **`wood_varnished`** for furniture and veneer when no scan fits: growth bands, fine streaks, short pores, varnish. Always set
   `"params": {"direction": "grain"}`: the build writes `grain_dir.png`, one direction per board. Degrees suit flat boxes
   only and break up on turned legs. It has no knots and no cathedral figure.
@@ -38,6 +39,32 @@ oiled oak whose open boards lie at L* 35 and roughness 0.51:
 - **Hoops, nails and handles are `iron_forged`**: roughness 0.45-0.65 with an even skin, a red breath of rust in the hollows. Dark
   `steel_bare` got mirror spots (roughness 0.2) where hands would rub it.
 - The parts: the wood first, then the iron with `"where": {"islands": [...]}`; without a part for the iron nothing knows where to stain.
+
+## Trunks, logs and branches (rule 71)
+
+`{"material": "tree_bark", "color": "#65523a"}`; "dead tree trunk" or "log" gives it by itself. Measured on a dead trunk of 4 m:
+
+- **The limb is laid out straight first** (`tools/vtd_limb.py`): its direction comes from the mesh at every place, round bends and
+  forks. `"direction": "limb"` on a grunge, a `dissolve` or a spectrum draws on that straight form, so cracks and fibers bend with
+  the wood and close round it without a seam. World noise and UVs both cut across it.
+- **Bark is plates.** Long cracks along the limb every 3 to 5 cm, short ones across at places of their own, as in brickwork (grunge
+  `bark`). Round cells read as dried mud. The cracks are 2 mm, dark, soft in the relief; many are only a hair.
+- **It comes off in strips**, along the fibers and at the cracks, down to wood that is paler and more colored (bark L* 34, a* 4;
+  wood L* 45, a* 8). The torn edge has a lighter rim of inner bark and a shadow on the wood, never a dry cut (rule 65).
+- **Bare wood is streaks** ten to twenty times longer than wide, from L* 33 to 52, and silver-grey (L* 60) where sun and rain reach.
+- **Growth takes sides.** The black crust of fungus lies on wet bare wood above, moss and lichen on bark. Give each its place with
+  the mask source `limb` times `map:sky`; `bare_where` starts at the broken ends.
+
+```json
+{"object": "fallen tree trunk", "parts": [{"name": "trunk", "material": "tree_bark", "params": {
+  "bare": 0.35, "crust": 0.08, "crust_where": {"source": "map:sky", "levels": [0.25, 0.6],
+    "ops": [{"op": "multiply", "source": "limb", "output": "along", "levels": [0.58, 0.64]}]}}}]}
+```
+
+A living tree: `bare` 0, `pale` 0, `crust` 0. Deep furrows of an old oak or pine: `plate` 0.07, `crack` 0.008, `bark_mm` 8. Driftwood: `bare` 1.
+
+**With the original's normal** set `bark_mm` and `relief` to 0 and read the zones from its color (bark, crust, bleached wood, lichen) as
+masks for the `_where` keys, with `follow` 9: the relief already shows where a plate ends, and a color that ends elsewhere reads as paint.
 
 ## Wood with iron hardware (rule 31, the crate)
 

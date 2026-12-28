@@ -1385,6 +1385,79 @@ def peel(meters, valid, rng, scale=1.0, size=0.04, stretch=5.0, gain=0.62, octav
     return ctx.image((f - lo) / max(hi - lo, 1e-6))
 
 
+@grunge("bark", "plates of bark round a trunk or a branch: long cracks along the limb, short ones across, every plate with a tone of its own")
+def bark(meters, valid, rng, scale=1.0, size=0.045, stretch=2.6, width=0.003, wander=0.5, uneven=0.6, joined=0.45, output="crack", **_):
+    """Bark that broke into plates, for "direction": "limb" (always: the cracks need the straight form of the limb, vtd_limb.py).
+
+    The trunk grows thicker and tears its bark along its length; the long strips then break across, each at places of its own, as
+    bricks in a wall do. Cells of a noise are round and meet in stars, which reads as dried mud.
+
+    size      a plate across the limb, in meters, on a limb of usual thickness; thinner branches have narrower plates
+    stretch   how many times longer than wide a plate is
+    width     of an open crack, in meters
+    wander    how far the long cracks stray, in plates
+    uneven    0-1: how unequal the plates are
+    joined    0-1: the share of cracks that are only a hair or closed, so that plates hang together
+    output    "crack" (1 in the crack), "plate" (one value for each plate, 0-1), "edge" (0 at the crack to 1 in the middle of a plate) or
+              "relief" (plates a little apart in height, with worn edges, and the cracks between them)
+    """
+    ctx = _Ctx(meters, valid)
+    seed = _seed(rng)
+    reach = np.sqrt(ctx.pts[:, 1] ** 2 + ctx.pts[:, 2] ** 2)
+    usual = float(np.median(reach)) if ctx.n else 1.0
+    columns = max(3, int(round(2.0 * np.pi * usual / max(float(size) * float(scale), 1e-4))))
+    long = float(size) * float(scale) * float(stretch)
+    thin = 0.7 * ctx.texel
+
+    def fn(p, far):
+        x = p[:, 0]
+        turn = np.arctan2(p[:, 2], p[:, 1]) / _F32(2.0 * np.pi) * _F32(columns)
+        round_ = np.stack([x * _F32(1.0 / (3.0 * long)), p[:, 1] / usual * _F32(0.7), p[:, 2] / usual * _F32(0.7)], 1)
+        fine = np.stack([x * _F32(2.2 / long), p[:, 1] * _F32(1.6 / size), p[:, 2] * _F32(1.6 / size)], 1)
+        stray = _F32(3.2 * wander) * (noise3(round_, seed + 1) - _F32(0.5)) + _F32(0.55 * wander) * (noise3(fine, seed + 2) - _F32(0.5))
+        jag = _F32(0.10) * (noise3(p * _F32(1.0 / (0.012 * scale)), seed + 3) - _F32(0.5))
+        jag = jag + _F32(0.09) * (noise3(p * _F32(1.0 / (0.004 * scale)), seed + 4) - _F32(0.5))
+        turn = turn + stray + jag
+        meter = np.maximum(far, 0.2 * usual) * _F32(2.0 * np.pi / columns)  # one column, here
+        column = np.floor(turn)
+
+        def edge(of):  # where the long crack left of a column lies
+            return of + _F32(0.55 * uneven) * (_u(_fmix(_idx_u32(np.mod(of, columns)) * np.uint32(0x9E3779B1) ^ np.uint32(_seedmix(seed))), 1) - _F32(0.5))
+        column = column - (turn < edge(column)) + (turn >= edge(column + 1.0))
+        left, right = (turn - edge(column)) * meter, (edge(column + 1.0) - turn) * meter
+        own = _fmix(_idx_u32(np.mod(column, columns)) * np.uint32(0x85EBCA6B) ^ np.uint32(_seedmix(seed + 5)))
+        # across: every strip breaks at its own places
+        run = x / long + _u(own, 2) * _F32(7.0) + _F32(0.30) * (noise3(fine * _F32(0.8), seed + 6) - _F32(0.5)) + jag * _F32(0.25)
+        row = np.floor(run)
+        mark = lambda of: of + _F32(0.8 * uneven) * (_u(_fmix(own + _idx_u32(of) * np.uint32(0xC2B2AE35)), 3) - _F32(0.5))  # noqa: E731
+        row = row - (run < mark(row)) + (run >= mark(row + 1.0))
+        low, high = (run - mark(row)) * _F32(long), (mark(row + 1.0) - run) * _F32(long)
+        plate = _fmix(own + _idx_u32(row) * np.uint32(0x27D4EB2F))
+
+        def open_(name, salt, along):
+            chance = _u(name, salt)
+            part = smoothstep(0.35, 0.65, noise3(along, seed + 20 + salt))
+            return smoothstep(joined - 0.25, joined + 0.25, _F32(0.6) * chance + _F32(0.4) * part + _F32(0.05))
+        slow = p * _F32(1.0 / (0.9 * long))
+        beside = _fmix(_idx_u32(np.mod(column + 1.0, columns)) * np.uint32(0x85EBCA6B) ^ np.uint32(_seedmix(seed + 5)))
+        next_ = _fmix(own + _idx_u32(row + 1.0) * np.uint32(0x27D4EB2F))
+        sides = [(left, open_(own, 7, slow)), (right, open_(beside, 7, slow)), (low, open_(plate, 8, slow)), (high, open_(next_, 8, slow))]
+        crack, near = _F32(0.0), _F32(1e9)
+        for gap, wide in sides:
+            half = np.maximum(_F32(0.5 * width) * (_F32(0.35) + wide), _F32(thin))
+            crack = np.maximum(crack, (_F32(0.25) + _F32(0.75) * wide) * np.exp(-(np.maximum(gap, 0.0) / half) ** 2) * np.minimum(half / thin, 1.0))
+            near = np.minimum(near, np.maximum(gap, 0.0) + (_F32(1.0) - wide) * _F32(0.35 * size))
+        if output == "plate":
+            return _u(plate, 9)
+        middle = smoothstep(0.0, 0.3 * size, near)
+        if output == "edge":
+            return middle
+        if output == "relief":
+            return _F32(0.62) + _F32(0.20) * (_u(plate, 9) - _F32(0.5)) + _F32(0.10) * middle - _F32(0.5) * crack
+        return crack
+    return ctx.image(ctx.map(fn, reach))
+
+
 # ---------------------------------------------------------------- texel grain
 @grunge("texel_grain", "per-texel grain: the 1-texel relief of real paint and plastic")
 def texel_grain(meters, valid, rng, scale=1.0, mix=0.3, **_):

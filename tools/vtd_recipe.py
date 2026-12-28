@@ -53,6 +53,7 @@ SOURCES = {  # mask sources and the keys only they read
     "line": _words("points width_m soft_m ragged seed"),
     "wound": _words("lines points width_m every_m cover lean uneven flat output seed"),
     "molded": _words("pattern axis center tread_m side_m wall_mm output"),
+    "limb": _words("output"),
     "near": _words("of reach_m"),
     "rest": _words("share size_m seed interior flat"),
     "runs": tuple(vtd_runs.KEYS),

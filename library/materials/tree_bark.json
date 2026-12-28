@@ -1,0 +1,770 @@
+{
+ "name": "tree_bark",
+ "description": "A trunk, a log, a branch or a stump: brown bark broken into plates by long cracks along the limb and short ones across, torn off in places down to streaked bare wood, with grey weathered wood, black fungus crust, moss and pale lichen. Cracks, fibers and streaks follow the limb round its bends (rule 71). A living tree has bare 0 to 0.05, a dead one 0.4.",
+ "params": {
+  "color": {
+   "default": [
+    0.395,
+    0.323,
+    0.226
+   ],
+   "doc": "of the bark (sRGB 0-1): dead brown bark #624f37; oak #5c5348, pine #6f5140, beech #8a857a"
+  },
+  "wood_color": {
+   "default": [
+    0.592,
+    0.457,
+    0.312
+   ],
+   "doc": "of the bare wood under it: #977550 when dead, #b08a5f when fresh"
+  },
+  "roughness": {
+   "default": 0.77,
+   "doc": "of the bark; the wood is the same, crust 0.05 rougher, lichen 0.06 glossier"
+  },
+  "plate": {
+   "default": 0.04,
+   "doc": "width of a plate of bark in meters, across the limb; three times that along it"
+  },
+  "crack": {
+   "default": 0.002,
+   "doc": "width of the open cracks in meters; 0.008 for the furrows of an old oak or pine"
+  },
+  "bark_mm": {
+   "default": 3.5,
+   "doc": "how far the bark stands above the bare wood; 0 when the original's normal has it"
+  },
+  "bare": {
+   "default": 0.4,
+   "doc": "share of the surface where the bark is gone: 0 a living tree, 0.4 a dead trunk, 1 driftwood"
+  },
+  "bare_where": {
+   "default": {
+    "source": "limb",
+    "output": "end",
+    "levels": [
+     0.55,
+     0.85
+    ]
+   },
+   "doc": "where the bark goes first; default what is broken off across the limb"
+  },
+  "follow": {
+   "default": 2.5,
+   "doc": "how closely bare wood, crust and pale wood keep to their masks, in standard deviations of their own shapes; 8 for masks read from the original"
+  },
+  "pale": {
+   "default": 0.05,
+   "doc": "share of silver-grey wood, bleached by sun and rain"
+  },
+  "pale_where": {
+   "default": {
+    "source": "map:sky",
+    "levels": [
+     0.4,
+     0.9
+    ]
+   },
+   "doc": "where: default what the sky reaches"
+  },
+  "crust": {
+   "default": 0.06,
+   "doc": "share under the black crust of fungus on bare wood"
+  },
+  "crust_where": {
+   "default": {
+    "source": "map:sky",
+    "levels": [
+     0.4,
+     0.9
+    ]
+   },
+   "doc": "where: default the wet upper side"
+  },
+  "moss": {
+   "default": 0.12,
+   "doc": "share of bark with a green film"
+  },
+  "moss_where": {
+   "default": {
+    "source": "map:sky",
+    "levels": [
+     0.2,
+     0.8
+    ]
+   },
+   "doc": "where: default the upper side"
+  },
+  "lichen": {
+   "default": 0.02,
+   "doc": "share under pale grey-green lichen"
+  },
+  "lichen_where": {
+   "default": {
+    "source": "map:sky",
+    "levels": [
+     0.1,
+     0.8
+    ]
+   },
+   "doc": "where: default the upper side; one end of a trunk often has most of it"
+  },
+  "relief": {
+   "default": 1.0,
+   "doc": "strength of cracks and fibers in the relief; 0 when the original's normal has them"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "wood",
+   "fill": {
+    "basecolor": "$wood_color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   }
+  },
+  {
+   "name": "wood_bands",
+   "crisp": 0,
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0,
+    "saturation": 0.0
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "peel",
+    "direction": "limb",
+    "size": 0.7,
+    "stretch": 14,
+    "gain": 0.72,
+    "octaves": 6,
+    "bend": 0.5,
+    "noise_style": "natural",
+    "seed": "$seed",
+    "color": 0.17,
+    "roughness": -0.025,
+    "drift": 1.5
+   }
+  },
+  {
+   "name": "wood_streaks",
+   "crisp": 0,
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "peel",
+    "direction": "limb",
+    "size": 0.16,
+    "stretch": 22,
+    "gain": 0.72,
+    "octaves": 6,
+    "bend": 0.5,
+    "noise_style": "natural",
+    "seed": 31,
+    "color": 0.2,
+    "roughness": -0.025,
+    "drift": 1.0
+   }
+  },
+  {
+   "name": "wood_dark",
+   "crisp": 0,
+   "opacity": 0.8,
+   "adjust": {
+    "tint": [
+     0.62,
+     0.56,
+     0.52
+    ],
+    "roughness": 0.012
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": 0.2,
+    "size_m": 0.45,
+    "keep": 0.8,
+    "uneven": 0.6,
+    "soft": 0.8,
+    "seed": 32,
+    "stretch": 14,
+    "direction": "limb",
+    "drivers": []
+   }
+  },
+  {
+   "name": "pale",
+   "crisp": 0,
+   "adjust": {
+    "roughness": -0.03
+   },
+   "fill": {
+    "basecolor": [
+     0.625,
+     0.56,
+     0.475
+    ]
+   },
+   "opacity": 0.8,
+   "mask": {
+    "source": "dissolve",
+    "share": "$pale",
+    "size_m": 0.5,
+    "keep": 0.75,
+    "uneven": 0.6,
+    "soft": 0.9,
+    "seed": 33,
+    "stretch": 5,
+    "direction": "limb",
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$pale_where"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "wood_fibers",
+   "crisp": 0,
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "opacity": "$relief",
+   "detail": {
+    "source": "grunge",
+    "name": "peel",
+    "direction": "limb",
+    "size": 0.09,
+    "stretch": 16,
+    "gain": 0.72,
+    "octaves": 6,
+    "bend": 0.5,
+    "noise_style": "natural",
+    "seed": 34,
+    "height": 0.018,
+    "color": 0.1
+   }
+  },
+  {
+   "name": "crust",
+   "crisp": 0,
+   "thin": false,
+   "fill": {
+    "basecolor": [
+     0.166,
+     0.15,
+     0.098
+    ],
+    "roughness": 0.82
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$crust",
+    "size_m": 0.6,
+    "keep": 0.8,
+    "uneven": 0.6,
+    "soft": 0.25,
+    "seed": 35,
+    "stretch": 6,
+    "direction": "limb",
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$crust_where"
+      }
+     },
+     {
+      "weight": 0.3,
+      "mask": {
+       "source": "grunge",
+       "name": "peel",
+       "direction": "limb",
+       "size": 0.03,
+       "stretch": 14,
+       "gain": 0.72,
+       "octaves": 6,
+       "bend": 0.5,
+       "noise_style": "natural",
+       "seed": 43
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "crust_fibers",
+   "crisp": 0,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "peel",
+    "direction": "limb",
+    "size": 0.05,
+    "stretch": 16,
+    "gain": 0.72,
+    "octaves": 6,
+    "bend": 0.5,
+    "noise_style": "natural",
+    "seed": 45,
+    "color": 0.5,
+    "where": {
+     "source": "layer:crust"
+    }
+   }
+  },
+  {
+   "name": "bark",
+   "crisp": 0,
+   "thin": false,
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness"
+   },
+   "step_mm": "$bark_mm",
+   "mask": {
+    "source": "dissolve",
+    "share": "$bare",
+    "size_m": 0.8,
+    "keep": 0.76,
+    "uneven": 0.9,
+    "soft": 0.1,
+    "seed": 36,
+    "stretch": 6,
+    "direction": "limb",
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$bare_where"
+      }
+     },
+     {
+      "weight": 0.5,
+      "mask": {
+       "source": "grunge",
+       "name": "bark",
+       "direction": "limb",
+       "size": "$plate",
+       "stretch": 3.8,
+       "width": "$crack",
+       "joined": 0.42,
+       "seed": "$seed",
+       "output": "plate"
+      }
+     },
+     {
+      "weight": 5,
+      "mask": {
+       "source": "layer:crust"
+      }
+     },
+     {
+      "weight": 3,
+      "mask": {
+       "source": "layer:pale"
+      }
+     }
+    ],
+    "invert": true
+   }
+  },
+  {
+   "name": "bark_tone",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     1.24,
+     1.3,
+     1.35
+    ],
+    "roughness": -0.022
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": 0.42,
+    "size_m": 0.6,
+    "keep": 0.7,
+    "uneven": 0.6,
+    "soft": 2.2,
+    "seed": 37,
+    "stretch": 2.5,
+    "direction": "limb",
+    "drivers": [
+     {
+      "weight": 0.5,
+      "mask": {
+       "source": "grunge",
+       "name": "bark",
+       "direction": "limb",
+       "size": "$plate",
+       "stretch": 3.8,
+       "width": "$crack",
+       "joined": 0.42,
+       "seed": "$seed",
+       "output": "plate"
+      }
+     }
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:bark"
+     }
+    ]
+   }
+  },
+  {
+   "name": "bark_dark",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.75,
+   "adjust": {
+    "tint": [
+     0.76,
+     0.73,
+     0.7
+    ],
+    "roughness": 0.025
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": 0.3,
+    "size_m": 0.35,
+    "keep": 0.75,
+    "uneven": 0.6,
+    "soft": 1.6,
+    "seed": 38,
+    "stretch": 2.5,
+    "direction": "limb",
+    "drivers": [],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:bark"
+     }
+    ]
+   }
+  },
+  {
+   "name": "bark_plates",
+   "crisp": 0,
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "bark",
+    "direction": "limb",
+    "size": "$plate",
+    "stretch": 3.8,
+    "width": "$crack",
+    "joined": 0.42,
+    "seed": "$seed",
+    "output": "plate",
+    "color": 0.16,
+    "roughness": -0.01,
+    "where": {
+     "source": "layer:bark"
+    }
+   }
+  },
+  {
+   "name": "inner_bark",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     1.28,
+     1.12,
+     0.95
+    ]
+   },
+   "opacity": 0.6,
+   "mask": {
+    "source": {
+     "source": "layer:bark",
+     "blur": 3,
+     "invert": true,
+     "levels": [
+      0.12,
+      0.5
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:bark"
+     }
+    ]
+   }
+  },
+  {
+   "name": "under_bark",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     0.5,
+     0.46,
+     0.42
+    ],
+    "roughness": 0.01
+   },
+   "opacity": 0.75,
+   "mask": {
+    "source": {
+     "source": "layer:bark",
+     "blur": 3,
+     "levels": [
+      0.12,
+      0.6
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:bark",
+      "invert": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "moss",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     0.98,
+     1.04,
+     0.8
+    ]
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$moss",
+    "size_m": 0.35,
+    "keep": 0.72,
+    "uneven": 0.6,
+    "soft": 1.4,
+    "seed": 39,
+    "stretch": 3,
+    "direction": "limb",
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$moss_where"
+      }
+     }
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:bark"
+     }
+    ]
+   }
+  },
+  {
+   "name": "cracks",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     0.42,
+     0.38,
+     0.34
+    ],
+    "roughness": 0.01
+   },
+   "opacity": 0.9,
+   "mask": {
+    "source": "grunge",
+    "name": "bark",
+    "direction": "limb",
+    "size": "$plate",
+    "stretch": 3.8,
+    "width": "$crack",
+    "joined": 0.42,
+    "seed": "$seed",
+    "output": "crack",
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:bark"
+     }
+    ]
+   }
+  },
+  {
+   "name": "crackle",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     0.72,
+     0.7,
+     0.67
+    ]
+   },
+   "opacity": 0.55,
+   "mask": {
+    "source": "grunge",
+    "name": "bark",
+    "direction": "limb",
+    "size": 0.011,
+    "stretch": 1.5,
+    "width": 0.0008,
+    "joined": 0.45,
+    "seed": 44,
+    "output": "crack",
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:bark"
+     }
+    ]
+   }
+  },
+  {
+   "name": "crack_relief",
+   "crisp": 0,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "opacity": "$relief",
+   "detail": {
+    "source": "grunge",
+    "name": "bark",
+    "direction": "limb",
+    "size": "$plate",
+    "stretch": 3.8,
+    "width": 0.003,
+    "joined": 0.42,
+    "seed": "$seed",
+    "output": "relief",
+    "height": 0.1,
+    "where": {
+     "source": "layer:bark"
+    }
+   }
+  },
+  {
+   "name": "grain_bark",
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "mask": {
+    "source": "layer:bark"
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "bark",
+    "direction": "limb",
+    "seed": "$seed",
+    "top_up": false,
+    "amount": {
+     "color": 0.9,
+     "roughness": 0.7,
+     "normal": "$relief",
+     "hue": 1
+    }
+   }
+  },
+  {
+   "name": "grain_wood",
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "mask": {
+    "source": "layer:bark",
+    "invert": true
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "wood_dead",
+    "direction": "limb",
+    "seed": 40,
+    "top_up": false,
+    "amount": {
+     "color": 0.8,
+     "roughness": 0.7,
+     "normal": "$relief",
+     "hue": 1
+    }
+   }
+  },
+  {
+   "name": "lichen",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.93,
+   "fill": {
+    "basecolor": [
+     0.77,
+     0.775,
+     0.72
+    ],
+    "roughness": 0.7
+   },
+   "mask": {
+    "source": "dissolve",
+    "shape": "colonies",
+    "share": "$lichen",
+    "size_m": 0.022,
+    "soft": 1.2,
+    "uneven": 1.6,
+    "seed": 41,
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$lichen_where"
+      }
+     },
+     {
+      "weight": 1.0,
+      "mask": {
+       "source": "layer:bark"
+      }
+     }
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "noise",
+      "size_m": 0.007,
+      "octaves": 3,
+      "gain": 0.6,
+      "noise_style": "natural",
+      "seed": 42,
+      "levels": [
+       0.1,
+       0.3
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
