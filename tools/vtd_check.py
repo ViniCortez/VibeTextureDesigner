@@ -36,6 +36,7 @@ from PIL import Image, ImageFilter
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtd_brief  # noqa: E402
 import vtd_look  # noqa: E402
+import vtd_limb  # noqa: E402
 import vtd_molded  # noqa: E402
 import vtd_morph  # noqa: E402
 import vtd_pieces  # noqa: E402
@@ -87,6 +88,7 @@ LIMITS = {
     "haze": (0.35, 0.12, 0.6),  # check 44: a cloud that thins out has this much of it between the two tones, specks of this contrast there,
     # and a build must have this share of both; old zinc 0.59 and 0.16, a torn mask on it 0.41 and 0.09
     "weathering": (10.0, 2.5, 0.5),  # check 45: an original this much paler above (L*) whose hue drifts this far stood outdoors; share of both a build must show
+    "limb": (0.56, 0.5, 4.0),  # check 49: share of the original's color change that goes across the limb (0.5 = no direction), how much of its lead over 0.5 a build must have, and how many times longer than thick a limb is
     "mold": (0.2, 0.5),  # check 48: share of the original's fine change that comes back a whole number of times round the axis (color 0.28, gloss 0.63 on a tread; 0.00-0.09 on sixteen other props), share of it a build must show
     "pieces": (0.115, 0.15, 0.5),  # check 47: how sharp the original's grooves are (0.12-0.22 on woven strips, 0.00-0.11 on fourteen other props), how much more its color steps across them than elsewhere (0.18-0.33), share of both a build must show
     "patina": (0.05, 0.05, 1.5, 0.5),  # check 46: least share of a part under patina and bare, an original this much duller (roughness) and this many times rougher in relief under it; share of both a build must show
@@ -766,11 +768,15 @@ def scratches_in_the_relief(job: Job) -> None:
     mine, orig = (lines(normal_xy(job.get(side, "normal"))) for side in "or")
     least, times = LIMITS["scratch_slope"]
     woven = {p["name"] for p in job.parts if p.get("material") in ("wicker", "cane_bound")}
+    cracked = {p["name"] for p in job.parts if p.get("material") == "tree_bark" and (p.get("params") or {}).get("relief", 1.0)}
     molded = {p["name"] for p in job.parts if (p.get("params") or {}).get("pattern", "none") not in ("none", None, [])
               and (p.get("params") or {}).get("depth_mm", 1.0)}
     for name, sel in job.judged("no scratches in the normal map", flat, 20000):
         if name in woven:  # its strips are straight edges, and in a photo's version they lie elsewhere
             job.rep.skip("no scratches in the normal map", "woven strips are straight edges themselves (check 47 judges them)", name)
+            continue
+        if name in cracked:
+            job.rep.skip("no scratches in the normal map", "the cracks of bark are lines themselves (check 49 judges them)", name)
             continue
         if name in molded:
             job.rep.skip("no scratches in the normal map", "the grooves of its mold are lines themselves (check 48 judges them)", name)
@@ -1113,6 +1119,40 @@ def mold_repeats(job: Job) -> None:
         need = min(least, part * orig[0])
         job.rep.add(words, mine[0] >= need, f"{word}: {mine[0]:.0%} of its fine change comes back {mine[1]} times round the axis vs ref {orig[0]:.0%}, "
                     f"{orig[1]} times (min {need:.0%})")
+
+
+@check(49, "detail", "marks follow the limb", needs=("basecolor", "ref basecolor", "position", "world_space_normals"))
+def marks_follow_the_limb(job: Job) -> None:
+    """Rule 71: the cracks of bark, the fibers of the wood under it and the streaks of rain run along a trunk or a branch and bend with it.
+    Noise in the axes of the world runs across it wherever it bends, and grain that has no direction reads as stone. For every part of
+    wood on a long thin object: how much of the color detail's change goes across the limb, along being what the marks do."""
+    words, (least, part, slim) = "marks follow the limb", LIMITS["limb"]
+    woods = [(name, sel) for name, sel in job.judged(words, job.covered, 20000)
+             if any(p["name"] == name and vtd_brief.part_class(p) == "wood" for p in job.parts)]
+    info = job.maps / "mesh_info.json"
+    if not woods or not info.is_file():
+        return
+    pos = job.map("position", None)[..., :3] * np.asarray(json.loads(info.read_text(encoding="utf-8"))["bbox_size_m"], np.float32)
+    normals = job.map("world_space_normals", None)[..., :3] * 2.0 - 1.0
+    inner = job.covered & (box(job.covered.astype(np.float32), 4) > 0.999)
+    for name, sel in woods:
+        some = np.flatnonzero(sel.ravel())
+        places, facing = pos.reshape(-1, 3)[some], normals.reshape(-1, 3)[some]
+        half = vtd_limb.thickness(places, facing, np.ones(len(some)))
+        long = float(np.linalg.norm(np.ptp(places, axis=0)))
+        if not 0.0 < half * 2.0 * slim < long:
+            job.rep.skip(words, f"not a limb: {long / max(2.0 * half, 1e-6):.1f} times as long as thick (from {slim:.0f})", name)
+            continue
+        way = np.zeros(pos.shape, np.float32)
+        way.reshape(-1, 3)[some] = vtd_limb.straighten(places, facing)["way"]
+        mine, orig = (streak_direction(job.lightness(side), pos, sel & inner, way=way) for side in "or")
+        if mine is None or orig is None or 1.0 - orig < least:
+            job.rep.skip(words, "the original's detail has no direction along the limb"
+                         + ("" if orig is None else f" ({1.0 - orig:.0%} of it across, from {least:.0%} it has)"), name)
+            continue
+        need = 0.5 + part * (0.5 - orig)
+        job.rep.add(words, 1.0 - mine >= need, f"{name}: {1.0 - mine:.0%} of the color detail's change goes across the limb vs ref {1.0 - orig:.0%} "
+                    f"(50% = no direction, min {need:.0%})")
 
 
 @check(6, "relief", "rust has relief", needs=("masks", "normal"))
@@ -1842,19 +1882,24 @@ def fine_detail(lab_l: np.ndarray, sel: np.ndarray, radius: int = 4) -> float:
     return float(hp[sel].std())
 
 
-def streak_direction(lab_l: np.ndarray, pos: np.ndarray, sel: np.ndarray, radius: int = 8) -> float | None:
-    """Share of the color detail's gradient energy that points along the object's up axis, on
+def streak_direction(lab_l: np.ndarray, pos: np.ndarray, sel: np.ndarray, radius: int = 8, way: np.ndarray | None = None) -> float | None:
+    """Share of the color detail's gradient energy that points along the object's up axis (or along `way`, a direction per texel), on
     the texels of sel: the UV gradient of the high-passed L* (8 px), carried into 3D through the
     position map's UV derivatives. Horizontal rings and bands give a high share, vertical runs
     and drips a low one. None when the part has too little detail to judge."""
     hp = lab_l - box(lab_l, radius)
     gy, gx = np.gradient(hp)
     py, px = np.gradient(pos, axis=(0, 1))
+    if way is not None:  # the true slope on the surface, whatever the stretch of the UVs
+        uu, uv, vv = (px * px).sum(-1), (px * py).sum(-1), (py * py).sum(-1)
+        whole = np.maximum(uu * vv - uv * uv, 1e-9 * (uu + vv) ** 2 + 1e-30)
+        usual = np.sqrt(np.median(whole[sel])) if sel.any() else 1.0
+        gx, gy = usual * (vv * gx - uv * gy) / whole, usual * (uu * gy - uv * gx) / whole
     # the UV step along the gradient, in meters: gx * dP/du + gy * dP/dv
     d3 = px * gx[..., None] + py * gy[..., None]
     mag = np.sqrt((d3 ** 2).sum(-1)) + 1e-9
-    up = np.abs(d3[..., 1]) / mag
-    w = gx ** 2 + gy ** 2
+    up = np.abs(d3[..., 1] if way is None else (d3 * way).sum(-1)) / mag
+    w = gx ** 2 + gy ** 2 if way is None else (d3 ** 2).sum(-1) / usual
     w = np.where(sel, w, 0.0)
     if float(w.sum()) <= 1e-6 or float(np.sqrt(w[sel].mean())) < 0.05:
         return None

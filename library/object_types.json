@@ -121,6 +121,13 @@
     {"name": "rubber", "material": "rubber_aged", "color": "#0f0e0b", "roughness": 0.76, "params": {"pattern": ["road", "sidewall"]}}],
    "notes": "Tread and side walls come from library/molded.json: ribs or blocks for a tractor or a truck. For a new tire: bloom 0, dust 0, cracks 0, color #1c1c1c. Split the side walls (bloom 0.4, film 0.55) and the inside (roughness 1, no dust) from the tread when the islands allow it."
   },
+  "tree_trunk": {
+   "keywords": ["tree", "tree trunk", "fallen tree", "dead tree", "tree stump", "stump", "log", "logs", "branch", "branches", "twig", "root", "roots", "bark", "árvore", "arvore", "tronco", "galho", "tora", "toco", "raiz"],
+   "condition": "used",
+   "parts": [
+    {"name": "trunk", "material": "tree_bark", "color": "#65523a", "roughness": 0.77}],
+   "notes": "A dead trunk as it is. A living tree: bare 0, pale 0, crust 0. Driftwood: bare 1. A stump or a sawn log: a part of its own for the cut (wood_aged), the bark round it. Crust, moss and lichen sit on the side the sky sees: give each its place with the _where params."
+  },
   "barrier": {
    "keywords": ["barrier", "road barrier", "jersey barrier", "bollard", "block", "kerb", "curb", "pillar", "column", "planter", "barreira", "mureta", "bloco", "guia", "meio fio", "pilar", "coluna"],
    "condition": "used",
@@ -325,6 +332,7 @@
   "plastic": {"words": ["plastic", "pvc", "polymer", "acrylic", "bakelite", "plastico", "plastica", "polimero", "acrilico", "baquelite"], "color": "#8f918e", "roughness": 0.4},
   "rubber_aged": {"words": ["old rubber", "aged rubber", "weathered rubber", "perished rubber", "borracha velha", "borracha ressecada"], "color": "#0f0e0b", "roughness": 0.76},
   "rubber": {"words": ["rubber", "silicone", "borracha"], "color": "#2a2a2b", "roughness": 0.75},
+  "tree_bark": {"words": ["tree bark", "bark", "casca de árvore", "casca de arvore"], "color": "#65523a", "roughness": 0.77},
   "wood_aged": {"words": ["aged wood", "old wood", "bare wood", "weathered wood", "raw wood", "oiled wood", "driftwood", "barn wood", "madeira velha", "madeira envelhecida", "madeira crua", "madeira bruta"], "color": "#72482a", "roughness": 0.52},
   "wood_varnished": {"words": ["wood", "wooden", "oak", "pine", "walnut", "mahogany", "teak", "bamboo", "plywood", "timber", "madeira", "carvalho", "pinho", "mogno", "nogueira", "bambu", "compensado"], "color": "#7d5a38", "roughness": 0.5},
   "cardboard": {"words": ["cardboard", "carton", "kraft", "papelao"], "color": "#a58d5f", "roughness": 0.6},

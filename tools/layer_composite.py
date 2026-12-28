@@ -200,11 +200,12 @@ Recipe keys:
                               of the mask with crisp noise (crisp_transition), so a gradient
                               never reads as blur. Layers inside library materials use
                               MATERIAL_CRISP. Grunges can follow the wood grain with
-                              "direction": "grain" (maps/grain_dir.png from vtd_prop.py).
+                              "direction": "grain" (maps/grain_dir.png from vtd_prop.py) or "limb" (along a trunk
+                              or a branch, round its bends).
 
 Mask spec (every key optional except the source):
   "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "height" | "crease" | "material" | "decal"
-             | "streaks" | "runs" | "dissolve" | "random" | "sky" | "rest" | "line" | "wound" | "near" | "molded"
+             | "streaks" | "runs" | "dissolve" | "random" | "sky" | "rest" | "line" | "wound" | "near" | "molded" | "limb"
              | "layer:<name>" | "stack:<channel>" | another spec
              ("mask" is accepted as an alias of "source"). "map:curvature" reads
              <maps>/curvature.png from the recipe's maps folder. Four maps of the form are worked out from
@@ -263,6 +264,9 @@ Mask spec (every key optional except the source):
               surface, 0 the floor of a groove, 1 the top of a rib); "wall_mm" (1.5) the slope beside a groove, "axis" (short, the
               shortest side of the object), "center", and by hand, for a tire on its rim: "tread_m" half its width, "side_m" [inner,
               outer] radius of the side wall.
+  "limb" source: a trunk, a branch, a root or a cable as if it were straight (tools/vtd_limb.py). "output": "along" (0 at one end, 1 at
+              the other, round every bend) or "end" (1 on what faces along it: a cut, a break, a stub). The same straight form is what
+              "direction": "limb" of a grunge, a "dissolve" or a spectrum follows: cracks, fibers and streaks that bend with the limb.
   "near" source: 1 where the surface touches what "of" (a mask spec) covers, 0 at "reach_m" (0.02) from it, measured
               in space over UV islands and parts and not through a board: the black an iron nail leaves in wood
               ({"source": "near", "of": {"source": "material", "class": ["metal"]}, "reach_m": 0.015}).
@@ -349,6 +353,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtd_grunge  # noqa: E402
+import vtd_limb  # noqa: E402
 import vtd_look1  # noqa: E402
 import vtd_molded  # noqa: E402
 import vtd_fast  # noqa: E402
@@ -374,7 +379,7 @@ def log(message: str) -> None:
 
 
 # ---------------------------------------------------------------- cache
-ENGINE = ("layer_composite", "vtd_decals", "vtd_fast", "vtd_form", "vtd_molded", "vtd_grunge", "vtd_image", "vtd_morph", "vtd_regions", "vtd_runs",
+ENGINE = ("layer_composite", "vtd_decals", "vtd_fast", "vtd_form", "vtd_limb", "vtd_molded", "vtd_grunge", "vtd_image", "vtd_morph", "vtd_regions", "vtd_runs",
           "vtd_spectrum")
 CACHE_LIMIT_MB = 600  # of the work folder; VTD_CACHE_MB changes it
 _STAMPS: dict = {}
@@ -813,6 +818,24 @@ class MaskContext:
                 self._normals = (n / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6)).astype(np.float32)
         return self._normals
 
+    def limb(self) -> tuple:
+        """(places, normals, way), each (h, w, 3): the object as a limb laid out straight, x along it (vtd_limb.straighten), and the
+        direction along it in the world. What the directions called "limb" read."""
+        if getattr(self, "_limb", None) is None:
+            valid, normals = self.position()[1], self.world_normals()
+            if normals is None:
+                raise SystemExit(f"direction 'limb' needs {self.maps / 'world_space_normals.png'}")
+            path = self.work / f"limb_{self.key(['limb', *(self.stamp(name) for name in ('coverage', 'position', 'world_space_normals'))])}.npy"
+            stored = load_cache(path, lambda file: np.load(file))
+            if stored is None or stored.shape != (int(valid.sum()), 9):
+                laid = vtd_limb.straighten(self.meters()[valid], normals[valid])
+                stored = np.concatenate([laid["places"], laid["normals"], laid["way"]], 1).astype(np.float32)
+                save_cache(path, lambda file: np.save(file, stored))
+            whole = np.zeros((*valid.shape, 9), np.float32)
+            whole[valid] = stored
+            self._limb = (whole[..., :3], whole[..., 3:6], whole[..., 6:])
+        return self._limb
+
     def mesh_normal(self) -> np.ndarray | None:
         """The recipe's base_normal, the mesh's own tangent normal map (baked from a high-poly: bolts,
         vents, embossed letters) that lies under everything the layers add; None without one."""
@@ -1039,10 +1062,17 @@ class MaskContext:
         style = spec.get("noise_style", self.noise_style)
         grain = params.get("direction") == "grain" and params.get("name") != "weave"  # which finds the length of an island itself
 
+        limb = params.get("direction") == "limb"
+
         def make():
             _, valid = self.position()
             own = dict(params)
             name = own.pop("name")
+            if limb:  # drawn on the straight limb, its grain along x
+                places, normals, _ = self.limb()
+                own.update(direction="grain", grain=np.broadcast_to(np.array([1.0, 0.0, 0.0], np.float32), places.shape))
+                data = vtd_grunge.generate(name, places, valid, own, normals=normals, style=style, lattice=self.lattice_texel())
+                return np.where(valid, data, 0.0)
             if grain:
                 # Per-texel wood grain (vtd_prop.grain_dir_map): boards peel and wear along it.
                 path = self.maps / "grain_dir.png"
@@ -1076,7 +1106,7 @@ class MaskContext:
         uneven: how much the marks gather in places (0.5; 0 scatters the crumbs like salt); soft: width of
         the outline (0.15; wider is softer); seed.
         stretch: how many times longer than wide the clumps are along "direction" (the "grain" of the boards,
-        maps/grain_dir.png of vtd_prop.py, or "up", "x", "depth"); size_m is then their length. facet_m: a coat
+        maps/grain_dir.png of vtd_prop.py, "limb", or "up", "x", "depth"); size_m is then their length. facet_m: a coat
         breaks into flakes, so half of the field is evened out over cells of this size, and the outline runs along
         their walls, straight for a stretch and with sharp corners.
         shape "colonies": round marks that grow from points and meet (rust on bare steel, mold, lichen), size_m across
@@ -1150,13 +1180,16 @@ class MaskContext:
             octaves = 1 + int(np.floor(np.log2(max(float(size.min()) / (2.0 * max(self.texel_m(), 1e-9)), 1.0)) + 1e-6))
             if not len(points):
                 return points[:, 0]
-            points = points * np.asarray(np.asarray(self.extent) / size, np.float32)
-            if stretch != 1.0:
+            if direction == "limb":
+                points = self.limb()[0][self.position()[1]] / np.asarray(size, np.float32) / np.array([stretch, 1.0, 1.0], np.float32)
+            else:
+                points = points * np.asarray(np.asarray(self.extent) / size, np.float32)
+            if stretch != 1.0 and direction != "limb":
                 points = vtd_spectrum.squashed(points, stretch, direction, self, np.flatnonzero(self.position()[1].ravel()), True)
             field = vtd_spectrum.finer(points, 0, [max(keep, 0.01) ** k for k in range(octaves)], seed, uneven)
             return vtd_grunge.standard_normal(field) / 16.0 + 0.5
         stored = self.cached("crumbs", [np.asarray(size_m, np.float64).tolist(), keep, seed, uneven, stretch, direction],
-                             ("position",) + ("grain_dir",) * (stretch != 1.0), make)
+                             ("position",) + (("world_space_normals",) if direction == "limb" else ("grain_dir",) * (stretch != 1.0)), make)
         return (stored - 0.5) * 16.0
 
     def faceted(self, values: np.ndarray, cell: float, seed: int, along: tuple) -> np.ndarray:
@@ -1206,6 +1239,16 @@ class MaskContext:
         known, inverse = np.unique(ids, return_inverse=True)
         order = np.random.default_rng(seed + 17).permutation(len(known))
         return ((order + 0.5) / len(known)).astype(np.float32)[inverse].reshape(ids.shape)
+
+    def along_limb(self, spec: dict) -> np.ndarray:
+        """{"source": "limb", "output": "along" | "end"}."""
+        output, valid = one_of(spec, "output", ("along", "end")), self.position()[1]
+        places, normals, _ = self.limb()
+        out = np.zeros(valid.shape, np.float32)
+        if valid.any():
+            along = places[..., 0][valid]
+            out[valid] = np.abs(normals[..., 0][valid]) if output == "end" else (along - along.min()) / max(float(np.ptp(along)), 1e-9)
+        return out
 
     def near(self, spec: dict) -> np.ndarray:
         """{"source": "near", "of": mask spec, "reach_m": 0.02}: how near a place lies to what "of" covers."""
@@ -1728,6 +1771,8 @@ class MaskContext:
             mask = self.wound(spec)
         elif source == "molded":
             mask = self.molded(spec)
+        elif source == "limb":
+            mask = self.along_limb(spec)
         elif source == "near":
             mask = self.near(spec)
         elif source == "runs":

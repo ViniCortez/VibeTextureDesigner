@@ -65,6 +65,7 @@ border, band_mm, soften. What goes wrong with it:
 | a value per face, board or part | `random` as a detail, or `map:part_id` |
 | a share of the pieces of such a field | `"upper": 0.1` or `"lower": 0.1` on it, in place of `levels` |
 | grooves or ribs a mold repeats round an axis | `molded` with `pattern` (names of library/molded.json or strokes of your own), `output` grooves, ribs or relief |
+| a trunk, a branch, a root: from one end to the other, or what is broken off across it | `limb` with `output` along or end; `"direction": "limb"` on a grunge, a `dissolve` or a spectrum makes it follow the limb |
 | cord or cane wound round a rim, a handle, a pole | `wound` with `lines` of points, `every_m`, `cover` |
 | what an earlier layer painted | `layer:<name>`; the stack so far: `stack:height`, `stack:roughness`, `stack:luminance` |
 | the inside of a vessel | `map:ambient_occlusion_far`, inverted |

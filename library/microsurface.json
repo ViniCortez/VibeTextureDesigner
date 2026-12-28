@@ -3,6 +3,7 @@
  "materials": {
   "iron_forged":     {"relief": 1.0, "surface": "satin skin", "roughness": [0.4, 0.8], "why": "the hammer's soft hollows and a fine oxide grain are real relief, tilt 0.012 at a texel"},
   "wood_aged":       {"relief": 1.0, "surface": "open grain", "roughness": [0.4, 0.8], "why": "wood without a film over it: short raised grain and pores in the relief, tilt 0.044 at a texel and nothing over 4 mm; the boards themselves are flat"},
+  "tree_bark":       {"relief": 1.0, "surface": "rough", "roughness": [0.65, 0.9], "why": "plates of bark stand 2 to 5 mm above the wood, with cracks between them and wood fibers all along the limb: tilt 0.15 at a millimeter, the roughest skin in the library"},
   "wicker":          {"relief": 1.0, "surface": "fibrous", "roughness": [0.3, 0.8], "why": "the skin of bamboo or cane is a satin film, its split side fibrous: strips stand out by half a millimeter, fibers by a tenth, all along the strip"},
   "cane_bound":      {"relief": 1.0, "surface": "fibrous", "roughness": [0.3, 0.8], "why": "as wicker: every turn is a small cord on the rim"},
   "wood_varnished": {"relief": 0.3, "grain": {"color": 0.15, "roughness": 0.06, "height": 0.01}, "surface": "fine grain", "roughness": [0.2, 0.7], "why": "open grain under a thin varnish: fine relief along the grain, gloss from the varnish"},

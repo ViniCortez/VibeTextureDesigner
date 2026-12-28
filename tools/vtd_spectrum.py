@@ -23,7 +23,7 @@ set of noises drives the three channels, each octave weighted from what was meas
   uneven      0-1, how much the grain gathers in places and leaves others calm (default: the row's,
               about 0.5; 0 is the same everywhere, like felt)
   stretch     how many times longer than wide the marks are (1; wood 6), along "direction": "grain" (default,
-              maps/grain_dir.png from vtd_prop.py), "up", "x" or "depth"
+              maps/grain_dir.png from vtd_prop.py), "limb" (a trunk, a branch: vtd_limb.py), "up", "x" or "depth"
   top_up      true (default): only what the layer lacks is added. The layer's own detail is measured first,
               octave by octave, so a scan or a rich material gets little and a flat fill everything
   link        [color, roughness, relief] 0-1: how much of each comes from the common marks
@@ -375,8 +375,10 @@ def directions(direction: str, ctx, index: np.ndarray, asked: bool) -> np.ndarra
     grain and there is no map of it (an error when asked for)."""
     if direction in AXES:
         return np.broadcast_to(np.eye(3, dtype=np.float32)[AXES[direction]], (len(index), 3))
+    if direction == "limb":
+        return ctx.limb()[2].reshape(-1, 3)[index]
     if direction != "grain":
-        raise SystemExit(f"\"direction\": {direction!r}: use grain, {', '.join(AXES)}")
+        raise SystemExit(f"\"direction\": {direction!r}: use grain, limb, {', '.join(AXES)}")
     path = ctx.maps / "grain_dir.png"
     if not path.is_file():
         if asked:
@@ -394,6 +396,8 @@ def squashed(points: np.ndarray, stretch: float, direction: str, ctx, index: np.
         points = points.copy()
         points[:, AXES[direction]] /= _F32(stretch)
         return points
+    if direction == "limb":  # places in meters
+        return ctx.limb()[0].reshape(-1, 3)[index] / np.array([stretch, 1.0, 1.0], np.float32)
     along = directions(direction, ctx, index, asked)
     if along is None:
         return None

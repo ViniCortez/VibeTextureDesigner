@@ -66,6 +66,8 @@ MATERIALS = {
                        "params": {"bloom": 0, "grime": 0, "flakes": 0}},  # the oxide and the grime: test_zinc
     "steel_painted": {"row": "paint_new", "colors": ("#e6e2d6", "#1f4a30"), "rough": (0.35, 0.12), "tone": (1.0, 4.0)},
     "iron_forged": {"row": "iron_forged", "colors": ("#7a706a", "#453f3d"), "rough": (0.56, 0.14), "tone": (2.0, 7.0), "until": {"normal": 3}},  # then the hammer
+    "tree_bark": {"row": "bark", "colors": ("#8a7a62", "#64523a"), "rough": (0.77, 0.14), "tone": (8.0, 26.0), "until": {"normal": 3},
+                  "params": {"bare": 0, "pale": 0, "crust": 0, "moss": 0, "lichen": 0}},  # the wood, the crust and the lichen: test_bark
     "wood_aged": {"row": "wood_aged", "colors": ("#9a7a55", "#72482a"), "rough": (0.52, 0.14), "tone": (3.0, 14.0), "until": {"normal": 3}},
     "wicker": {"row": "wood_aged", "colors": ("#b38554", "#8c6a44"), "rough": (0.42, 0.14), "tone": (4.0, 14.0), "until": {"normal": 3},
                "params": {"pieces": 0, "specks": 0, "streaks": 0, "shade": 0, "relief": 0}},  # the strips: test_wicker
