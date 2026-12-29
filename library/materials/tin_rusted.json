@@ -1,0 +1,422 @@
+{
+ "name": "tin_rusted",
+ "description": "Tinplate that has rusted: old food and paint cans, biscuit tins, oil tins, lids, toys. The skin of tin is a hair thick: where it is worn through the steel rusts, and what is left of it stays as torn, crumbly islands, olive grey under a film of dirt, half metal. Between the two the rust thins out to ochre; nowhere is the border cut (rule 65).",
+ "params": {
+  "color": {
+   "default": [
+    0.599,
+    0.54,
+    0.427
+   ],
+   "doc": "of the dull tin (sRGB 0-1): olive grey #8f846a; cleaner #a4a59d"
+  },
+  "roughness": {
+   "default": 0.69,
+   "doc": "of the tin; the rust is 0.17 above it"
+  },
+  "metallic": {
+   "default": 0.72,
+   "doc": "of the tin under its film"
+  },
+  "rust_color": {
+   "default": [
+    0.489,
+    0.376,
+    0.29
+   ],
+   "doc": "of the rust: brown #755f4a.. old, #7d5238 fresher"
+  },
+  "between": {
+   "default": [
+    0.558,
+    0.448,
+    0.307
+   ],
+   "doc": "where the tin runs out: ochre, lighter than the rust"
+  },
+  "tin": {
+   "default": 0.38,
+   "min": 0,
+   "max": 1,
+   "doc": "share where tin is left: 0.8 a can of one winter, 0.34 of some years, 0.05 from a ditch"
+  },
+  "tin_size": {
+   "default": 0.013,
+   "doc": "meters across the largest islands"
+  },
+  "passage": {
+   "default": 1.35,
+   "doc": "how much further the ochre border reaches than the tin: 1 none"
+  },
+  "crumbled": {
+   "default": 0.24,
+   "doc": "share of the islands that is eaten through by crumbs of rust: 0 a skin that flakes off in one piece"
+  },
+  "bright": {
+   "default": 0.22,
+   "doc": "share of the islands that is still pale, with a clear edge"
+  },
+  "tin_soft": {
+   "default": 2.4,
+   "doc": "how softly the tin runs out, in millimeters"
+  },
+  "tin_where": {
+   "default": {
+    "source": "noise",
+    "size_m": 0.05,
+    "octaves": 3,
+    "gain": 0.5,
+    "noise_style": "natural",
+    "seed": 31,
+    "levels": [
+     0.3,
+     0.7
+    ]
+   },
+   "doc": "where it holds best: default in broad patches; with an original, its metallic"
+  },
+  "follow": {
+   "default": 1.2,
+   "doc": "how strictly it keeps to tin_where: 1.2, or 9 with a mask made from an original"
+  },
+  "dusty": {
+   "default": 0.45,
+   "doc": "share of warmer, orange rust in broad soft patches"
+  },
+  "dark": {
+   "default": 0.1,
+   "doc": "share of round, purple brown spots, the oldest rust"
+  },
+  "chalk": {
+   "default": 0.0,
+   "doc": "share of pale crust on what stands proud: rolled rims that are knocked and dried by the sun"
+  },
+  "chalk_where": {
+   "default": {
+    "source": "map:curvature_wide",
+    "levels": [
+     0.5,
+     0.66
+    ]
+   },
+   "doc": "where the crust is"
+  },
+  "chalk_soft": {
+   "default": 4.0,
+   "doc": "how softly it runs out, in millimeters"
+  },
+  "chalk_color": {
+   "default": [
+    0.796,
+    0.766,
+    0.68
+   ],
+   "doc": "of the crust"
+  },
+  "crumbs": {
+   "default": 1.0,
+   "doc": "how much the grains of rust can be felt; 0 when the original's normal has them"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$rust_color",
+    "roughness": 0.86,
+    "metallic": 0.0,
+    "height": 0.5
+   },
+   "detail": {
+    "source": "noise",
+    "size_m": 0.05,
+    "octaves": 6,
+    "gain": 0.6,
+    "noise_style": "natural",
+    "seed": "$seed",
+    "color": 0.03,
+    "roughness": 0.01,
+    "drift": 0.8
+   }
+  },
+  {
+   "name": "dusty",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.8,
+   "fill": {
+    "basecolor": [
+     0.583,
+     0.409,
+     0.287
+    ]
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$dusty",
+    "size_m": 0.035,
+    "keep": 0.8,
+    "uneven": 0.8,
+    "soft": 1.6,
+    "seed": 1,
+    "drivers": []
+   }
+  },
+  {
+   "name": "dark",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.75,
+   "fill": {
+    "basecolor": [
+     0.384,
+     0.294,
+     0.253
+    ]
+   },
+   "mask": {
+    "source": "dissolve",
+    "shape": "colonies",
+    "share": "$dark",
+    "size_m": 0.012,
+    "soft": 2.2,
+    "uneven": 0.9,
+    "seed": 2,
+    "drivers": []
+   }
+  },
+  {
+   "name": "between",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.75,
+   "fill": {
+    "basecolor": "$between",
+    "roughness": 0.8,
+    "metallic": 0.22
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$tin*$passage",
+    "size_m": "$tin_size",
+    "keep": 0.93,
+    "uneven": 0.9,
+    "soft": 3.0,
+    "seed": "$seed",
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$tin_where"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "tin",
+   "crisp": 0,
+   "thin": false,
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": "$metallic"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$tin",
+    "size_m": "$tin_size",
+    "keep": 0.93,
+    "uneven": 0.9,
+    "soft": "$tin_soft",
+    "seed": "$seed",
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$tin_where"
+      }
+     }
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "dissolve",
+       "share": "$crumbled",
+       "size_m": 0.0045,
+       "keep": 0.93,
+       "uneven": 1.0,
+       "soft": 1.1,
+       "seed": 9,
+       "drivers": []
+      },
+      "invert": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "pale_tin",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.8,
+   "fill": {
+    "basecolor": [
+     0.683,
+     0.663,
+     0.551
+    ]
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$bright",
+    "size_m": 0.006,
+    "keep": 0.93,
+    "uneven": 1.0,
+    "soft": 0.5,
+    "seed": 4,
+    "drivers": [],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:tin"
+     }
+    ]
+   }
+  },
+  {
+   "name": "embers",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.45,
+   "fill": {
+    "basecolor": [
+     0.656,
+     0.436,
+     0.287
+    ]
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": 0.03,
+    "size_m": 0.0022,
+    "keep": 0.6,
+    "uneven": 1.0,
+    "soft": 1.0,
+    "seed": 5,
+    "drivers": [],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:tin",
+      "invert": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "grit",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.3,
+   "fill": {
+    "basecolor": [
+     0.337,
+     0.274,
+     0.232
+    ]
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": 0.025,
+    "size_m": 0.0024,
+    "keep": 0.7,
+    "uneven": 1.0,
+    "soft": 1.0,
+    "seed": 6,
+    "drivers": []
+   }
+  },
+  {
+   "name": "chalk",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.95,
+   "fill": {
+    "basecolor": "$chalk_color",
+    "roughness": 0.87,
+    "metallic": 0.0
+   },
+   "detail": {
+    "source": "noise",
+    "size_m": 0.012,
+    "octaves": 5,
+    "gain": 0.6,
+    "noise_style": "natural",
+    "seed": 8,
+    "color": 0.1,
+    "drift": 0.6
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$chalk",
+    "size_m": 0.008,
+    "keep": 0.85,
+    "uneven": 0.5,
+    "soft": "$chalk_soft",
+    "seed": 7,
+    "drivers": [
+     {
+      "weight": 6,
+      "mask": {
+       "source": "$chalk_where"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "crumbs",
+   "opacity": "$crumbs",
+   "crisp": 0,
+   "relief": 1,
+   "detail": {
+    "source": "noise",
+    "size_m": 0.003,
+    "octaves": 3,
+    "gain": 0.6,
+    "noise_style": "natural",
+    "seed": "$seed",
+    "depth_mm": 0.06,
+    "where": {
+     "source": "layer:tin",
+     "invert": true
+    }
+   }
+  },
+  {
+   "name": "grain",
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "tin_rusted",
+    "seed": "$seed",
+    "top_up": false,
+    "amount": {
+     "color": 0.75,
+     "roughness": 1,
+     "normal": 1,
+     "hue": 0.7
+    }
+   }
+  }
+ ]
+}

@@ -72,6 +72,8 @@ ranges, "up", "depth"}, "except": [..]}}, {"position": ...}, {"mask": file}, {"m
 and "and": [where, ...] to intersect (the TV's speaker grille is island 6 inside a box).
 A part with "soak": true (or meters) is a coat its cloth was dipped in: it comes after the cloth, and its border goes round the loops
 or threads of the "knit" or "fabric" under it (rule 73).
+A part with "label": {"image": "label.png", "at", "size_m", "wrap": [0.5, 0, 0.5]} (vtd_decals.py) is a paper label: the picture's outline is its
+shape, "wrap" rolls it round a can or a bottle, and "material": "paper_label" prints the picture on it, under its stains (rule 74).
 Images and texture folders a brief names are looked for beside the recipe, then beside the brief, then in the current folder.
 
 Wear (copy it from the reference, effect by effect; the condition is only the start):
@@ -110,6 +112,7 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtd_brief  # noqa: E402
 import vtd_form  # noqa: E402
+import vtd_decals  # noqa: E402
 import vtd_grunge  # noqa: E402
 import vtd_look1  # noqa: E402
 import vtd_morph  # noqa: E402
@@ -854,7 +857,12 @@ def soaked(mask: np.ndarray, soak, parts: list, ids: np.ndarray, maps: Path, siz
     return out
 
 
-def paint_parts(brief: dict, maps: Path, size: int, source: str, class_of) -> dict:
+def printed_on(label: dict, **more) -> dict:
+    """The decal of a part's "label": its picture and its place."""
+    return {**{k: v for k, v in label.items() if k != "thickness_mm"}, **more}
+
+
+def paint_parts(brief: dict, maps: Path, size: int, source: str, class_of, base: Path = Path(".")) -> dict:
     """material_id.png and material_ids.json from the parts (later parts win), with the baked ids backed up once.
     Returns the cache of island ids for the masks that need them."""
     parts = brief["parts"]
@@ -868,6 +876,8 @@ def paint_parts(brief: dict, maps: Path, size: int, source: str, class_of) -> di
     cache, entries = {}, []
     for i, part in enumerate(parts):
         mask = part_mask(part.get("where"), maps, size, cache)
+        if part.get("label"):
+            mask &= vtd_decals.coverage(printed_on(part["label"]), maps, size, base) > 0.5
         if part.get("soak"):
             mask = soaked(mask, part["soak"], parts[:i], ids, maps, size)
         ids[mask] = i + 1
@@ -966,7 +976,11 @@ def base_layers(brief: dict, look: int, condition: str, seeds: dict, base: Path)
                         params.setdefault(key, value)
                     elif key in takes and key != "seed":
                         params.setdefault(key, 0)
+            if part.get("label") and "print" in vtd_brief.material(name).get("params", {}):
+                params.setdefault("print", printed_on(part["label"], ink=True))
             layer.update(material=name, params=params)
+        if part.get("label") and "base_normal" not in brief:  # its edge can be felt; an original's normal has it already
+            layer["step_mm"] = float(part["label"].get("thickness_mm", 0.12))
         if "relief" in part:  # per part multiplier on the material's relief (0 = flat, like a smooth tyre)
             layer["_relief"] = float(part["relief"])
         # Grain: a surface without it reads as low-res and plastic-smooth. Poly Haven's originals carry about as much
@@ -1161,7 +1175,7 @@ def cmd_build(args) -> None:
     if look not in (1, 2):
         raise SystemExit(f"brief: \"look\" is 2 (the default) or 1 (props built before the review of December 2026), got {look}")
     parts, condition, seed = brief["parts"], vtd_brief.condition(brief), vtd_brief.seed_of(brief)
-    cache = paint_parts(brief, maps, size, args.brief, part_class if look > 1 else vtd_look1.part_class)
+    cache = paint_parts(brief, maps, size, args.brief, part_class if look > 1 else vtd_look1.part_class, out.parent)
     seeds = {p["name"]: int(p["seed"]) if p.get("seed") is not None else vtd_brief.part_seed(seed, p["name"]) for p in parts}
 
     beads = bead_layers(brief, maps, size, cache)

@@ -1655,6 +1655,53 @@ def fracture(meters, valid, rng, scale=1.0, size=0.12, levels=4, flatten=1.8, be
     return ctx.image(ctx.map(fn, ctx.normals))
 
 
+# ---------------------------------------------------------------- loose earth
+@grunge("clods", "loose earth: clods, stones and crumbs of every size that lie on and between each other, with dark gaps")
+def clods(meters, valid, rng, scale=1.0, size=0.012, stones=0.5, levels=4, output="relief", **_):
+    """Soil that was dug and fell back: a few big clods on top, smaller ones between them, crumbs in the gaps. Noise makes hills
+    of one skin; here every clod is a body of its own that hides what lies under it.
+
+    size     meters across the largest clods (never under 6 texels)
+    stones   0-1: share of the ground under clods of each of the larger sizes; the crumbs fill what is left
+    levels   how many sizes there are, each 2.1 times smaller than the one before
+    output   "relief": height, 0 deep in a gap, 1 on top of the largest; "gaps": 1 in the gaps; "tone": one value 0-1 for each
+             clod, darker toward its foot; "big": 1 on the two largest sizes, for stones that have a color of their own
+    """
+    if output not in ("relief", "gaps", "tone", "big"):
+        raise SystemExit(f'grunge "clods": "output" is "relief", "gaps", "tone" or "big", not {output!r}')
+    ctx = _Ctx(meters, valid)
+    seed, large = _seed(rng), max(size * scale, 6.0 * ctx.lattice)
+
+    def fn(p, n):
+        top, tone, big = (np.zeros(len(p), np.float32) for _ in range(3))
+        for k in reversed(range(int(levels))):  # the crumbs first: what is larger lies over them
+            cell = large / 2.1 ** k
+            if cell < 2.7 * ctx.lattice:
+                continue
+            stray = _F32(0.22 * cell)
+            q = p + stray * np.stack([fbm(p, 2.2 / cell, 3, seed + 41 * k + c, 0.6) - _F32(0.5) for c in range(3)], axis=1) * _F32(2.0)
+            v = surface_cells(q, n, cell * 1.25, seed + 31 * k, flat=1.5)
+            own = _u(v["site_id"], 3)
+            there = own < (stones * (1.0 - 0.18 * (int(levels) - 1 - k)) if k < int(levels) - 1 else 1.0)
+            lies = _F32(0.12) + _F32(0.2) * _u(v["site_id"], 5)  # its own size in its cell
+            t = np.clip((v["near"] / _F32(cell) - (lies - _F32(0.12))) / _F32(0.26), 0.0, 1.0) * there
+            lean = np.stack([_u(v["site_id"], 6 + c) for c in range(3)], axis=1) - _F32(0.5)
+            tilt = np.clip((v["site"] * lean).sum(-1) / _F32(cell), -0.35, 0.35)  # its top is a flat that leans its own way
+            body = _F32(0.3 + 0.7 / 1.9 ** k)
+            dome = np.where(t > 0.0, body * (_F32(0.35) + _F32(0.65) * np.sqrt(t * (_F32(2.0) - t))) * (_F32(1.0) + _F32(1.1) * tilt), 0.0)
+            above = (t > 0.0) & (dome >= top - _F32(0.1))
+            top = np.where(above, np.maximum(dome, top * _F32(0.9)), top)
+            tone = np.where(above, (_F32(0.25) + _F32(0.75) * _u(v["site_id"], 4)) * smoothstep(-0.3, 0.8, t), tone)
+            big = np.where(above, smoothstep(0.0, 0.25, t) if k < 2 else _F32(0.0), big)
+        silt = smoothstep(0.42, 0.62, fbm(p, 0.7 / large, 4, seed + 9, 0.6))  # here and there fine earth has filled the gaps
+        if output == "relief":
+            hills = fbm(p, 0.45 / large, 3, seed + 10, 0.5) - _F32(0.5)
+            return np.clip(np.maximum(top, _F32(0.3) * silt) / _F32(1.55) + _F32(0.35) * hills + _F32(0.08), 0.0, 1.0)
+        gaps = (_F32(1.0) - smoothstep(0.08, 0.4, top)) * (_F32(1.0) - _F32(0.85) * silt)
+        return tone if output == "tone" else big if output == "big" else gaps
+    return ctx.image(ctx.map(fn, ctx.normals))
+
+
 # ---------------------------------------------------------------- texel grain
 @grunge("texel_grain", "per-texel grain: the 1-texel relief of real paint and plastic")
 def texel_grain(meters, valid, rng, scale=1.0, mix=0.3, **_):

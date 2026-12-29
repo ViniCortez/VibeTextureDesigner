@@ -192,7 +192,8 @@
    "keywords": ["tin", "tin can", "can", "paint can", "food can", "lata", "lata de tinta", "latinha"],
    "condition": "used",
    "parts": [
-    {"name": "body", "material": "steel_galvanized", "color": "#b5b5b0", "roughness": 0.35}]
+    {"name": "body", "material": "steel_galvanized", "color": "#b5b5b0", "roughness": 0.35}],
+   "notes": "Old and rusted: material tin_rusted, its rolled rims a part of their own with \"chalk\" 0.25. A paper label is a part: \"material\": \"paper_label\", \"label\": {\"image\": \"label.png\", \"at\", \"wrap\": [0.5, 0, 0.5], \"size_m\"}, and \"stain\" for the rust that soaks through it (rule 74)."
   },
   "plastic_container": {
    "keywords": ["bucket", "bottle", "container", "canister", "crate", "jug", "basket", "jerrycan", "jerry can", "bin", "box", "balde", "garrafa", "galao", "bombona", "cesto", "caixa", "engradado", "pote"],
@@ -343,7 +344,8 @@
  },
  "materials": {
   "steel_bare": {"words": ["bare steel", "bare metal", "raw steel", "raw metal", "unpainted", "stainless", "stainless steel", "polished steel", "aco inox", "inox", "aco escovado", "metal cru", "aco cru", "sem pintura"], "color": "#a3a29d", "roughness": 0.35},
-  "steel_rusting": {"words": ["rusting steel", "rusting sheet", "rusty steel", "rusty sheet metal", "rusted sheet metal", "corten", "weathering steel", "aco enferrujado", "chapa enferrujada", "metal enferrujado", "lata enferrujada", "aco corten"], "color": "#808183", "roughness": 0.42},
+  "tin_rusted": {"words": ["rusted tin", "rusty tin", "rusty can", "rusted can", "old tin can", "tinplate", "lata enferrujada", "lata velha", "folha de flandres"], "color": "#92896b", "roughness": 0.69},
+  "steel_rusting": {"words": ["rusting steel", "rusting sheet", "rusty steel", "rusty sheet metal", "rusted sheet metal", "corten", "weathering steel", "aco enferrujado", "chapa enferrujada", "metal enferrujado", "aco corten"], "color": "#808183", "roughness": 0.42},
   "steel_painted": {"words": ["painted steel", "painted metal", "enamel", "enameled", "enamelled", "powder coated", "aco pintado", "metal pintado", "ferro pintado", "esmaltado", "esmaltada"], "color": "#5f6660", "roughness": 0.45},
   "steel_galvanized": {"words": ["galvanized", "galvanised", "zinc", "galvanizado", "galvanizada", "zincado", "zincada", "zinco"], "color": "#a8aaa6", "roughness": 0.45},
   "zinc_weathered": {"words": ["weathered zinc", "old zinc", "old galvanized", "aged galvanized", "weathered galvanized", "zinco velho", "zinco gasto", "galvanizado velho", "zincado velho", "chapa zincada velha", "zinco envelhecido"], "color": "#909397", "roughness": 0.28},
@@ -361,11 +363,13 @@
   "tree_bark": {"words": ["tree bark", "bark", "casca de árvore", "casca de arvore"], "color": "#65523a", "roughness": 0.77},
   "wood_aged": {"words": ["aged wood", "old wood", "bare wood", "weathered wood", "raw wood", "oiled wood", "driftwood", "barn wood", "madeira velha", "madeira envelhecida", "madeira crua", "madeira bruta"], "color": "#72482a", "roughness": 0.52},
   "wood_varnished": {"words": ["wood", "wooden", "oak", "pine", "walnut", "mahogany", "teak", "bamboo", "plywood", "timber", "madeira", "carvalho", "pinho", "mogno", "nogueira", "bambu", "compensado"], "color": "#7d5a38", "roughness": 0.5},
+  "paper_label": {"words": ["paper label", "printed label", "rotulo de papel", "etiqueta de papel"], "color": "#e4e4d9", "roughness": 0.44},
   "cardboard": {"words": ["cardboard", "carton", "kraft", "papelao"], "color": "#a58d5f", "roughness": 0.6},
   "leather": {"words": ["leather", "suede", "couro", "camurca"], "color": "#4a2e20", "roughness": 0.42},
   "knit": {"words": ["knit", "knitted", "crochet", "tricot", "trico", "croche", "malha de la", "wool sweater", "wool scarf", "wool socks", "wool beanie", "wool hat", "sueter de la", "blusa de la", "meias de la", "gorro de la", "cachecol de la"], "color": "#6d6a63", "roughness": 0.85},
   "fabric": {"words": ["fabric", "cloth", "textile", "canvas", "nylon", "polyester", "linen", "cotton", "wool", "denim", "webbing", "tarp", "tecido", "pano", "lona", "linho", "algodao", "jeans", "sarja"], "color": "#8a857a", "roughness": 0.8},
   "ceramic_glazed": {"words": ["ceramic", "ceramics", "porcelain", "stoneware", "earthenware", "glazed", "ceramica", "porcelana", "faianca"], "color": "#a79065", "roughness": 0.4},
+  "soil": {"words": ["soil", "potting soil", "topsoil", "terra vegetal", "terra de jardim", "terra adubada"], "color": "#736e5a", "roughness": 0.9},
   "terracotta": {"words": ["terracotta", "clay", "unglazed", "terracota", "barro", "argila"], "color": "#ab6a50", "roughness": 0.6},
   "marble": {"words": ["marble", "alabaster", "travertine", "polished stone", "marmore", "alabastro", "travertino", "pedra polida"], "color": "#a9a398", "roughness": 0.26},
   "stone_weathered": {"words": ["weathered stone", "weathered concrete", "old concrete", "old stone", "cast stone", "mossy", "moss", "algae", "lichen", "pedra velha", "concreto velho", "pedra gasta", "musgo", "limo", "liquen"], "color": "#9c8f7d", "roughness": 0.98},

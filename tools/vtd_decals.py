@@ -15,6 +15,10 @@ your own. Wear layers above it (chips, dirt, dust) then age the decal with the p
       "around": [0.5, 0.5, 0],             optional: lettering on a circle round this point (0-1 of
                                            the box), as on a tire, lid or dial; "at" gives the
                                            radius, "turn" slides it along (degrees, clockwise)
+      "wrap": [0.5, 0, 0.5],               optional: a label rolled round a can, a bottle or a jar whose
+                                           axis goes through this point (0-1 of the box) along "up";
+                                           "at" is its center, on the surface ("normal" is not needed)
+      "ink": true,                         optional: printed on paper, so white is where none lies
       "depth_m": 0.1,                      how far in front of / behind the center plane it
                                            still projects (default half its smaller side)
       "angle": 60,                         faces turned further than this from "normal" get
@@ -41,6 +45,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from PIL import Image
@@ -109,6 +114,9 @@ def _box(a: np.ndarray, r: int) -> np.ndarray:
 def project(spec: dict, ctx) -> tuple[dict, np.ndarray]:
     """(maps, alpha) of a decal spec on the context's mesh maps."""
     position, valid = ctx.position()
+    if not spec:  # a material whose print is optional ("$print"): nothing is printed
+        blank = np.zeros(position.shape[:2], np.float32)
+        return {"basecolor": np.zeros((*blank.shape, 3), np.float32)}, blank
     extent = np.asarray(ctx.extent, np.float64)
     meters = position.astype(np.float64) * extent
     normals = ctx.world_normals()
@@ -144,10 +152,29 @@ def project(spec: dict, ctx) -> tuple[dict, np.ndarray]:
         turn = (turn + np.pi) % (2.0 * np.pi) - np.pi
         u = turn * radius / width + 0.5
         v = (np.hypot(x, y) - radius) / height + 0.5
-    d = rel @ n
+    d, looks = rel @ n, normals @ n
+    if spec.get("wrap") is not None:
+        # A label rolled round a can, a bottle or a jar (rule 74): its width runs along the circle and its height along "up", the
+        # axis. Projected flat it is squeezed at the sides and ends where the side turns away.
+        axis = _unit(spec.get("up", (0.0, 1.0, 0.0)))
+        hub = np.asarray(spec["wrap"], np.float64) * extent
+        arm = center - hub
+        arm = arm - (arm @ axis) * axis
+        radius = float(np.linalg.norm(arm))
+        if radius < 1e-4:
+            raise SystemExit("a decal that is to \"wrap\" needs its place (\"at\") on the surface, away from the axis: the distance is the radius")
+        front = arm / radius
+        side = np.cross(axis, front)  # to the right for who looks at it from outside
+        out = meters - hub
+        away = out - (out @ axis)[..., None] * axis
+        reach = np.linalg.norm(away, axis=-1)
+        u, v = np.arctan2(away @ side, away @ front) * radius / width + 0.5, rel @ axis / height + 0.5
+        d = reach - radius
+        depth = float(spec.get("depth_m", 0.25 * radius))
+        looks = (normals * away).sum(-1) / np.maximum(reach, 1e-9)
     inside = valid & (u >= 0) & (u <= 1) & (v >= 0) & (v <= 1) & (np.abs(d) <= depth)
     cos_limit = np.cos(np.radians(float(spec.get("angle", 60.0))))
-    facing = np.clip((normals @ n - cos_limit) / 0.15, 0.0, 1.0)
+    facing = np.clip((looks - cos_limit) / 0.15, 0.0, 1.0)
     # Prefilter the image to about one texel per decal texel, so small decals do not alias.
     texel = ctx.texel_m() or 0.001
     target = max(8, int(np.ceil(width / texel)))
@@ -156,6 +183,11 @@ def project(spec: dict, ctx) -> tuple[dict, np.ndarray]:
     pixels = np.asarray(image, np.float32) / 255.0
     rgba = np.zeros(position.shape[:2] + (4,), np.float32)
     rgba[inside] = _sample(pixels, u[inside], v[inside])
+    if spec.get("ink"):
+        # Printed on paper: white is where the paper stays bare, so what the paper soaks up shows there and not on the ink.
+        ink = np.clip((1.0 - rgba[..., :3].min(-1)) * 1.6, 0.0, 1.0)
+        rgba[..., :3] = np.clip(1.0 - (1.0 - rgba[..., :3]) / np.maximum(ink, 1e-3)[..., None], 0.0, 1.0)
+        rgba[..., 3] *= ink
     alpha = (rgba[..., 3] * facing * inside).astype(np.float32)
     maps = {"basecolor": rgba[..., :3].copy()}
     shape = alpha.shape
@@ -173,6 +205,20 @@ def project(spec: dict, ctx) -> tuple[dict, np.ndarray]:
             ramp = np.minimum(np.clip((_box(alpha, max(1, int(round(bevel)))) - 0.5) * 2.0, 0.0, 1.0), alpha)
         maps["height_add"] = (float(spec["height"]) * ramp / np.maximum(alpha, 1e-3)).astype(np.float32)
     return maps, alpha
+
+
+def coverage(spec: dict, maps: Path, size: int, base: Path) -> np.ndarray:
+    """Where a decal lies on the mesh, 0-1, outside a recipe: a part that is a label takes its shape from the picture."""
+    info_path = maps / "mesh_info.json"
+    extent = json.loads(info_path.read_text())["bbox_size_m"] if info_path.is_file() else [1.0, 1.0, 1.0]
+    position = load_rgb(maps / "position.png", size)
+    valid = position.max(-1) > 0
+    meters = position * np.asarray(extent, np.float32)
+    pairs = valid[:, 1:] & valid[:, :-1]
+    texel = float(np.median(np.linalg.norm(np.diff(meters, axis=1), axis=-1)[pairs])) if pairs.any() else 0.001
+    ctx = SimpleNamespace(maps=maps, base=base, extent=extent, position=lambda: (position, valid), texel_m=lambda: texel,
+                          world_normals=lambda: load_rgb(maps / "world_space_normals.png", size) * 2.0 - 1.0)
+    return project(spec, ctx)[1]
 
 
 def locate(maps: Path, x: float, y: float, image_size: int | None = None) -> dict:

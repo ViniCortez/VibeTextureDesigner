@@ -57,7 +57,7 @@ SOURCES = {  # mask sources and the keys only they read
     "near": _words("of reach_m"),
     "rest": _words("share size_m seed interior flat"),
     "runs": tuple(vtd_runs.KEYS),
-    "decal": _words("image at at_m around turn normal size_m up rotate depth_m angle roughness metallic height bevel_px"),
+    "decal": _words("image at at_m around turn wrap ink normal size_m up rotate depth_m angle roughness metallic height bevel_px"),
     "spectrum": tuple(k for k in vtd_spectrum.KEYS if k != "source") + ("where",),
 }
 PLACES = {
@@ -433,7 +433,7 @@ def check_library() -> tuple[list, list]:
         walk.options(entry, "soften", where + "file")
         text = json.dumps(entry)
         walk.warnings += [f'{where}parameter "{p}" is never used' for p, about in entry.get("params", {}).items()
-                          if f'"${p}"' not in text and not about.get("retired")]
+                          if not any(f"{a}${p}{b}" in text for a in '"*' for b in '"*') and not about.get("retired")]
         errors, warnings = errors + walk.errors, warnings + walk.warnings
     conditions = LIBRARY / "conditions.json"
     if conditions.is_file():

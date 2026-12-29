@@ -96,3 +96,12 @@ Measured on a broken boulder of 1.8 m:
   over all hollows made it dirty.
 - The gloss follows the shelter: 0.82 where it is open to all sides, 0.92 in deep gaps. The underside and the lowest hand's width are bare and 0.81.
 - **With the original's textures**: `relief` 0, masks from its color for each `_where` and for `gaps_where` (the dark lines), `follow` 9.
+
+## Loose earth
+
+Material `soil`, class stone: potting soil, garden earth, what fell into an old can. Noise makes one skin with hills; earth is bodies that lie on each other, so its relief is the grunge
+`clods`: every clod hides what is under it, crumbs fill what is left, fine silt closes some gaps.
+
+- Measured: gaps L* 29, crumbs 48, dry stones 69, roughness 0.89 everywhere; the relief is strongest from 1 to 5 mm. `stones` 0.15 is sieved potting soil, 0.6 rubble.
+- It touches a wall in shade: a dark ring a finger wide along the pot (`near` with `"of": {"source": "material", "name": ["wall"]}`).
+- Take only what looks up as earth, the wall above it stays the pot: `{"map": {"name": "world_space_normals", "channel": "g", "above": 0.8}}` with the island.

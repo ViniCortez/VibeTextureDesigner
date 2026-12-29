@@ -71,6 +71,12 @@ MATERIALS = {
     "tree_bark": {"row": "bark", "colors": ("#8a7a62", "#64523a"), "rough": (0.77, 0.14), "tone": (8.0, 26.0), "until": {"normal": 3},
                   "params": {"bare": 0, "pale": 0, "crust": 0, "moss": 0, "lichen": 0}},  # the wood, the crust and the lichen: test_bark
     "wood_aged": {"row": "wood_aged", "colors": ("#9a7a55", "#72482a"), "rough": (0.52, 0.14), "tone": (3.0, 14.0), "until": {"normal": 3}},
+    "tin_rusted": {"row": "tin_rusted", "colors": ("#8a7a5c", "#75583f"), "rough": (0.69, 0.3), "tone": (4.0, 16.0), "until": {"normal": 3},
+                   "params": {"tin": 1, "crumbled": 0, "bright": 0, "dusty": 0, "dark": 0, "crumbs": 0}},  # the tin that is left: test_label
+    "paper_label": {"row": "paper_label", "colors": ("#e4e4d9", "#a58f5f"), "rough": (0.44, 0.12), "tone": (1.0, 8.0), "until": {"normal": 3},
+                    "params": {"dirt": 0, "scuffs": 0, "cockle": 0, "spots": 0}},  # the print and the stains: test_label
+    "soil": {"row": "soil", "colors": ("#7a7763", "#4a3d30"), "rough": (0.9, 0.12), "tone": (10.0, 45.0), "until": {"normal": 3},
+             "params": {"stones": 0.3, "moss": 0, "roots": 0}},  # with its clods, which are most of it: test_label
     "knit": {"row": "knit", "colors": ("#4ba985", "#6d6a63"), "rough": (0.8, 0.22), "tone": (4.0, 14.0), "until": {"normal": 3},  # dull where it was rubbed
              "scale": {"color": 0.5}, "params": {"knit": 0, "holes": 0, "fade": 0}},  # the loops: test_knit
     "rubber_dipped": {"row": "rubber_dipped", "colors": ("#302e2e", "#7a4a3a"), "rough": (0.65, 0.16), "tone": (2.0, 9.0), "until": {"normal": 3},

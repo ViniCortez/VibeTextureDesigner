@@ -1,0 +1,683 @@
+{
+ "name": "paper_label",
+ "description": "A printed paper label: food and paint cans, jars, bottles, crates. White coated paper with the ink of its picture on it, faint cockles where the glue let go, and the rust of the can that soaked through: a stain in the paper and not a paint on it. From the brown heart it passes over orange and yellow into the white, it lies under the print, and ink takes only a yellow cast of it (rule 74). The part's \"label\" gives the picture, its place and the can it is rolled round.",
+ "params": {
+  "color": {
+   "default": [
+    0.899,
+    0.903,
+    0.854
+   ],
+   "doc": "of the bare paper (sRGB 0-1): coated white gone a little yellow; fresh #f2f1ea, kraft #a58f5f"
+  },
+  "roughness": {
+   "default": 0.44,
+   "doc": "coated paper 0.44, varnished 0.3, uncoated 0.65; ink lies 0.13 below it"
+  },
+  "print": {
+   "default": null,
+   "doc": "the picture as a decal ({\"image\", \"at\", \"size_m\", \"wrap\", \"ink\": true}); the part's \"label\" fills it in. White is bare paper"
+  },
+  "ink": {
+   "default": 0.94,
+   "doc": "how much of the ink is left: 1 new, 0.8 bleached by the sun"
+  },
+  "stain": {
+   "default": 0.0,
+   "min": 0,
+   "max": 1,
+   "doc": "share of the paper with a brown heart of rust: 0 a dry shelf, 0.1 first spots, 0.5 a can that rusts under its label"
+  },
+  "creep": {
+   "default": 0.004,
+   "doc": "meters that rust creeps in from the edge of the label, in tongues"
+  },
+  "spots": {
+   "default": 0.06,
+   "min": 0,
+   "max": 1,
+   "doc": "share of the paper under small round spots of their own, away from the large stains"
+  },
+  "stain_size": {
+   "default": 0.02,
+   "doc": "meters across the largest stains before they meet"
+  },
+  "stain_where": {
+   "default": {
+    "source": "noise",
+    "size_m": 0.075,
+    "octaves": 4,
+    "gain": 0.5,
+    "noise_style": "natural",
+    "seed": 21,
+    "levels": [
+     0.35,
+     0.65
+    ]
+   },
+   "doc": "where they come first: default wherever; low on a can that stood in the wet; with an original, its stains"
+  },
+  "follow": {
+   "default": 2.5,
+   "doc": "how strictly they keep to stain_where: 2.5, or 9 with a mask made from an original"
+  },
+  "heart_color": {
+   "default": [
+    0.535,
+    0.399,
+    0.301
+   ],
+   "doc": "of the hearts, brown"
+  },
+  "rim_color": {
+   "default": [
+    0.582,
+    0.381,
+    0.246
+   ],
+   "doc": "round the hearts, redder and deeper"
+  },
+  "orange": {
+   "default": [
+    0.726,
+    0.543,
+    0.313
+   ],
+   "doc": "the ring after it"
+  },
+  "yellow": {
+   "default": [
+    0.83,
+    0.739,
+    0.475
+   ],
+   "doc": "the last ring, before the white"
+  },
+  "dirt": {
+   "default": 0.12,
+   "doc": "grey film of handling and dust, in soft clouds"
+  },
+  "scuffs": {
+   "default": 0.4,
+   "doc": "pale rubbed places and hairs on the ink, in color only"
+  },
+  "cockle": {
+   "default": 1.0,
+   "doc": "soft waves of paper that got wet; 0 when the original's normal has them"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   },
+   "detail": {
+    "source": "noise",
+    "size_m": 0.05,
+    "octaves": 5,
+    "gain": 0.55,
+    "noise_style": "natural",
+    "seed": "$seed",
+    "color": 0.015,
+    "roughness": 0.01,
+    "drift": 0.5
+   }
+  },
+  {
+   "name": "cockle",
+   "opacity": "$cockle",
+   "crisp": 0,
+   "relief": 1,
+   "detail": [
+    {
+     "source": "noise",
+     "size_m": 0.012,
+     "octaves": 3,
+     "gain": 0.5,
+     "noise_style": "natural",
+     "seed": "$seed",
+     "depth_mm": 0.12
+    }
+   ]
+  },
+  {
+   "name": "dirt",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$dirt",
+   "fill": {
+    "basecolor": [
+     0.695,
+     0.669,
+     0.614
+    ]
+   },
+   "mask": {
+    "source": "noise",
+    "size_m": 0.028,
+    "octaves": 6,
+    "gain": 0.62,
+    "noise_style": "natural",
+    "seed": 5,
+    "levels": [
+     0.45,
+     0.75
+    ]
+   }
+  },
+  {
+   "name": "soak",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "mask": {
+    "source": {
+     "source": "dissolve",
+     "shape": "colonies",
+     "share": "$stain",
+     "size_m": "$stain_size",
+     "soft": 0.8,
+     "uneven": 0.8,
+     "seed": "$seed",
+     "drivers": [
+      {
+       "weight": "$follow",
+       "mask": {
+        "source": "$stain_where"
+       }
+      }
+     ]
+    },
+    "ops": [
+     {
+      "op": "max",
+      "source": {
+       "source": "dissolve",
+       "shape": "colonies",
+       "share": "$spots",
+       "size_m": 0.0075,
+       "soft": 0.8,
+       "uneven": 0.9,
+       "seed": 15,
+       "drivers": []
+      }
+     },
+     {
+      "op": "max",
+      "source": {
+       "source": {
+        "source": "near",
+        "of": {
+         "source": "material",
+         "class": [
+          "metal"
+         ]
+        },
+        "reach_m": "$creep"
+       },
+       "ops": [
+        {
+         "op": "multiply",
+         "source": {
+          "source": "noise",
+          "size_m": 0.012,
+          "octaves": 4,
+          "gain": 0.6,
+          "noise_style": "natural",
+          "seed": 18,
+          "levels": [
+           0.25,
+           0.6
+          ]
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "faint",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.75,
+   "fill": {
+    "basecolor": [
+     0.864,
+     0.835,
+     0.699
+    ]
+   },
+   "mask": {
+    "source": "layer:soak",
+    "band_mm": [
+     -2.9,
+     1000
+    ],
+    "band_soft_mm": 2.6,
+    "band_rough": 0.6,
+    "band_seed": 1
+   }
+  },
+  {
+   "name": "yellow",
+   "crisp": 0,
+   "thin": false,
+   "fill": {
+    "basecolor": "$yellow",
+    "roughness": 0.42
+   },
+   "mask": {
+    "source": "layer:soak",
+    "band_mm": [
+     -1.3,
+     1000
+    ],
+    "band_soft_mm": 1.7,
+    "band_rough": 0.6,
+    "band_seed": 2
+   }
+  },
+  {
+   "name": "orange",
+   "crisp": 0,
+   "thin": false,
+   "fill": {
+    "basecolor": "$orange",
+    "roughness": 0.37
+   },
+   "mask": {
+    "source": "layer:soak",
+    "band_mm": [
+     -0.35,
+     1000
+    ],
+    "band_soft_mm": 1.15,
+    "band_rough": 0.6,
+    "band_seed": 3
+   }
+  },
+  {
+   "name": "rim",
+   "crisp": 0,
+   "thin": false,
+   "fill": {
+    "basecolor": "$rim_color",
+    "roughness": 0.33
+   },
+   "mask": {
+    "source": "layer:soak",
+    "band_mm": [
+     0.35,
+     1000
+    ],
+    "band_soft_mm": 0.8,
+    "band_rough": 0.6,
+    "band_seed": 4
+   }
+  },
+  {
+   "name": "heart",
+   "crisp": 0,
+   "thin": false,
+   "fill": {
+    "basecolor": "$heart_color",
+    "roughness": 0.32
+   },
+   "mask": {
+    "source": "layer:soak",
+    "band_mm": [
+     1.5,
+     1000
+    ],
+    "band_soft_mm": 1.5,
+    "band_rough": 0.6,
+    "band_seed": 5
+   }
+  },
+  {
+   "name": "heart_pale",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.55,
+   "fill": {
+    "basecolor": [
+     0.631,
+     0.475,
+     0.339
+    ]
+   },
+   "mask": {
+    "source": "noise",
+    "size_m": 0.02,
+    "octaves": 6,
+    "gain": 0.6,
+    "noise_style": "natural",
+    "seed": 7,
+    "levels": [
+     0.48,
+     0.75
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:heart"
+     }
+    ]
+   }
+  },
+  {
+   "name": "heart_red",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.5,
+   "fill": {
+    "basecolor": [
+     0.616,
+     0.395,
+     0.258
+    ]
+   },
+   "mask": {
+    "source": "noise",
+    "size_m": 0.016,
+    "octaves": 6,
+    "gain": 0.62,
+    "noise_style": "natural",
+    "seed": 17,
+    "levels": [
+     0.5,
+     0.8
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:heart"
+     }
+    ]
+   }
+  },
+  {
+   "name": "cells",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.45,
+   "adjust": {
+    "tint": [
+     0.84,
+     0.8,
+     0.8
+    ]
+   },
+   "mask": {
+    "source": {
+     "source": "dissolve",
+     "shape": "colonies",
+     "share": 0.42,
+     "size_m": 0.0042,
+     "soft": 1.2,
+     "uneven": 0.9,
+     "seed": 8,
+     "drivers": []
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:heart"
+     }
+    ]
+   }
+  },
+  {
+   "name": "print",
+   "opacity": "$ink",
+   "decal": "$print"
+  },
+  {
+   "name": "ink_gloss",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "roughness": -0.115
+   },
+   "mask": {
+    "source": "layer:print"
+   }
+  },
+  {
+   "name": "ink_cast",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.95,
+   "fill": {
+    "basecolor": [
+     0.362,
+     0.367,
+     0.349
+    ],
+    "roughness": 0.31
+   },
+   "blend": {
+    "basecolor": "darken"
+   },
+   "mask": {
+    "source": {
+     "source": "layer:soak",
+     "band_mm": [
+      -0.6,
+      1000
+     ],
+     "band_soft_mm": 2.6,
+     "band_rough": 0.6,
+     "band_seed": 6
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:print"
+     }
+    ]
+   }
+  },
+  {
+   "name": "ink_soaked",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.45,
+   "adjust": {
+    "tint": [
+     0.8,
+     0.82,
+     0.78
+    ]
+   },
+   "mask": {
+    "source": "noise",
+    "size_m": 0.01,
+    "octaves": 6,
+    "gain": 0.65,
+    "noise_style": "natural",
+    "seed": 16,
+    "levels": [
+     0.45,
+     0.75
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:ink_cast"
+     }
+    ]
+   }
+  },
+  {
+   "name": "ink_bleached",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.8,
+   "adjust": {
+    "tint": [
+     1.1,
+     1.09,
+     0.93
+    ]
+   },
+   "mask": {
+    "source": "noise",
+    "size_m": 0.012,
+    "octaves": 6,
+    "gain": 0.65,
+    "noise_style": "natural",
+    "seed": 9,
+    "levels": [
+     0.5,
+     0.8
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:print"
+     }
+    ]
+   }
+  },
+  {
+   "name": "rubbed",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$scuffs",
+   "fill": {
+    "basecolor": [
+     0.624,
+     0.607,
+     0.573
+    ]
+   },
+   "mask": {
+    "source": "noise",
+    "size_m": 0.006,
+    "octaves": 6,
+    "gain": 0.72,
+    "noise_style": "natural",
+    "seed": 10,
+    "levels": [
+     0.5,
+     0.85
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.035,
+       "octaves": 4,
+       "gain": 0.55,
+       "noise_style": "natural",
+       "seed": 11,
+       "levels": [
+        0.45,
+        0.75
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "hairs",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$scuffs",
+   "fill": {
+    "basecolor": [
+     0.724,
+     0.688,
+     0.635
+    ]
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "fibers",
+    "density": 0.1,
+    "length": 0.003,
+    "curl": 0.5,
+    "noise_style": "natural",
+    "seed": 12,
+    "levels": [
+     0.35,
+     0.9
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.03,
+       "octaves": 3,
+       "gain": 0.5,
+       "noise_style": "natural",
+       "seed": 14,
+       "levels": [
+        0.5,
+        0.75
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "specks",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$scuffs",
+   "fill": {
+    "basecolor": [
+     0.751,
+     0.708,
+     0.642
+    ]
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": 0.008,
+    "size_m": 0.0017,
+    "keep": 0.5,
+    "uneven": 0.9,
+    "soft": 1.0,
+    "seed": 13,
+    "drivers": []
+   }
+  },
+  {
+   "name": "grain",
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "paper_label",
+    "seed": "$seed",
+    "top_up": false,
+    "amount": {
+     "color": 1,
+     "roughness": 1,
+     "normal": 0.65,
+     "hue": 1
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,314 @@
+{
+ "name": "soil",
+ "description": "Dry earth, loose: what fills a plant pot, a planter, an old can, a grave of tools. Clods and stones of every size lie on and between crumbs (grunge clods), each a body with a tone of its own; the gaps are dark, the tops dry to pale grey, moss grows where it stays damp and thin roots run over it.",
+ "params": {
+  "color": {
+   "default": [
+    0.492,
+    0.479,
+    0.396
+   ],
+   "doc": "of the crumbs (sRGB 0-1): dry garden earth #736e5a, potting soil #3d332a, clay #8a6a4c"
+  },
+  "roughness": {
+   "default": 0.9,
+   "doc": "dry 0.9; wet earth 0.5 and half as light"
+  },
+  "size": {
+   "default": 0.012,
+   "doc": "meters across the largest clods"
+  },
+  "stones": {
+   "default": 0.5,
+   "doc": "0-1: share under the larger clods; 0.15 sieved potting soil, 0.6 a building site"
+  },
+  "stone_tint": {
+   "default": [
+    1.4,
+    1.41,
+    1.46
+   ],
+   "doc": "how much paler the largest, dry clods and stones are than the crumbs; 1.15 in potting soil"
+  },
+  "gaps": {
+   "default": 1.0,
+   "doc": "how dark the gaps are"
+  },
+  "gaps_where": {
+   "default": {
+    "source": "grunge",
+    "name": "clods",
+    "size": "$size",
+    "stones": "$stones",
+    "output": "gaps",
+    "noise_style": "natural",
+    "seed": "$seed"
+   },
+   "doc": "where they are; with an original, its dark places"
+  },
+  "big_where": {
+   "default": {
+    "source": "grunge",
+    "name": "clods",
+    "size": "$size",
+    "stones": "$stones",
+    "output": "big",
+    "noise_style": "natural",
+    "seed": "$seed"
+   },
+   "doc": "where the largest clods lie; with an original, its pale stones"
+  },
+  "relief": {
+   "default": 1.0,
+   "doc": "0 when the original's normal has the clods"
+  },
+  "moss": {
+   "default": 0.08,
+   "doc": "share under a green film of moss"
+  },
+  "moss_color": {
+   "default": [
+    0.385,
+    0.397,
+    0.298
+   ],
+   "doc": "of the moss"
+  },
+  "roots": {
+   "default": 0.5,
+   "doc": "how clearly thin dry roots lie on it"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   },
+   "detail": {
+    "source": "noise",
+    "size_m": 0.03,
+    "octaves": 5,
+    "gain": 0.6,
+    "noise_style": "natural",
+    "seed": "$seed",
+    "color": 0.05,
+    "roughness": 0.01,
+    "drift": 0.6
+   }
+  },
+  {
+   "name": "clods",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$relief",
+   "adjust": {
+    "brightness": 0.0
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "clods",
+    "size": "$size",
+    "stones": "$stones",
+    "output": "relief",
+    "noise_style": "natural",
+    "seed": "$seed",
+    "blur": 3.2,
+    "depth_mm": 11.0
+   }
+  },
+  {
+   "name": "stones",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": "$stone_tint"
+   },
+   "opacity": 0.75,
+   "mask": {
+    "source": "$big_where"
+   }
+  },
+  {
+   "name": "tones",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     1.32,
+     1.31,
+     1.28
+    ]
+   },
+   "opacity": "$relief",
+   "mask": {
+    "source": "grunge",
+    "name": "clods",
+    "size": "$size",
+    "stones": "$stones",
+    "output": "tone",
+    "noise_style": "natural",
+    "seed": "$seed",
+    "levels": [
+     0.5,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "tones_dark",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     0.68,
+     0.68,
+     0.66
+    ]
+   },
+   "opacity": "$relief",
+   "mask": {
+    "source": "grunge",
+    "name": "clods",
+    "size": "$size",
+    "stones": "$stones",
+    "output": "tone",
+    "noise_style": "natural",
+    "seed": "$seed",
+    "levels": [
+     0.6,
+     0.1
+    ]
+   }
+  },
+  {
+   "name": "stone_faces",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "detail": {
+    "source": "noise",
+    "size_m": 0.006,
+    "octaves": 5,
+    "gain": 0.7,
+    "noise_style": "natural",
+    "seed": 6,
+    "color": 0.16,
+    "where": {
+     "source": "$big_where"
+    }
+   }
+  },
+  {
+   "name": "moss",
+   "crisp": 0,
+   "thin": false,
+   "fill": {
+    "basecolor": "$moss_color"
+   },
+   "opacity": 0.65,
+   "mask": {
+    "source": "dissolve",
+    "share": "$moss",
+    "size_m": 0.012,
+    "keep": 0.88,
+    "uneven": 0.9,
+    "soft": 1.4,
+    "seed": 3,
+    "drivers": []
+   }
+  },
+  {
+   "name": "gaps",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     0.5,
+     0.49,
+     0.49
+    ]
+   },
+   "opacity": "$gaps",
+   "mask": {
+    "source": "$gaps_where",
+    "blur": 0.6
+   }
+  },
+  {
+   "name": "sheltered",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     0.55,
+     0.54,
+     0.54
+    ]
+   },
+   "mask": {
+    "source": "map:enclosed",
+    "levels": [
+     0.35,
+     0.85
+    ],
+    "blur": 3
+   }
+  },
+  {
+   "name": "roots",
+   "crisp": 0,
+   "thin": false,
+   "fill": {
+    "basecolor": [
+     0.68,
+     0.623,
+     0.517
+    ]
+   },
+   "opacity": "$roots",
+   "mask": {
+    "source": "grunge",
+    "name": "fibers",
+    "density": 0.05,
+    "length": 0.03,
+    "curl": 0.8,
+    "noise_style": "natural",
+    "seed": 5,
+    "levels": [
+     0.2,
+     0.6
+    ],
+    "blur": 0.8
+   }
+  },
+  {
+   "name": "grain",
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "soil",
+    "seed": "$seed",
+    "top_up": false,
+    "amount": {
+     "color": 0.7,
+     "roughness": 1,
+     "normal": "$relief",
+     "hue": 0.6
+    }
+   }
+  }
+ ]
+}
