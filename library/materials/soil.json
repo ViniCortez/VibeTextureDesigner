@@ -24,15 +24,15 @@
   },
   "stone_tint": {
    "default": [
-    1.4,
-    1.41,
-    1.46
+    1.3,
+    1.3,
+    1.34
    ],
-   "doc": "how much paler the largest, dry clods and stones are than the crumbs; 1.15 in potting soil"
+   "doc": "how much paler the largest, dry clods and stones are than the crumbs; 1.2 where the photo shows them hardly paler, 1.1 in potting soil"
   },
   "gaps": {
    "default": 1.0,
-   "doc": "how dark the gaps are"
+   "doc": "how dark the gaps are; 0.65 where the light is flat or the earth all one tone"
   },
   "gaps_where": {
    "default": {
