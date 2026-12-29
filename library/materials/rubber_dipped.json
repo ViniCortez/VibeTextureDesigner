@@ -1,0 +1,345 @@
+{
+ "name": "rubber_dipped",
+ "description": "Cloth dipped in rubber: the palms of work gloves, dipped tool handles, boots, dry bags, coated tarps. A matte coat a third of a millimeter thick that still shows the grid of the cloth under it; earth rubs into that grid and stays there, so a dirty patch is a net of pale lines and not a film (rule 73). Give the part \"soak\": true and its border goes round the loops of the cloth it is dipped on.",
+ "params": {
+  "color": {
+   "default": [
+    0.186,
+    0.18,
+    0.178
+   ],
+   "doc": "of the clean coat (sRGB 0-1): near black, darker than a photo shows it"
+  },
+  "roughness": {
+   "default": 0.65,
+   "doc": "latex and nitrile foam 0.65, smooth PVC 0.4"
+  },
+  "print": {
+   "default": 0.0012,
+   "doc": "from one thread to the next of the cloth that shows through, in meters"
+  },
+  "grid": {
+   "default": 1.0,
+   "doc": "how much the cloth can be felt through the coat; 0 when the original's normal has it"
+  },
+  "worn": {
+   "default": 0.3,
+   "doc": "share that is rubbed grey, in small torn patches"
+  },
+  "worn_color": {
+   "default": [
+    0.286,
+    0.265,
+    0.244
+   ],
+   "doc": "of the rubbed coat"
+  },
+  "earth": {
+   "default": 0.08,
+   "doc": "share where dry earth is rubbed into the grid: 0 new, 0.08 a work glove, 0.3 one left in a field"
+  },
+  "earth_color": {
+   "default": [
+    0.468,
+    0.409,
+    0.33
+   ],
+   "doc": "of that earth"
+  },
+  "stain": {
+   "default": 0.02,
+   "doc": "share under soft brown stains, where wet earth stayed: in the forks and folds"
+  },
+  "stain_color": {
+   "default": [
+    0.439,
+    0.356,
+    0.249
+   ],
+   "doc": "of the stains"
+  },
+  "follow": {
+   "default": 2.0,
+   "doc": "how strictly earth and stains keep to their masks: 2, or 9 with a mask made from an original"
+  },
+  "earth_where": {
+   "default": {
+    "source": "map:sky"
+   },
+   "doc": "where the earth is: default what lies on top"
+  },
+  "stain_where": {
+   "default": {
+    "source": "map:shelter"
+   },
+   "doc": "where they are: default what faces itself, like the fork of two fingers"
+  },
+  "lint": {
+   "default": 0.5,
+   "doc": "pale hairs and curled scrapes that cling to rubber, in color only"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   },
+   "detail": {
+    "source": "noise",
+    "size_m": 0.03,
+    "octaves": 5,
+    "gain": 0.6,
+    "noise_style": "natural",
+    "seed": "$seed",
+    "color": 0.02,
+    "roughness": 0.03,
+    "drift": 0.6
+   }
+  },
+  {
+   "name": "grid",
+   "opacity": "$grid",
+   "crisp": 0,
+   "detail": {
+    "source": "grunge",
+    "name": "weave",
+    "size": "$print",
+    "pattern": "plain",
+    "ribs": 0.3,
+    "uneven": 0.3,
+    "direction": "uv",
+    "output": "relief",
+    "noise_style": "natural",
+    "seed": "$seed",
+    "depth_mm": 1.05
+   }
+  },
+  {
+   "name": "worn",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.5,
+   "fill": {
+    "basecolor": "$worn_color"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$worn",
+    "size_m": 0.005,
+    "keep": 0.93,
+    "uneven": 1.0,
+    "soft": 0.8,
+    "seed": "$seed",
+    "drivers": []
+   }
+  },
+  {
+   "name": "scuffs",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "roughness": 0.07
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": 0.35,
+    "size_m": 0.012,
+    "keep": 0.75,
+    "uneven": 0.6,
+    "soft": 0.7,
+    "seed": 3,
+    "drivers": []
+   }
+  },
+  {
+   "name": "stain",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.9,
+   "fill": {
+    "basecolor": "$stain_color",
+    "roughness": 0.78
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$stain",
+    "size_m": 0.014,
+    "keep": 0.7,
+    "uneven": 0.6,
+    "soft": 1.0,
+    "seed": 4,
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$stain_where"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "earth_film",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.22,
+   "fill": {
+    "basecolor": "$earth_color",
+    "roughness": 0.74
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$earth",
+    "size_m": 0.007,
+    "keep": 0.93,
+    "uneven": 1.0,
+    "soft": 0.9,
+    "seed": 6,
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$earth_where"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "earth",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.95,
+   "fill": {
+    "basecolor": "$earth_color",
+    "roughness": 0.8
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$earth",
+    "size_m": 0.007,
+    "keep": 0.93,
+    "uneven": 1.0,
+    "soft": 0.8,
+    "seed": 6,
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$earth_where"
+      }
+     }
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "grunge",
+       "name": "weave",
+       "size": "$print",
+       "pattern": "plain",
+       "ribs": 0.3,
+       "uneven": 0.3,
+       "direction": "uv",
+       "output": "net",
+       "noise_style": "natural",
+       "seed": "$seed",
+       "levels": [
+        0.3,
+        0.8
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.004,
+       "octaves": 3,
+       "gain": 0.6,
+       "noise_style": "natural",
+       "seed": 12,
+       "levels": [
+        0.25,
+        0.7
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "lint",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$lint",
+   "fill": {
+    "basecolor": [
+     0.529,
+     0.478,
+     0.433
+    ]
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "fibers",
+    "density": 0.35,
+    "length": 0.004,
+    "curl": 1.0,
+    "noise_style": "natural",
+    "seed": 9,
+    "levels": [
+     0.25,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "hairs",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$lint",
+   "fill": {
+    "basecolor": [
+     0.681,
+     0.618,
+     0.574
+    ]
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "fibers",
+    "density": 0.12,
+    "length": 0.014,
+    "curl": 0.7,
+    "noise_style": "natural",
+    "seed": 10,
+    "levels": [
+     0.3,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "grain",
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "rubber_dipped",
+    "seed": "$seed",
+    "top_up": false
+   }
+  }
+ ]
+}

@@ -28,7 +28,7 @@ MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic
                   "rubber": "rubber", "rubber_aged": "rubber", "steel_bare": "metal", "steel_galvanized": "metal",
                   "aluminum": "metal", "brass": "metal", "bronze": "metal", "copper": "metal", "iron_rusted": "metal", "steel_rusting": "metal", "zinc_weathered": "metal", "cast_iron": "metal", "iron_forged": "metal", "wicker": "wood", "cane_bound": "wood",
                   "chrome": "chrome", "wood_varnished": "wood", "wood_aged": "wood", "tree_bark": "wood", "cardboard": "paper", "packing_tape": "plastic", "concrete": "stone", "stone_weathered": "stone", "rock": "stone",
-                  "ceramic_glazed": "ceramic", "leather": "leather", "fabric": "fabric", "terracotta": "clay", "marble": "stone"}
+                  "ceramic_glazed": "ceramic", "leather": "leather", "fabric": "fabric", "knit": "fabric", "rubber_dipped": "rubber", "terracotta": "clay", "marble": "stone"}
 # Which class a scan has when the part does not say (library/scans.json, "category").
 SCAN_CLASS = {"wood": "wood", "metal": "metal", "concrete_plaster": "stone", "brick_stone": "stone", "ground": "stone",
               "tiles_roof": "ceramic", "fabric_leather": "fabric"}
@@ -46,7 +46,7 @@ KEYS = {  # where a key may stand -> the keys known there
     "brief": _words("object condition look seed size parts decals beads stitches skip tweak wear exposure rest occlusion interior filled underside "
                     "layers crisp base_normal material_rules bevel relief finish grain effect_relief"),
     "part": _words("name material color roughness metallic params fill class where finish grain mottle mottle_scale relief wear "
-                   "imperfections substrate exposure seed") + SCAN_KEYS,
+                   "imperfections substrate exposure seed soak") + SCAN_KEYS,
     "fill": PLACES["fill"],
     "where": _words("islands position band line mesh_material map mask and"),
     "where, islands": _words("max_share min_share center except plus"),

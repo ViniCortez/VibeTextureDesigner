@@ -89,6 +89,7 @@ LIMITS = {
     # and a build must have this share of both; old zinc 0.59 and 0.16, a torn mask on it 0.41 and 0.09
     "weathering": (10.0, 2.5, 0.5),  # check 45: an original this much paler above (L*) whose hue drifts this far stood outdoors; share of both a build must show
     "limb": (0.56, 0.5, 4.0),  # check 49: share of the original's color change that goes across the limb (0.5 = no direction), how much of its lead over 0.5 a build must have, and how many times longer than thick a limb is
+    "print": (0.3, 0.5),  # check 51: share of the fine relief of a coat that lies on the grid of the cloth under it, from where it counts (a dipped glove 0.48, thirteen other surfaces 0.20 and less), and how much of the original's a build must have
     "broken": (0.196, 0.5, 0.062),  # check 50: share of a relief's bending that its sharpest tenth holds in even noise (broken rock 0.25), how much of the original's lead over it a build must have, and how much an original bends per texel to count as broken (rock 0.070, cast and carved stone 0.055 and less)
     "mold": (0.2, 0.5),  # check 48: share of the original's fine change that comes back a whole number of times round the axis (color 0.28, gloss 0.63 on a tread; 0.00-0.09 on sixteen other props), share of it a build must show
     "pieces": (0.115, 0.15, 0.5),  # check 47: how sharp the original's grooves are (0.12-0.22 on woven strips, 0.00-0.11 on fourteen other props), how much more its color steps across them than elsewhere (0.18-0.33), share of both a build must show
@@ -1179,6 +1180,24 @@ def stone_is_broken(job: Job) -> None:
         job.rep.add(words, mine[0] >= need, f"{name}: the sharpest tenth holds {mine[0]:.0%} of all bending vs ref {orig[0]:.0%} (even noise {even:.0%}, min {need:.0%})")
 
 
+@check(51, "relief", "the cloth under a coat shows through", needs=("normal", "ref normal"))
+def cloth_shows_through(job: Job) -> None:
+    """Rule 73: rubber, paint or plastic that coats a cloth is thinner than its threads, so their grid still shows and catches the light
+    and the dirt. Made as plain rubber the coat looked molded. Per part of the class rubber or plastic whose original has a regular
+    grid in its relief; under a glaze or a coat of enamel there is no cloth."""
+    words, (seen, part) = "the cloth under a coat shows through", LIMITS["print"]
+    coats = {p["name"] for p in job.parts if vtd_brief.part_class(p) in ("rubber", "plastic")}
+    for name, sel in job.judged(words, job.covered, 20000):
+        if name not in coats:
+            continue
+        orig = cloth_print(job.get("r", "normal"), sel)
+        if orig is None or orig < seen:
+            job.rep.skip(words, "the original has no grid in its relief" if orig is not None else "no whole square of 64 texels on it", name)
+            continue
+        mine = cloth_print(job.get("o", "normal"), sel) or 0.0
+        job.rep.add(words, mine >= part * orig, f"{name}: {mine:.0%} of its fine relief lies on a grid vs ref {orig:.0%} (min {part * orig:.0%})")
+
+
 @check(6, "relief", "rust has relief", needs=("masks", "normal"))
 def rust_has_relief(job: Job) -> None:
     """Rust has relief where there is rust (ammo box rust was flat, 15/12)."""
@@ -1896,6 +1915,32 @@ def thread_share(normal: np.ndarray, sel: np.ndarray, most: int = 60) -> float |
             near = power[np.ix_([(i - 1) % side, i, (i + 1) % side], [v for v in (j - 1, j, j + 1) if 0 <= v < power.shape[1]])].sum()
             best = max(best, float(near / max(power.sum(), 1e-12)))
         out.append(best)
+    return float(np.median(out))
+
+
+def cloth_print(normal: np.ndarray, sel: np.ndarray, most: int = 60) -> float | None:
+    """How much of the fine relief (repeating within 2 to 13 texels) lies on a grid: twice the weaker of its two strongest crossing
+    lines, the middle value of up to `most` squares of 64 texels. Threads that show through a coat 0.3 and more, cords that all run
+    one way under 0.1, grain 0.05."""
+    side = 64
+    rows, cols = sel.shape[0] // side, sel.shape[1] // side
+    whole = np.argwhere(sel[:rows * side, :cols * side].reshape(rows, side, cols, side).mean((1, 3)) > 0.98)
+    if not len(whole):
+        return None
+    window = (np.hanning(side)[:, None] * np.hanning(side)[None])[..., None]
+    v, u = np.fft.fftfreq(side)[:, None], np.fft.rfftfreq(side)[None]
+    wave = np.hypot(v, u)
+    fine, out = (wave > 0.075) & (wave <= 0.5), []
+    for r, c in whole[:: max(1, len(whole) // most)]:
+        tile = normal[r * side:(r + 1) * side, c * side:(c + 1) * side, :2].astype(np.float64)
+        power = np.where(fine, (np.abs(np.fft.rfft2((tile - tile.mean((0, 1))) * window, axes=(0, 1))) ** 2).sum(-1), 0.0)
+        total, left, found = max(power.sum(), 1e-12), power, []
+        for _ in range(2):
+            i, j = np.unravel_index(left.argmax(), left.shape)
+            found.append(float(power[np.ix_([(i - 1) % side, i, (i + 1) % side], [w for w in (j - 1, j, j + 1) if 0 <= w < power.shape[1]])].sum() / total))
+            cross = np.abs(u * v[i, 0] - v * u[0, j]) / np.maximum(wave * wave[i, j], 1e-9)
+            left = np.where(cross > 0.5, power, 0.0)  # lines that cross the first by 30 degrees or more
+        out.append(2.0 * min(found))
     return float(np.median(out))
 
 

@@ -71,6 +71,10 @@ MATERIALS = {
     "tree_bark": {"row": "bark", "colors": ("#8a7a62", "#64523a"), "rough": (0.77, 0.14), "tone": (8.0, 26.0), "until": {"normal": 3},
                   "params": {"bare": 0, "pale": 0, "crust": 0, "moss": 0, "lichen": 0}},  # the wood, the crust and the lichen: test_bark
     "wood_aged": {"row": "wood_aged", "colors": ("#9a7a55", "#72482a"), "rough": (0.52, 0.14), "tone": (3.0, 14.0), "until": {"normal": 3}},
+    "knit": {"row": "knit", "colors": ("#4ba985", "#6d6a63"), "rough": (0.8, 0.22), "tone": (4.0, 14.0), "until": {"normal": 3},  # dull where it was rubbed
+             "scale": {"color": 0.5}, "params": {"knit": 0, "holes": 0, "fade": 0}},  # the loops: test_knit
+    "rubber_dipped": {"row": "rubber_dipped", "colors": ("#302e2e", "#7a4a3a"), "rough": (0.65, 0.16), "tone": (2.0, 9.0), "until": {"normal": 3},
+                      "params": {"grid": 0, "earth": 0, "stain": 0, "lint": 0, "worn": 0}},  # the grid and the earth: test_knit
     "wicker": {"row": "wood_aged", "colors": ("#b38554", "#8c6a44"), "rough": (0.42, 0.14), "tone": (4.0, 14.0), "until": {"normal": 3},
                "params": {"pieces": 0, "specks": 0, "streaks": 0, "shade": 0, "relief": 0}},  # the strips: test_wicker
     "cane_bound": {"row": "wood_aged", "colors": ("#cca875", "#8c6a44"), "rough": (0.5, 0.14), "tone": (6.0, 22.0), "until": {"normal": 3},

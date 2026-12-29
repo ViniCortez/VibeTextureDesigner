@@ -1,0 +1,328 @@
+{
+ "name": "knit",
+ "description": "Knitted cloth: sweaters, socks, beanies, scarves, work gloves, cuffs. Yarn that hangs in loops, not threads that cross: rows of V, of short bumps or of cords, with a dark hole where the loops meet (grunge knit). The color rides on the crowns of the yarn, dirt and shade sit in the holes; dust and dried earth catch on the loops as crumbs (rule 73).",
+ "params": {
+  "color": {
+   "default": [
+    0.42,
+    0.42,
+    0.44
+   ],
+   "doc": "of the yarn on its crowns (sRGB 0-1)"
+  },
+  "roughness": {
+   "default": 0.8,
+   "doc": "wool and cotton 0.8 to 0.9, polyester and nylon yarn 0.42 to 0.5"
+  },
+  "loop": {
+   "default": 0.0025,
+   "doc": "from one row of loops to the next in meters: T-shirt 0.0015, work gloves, socks and fine sweaters 0.0023, sweaters 0.005, chunky scarves 0.01. Under 7 texels of a 2048 map it is drawn at that size"
+  },
+  "pattern": {
+   "default": "plain",
+   "doc": "plain: columns of V, the outside of a sweater; purl: rows of bumps, its inside and the back of a work glove; rib: a stretching cuff; cord: the elastic cuff of a glove or sock"
+  },
+  "direction": {
+   "default": "uv",
+   "doc": "the way the columns of loops run: [x, up, depth] down a sleeve or a body, whatever way the islands lie; \"grain\": along each island; \"uv\": along V"
+  },
+  "turn": {
+   "default": 0,
+   "doc": "degrees the cloth is turned"
+  },
+  "knit": {
+   "default": 1.0,
+   "doc": "how much the loops can be felt; 0 when the original's normal has them"
+  },
+  "uneven": {
+   "default": 0.5,
+   "doc": "how much one loop differs from the next: 0.3 machine-made, 0.8 by hand"
+  },
+  "holes": {
+   "default": 0.8,
+   "doc": "how dark the holes between the loops are; 0.4 a new, dense cloth"
+  },
+  "hole_color": {
+   "default": [
+    0.308,
+    0.27,
+    0.247
+   ],
+   "doc": "what is seen through them: shade, the lining, dirt"
+  },
+  "holes_from": {
+   "default": {
+    "source": "grunge",
+    "name": "knit",
+    "size": "$loop",
+    "pattern": "$pattern",
+    "direction": "$direction",
+    "turn": "$turn",
+    "uneven": "$uneven",
+    "output": "gaps",
+    "noise_style": "natural",
+    "seed": "$seed"
+   },
+   "doc": "a mask of your own for where the holes are, when the original's normal already shows the loops"
+  },
+  "fade": {
+   "default": 0.15,
+   "doc": "share of the yarn that is worn paler and greyer, in patches of a few centimeters"
+  },
+  "fade_color": {
+   "default": [
+    0.52,
+    0.52,
+    0.53
+   ],
+   "doc": "of the worn yarn"
+  },
+  "dust": {
+   "default": 0.0,
+   "doc": "share under a film of dry earth, matte, torn into crumbs: 0.2 a work glove"
+  },
+  "dust_color": {
+   "default": [
+    0.536,
+    0.479,
+    0.393
+   ],
+   "doc": "of that earth"
+  },
+  "mud": {
+   "default": 0.0,
+   "doc": "share under round dried drops, one loop wide: 0.03 a work glove"
+  },
+  "mud_color": {
+   "default": [
+    0.363,
+    0.275,
+    0.26
+   ],
+   "doc": "of the drops"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   },
+   "detail": {
+    "source": "random",
+    "per": "face",
+    "seed": "$seed",
+    "color": 0.012,
+    "roughness": 0.008,
+    "drift": 0.3
+   }
+  },
+  {
+   "name": "fade",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.8,
+   "fill": {
+    "basecolor": "$fade_color"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$fade",
+    "size_m": 0.035,
+    "keep": 0.72,
+    "uneven": 0.6,
+    "soft": 1.6,
+    "seed": "$seed",
+    "drivers": []
+   }
+  },
+  {
+   "name": "yarn",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "knit",
+    "size": "$loop",
+    "pattern": "$pattern",
+    "direction": "$direction",
+    "turn": "$turn",
+    "uneven": "$uneven",
+    "output": "tone",
+    "noise_style": "natural",
+    "seed": "$seed",
+    "color": 0.07,
+    "roughness": 0.02,
+    "drift": 0.4
+   }
+  },
+  {
+   "name": "sides",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$holes",
+   "adjust": {
+    "tint": [
+     0.88,
+     0.88,
+     0.89
+    ]
+   },
+   "mask": {
+    "source": "$holes_from",
+    "levels": [
+     0.0,
+     0.35
+    ],
+    "blur": 1.2
+   }
+  },
+  {
+   "name": "holes",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$holes",
+   "fill": {
+    "basecolor": "$hole_color",
+    "roughness": 0.5
+   },
+   "mask": {
+    "source": "$holes_from",
+    "levels": [
+     0.2,
+     0.75
+    ],
+    "blur": 0.7
+   }
+  },
+  {
+   "name": "loops",
+   "opacity": "$knit",
+   "crisp": 0,
+   "detail": {
+    "source": "grunge",
+    "name": "knit",
+    "size": "$loop",
+    "pattern": "$pattern",
+    "direction": "$direction",
+    "turn": "$turn",
+    "uneven": "$uneven",
+    "output": "relief",
+    "noise_style": "natural",
+    "seed": "$seed",
+    "depth_mm": 3.1
+   }
+  },
+  {
+   "name": "dust",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.6,
+   "fill": {
+    "basecolor": "$dust_color"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$dust",
+    "size_m": 0.018,
+    "keep": 0.93,
+    "uneven": 1.0,
+    "soft": 0.6,
+    "seed": "$seed",
+    "drivers": [
+     {
+      "weight": 0.5,
+      "mask": {
+       "source": "$holes_from"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "dull",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "roughness": 0.2
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": 0.26,
+    "size_m": 0.025,
+    "keep": 0.93,
+    "uneven": 1.0,
+    "soft": 0.8,
+    "seed": 5,
+    "drivers": [
+     {
+      "weight": 1.2,
+      "mask": {
+       "source": "layer:dust"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "mud",
+   "crisp": 0,
+   "thin": false,
+   "fill": {
+    "basecolor": "$mud_color",
+    "roughness": 0.6
+   },
+   "opacity": 0.9,
+   "mask": {
+    "source": "dissolve",
+    "share": "$mud",
+    "size_m": 0.0017,
+    "keep": 0.35,
+    "uneven": 0.4,
+    "soft": 1.1,
+    "seed": 7,
+    "drivers": [
+     {
+      "weight": 0.6,
+      "mask": {
+       "source": "noise",
+       "size_m": 0.03,
+       "octaves": 3,
+       "gain": 0.6,
+       "noise_style": "natural",
+       "seed": 8,
+       "levels": [
+        0.3,
+        0.7
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "grain",
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "knit",
+    "seed": "$seed",
+    "top_up": false
+   }
+  }
+ ]
+}
