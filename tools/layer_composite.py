@@ -1255,6 +1255,8 @@ class MaskContext:
         if "of" not in spec:
             raise SystemExit('"near" needs "of": the mask of what it is near to')
         valid, normals = self.position()[1], self.world_normals()
+        if self.regions is None and isinstance(spec["of"], dict) and spec["of"].get("source") == "material":
+            return np.zeros(valid.shape, np.float32)  # one material alone: there is nothing it could be near to
         source = (self.evaluate(spec["of"]) > 0.5) & valid
         out = np.zeros(valid.shape, np.float32)
         reach = float(spec.get("reach_m", 0.02))

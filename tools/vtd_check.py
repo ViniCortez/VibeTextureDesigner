@@ -90,6 +90,7 @@ LIMITS = {
     "weathering": (10.0, 2.5, 0.5),  # check 45: an original this much paler above (L*) whose hue drifts this far stood outdoors; share of both a build must show
     "limb": (0.56, 0.5, 4.0),  # check 49: share of the original's color change that goes across the limb (0.5 = no direction), how much of its lead over 0.5 a build must have, and how many times longer than thick a limb is
     "print": (0.3, 0.5),  # check 51: share of the fine relief of a coat that lies on the grid of the cloth under it, from where it counts (a dipped glove 0.48, thirteen other surfaces 0.20 and less), and how much of the original's a build must have
+    "soaked": (0.03, 4.0, 0.5),  # check 52: share of a label or a board under rust and share of it still white from where it counts, how much yellower (b*) than a plain mix of the two their border is (an old label 15), and share of the original's a build must show
     "broken": (0.196, 0.5, 0.062),  # check 50: share of a relief's bending that its sharpest tenth holds in even noise (broken rock 0.25), how much of the original's lead over it a build must have, and how much an original bends per texel to count as broken (rock 0.070, cast and carved stone 0.055 and less)
     "mold": (0.2, 0.5),  # check 48: share of the original's fine change that comes back a whole number of times round the axis (color 0.28, gloss 0.63 on a tread; 0.00-0.09 on sixteen other props), share of it a build must show
     "pieces": (0.115, 0.15, 0.5),  # check 47: how sharp the original's grooves are (0.12-0.22 on woven strips, 0.00-0.11 on fourteen other props), how much more its color steps across them than elsewhere (0.18-0.33), share of both a build must show
@@ -1198,6 +1199,25 @@ def cloth_shows_through(job: Job) -> None:
         job.rep.add(words, mine >= part * orig, f"{name}: {mine:.0%} of its fine relief lies on a grid vs ref {orig:.0%} (min {part * orig:.0%})")
 
 
+@check(52, "color", "a stain in paper passes over yellow", needs=("basecolor",))
+def stains_pass_over_yellow(job: Job) -> None:
+    """Rule 74: rust that soaks into paper is thick and brown in the middle and thinner outward, where it is orange, then yellow. Painted on
+    with a soft mask its border is a mix of brown and white, a dull beige that no paper shows. Per part of the class paper that has both
+    a brown stain and white left; with an original its own passage sets the bar."""
+    words, (share, least, part) = "a stain in paper passes over yellow", LIMITS["soaked"]
+    paper = {p["name"] for p in job.parts if vtd_brief.part_class(p) == "paper"}
+    for name, sel in job.judged(words, job.covered, 20000):
+        if name not in paper:
+            continue
+        mine = soaked_border(job.lab("o"), sel, share)
+        if mine is None:
+            job.rep.skip(words, "no brown stain on white paper", name)
+            continue
+        orig = soaked_border(job.lab("r"), sel, share) if job.get("r", "basecolor") is not None else None
+        need = least if orig is None else max(min(part * orig, 2.0 * least), 0.0)
+        job.rep.add(words, mine >= need, f"{name}: its border is {mine:+.1f} b* yellower than brown mixed with white" + (f" vs ref {orig:+.1f}" if orig is not None else "") + f" (min {need:+.1f})")
+
+
 @check(6, "relief", "rust has relief", needs=("masks", "normal"))
 def rust_has_relief(job: Job) -> None:
     """Rust has relief where there is rust (ammo box rust was flat, 15/12)."""
@@ -1942,6 +1962,21 @@ def cloth_print(normal: np.ndarray, sel: np.ndarray, most: int = 60) -> float | 
             left = np.where(cross > 0.5, power, 0.0)  # lines that cross the first by 30 degrees or more
         out.append(2.0 * min(found))
     return float(np.median(out))
+
+
+def soaked_border(lab: np.ndarray, sel: np.ndarray, least: float = 0.03) -> float | None:
+    """How much yellower (b*) the border between rust and white paper is than a plain mix of the two: the middle of what lies halfway
+    between them in lightness. None where less than `least` of the part is brown, or white."""
+    light, red, yellow = (lab[..., k][sel] for k in range(3))
+    brown, white = (light > 25) & (light < 58) & (red > 6) & (yellow > 10), (light > 78) & (np.abs(red) < 8) & (yellow < 18)
+    if min(brown.mean(), white.mean()) < least:
+        return None
+    (l0, b0), (l1, b1) = ((float(np.median(light[m])), float(np.median(yellow[m]))) for m in (brown, white))
+    way = (light - l0) / (l1 - l0)
+    between = (way > 0.35) & (way < 0.75) & (red > -6)
+    if between.sum() < 200:
+        return -9.0  # one texel from brown to white: a sticker
+    return float(np.median(yellow[between] - (b0 + (b1 - b0) * way[between])))
 
 
 def fine_detail(lab_l: np.ndarray, sel: np.ndarray, radius: int = 4) -> float:

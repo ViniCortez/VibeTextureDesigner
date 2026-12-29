@@ -73,3 +73,28 @@ between two flaps is nearly black down to its walls: brown walls read as a groov
 
 No chips, no scratches, no metal, no rust but run-off from something above. Stains and dirt soak in, so
 their edges are soft; water leaves a darker rim. Printed marks are decals under the wear.
+
+## A printed label, and the can under it (rule 74)
+
+Food and paint cans, jars, bottles, crates. The picture's outline is the shape of the paper and its colors are the ink; white is bare paper.
+
+```json
+{"object": "rusty paint can", "condition": "worn",
+ "parts": [{"name": "body", "material": "tin_rusted"},
+           {"name": "rim", "material": "tin_rusted", "params": {"chalk": 0.3}, "where": {"islands": [2]}},
+           {"name": "label", "material": "paper_label", "params": {"stain": 0.45},
+            "label": {"image": "label.png", "at": [0.94, 0.36, 0.72], "wrap": [0.5, 0, 0.5], "size_m": [0.31, 0.10]}}]}
+```
+
+- **The picture:** draw it with its words, flat and new, at twice the texels it gets. Read place and size from the photo, or `vtd_decals.py locate` on a texel of its middle. A torn
+  top layer shows the white inside of the paper: paint the tear white in the picture, with a ragged edge, and rust stains it like the rest.
+- **The passage, measured on an old can.** From the outline of a stain outward: L* 74 and b* 21 at it, white (L* 86, b* 7) 2 mm away. Inward: 66 with b* 28 after 0.7 mm, 61 and a*
+  7 after 1.2, 52 with a* 12 after 3. The yellowest place (b* 32 to 39) is at L* 64 to 76, twice as yellow as brown mixed with white.
+- **Ink.** Blue over a stain goes from L* 41, b* -19 to L* 40, b* 2: olive, no lighter and no browner. Black stays black. White letters are bare paper and go orange.
+- **Gloss.** Paper 0.44, stained 0.33, ink 0.31: the varnish of the label is still there. Matte stains read as dirt lying on it.
+- **Where it comes from:** the can rusts from the edges of the paper inward (`creep`) and in patches a few centimeters wide, with round spots of 3 to 8 mm around them. A coarse hand-drawn mask of
+  the patches in the photo is enough for `stain_where`; a second picture as `{"source": "decal", ...}` with the same place carries it.
+- **The can:** `tin_rusted`. What is left of the tin is lacy (32 % of the sheet, L* 54 to 69), the rust between 42; ochre where they meet. Rolled rims are crusted pale where they stand proud.
+- **With the original's textures:** `cockle` 0 and `crumbs` 0, `stain_where`, `tin_where` and `chalk_where` made from its color and metallic, `follow` 9. Leave the print out of the
+  stain mask (fill it from the paper beside it), or every word becomes a stain.
+- What fills an open can, a pot or a planter is `soil` (stone.md).

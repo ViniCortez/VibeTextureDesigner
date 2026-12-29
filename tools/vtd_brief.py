@@ -28,7 +28,8 @@ MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic
                   "rubber": "rubber", "rubber_aged": "rubber", "steel_bare": "metal", "steel_galvanized": "metal",
                   "aluminum": "metal", "brass": "metal", "bronze": "metal", "copper": "metal", "iron_rusted": "metal", "steel_rusting": "metal", "zinc_weathered": "metal", "cast_iron": "metal", "iron_forged": "metal", "wicker": "wood", "cane_bound": "wood",
                   "chrome": "chrome", "wood_varnished": "wood", "wood_aged": "wood", "tree_bark": "wood", "cardboard": "paper", "packing_tape": "plastic", "concrete": "stone", "stone_weathered": "stone", "rock": "stone",
-                  "ceramic_glazed": "ceramic", "leather": "leather", "fabric": "fabric", "knit": "fabric", "rubber_dipped": "rubber", "terracotta": "clay", "marble": "stone"}
+                  "ceramic_glazed": "ceramic", "leather": "leather", "fabric": "fabric", "knit": "fabric", "rubber_dipped": "rubber", "terracotta": "clay", "marble": "stone",
+                  "paper_label": "paper", "tin_rusted": "metal", "soil": "stone"}
 # Which class a scan has when the part does not say (library/scans.json, "category").
 SCAN_CLASS = {"wood": "wood", "metal": "metal", "concrete_plaster": "stone", "brick_stone": "stone", "ground": "stone",
               "tiles_roof": "ceramic", "fabric_leather": "fabric"}
@@ -39,14 +40,14 @@ SCAN_KEYS = ("textures", "tile", "uv_rotate", "part_offset", "part_variation", "
 # ammo can and TV paint are smooth (fine relief 0.1-0.3), the welding cart's tubes satin (1.0),
 # the fire alarm and the LPG tank textured (1.8-3.3). Scales the grain's height only.
 FINISH = {"smooth": 0.1, "satin": 1.0, "textured": 2.0, "rough": 3.5}
-RUSTS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted", "steel_rusting", "cast_iron", "iron_forged")
+RUSTS = ("steel_painted", "steel_bare", "steel_galvanized", "iron_rusted", "steel_rusting", "tin_rusted", "cast_iron", "iron_forged")
 
 
 KEYS = {  # where a key may stand -> the keys known there
     "brief": _words("object condition look seed size parts decals beads stitches skip tweak wear exposure rest occlusion interior filled underside "
                     "layers crisp base_normal material_rules bevel relief finish grain effect_relief"),
     "part": _words("name material color roughness metallic params fill class where finish grain mottle mottle_scale relief wear "
-                   "imperfections substrate exposure seed soak") + SCAN_KEYS,
+                   "imperfections substrate exposure seed soak label") + SCAN_KEYS,
     "fill": PLACES["fill"],
     "where": _words("islands position band line mesh_material map mask and"),
     "where, islands": _words("max_share min_share center except plus"),
@@ -63,7 +64,8 @@ KEYS = {  # where a key may stand -> the keys known there
     "underside": _words("color amount levels shelter only"),
     "rest": PLACES["rest"],
     "decal": _words("text shape points image color font stencil align opacity under_wear cap_m text_m at at_m normal size_m up rotate "
-                    "around turn depth_m angle roughness metallic height bevel_px"),
+                    "around turn wrap depth_m angle roughness metallic height bevel_px"),
+    "label": _words("image at at_m normal size_m up rotate wrap depth_m angle thickness_mm"),
     "beads": _words("at axis width_mm height_mm where"),
     "stitches": _words("islands band points closed facing valley pull_mm pull_reach_mm inset_mm stitch_mm gap_mm width_mm along and color roughness opacity seed"),
 }
@@ -561,6 +563,9 @@ class Check:
         if part.get("substrate") and part["substrate"].get("material") not in materials():
             self.errors.append(f'{where}: its substrate needs a library "material"{nearest(str(part["substrate"].get("material")), materials())}')
         self.place(part.get("where"), f"{where}, where")
+        label = part.get("label")
+        if label is not None and self.keys(label, "label", f"{where}, label") and not (label.get("image") and ("at" in label or "at_m" in label)):
+            self.errors.append(f'{where}: its label needs an "image" and its place, "at" (0-1 of the box)')
         for name, amount in (part.get("wear") or {}).items():
             self.effect(name, f"{where}, wear")
             if isinstance(amount, dict):

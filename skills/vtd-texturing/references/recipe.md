@@ -68,6 +68,8 @@ border, band_mm, soften. What goes wrong with it:
 | a trunk, a branch, a root: from one end to the other, or what is broken off across it | `limb` with `output` along or end; `"direction": "limb"` on a grunge, a `dissolve` or a spectrum makes it follow the limb |
 | broken rock: its cracks, the pale rim of a chip that stands higher, the shade below it, one tone per block | `grunge` `fracture` with `output` crack, edge, foot or tone, and the same `size`, `flatten`, `beds` and `seed` as its relief |
 | the holes between knitted loops, or a shade for each loop | `grunge` `knit` with `output` gaps or tone, and the same `size`, `pattern`, `direction` and `seed` as its relief |
+| loose earth: the dark gaps between clods, the largest ones, a tone for each | `grunge` `clods` with `output` gaps, big or tone, and the same `size`, `stones` and `seed` as its relief |
+| the print of a label without its white paper | a decal with `"ink": true` |
 | the grooves of a cloth that shows through a coat, where dirt stays | `grunge` `weave` with `output` net |
 | cord or cane wound round a rim, a handle, a pole | `wound` with `lines` of points, `every_m`, `cover` |
 | what an earlier layer painted | `layer:<name>`; the stack so far: `stack:height`, `stack:roughness`, `stack:luminance` |
@@ -196,6 +198,8 @@ have none; they are gloss and color. A chip keeps a shallow step, rust some scal
 
 - `{"decal": {"image": "label.png", "at": [0.42, 0.55, 0.0], "normal": [0, 0, -1], "size_m": 0.2}}`, below the wear so it ages with the
   paint. `python tools/vtd_decals.py locate <maps> <x> <y>` turns a texel into `at` and `normal`.
+- A label round a can, a bottle, a jar: `"wrap": [0.5, 0, 0.5]` is a point on its axis (`up`), `at` the middle of the label on the surface, `size_m` its size
+  unrolled. As a sheet of paper of its own give the part a `label` instead (cardboard.md).
 - Lettering on a wheel, a lid or a dial: `"around": [0.5, 0.5, 1.0]` bends it on a circle round that point; `at` gives the radius, `turn` slides it
   along in degrees.
 - `python tools/vtd_grunge.py` lists the noises and their parameters. Contact sheets: `tools/grunge_sheet.py`,
