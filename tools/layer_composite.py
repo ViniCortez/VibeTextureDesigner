@@ -1060,7 +1060,7 @@ class MaskContext:
         """Procedural grunge from the library (tools/vtd_grunge.py), evaluated in meters."""
         params = {k: v for k, v in spec.items() if k not in POST_KEYS and k not in ("source", "mask", "op", "noise_style")}
         style = spec.get("noise_style", self.noise_style)
-        grain = params.get("direction") == "grain" and params.get("name") != "weave"  # which finds the length of an island itself
+        grain = params.get("direction") == "grain" and params.get("name") not in ("weave", "knit")  # which finds the length of an island itself
 
         limb = params.get("direction") == "limb"
 
@@ -1080,7 +1080,7 @@ class MaskContext:
                     raise SystemExit(f"direction 'grain' needs {path} (vtd_prop.py build writes it)")
                 own["grain"] = self._fit(read_float(path, True)) * 2.0 - 1.0
             data = vtd_grunge.generate(name, self.meters(), valid, own, normals=self.world_normals(), style=style,
-                                       lattice=self.lattice_texel(), labels=self.labels() if name == "weave" else None)
+                                       lattice=self.lattice_texel(), labels=self.labels() if name in ("weave", "knit") else None)
             return np.where(valid, data, 0.0)
         if "name" not in params:
             raise SystemExit(f"a grunge mask needs a \"name\": {', '.join(sorted(vtd_grunge.REGISTRY))}")

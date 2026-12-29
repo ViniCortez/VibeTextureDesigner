@@ -99,4 +99,32 @@ Material and class `fabric`. Measured on six real cloths: coated nylon, webbing,
   round a strap's end needs three or four. `"closed": true` goes back to the first.
 - **Quilted seams:** `"pull_mm"` (5-6 on padded cloth) draws the padding in, with short puckers. The mesh usually has part of the valley, so
   9 mm on top of it rendered as a black slit. The thread is laid in the bottom of the slit (`valley`), or it shows twice.
-- Not there: pile, fur, lace, prints. Scans for them, with `"class": "fabric"` (`scan:dirty_carpet` is 0.6 m wide, `scan:fabric_pattern_05` 0.5).
+- Not there: pile, fur, lace, prints. Knitwear has a material of its own (next section). Scans for them, with `"class": "fabric"` (`scan:dirty_carpet` is 0.6 m wide, `scan:fabric_pattern_05` 0.5).
+
+## Knitted cloth and dipped rubber (rule 73)
+
+Sweaters, socks, beanies, scarves, cuffs: `knit`. Cloth with a coat of rubber (work gloves, tool grips, boots, dry bags): `rubber_dipped` over it. "Work gloves" gives both.
+
+```json
+{"object": "work gloves", "condition": "worn",
+ "parts": [{"name": "cloth", "material": "knit", "color": "#4ba985", "roughness": 0.42,
+            "params": {"pattern": "purl", "loop": 0.002, "direction": [0.3, -0.1, 0.95], "dust": 0.09, "mud": 0.03}},
+           {"name": "cuff", "material": "knit", "color": "#4ba985", "roughness": 0.42, "params": {"pattern": "cord", "loop": 0.0023, "direction": [0.3, -0.1, 0.95]},
+            "where": {"position": {"axis": "depth", "max": 0.25}}},
+           {"name": "palm", "material": "rubber_dipped", "params": {"earth": 0.07}, "where": {"mask": "palm.png"}, "soak": true}]}
+```
+
+Measured on a used pair:
+
+- **Loops, counted.** A row every 2.0 to 2.3 mm. The back of a glove shows the inside of the knit (`purl`): short bumps, each row half a stitch
+  beside the last. The cuff is `cord`: a round cord on every row and thin zigzag yarn between them. The face of a sweater is `plain`, a stretching hem `rib`.
+- **The holes make it.** Crowns L* 65, holes 31 to 37, soft at their rim by a texel. Without them it is a striped cloth. With the original's normal the relief is
+  there and the holes are not: give their mask in `holes_from`, or it reads as pale and flat.
+- **One way for the whole piece.** `direction` is where the columns run, as [x, up, depth]. Along UV, two halves of one sleeve met at a corner.
+- **A thin coat.** Grid of 1.2 mm in the relief, 5 texels, felt only at one or two of them. Plain rubber with grain looks molded.
+- **The border goes round the loops.** A coarse mask of the palm is enough. `"soak": true` moves its border by a loop or two: the coat fills the holes first and the
+  crowns last. A clean line looks cut with scissors, a noisy one torn.
+- **Earth is a net.** It is rubbed into the grooves and wiped off the threads: pale lines (L* 30 to 48, b* 8 to 15) round dark squares, in patches a centimeter wide that
+  thin out, with hardly any film between. On the cloth it is crumbs on the crowns and round dried drops one loop wide.
+- **Brown stains** sit in the forks of the fingers (1 % of the coat, L* 40, b* 17 to 23), where wet earth stayed. Pale hairs and curled scrapes cling to the rubber, in color only.
+- **With the original's textures**: `knit` 0, `grid` 0, `holes_from`, `earth_where` and `stain_where` made from its color, `follow` 9.

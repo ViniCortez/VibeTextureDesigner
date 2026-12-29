@@ -22,7 +22,7 @@ here in working order, then every rule the owner has given, then the known limit
 | plastic, rubber, glass, a screen | plastic-rubber-glass.md | | layers and masks of your own | recipe.md |
 | glazed ceramic, terracotta | ceramic.md | | judging a result, any failed check | measuring.md |
 | cardboard, paper, tape | cardboard.md | | **dirt, dust, mud, stains: nearly always** | dirt.md |
-| leather, cloth | leather.md | | | |
+| leather, cloth, knitwear | leather.md | | | |
 | concrete, plaster, stone, marble, rock | stone.md | | | |
 
 ## 1. Setup, once per machine
@@ -285,6 +285,7 @@ day/month of December 2026; "owner" marks what Vini said himself.
 | 70 | What a mold repeats is counted, never noise. The grooves of a tread, the ribs of a roller, the teeth of a knob or a side wall come round the axis a whole number of times, and a mesh leaves them out: draw them in space (`molded`). Their floors are darker and fully dull, whether the relief is yours or the original's. Old rubber is black only where its grey film tore. | A tire was a smooth ring, one grey all over. With the original's normal it had grooves in the color and gloss of the blocks, and still read as smooth. | 48 | plastic-rubber-glass.md |
 | 71 | What grew has a direction, and it bends. Cracks, fibers, streaks and stains of a trunk, a branch or a root run along the limb and follow every curve: `"direction": "limb"`. Bark is plates over another material, not a brown wood: long cracks along, short ones across, torn off in strips along the fibers, and the wood under it streaked and paler. Growth takes sides: crust and moss above, bare wood at a break or a knot. | A log got the texture of a plank, one brown all over: no plate, no torn edge, no wood under it. | 49 | wood.md |
 | 72 | Rock breaks, it does not swell. Its relief is flat chips of all sizes, each tilted its own way, that meet in sharp edges: nearly all the bending sits in the edges, and a few borders stand open as cracks. Noise of any strength bends everywhere and reads as clay. What lives on it takes the weathered side together, but no two kinds ever cover each other: one fills what the other leaves. What lay in the ground is bare, earthy and a little smoother. | A rock made as old stone was a lump of green sponge: even grain all over, no chip, no edge, no crack, no lichen of its own color. | 50 | stone.md |
+| 73 | A knitted cloth is loops, not threads that cross: rows of bumps or V with a dark hole where they meet, running along the arm or the body on every island. A coat dipped on a cloth is thinner than its threads: the grid shows through, its border goes round one loop after the other, and dry earth stays in the grooves as a net of pale lines, never as a film. | A work glove was painted felt with a molded palm: no loop, no hole, a border cut with scissors, mud in smooth clouds. | 51 | leather.md |
 
 The research behind 22-27 and its sources: `docs/texturing_concepts.md`.
 

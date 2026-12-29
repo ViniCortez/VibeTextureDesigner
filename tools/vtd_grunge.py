@@ -1066,7 +1066,15 @@ def _threads(ctx, direction, turn, seed) -> tuple:
         du, dv = (step or max(steps) or ctx.texel for step in steps)
         angle = np.deg2rad(float(turn))
         px, py = x[piece] * _F32(du), y[piece] * _F32(dv)
-        if direction == "grain" and len(piece) > 8:  # a strap or a hem: the upright threads run along its length
+        if not isinstance(direction, str) and len(piece) > 8:  # a way in the world (down a sleeve): the upright threads run along it
+            every = slice(None, None, max(1, len(piece) // 20000))
+            some = ctx.pts[piece[every]]
+            axis = _normalize(np.asarray(direction, np.float32).reshape(1, 3))[0]
+            flat = np.stack([px[every] - px[every].mean(), py[every] - py[every].mean()], axis=1).astype(np.float64)
+            rise = np.linalg.lstsq(flat, ((some - some.mean(0)) @ axis).astype(np.float64), rcond=None)[0]
+            if np.hypot(*rise) > 0.2:  # an island that lies across the way has none of its own
+                angle += np.arctan2(rise[1], rise[0]) - np.pi / 2
+        elif direction == "grain" and len(piece) > 8:  # a strap or a hem: the upright threads run along its length
             cx, cy = px - px.mean(), py - py.mean()
             long = 0.5 * np.arctan2(2.0 * float((cx * cy).mean()), float((cx * cx).mean() - (cy * cy).mean()))
             near = np.round(long / (np.pi / 2)) * (np.pi / 2)
@@ -1095,8 +1103,9 @@ def weave(meters, valid, rng, scale=1.0, size=0.0008, pattern="plain", ribs=0.6,
     turn       degrees; 45 is cloth cut on the bias. direction "grain": the upright threads run along the length of each island
                (straps, hems, belts), "uv": along V.
     output     "relief" (the surface, for a "detail" with "depth_mm": 1 gives a tenth of the thread's width, whatever that is),
-               "gaps" (1 between the threads, for shade), "tone" (each thread's own shade round 0.5) or "upright" (1 where the
-               upright threads lie on top: cloth of two colors, denim).
+               "gaps" (1 between the threads, for shade), "tone" (each thread's own shade round 0.5), "upright" (1 where the
+               upright threads lie on top: cloth of two colors, denim) or "net" (1 in the grooves round every crossing, one connected
+               net: where dirt stays in a cloth, or in a coat that shows the cloth under it).
     """
     if pattern not in WEAVES:
         raise SystemExit(f"weave: unknown pattern {pattern!r}; it has {', '.join(WEAVES)}")
@@ -1129,16 +1138,128 @@ def weave(meters, valid, rng, scale=1.0, size=0.0008, pattern="plain", ribs=0.6,
             level = rib[1] * (_F32(ribs) + _F32(1.0 - ribs) * (_F32(0.5) - _F32(0.5) * bend[1]))
             if output == "tone":
                 out += np.where(up > level, own[0], own[1])
+            elif output == "net":
+                out += np.maximum(np.abs(fi), np.abs(fj)) > _F32(0.33)
             elif output == "upright":
                 out += up > level
             else:  # both sets are felt in a tight cloth, so the lower one still counts
                 out += np.maximum(up, level) * _F32(1.0 - 0.5 * ribs) + np.minimum(up, level) * _F32(0.5 * ribs)
         return out * _F32(0.25)
     field = ctx.map(fn, s, t, right, down)
-    if output in ("tone", "upright"):
+    if output in ("tone", "upright", "net"):
         return ctx.image(0.5 + (field - 0.5) * seen)
     if output == "gaps":
         return ctx.image(seen * np.clip((0.75 - field) / 0.75, 0.0, 1.0))
+    return ctx.image(1.0 - depth * (1.0 - field))
+
+
+KNITS = ("plain", "purl", "rib", "cord")
+
+
+@grunge("knit", "knitted cloth: loops that hang in each other, in rows of V, bumps, ribs or cords")
+def knit(meters, valid, rng, scale=1.0, size=0.0025, pattern="plain", width=None, uneven=0.4, wander=0.5, ply=0.5, turn=0.0,
+         direction="uv", output="relief", least=7.0, **_):
+    """The loops of a knitted cloth, along the UV axes of every island like the threads of `weave`. A woven cloth is a grid of straight
+    ribs; a knitted one has holes where four loops meet, and every loop is a piece of yarn you can count.
+
+    size       from one row of loops to the next in meters: 0.0015 T-shirt and jersey, 0.0025 work gloves, socks and fine sweaters, 0.005
+               sweaters, 0.01 chunky scarves (times scale). Never under `least` texels of a 2048 map
+    pattern    plain: columns of V, the outside of a sweater. purl: rows of short bumps, each row half a stitch beside the last, the
+               inside of a sweater and the back of a work glove. rib: two columns of V, two sunk ones of bumps, a cuff that stretches.
+               cord: a round cord on every row and loose zigzag yarn between them, the elastic cuff of a glove or a sock
+    width      of a stitch, in rows: 1.2 plain and rib, 1.65 purl, 1 cord
+    uneven     0-1: how much one loop differs from the next in thickness, height and tone
+    wander     how far rows and columns stray from a straight line, in stitches; cloth that is worn is pulled out of shape
+    ply        0-1: the twist of the yarn, seen from 14 texels a row up
+    turn       degrees; direction [x, up, depth] is the way the columns run (along an arm, down a body), whatever way the islands lie;
+               "grain": along the length of each island, "uv": along V
+    output     "relief", "gaps" (1 in the holes), "tone" (every loop's own shade round 0.5)
+    """
+    if pattern not in KNITS:
+        raise SystemExit(f"knit: unknown pattern {pattern!r}; it has {', '.join(KNITS)}")
+    if output not in ("relief", "gaps", "tone"):
+        raise SystemExit(f"knit: unknown output {output!r}; it has relief, gaps, tone")
+    ctx = _Ctx(meters, valid)
+    seed = _seed(rng)
+    row = max(float(size) * float(scale), float(least) * ctx.lattice)
+    wide = row * float(width or {"purl": 1.65, "cord": 1.0}.get(pattern, 1.2))
+    s, t, right, down = _threads(ctx, direction, turn, seed)
+    seen = float(smoothstep(2.5, 4.5, row / ctx.texel))  # on a small map the loops would only shimmer
+    twist = _F32(0.22 * float(ply) * float(smoothstep(12.0, 20.0, row / ctx.texel)))
+    depth = min(row / 0.01, 1.0) * seen
+
+    def value(a, b, salt):
+        h = a.astype(np.int32).astype(np.uint32) * np.uint32(0x8DA6B343) ^ b.astype(np.int32).astype(np.uint32) * np.uint32(0xD8163841)
+        return _u(_fmix(h ^ np.uint32((seed * 0x9E3779B1 + salt) & _M32)), 3)
+
+    def strand(across, along, half, own):
+        """Height of a round yarn at `across` from its middle line; its plies are wound round it."""
+        round_ = np.sqrt(np.clip(1.0 - (across / (half * (_F32(1.0) + _F32(0.45 * uneven) * (own - _F32(0.5))))) ** 2, 0.0, 1.0))
+        return round_ * (_F32(1.0) - twist * (_F32(0.5) + _F32(0.5) * np.cos(_F32(6.2832) * (along * _F32(3.0) + across / half * _F32(0.35)))))
+
+    def best(found, height, own):
+        up = height > found[0]
+        return [np.where(up, height, found[0]), np.where(up, own, found[1])]
+
+    def bumps(a, b, found, level):  # the back of the loops: arcs, those of every second row half a stitch on
+        for k in (-1, 0, 1):
+            line = np.floor(b * _F32(2.0) + _F32(0.5)) + k
+            odd = line.astype(np.int32) & 1
+            col = np.floor(a + _F32(0.5) * odd)
+            x, y = a + _F32(0.5) * odd - col - _F32(0.5), b - _F32(0.5) * line
+            own = value(col, line, 11)
+            y = y + (_F32(0.22) - _F32(0.44) * odd) * (x * x * _F32(4.0) - _F32(0.3)) * _F32(0.5)
+            long = np.clip(_F32(1.0) - (x / _F32(0.42)) ** 2, 0.0, 1.0)
+            found = best(found, level * strand(y, x * _F32(1.4), _F32(0.31) * np.sqrt(long + _F32(1e-4)), own) * np.sqrt(long)
+                         * (_F32(1.0) - _F32(0.4 * uneven) * value(col, line, 17)), own)
+        return found
+
+    def legs(a, b, found, level):  # the face: two legs that open upward, their feet under the head of the loop below
+        col = np.floor(a)
+        x = np.abs(a - col - _F32(0.5))
+        side = (a - col > 0.5).astype(np.int32)
+        for k in (0, 1):
+            line = np.floor(b) - k
+            up = b - line  # 0 at the foot .. 1.5 where the next loop has covered it
+            own = value(col * 2 + side, line, 23)
+            middle = _F32(0.07) + _F32(0.27) * np.clip(up / _F32(1.1), 0.0, 1.3)
+            rise = np.clip(up / _F32(0.35), 0.0, 1.0) * np.clip((_F32(1.55) - up) / _F32(0.6), 0.0, 1.0)
+            found = best(found, level * strand(x - middle, up, _F32(0.19), own) * (_F32(0.35) + _F32(0.65) * rise) * (up < 1.55)
+                         * (_F32(1.0) - _F32(0.4 * uneven) * value(col * 2 + side, line, 29)), own)
+        return found
+
+    def fn(p, s_, t_, right_, down_):
+        stray = [_F32(wander * 2.0) * (fbm(p + _F32(9.1 * k), 1.0 / (22.0 * row), 2, seed + k) - _F32(0.5)) for k in range(2)]
+        out = np.zeros(len(p), np.float32)
+        for u, v in ((-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)):  # four looks per texel: no stairs
+            a = (s_ + _F32(u) * right_[:, 0] + _F32(v) * down_[:, 0]) / _F32(wide) + stray[0]
+            b = (t_ + _F32(u) * right_[:, 1] + _F32(v) * down_[:, 1]) / _F32(row) + stray[1]
+            found = [np.zeros(len(p), np.float32), np.full(len(p), 0.5, np.float32)]
+            if pattern == "plain":
+                found = legs(a, b, found, _F32(1.0))
+            elif pattern == "purl":
+                found = bumps(a, b, found, _F32(1.0))
+            elif pattern == "rib":
+                raised = smoothstep(0.35, 0.65, _F32(0.5) + _F32(0.75) * np.sin(_F32(6.2832) * (a / _F32(4.0) - _F32(0.0))))
+                front, back = legs(a, b, found, _F32(1.0)), bumps(a, b, found, _F32(1.0))
+                pick = raised > 0.5
+                found = [np.where(pick, front[0] * (_F32(0.55) + _F32(0.45) * raised), back[0] * (_F32(0.5) - _F32(0.15) * raised)), np.where(pick, front[1], back[1])]
+            else:
+                line = np.floor(b + _F32(0.5))
+                own = value(line, np.zeros_like(line), 31)
+                found = best(found, strand(b - line, a, _F32(0.27), own), own)
+                line, col = np.floor(b), np.floor(a)
+                own = value(col, line, 37)
+                x, y = a - col, b - line
+                lean = np.minimum(np.abs(x - _F32(0.5) * y), np.abs(x - _F32(1.0) + _F32(0.5) * y))
+                found = best(found, _F32(0.72) * strand(lean, b, _F32(0.18), own) * (_F32(1.0) - _F32(0.5 * uneven) * own), own)
+            out += found[1] if output == "tone" else found[0]
+        return out * _F32(0.25)
+    field = ctx.map(fn, s, t, right, down)
+    if output == "tone":
+        return ctx.image(0.5 + (field - 0.5) * seen)
+    if output == "gaps":
+        return ctx.image(seen * np.clip((0.42 - field) / 0.42, 0.0, 1.0))
     return ctx.image(1.0 - depth * (1.0 - field))
 
 

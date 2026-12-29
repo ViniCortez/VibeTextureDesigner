@@ -70,6 +70,8 @@ ranges, "up", "depth"}, "except": [..]}}, {"position": ...}, {"mask": file}, {"m
 "depth" | [x, up, depth], "at": 0.5 or "at_m", "width_m": 0.05, "along": {"axis": "up", "min": 0.8,
 "max": 1.0}}} (a strip across the object: packing tape, a strap, a torn seam; a list for several),
 and "and": [where, ...] to intersect (the TV's speaker grille is island 6 inside a box).
+A part with "soak": true (or meters) is a coat its cloth was dipped in: it comes after the cloth, and its border goes round the loops
+or threads of the "knit" or "fabric" under it (rule 73).
 Images and texture folders a brief names are looked for beside the recipe, then beside the brief, then in the current folder.
 
 Wear (copy it from the reference, effect by effect; the condition is only the start):
@@ -108,6 +110,7 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtd_brief  # noqa: E402
 import vtd_form  # noqa: E402
+import vtd_grunge  # noqa: E402
 import vtd_look1  # noqa: E402
 import vtd_morph  # noqa: E402
 import vtd_recipe  # noqa: E402
@@ -820,6 +823,37 @@ def missing_islands(where, ids: np.ndarray) -> list:
     return out + missing_islands(where.get("and"), ids)
 
 
+def soaked(mask: np.ndarray, soak, parts: list, ids: np.ndarray, maps: Path, size: int) -> np.ndarray:
+    """The part a liquid coat takes of the cloth under it (rule 73): it fills the gaps between the threads first and their
+    crowns last, so its edge goes round one loop after the other. `soak`: true, or the meters it creeps (2 threads)."""
+    pos = read_image(maps / "position.png", size)[..., :3]
+    meters = pos * np.asarray(mesh_info(maps).get("bbox_size_m", [1.0, 1.0, 1.0]), np.float32)
+    islands = island_ids(maps, size) if (maps / "island.png").is_file() else None
+    valid = pos.max(-1) > 0 if islands is None else islands > 0  # not the padding: beside the end of an island a coat has no border
+    out = mask.copy()
+    for i, part in enumerate(parts):
+        under = (ids == i + 1) & valid
+        draws = {"fabric": "weave", "knit": "knit"}.get(part.get("material"))
+        if draws is None or not (under & mask).any():
+            continue
+        path = LIBRARY / "materials" / f"{part['material']}.json"
+        params = {k: v["default"] for k, v in json.loads(path.read_text(encoding="utf-8"))["params"].items()}
+        params.update(part.get("params") or {})
+        pitch = float(params["thread" if draws == "weave" else "loop"])
+        own = {k: params[k] for k in ("pattern", "direction", "turn", "ribs", "uneven") if k in params}
+        relief = vtd_grunge.generate(draws, meters, valid, {**own, "size": pitch, "seed": params.get("seed", 0)}, normals=None,
+                                     style="natural", lattice=vtd_grunge.mean_texel(meters, valid) * size / 2048.0, labels=islands)
+        low, high = np.percentile(relief[under], (5, 95))
+        step = np.median(np.abs(np.diff(meters, axis=1)).sum(-1)[under[:, 1:] & under[:, :-1]])
+        reach = max((pitch * 2.0 if soak is True else float(soak)) / max(float(step), 1e-9), 1.0)
+        cover = np.maximum(vtd_morph.gaussian_filter(under.astype(np.float32), 0.5 * reach), 1e-3)
+        near = vtd_morph.gaussian_filter((mask & under).astype(np.float32), 0.5 * reach) / cover
+        crown = np.clip((relief - low) / max(float(high - low), 1e-6), 0.0, 1.0)
+        run = vtd_grunge.styled("natural", vtd_grunge.fbm, meters[under], 1.0 / (6.0 * pitch), 3, 5) - 0.5  # nor did it run in a straight line
+        out[under] = (near[under] + 0.36 * (0.5 - crown[under]) + 1.6 * run > 0.5) & (near[under] > 0.05) | (near[under] > 0.93)
+    return out
+
+
 def paint_parts(brief: dict, maps: Path, size: int, source: str, class_of) -> dict:
     """material_id.png and material_ids.json from the parts (later parts win), with the baked ids backed up once.
     Returns the cache of island ids for the masks that need them."""
@@ -833,7 +867,10 @@ def paint_parts(brief: dict, maps: Path, size: int, source: str, class_of) -> di
     ids = np.zeros((size, size), np.int32)
     cache, entries = {}, []
     for i, part in enumerate(parts):
-        ids[part_mask(part.get("where"), maps, size, cache)] = i + 1
+        mask = part_mask(part.get("where"), maps, size, cache)
+        if part.get("soak"):
+            mask = soaked(mask, part["soak"], parts[:i], ids, maps, size)
+        ids[mask] = i + 1
         color, cls = vtd_wear.color_of(part), class_of(part)
         fill = part.get("fill") or {}
         entries.append({"id": i + 1, "object": "brief", "slot": 0, "material": part["name"],

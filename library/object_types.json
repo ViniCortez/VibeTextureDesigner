@@ -72,7 +72,7 @@
   },
   "fabric_furniture": {
    "keywords": ["sofa", "couch", "armchair", "chair", "ottoman", "pouf", "stool", "bench", "cushion", "pillow", "mattress", "curtain", "headboard", "poltrona", "cadeira", "pufe", "banco", "almofada", "travesseiro", "colchao", "cortina", "cabeceira", "estofado"],
-   "strong": ["fabric", "cloth", "linen", "cotton", "wool", "canvas", "tecido", "linho", "algodao", "lona"],
+   "strong": ["fabric", "cloth", "linen", "cotton", "wool", "canvas", "knit", "knitted", "tecido", "linho", "algodao", "lona", "trico"],
    "condition": "light",
    "parts": [
     {"name": "cloth", "material": "fabric", "color": "#8f897e", "roughness": 0.82, "params": {"thread": 0.0015, "shade": 0.8}}],
@@ -87,6 +87,24 @@
     {"name": "straps", "material": "fabric", "color": "#c9c6ba", "roughness": 0.9, "params": {"pattern": "herringbone", "direction": "grain", "weave": 2}},
     {"name": "hardware", "material": "steel_bare", "color": "#8a8a88", "roughness": 0.4}],
    "notes": "Coated nylon is satin (0.5-0.6) and dulls in torn patches where the coating wore off and near seams; the sun takes the red out of orange in soft areas a hand wide. Straps are webbing with a weave of their own, thread is paler than the cloth (brief \"stitches\"; rule 60)."
+  },
+  "knitwear": {
+   "keywords": ["sweater", "jumper", "pullover", "cardigan", "beanie", "knit hat", "knit cap", "scarf", "sock", "socks", "mitten", "mittens", "leg warmers", "sueter", "gorro", "touca", "cachecol", "meias", "meia de la", "blusa de la"],
+   "strong": ["knit", "knitted", "crochet", "wool", "tricot", "trico", "malha", "croche"],
+   "condition": "light",
+   "parts": [
+    {"name": "cloth", "material": "knit", "color": "#6d6a63", "roughness": 0.85, "params": {"loop": 0.004}}],
+   "notes": "Give every part \"direction\": the way its columns of loops run, [x, up, depth] down the sleeve or the body. Loop 0.0015 m T-shirt, 0.0025 socks and fine sweaters, 0.005 a sweater, 0.01 a chunky scarf. Cuffs, hems and collars are a part of their own with pattern rib. New: dust 0, mud 0, fade 0.05 (rule 73)."
+  },
+  "work_glove": {
+   "keywords": ["work glove", "work gloves", "garden glove", "garden gloves", "gardening glove", "gardening gloves", "safety glove", "safety gloves", "dipped glove", "luva de trabalho", "luvas de trabalho", "luva de jardim", "luvas de jardim", "luva de jardinagem", "luvas de jardinagem", "luva de seguranca"],
+   "condition": "used",
+   "parts": [
+    {"name": "cloth", "material": "knit", "color": "#7b7f80", "roughness": 0.45, "params": {"pattern": "purl", "loop": 0.002, "dust": 0.09, "mud": 0.03}},
+    {"name": "cuff", "material": "knit", "color": "#7b7f80", "roughness": 0.45, "params": {"pattern": "cord", "loop": 0.0023, "dust": 0.09, "mud": 0.03}},
+    {"name": "palm", "material": "rubber_dipped", "color": "#302f2e", "roughness": 0.65, "soak": true},
+    {"name": "hem", "material": "rubber", "color": "#373433", "roughness": 0.67}],
+   "notes": "Knitted cloth dipped in rubber (rule 73). \"direction\" from the wrist to the fingers on every cloth part; the palm comes after the cloth and has \"soak\", so its border goes round the loops. A coarse mask of the palm is enough. New: earth 0, stain 0, lint 0, dust 0, mud 0."
   },
   "leather_goods": {
    "keywords": ["bag", "handbag", "purse", "backpack", "satchel", "briefcase", "wallet", "belt", "shoe", "boot", "glove", "jacket", "saddle", "holster", "suitcase", "bolsa", "mochila", "carteira", "cinto", "sapato", "bota", "luva", "jaqueta", "sela", "coldre", "mala", "pasta"],
@@ -338,12 +356,14 @@
   "copper": {"words": ["copper", "cobre"], "color": "#b8734f", "roughness": 0.3},
   "plastic": {"words": ["plastic", "pvc", "polymer", "acrylic", "bakelite", "plastico", "plastica", "polimero", "acrilico", "baquelite"], "color": "#8f918e", "roughness": 0.4},
   "rubber_aged": {"words": ["old rubber", "aged rubber", "weathered rubber", "perished rubber", "borracha velha", "borracha ressecada"], "color": "#0f0e0b", "roughness": 0.76},
+  "rubber_dipped": {"words": ["dipped rubber", "rubber dipped", "latex coated", "latex", "nitrile", "emborrachado", "emborrachada", "nitrilica"], "color": "#302f2e", "roughness": 0.65},
   "rubber": {"words": ["rubber", "silicone", "borracha"], "color": "#2a2a2b", "roughness": 0.75},
   "tree_bark": {"words": ["tree bark", "bark", "casca de árvore", "casca de arvore"], "color": "#65523a", "roughness": 0.77},
   "wood_aged": {"words": ["aged wood", "old wood", "bare wood", "weathered wood", "raw wood", "oiled wood", "driftwood", "barn wood", "madeira velha", "madeira envelhecida", "madeira crua", "madeira bruta"], "color": "#72482a", "roughness": 0.52},
   "wood_varnished": {"words": ["wood", "wooden", "oak", "pine", "walnut", "mahogany", "teak", "bamboo", "plywood", "timber", "madeira", "carvalho", "pinho", "mogno", "nogueira", "bambu", "compensado"], "color": "#7d5a38", "roughness": 0.5},
   "cardboard": {"words": ["cardboard", "carton", "kraft", "papelao"], "color": "#a58d5f", "roughness": 0.6},
   "leather": {"words": ["leather", "suede", "couro", "camurca"], "color": "#4a2e20", "roughness": 0.42},
+  "knit": {"words": ["knit", "knitted", "crochet", "tricot", "trico", "croche", "malha de la", "wool sweater", "wool scarf", "wool socks", "wool beanie", "wool hat", "sueter de la", "blusa de la", "meias de la", "gorro de la", "cachecol de la"], "color": "#6d6a63", "roughness": 0.85},
   "fabric": {"words": ["fabric", "cloth", "textile", "canvas", "nylon", "polyester", "linen", "cotton", "wool", "denim", "webbing", "tarp", "tecido", "pano", "lona", "linho", "algodao", "jeans", "sarja"], "color": "#8a857a", "roughness": 0.8},
   "ceramic_glazed": {"words": ["ceramic", "ceramics", "porcelain", "stoneware", "earthenware", "glazed", "ceramica", "porcelana", "faianca"], "color": "#a79065", "roughness": 0.4},
   "terracotta": {"words": ["terracotta", "clay", "unglazed", "terracota", "barro", "argila"], "color": "#ab6a50", "roughness": 0.6},
