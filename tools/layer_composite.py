@@ -248,6 +248,8 @@ Mask spec (every key optional except the source):
               "specks" 0.5 of their strength, "specks_mm" 0.8 their size, with a "soft" of 2 to 3.
   "random" source: one value 0-1 for each "per": "face" (default, by the direction a place looks) |
               "island" | "board" (islands that go on in each other are one: no tone changes at a UV seam) |
+              "panel" (what the grooves of the mesh part: the pieces of a cover that is sewn or laid together; "groove" 0.46: the
+              curvature under which a place lies in one, "gap_m" 0.003: how wide a hole in a groove may be) |
               "part" (or the ids of a "map": "part_id"), "seed". For "detail": the faces of a
               real box never have quite the same shade or gloss.
   "line" source: a line you trace on the object, through "points" [[x, up, depth], ...] in 0-1 of the bounding
@@ -1212,13 +1214,13 @@ class MaskContext:
         return (np.bincount(group, values) / np.bincount(group))[group].astype(np.float32)
 
     def random(self, spec: dict) -> np.ndarray:
-        """{"source": "random", "per": "face" | "island" | "board" | "part", "seed": 0}: one value for each, 0-1.
+        """{"source": "random", "per": "face" | "island" | "board" | "panel" | "part", "seed": 0}: one value for each, 0-1.
 
         The faces of a real box never have quite the same shade: give a layer's "detail" this source
         with a small "color", "roughness" or "drift". per "face" goes by the direction a place
         faces, so nothing changes at a UV seam; "part" by material region, or by the ids of another map
         with "map": "part_id". The values are spread evenly, in random order."""
-        per, seed = one_of(spec, "per", ("face", "island", "board", "part")), int(spec.get("seed", 0))
+        per, seed = one_of(spec, "per", ("face", "island", "board", "panel", "part")), int(spec.get("seed", 0))
         if per == "face" and "map" not in spec:
             def make():
                 normals, valid = self.world_normals(), self.position()[1]
@@ -1236,13 +1238,23 @@ class MaskContext:
         elif per == "board" and self.labels() is not None and self.world_normals() is not None:
             valid = self.labels() > 0
             ids = vtd_form.boards(self.labels(), self.meters()[valid].astype(np.float64), self.world_normals()[valid], self.texel_m())
+        elif per == "panel" and self.labels() is not None and self.world_normals() is not None and (self.maps / "curvature.png").is_file():
+            ids = self.panels(float(spec.get("groove", 0.46)), float(spec.get("gap_m", 0.003)))
         else:
-            ids = self.labels() if per in ("island", "board") else None
+            ids = self.labels() if per in ("island", "board", "panel") else None
         if ids is None:
             return np.full((self.size, self.size), 0.5, np.float32)
         known, inverse = np.unique(ids, return_inverse=True)
         order = np.random.default_rng(seed + 17).permutation(len(known))
         return ((order + 0.5) / len(known)).astype(np.float32)[inverse].reshape(ids.shape)
+
+    def panels(self, groove: float, gap: float) -> np.ndarray:
+        """The number of the panel every texel belongs to: what the grooves of the mesh (curvature.png under `groove`) part."""
+        def make():
+            valid = self.labels() > 0
+            deep = (self.baked("curvature", "r") < groove) & valid
+            return (1.0 / 65535.0) * vtd_form.panels(self.labels(), deep, self.meters()[valid].astype(np.float64), self.world_normals()[valid], self.texel_m(), gap)
+        return np.rint(self.cached("panels", [groove, gap], ("curvature", "world_space_normals", "position"), make) * 65535.0).astype(np.int64)
 
     def along_limb(self, spec: dict) -> np.ndarray:
         """{"source": "limb", "output": "along" | "end"}."""

@@ -70,6 +70,8 @@ border, band_mm, soften. What goes wrong with it:
 | broken rock: its cracks, the pale rim of a chip that stands higher, the shade below it, one tone per block | `grunge` `fracture` with `output` crack, edge, foot or tone, and the same `size`, `flatten`, `beds` and `seed` as its relief |
 | the holes between knitted loops, or a shade for each loop | `grunge` `knit` with `output` gaps or tone, and the same `size`, `pattern`, `direction` and `seed` as its relief |
 | flakes of wood in a board: a tone each, their fibers, their edges | `grunge` `strands` with `output` tone, grain or edge, and the same `length`, `width` and `seed` as its relief |
+| rubs side by side on leather, cloth, plaster, wood | `grunge` `scuffs`: bundles of soft streaks, `length` and `width` of a bundle, `line` of one streak; `scratches` are single hard lines |
+| a tone for each sewn or laid panel | `random` with `"per": "panel"`: the pieces that the grooves of the mesh part (`groove` 0.46 of the curvature, `gap_m` 0.003) |
 | loose earth: the dark gaps between clods, the largest ones, a tone for each | `grunge` `clods` with `output` gaps, big or tone, and the same `size`, `stones` and `seed` as its relief |
 | the print of a label without its white paper | a decal with `"ink": true` |
 | the grooves of a cloth that shows through a coat, where dirt stays | `grunge` `weave` with `output` net |

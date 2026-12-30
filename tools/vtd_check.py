@@ -94,6 +94,7 @@ LIMITS = {
     "soaked": (0.03, 4.0, 0.5),  # check 52: share of a label or a board under rust and share of it still white from where it counts, how much yellower (b*) than a plain mix of the two their border is (an old label 15), and share of the original's a build must show
     "broken": (0.196, 0.5, 0.062),  # check 50: share of a relief's bending that its sharpest tenth holds in even noise (broken rock 0.25), how much of the original's lead over it a build must have, and how much an original bends per texel to count as broken (rock 0.070, cast and carved stone 0.055 and less)
     "mold": (0.2, 0.5),  # check 48: share of the original's fine change that comes back a whole number of times round the axis (color 0.28, gloss 0.63 on a tread; 0.00-0.09 on sixteen other props), share of it a build must show
+    "seam_wear": (6.0, 0.05, 2.5, 0.4, 2.5),  # check 54: how much darker (L*) than the open hide counts as worn, share of the strip in the original from where it counts, how far off the hue may be (torn grain 0.4-0.9, a grime layer 4.0-4.3), least and most share of the original's
     "pieces": (0.115, 0.15, 0.5),  # check 47: how sharp the original's grooves are (0.12-0.22 on woven strips, 0.00-0.11 on fourteen other props), how much more its color steps across them than elsewhere (0.18-0.33), share of both a build must show
     "patina": (0.05, 0.05, 1.5, 0.5),  # check 46: least share of a part under patina and bare, an original this much duller (roughness) and this many times rougher in relief under it; share of both a build must show
     "rust_relief": 1.1,      # rust must be rougher in the normal map than the paint around it
@@ -2121,6 +2122,45 @@ def dark_profile(light: np.ndarray, height: np.ndarray, bins: int = 10) -> np.nd
         m = (height >= i / bins) & (height < (i + 1) / bins)
         prof.append(float(np.mean(np.clip(med - light[m], 0, None))) if m.sum() >= 300 else np.nan)
     return np.array(prof)
+
+
+@check(54, "wear", "what the seams wear has the original's color", needs=("basecolor", "ref basecolor", "curvature"))
+def seams_wear_their_own(job: Job) -> None:
+    """Rule 76: along the seams of old leather the grain is torn off in lobes, down to a darker, redder brown. A grime layer in the same
+    places is as dark but grey and green, and reads as mold. Per part of leather: the color of what is over 6 L* darker than the open
+    hide between half a millimeter and 3 mm from a groove of the mesh, and how much of that strip it covers."""
+    words, (dark, least, hue, low, high) = "what the seams wear has the original's color", LIMITS["seam_wear"]
+    names = {p["name"] for p in job.parts if vtd_brief.part_class(p) == "leather"}
+    if not names:
+        return
+    if not (job.maps / "mesh_info.json").is_file():
+        job.rep.skip(words, "no mesh_info.json in the baked maps")
+        return
+    known = json.loads((job.maps / "mesh_info.json").read_text(encoding="utf-8"))
+    texel = float(known.get("meters_per_px", 0.0005)) * float(known.get("bake_size", job.size)) / job.size
+    away = vtd_morph.distance_transform_edt(~(job.covered & (job.map("curvature") < 0.46))) * texel
+    strip, calm = job.covered & (away > 0.0006) & (away < 0.003), job.covered & (away > 0.004)
+    for name, sel in job.judged(words, strip, 4000):
+        if name not in names:
+            continue
+        rest = job.part_sel[name] & calm
+        if rest.sum() < 4000:
+            job.rep.skip(words, "under 4000 texels away from the seams", name)
+            continue
+        seen = []
+        for side in "ro":
+            lab = job.lab(side)
+            hide = np.median(lab[rest], axis=0)
+            worn = sel & (lab[..., 0] < hide[0] - dark)
+            seen.append((float(worn.sum() / sel.sum()), np.median(lab[worn], axis=0) - hide if worn.sum() > 200 else np.zeros(3)))
+        (share, orig), (mine_share, mine) = seen
+        if share < least:
+            job.rep.skip(words, f"the original's seams are not worn ({share:.1%} of the strip is darker)", name)
+            continue
+        off = float(np.hypot(*(mine - orig)[1:]))
+        job.rep.add(words, low * share <= mine_share <= high * share and off <= hue,
+                    f"{name}: {mine_share:.0%} of the strip along the seams is worn, {mine[1]:+.1f} a* {mine[2]:+.1f} b* from the hide vs ref {share:.0%}, "
+                    f"{orig[1]:+.1f} a* {orig[2]:+.1f} b* (at most {hue} off, {low}-{high}x as much)")
 
 
 def recipe_maps(recipe_path: Path, recipe: dict) -> Path:

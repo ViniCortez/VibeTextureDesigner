@@ -128,15 +128,49 @@ def nearness(points: np.ndarray, normals: np.ndarray | None, source: np.ndarray,
     return out
 
 
-def boards(labels: np.ndarray, points: np.ndarray, normals: np.ndarray, step: float) -> np.ndarray:
-    """One number per board, plank or panel: UV islands that go on in each other without an edge (the seam down a turned
-    leg) count as one, so a tone per board never shows a UV seam. labels: (h, w), 0 off the mesh; points, normals: of
-    the texels on it."""
-    on = labels > 0
-    border = np.zeros(on.shape, bool)
+def panels(labels: np.ndarray, groove: np.ndarray, points: np.ndarray, normals: np.ndarray, step: float, gap: float) -> np.ndarray:
+    """One number per panel: the pieces of a cover that is sewn, welded or laid together, parted by the grooves the mesh shows.
+    groove: (h, w), True in them; gap: how wide a hole in a groove may be, in meters, before two panels run together. What the
+    grooves cover goes to the panel beside it. A panel that a UV cut parts is one, unless the cut runs down a groove."""
+    away = vtd_morph.distance_transform_edt((labels > 0) & ~groove & ~_borders(labels, True))
+    cores, count = vtd_morph.label(away * step > 0.5 * gap)
+    if not count:
+        return labels
+    held = np.bincount(cores.ravel(), minlength=count + 1)
+    small = held < max(24.0, (2.0 * gap / step) ** 2)
+    small[0] = True
+    cores = np.where(small[cores], 0, cores)
+    if not cores.any():
+        return labels
+    out = np.zeros_like(cores)
+    for island in np.unique(labels[labels > 0]):  # the nearest panel of its own island
+        ys, xs = np.nonzero(labels == island)
+        box = slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1)
+        own = np.where(labels[box] == island, cores[box], 0)
+        if own.any():
+            _, (iy, ix) = vtd_morph.distance_transform_edt(own == 0, return_indices=True)
+            out[box] = np.where(labels[box] == island, own[iy, ix], out[box])
+        else:
+            out[box] = np.where(labels[box] == island, count + int(island), out[box])
+    return boards(out, points, normals, step, _borders(labels) & (vtd_morph.distance_transform_edt(~groove) * step > 0.5 * gap))
+
+
+def _borders(labels: np.ndarray, between_only: bool = False) -> np.ndarray:
+    """Where another island, or with `between_only` another island and not the gutter, begins."""
+    border = np.zeros(labels.shape, bool)
     for axis in (0, 1):
         for shift in (1, -1):
-            border |= np.roll(labels, shift, axis) != labels
+            other = np.roll(labels, shift, axis)
+            border |= (other != labels) & (other > 0) & (labels > 0) if between_only else other != labels
+    return border
+
+
+def boards(labels: np.ndarray, points: np.ndarray, normals: np.ndarray, step: float, border: np.ndarray | None = None) -> np.ndarray:
+    """One number per board, plank or panel: UV islands that go on in each other without an edge (the seam down a turned
+    leg) count as one, so a tone per board never shows a UV seam. labels: (h, w), 0 off the mesh; points, normals: of
+    the texels on it; border: the texels where two may meet (default: every border)."""
+    on = labels > 0
+    border = _borders(labels) if border is None else border
     sel = border[on]
     ids, at, facing = labels[on][sel].astype(np.int64), points[sel], normals[sel]
     pairs = []

@@ -29,7 +29,7 @@ MATERIAL_CLASS = {"steel_painted": "paint", "plaster_painted": "paint", "plastic
                   "aluminum": "metal", "brass": "metal", "bronze": "metal", "copper": "metal", "iron_rusted": "metal", "steel_rusting": "metal", "zinc_weathered": "metal", "cast_iron": "metal", "iron_forged": "metal", "wicker": "wood", "cane_bound": "wood",
                   "chrome": "chrome", "wood_varnished": "wood", "wood_aged": "wood", "tree_bark": "wood", "cardboard": "paper", "packing_tape": "plastic", "concrete": "stone", "stone_weathered": "stone", "rock": "stone",
                   "ceramic_glazed": "ceramic", "leather": "leather", "fabric": "fabric", "knit": "fabric", "rubber_dipped": "rubber", "terracotta": "clay", "marble": "stone",
-                  "paper_label": "paper", "tin_rusted": "metal", "soil": "stone", "gilding": "paint", "chipboard": "wood"}
+                  "paper_label": "paper", "tin_rusted": "metal", "soil": "stone", "gilding": "paint", "chipboard": "wood", "leather_worn": "leather"}
 # Which class a scan has when the part does not say (library/scans.json, "category").
 SCAN_CLASS = {"wood": "wood", "metal": "metal", "concrete_plaster": "stone", "brick_stone": "stone", "ground": "stone",
               "tiles_roof": "ceramic", "fabric_leather": "fabric"}
@@ -349,8 +349,8 @@ def kind_of(own: list, pieces: list, made_of: str | None, lib: dict) -> str | No
 def of_material(part: dict, made_of: str | None, any_metal: bool, lib: dict) -> dict:
     """The part itself when it is made of that already, else one of that material with its usual color and gloss."""
     usual = part.get("material") or part.get("class")
-    if made_of in (None, usual) or any_metal and usual in METALS or (made_of, usual) == ("wood_varnished", "wood_aged"):
-        return part  # "wood" alone says nothing about a varnish: this kind's is bare
+    if made_of in (None, usual) or any_metal and usual in METALS or (made_of, usual) in (("wood_varnished", "wood_aged"), ("leather", "leather_worn")):
+        return part  # "wood" alone says nothing about a varnish, nor "leather" about its finish: this kind's is bare
     entry = lib["materials"][made_of]
     if made_of in ("chrome", "glass"):  # no library material: a fill with the class of its own
         return {"name": part["name"], "fill": {"basecolor": entry["color"], "roughness": entry["roughness"], "metallic": float(made_of == "chrome")}, "class": made_of}

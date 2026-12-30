@@ -1400,6 +1400,41 @@ def scratches(meters, valid, rng, scale=1.0, density=0.4, length=0.05, direction
                                    direction, spread, shape))
 
 
+# ---------------------------------------------------------------- scuffs
+@grunge("scuffs", "bundles of soft parallel streaks where a hide or a wall was dragged along something rough")
+def scuffs(meters, valid, rng, scale=1.0, density=0.4, length=0.025, width=0.006, line=0.0007, direction="random", spread=25.0, gather=0.5, **_):
+    """One rub leaves a bundle of streaks side by side, not one line: it starts at once, trails out, and its streaks break off here and
+    there. Leather, suede, cloth, plaster and wood show them pale and soft; a tool on metal leaves "scratches".
+
+    density    0-1: 0.15 = a few, 0.4 = used, 0.9 = knocked about for years.
+    length     of a bundle, in meters (0.025).
+    width      of a bundle, in meters (0.006); each has its own, from a third to all of it.
+    line       width of one streak in a bundle, in meters; never thinner than ~1.8 texels.
+    direction  "random" or degrees around the up axis; spread: +- degrees around it.
+    gather     0-1 how much they lie in the same places, 0 all over.
+    Output: 0 beside them, up to 1 in the clearest streaks.
+    """
+    ctx = _Ctx(meters, valid, _.get("grain"))
+    seed = _seed(rng)
+    big, fine = length * scale, max(float(line) * scale, 1.8 * ctx.lattice)
+    reach = 0.8 * big + 0.5 * width * scale
+    lies = ctx.map(lambda p: smoothstep(0.35, 0.62, fbm(p, 1.0 / (2.6 * big), 2, seed + 31)))
+
+    def shape(s, b, h, dist, idx, p):
+        half = 0.5 * big * (0.45 + 0.95 * _u(h, 8) ** 1.5)
+        wide = np.maximum(0.5 * width * scale * (0.3 + 0.7 * _u(h, 9)), 0.8 * fine)
+        b = b + np.where(_u(h, 11) < 0.5, -1.0, 1.0) * 0.05 * _u(h, 12) * s * s / half
+        t = s / half
+        along = smoothstep(-1.0, -0.72, t) * smoothstep(1.0, -0.1, t)
+        own = _u(h, 13) * _F32(97.0)
+        at = np.stack([s / (0.55 * half), b / fine, own], -1).astype(np.float32)
+        lines = 0.6 * noise3(at, seed + 32) + 0.4 * noise3(at * np.array([2.7, 1.9, 1.0], np.float32), seed + 33)
+        need = 0.34 + 0.3 * np.clip(np.abs(b) / wide, 0.0, 1.5) ** 2 + 0.22 * (1.0 - along)
+        return smoothstep(need, need + 0.24, lines) * along ** 0.5 * (0.35 + 0.65 * _u(h, 10)) * smoothstep(reach, 0.8 * reach, dist)
+    out = _stroke_field(ctx, seed, 2.0 * reach, reach, 12, float(np.clip(density, 0, 1)), direction, spread, shape)
+    return ctx.image(out * (1.0 - gather + gather * lies))
+
+
 # ---------------------------------------------------------------- fibers
 @grunge("fibers", "fine directional fibers")
 def fibers(meters, valid, rng, scale=1.0, density=0.5, length=0.012, direction="random",

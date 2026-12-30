@@ -63,7 +63,7 @@
   },
   "leather_furniture": {
    "keywords": ["ottoman", "pouf", "pouffe", "footstool", "sofa", "couch", "armchair", "chair", "stool", "bench", "seat", "upholstery", "upholstered", "cushion", "puff", "puf", "poltrona", "estofado", "sofa de couro", "pufe", "cadeira", "banco", "banqueta"],
-   "strong": ["leather", "couro", "ottoman", "pouf", "pouffe", "upholstered", "upholstery", "estofado"],
+   "strong": ["leather", "couro", "worn leather", "old leather", "cracked leather", "rawhide", "couro velho", "couro gasto", "couro cru", "couro antigo", "ottoman", "pouf", "pouffe", "upholstered", "upholstery", "estofado"],
    "condition": "light",
    "parts": [
     {"name": "leather", "material": "leather", "color": "#2b2420", "roughness": 0.4, "params": {"grain_size": 0.004, "wrinkles": 0.4, "wear": 0.15}},
@@ -108,12 +108,19 @@
   },
   "leather_goods": {
    "keywords": ["bag", "handbag", "purse", "backpack", "satchel", "briefcase", "wallet", "belt", "shoe", "boot", "glove", "jacket", "saddle", "holster", "suitcase", "bolsa", "mochila", "carteira", "cinto", "sapato", "bota", "luva", "jaqueta", "sela", "coldre", "mala", "pasta"],
-   "strong": ["leather", "couro", "suede", "camurca"],
+   "strong": ["leather", "couro", "worn leather", "old leather", "cracked leather", "rawhide", "couro velho", "couro gasto", "couro cru", "couro antigo", "suede", "camurca"],
    "condition": "light",
    "parts": [
     {"name": "leather", "material": "leather", "color": "#5a3f2a", "roughness": 0.45},
     {"name": "hardware", "material": "brass", "color": "#b8965a", "roughness": 0.3}],
    "notes": "One hide with stitched seams, darker and glossier where hands hold it, paler on rolled edges and corners. Buckles and zips are brass or nickel, small and bright."
+  },
+  "leather_ball": {
+   "keywords": ["ball", "football", "soccer ball", "medicine ball", "volleyball", "basketball", "bola", "bola de futebol", "bola de couro", "bola antiga"],
+   "condition": "worn",
+   "parts": [
+    {"name": "hide", "material": "leather_worn", "color": "#af8467", "roughness": 0.79}],
+   "notes": "Old sewn leather (rule 76): panels with a tone each, seams torn to a darker brown. A new ball is plastic or leather with roughness 0.45 and a print (decals)."
   },
   "glassware": {
    "keywords": ["bottle", "jar", "vase", "cup", "flask", "wine glass", "garrafa", "pote", "frasco", "copo", "taca", "jarra", "vaso"],
@@ -374,6 +381,7 @@
   "gilding": {"words": ["gilded", "gilding", "gilt", "gold leaf", "dourado antigo", "talha dourada", "folha de ouro", "douracao", "douração"], "color": "#9b7743", "roughness": 0.53},
   "chipboard": {"words": ["chipboard", "particle board", "strand board", "osb", "straw board", "aglomerado", "madeira prensada"], "color": "#a48057", "roughness": 0.56},
   "cardboard": {"words": ["cardboard", "carton", "kraft", "papelao"], "color": "#a58d5f", "roughness": 0.6},
+  "leather_worn": {"words": ["worn leather", "old leather", "cracked leather", "rawhide", "couro velho", "couro gasto", "couro cru", "couro antigo"], "color": "#af8467", "roughness": 0.79},
   "leather": {"words": ["leather", "suede", "couro", "camurca"], "color": "#4a2e20", "roughness": 0.42},
   "knit": {"words": ["knit", "knitted", "crochet", "tricot", "trico", "croche", "malha de la", "wool sweater", "wool scarf", "wool socks", "wool beanie", "wool hat", "sueter de la", "blusa de la", "meias de la", "gorro de la", "cachecol de la"], "color": "#6d6a63", "roughness": 0.85},
   "fabric": {"words": ["fabric", "cloth", "textile", "canvas", "nylon", "polyester", "linen", "cotton", "wool", "denim", "webbing", "tarp", "tecido", "pano", "lona", "linho", "algodao", "jeans", "sarja"], "color": "#8a857a", "roughness": 0.8},

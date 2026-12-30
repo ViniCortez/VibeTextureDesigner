@@ -364,7 +364,9 @@ def bake_material_ids(objects, entries, out_dir, size):
 
 def face_islands(objects) -> list:
     """The UV island of every face, one array per object, numbered from 1 across all of them
-    (faces are joined by edges whose two sides share the same UVs)."""
+    (faces are joined by edges whose two sides share the same UVs). An exported mesh often has its vertices split where
+    nothing is cut, for its tangents or for a decimated skin: two free edges at the same place, with the same UVs and the
+    same normals, are one edge. Two pieces that both hold over 1 % of the faces stay two: those were parted on purpose. The island then keeps the lowest number of its pieces, so the others keep theirs and a brief that names islands holds."""
     import bmesh
     next_id, out = 0, []
     for obj in objects:
@@ -380,7 +382,17 @@ def face_islands(objects) -> list:
                 i = parent[i]
             return i
 
+        free, split, turned = {}, [], np.zeros(len(obj.data.loops) * 3)
+        obj.data.corner_normals.foreach_get("vector", turned)
+        turned = turned.reshape(-1, 3)
         for edge in bm.edges:
+            if len(edge.link_faces) == 1:
+                face = edge.link_faces[0]
+                ends = sorted((*(round(c, 6) for c in l.vert.co), *(round(c, 5) for c in l[uv].uv), *turned[l.index]) for l in face.loops if l.vert in edge.verts)
+                same, lies = tuple(end[:5] for end in ends), np.array([end[5:] for end in ends])
+                other = free.setdefault(same, (face.index, lies))
+                if (lies * other[1]).sum(axis=1).min() > 0.995:
+                    split.append((face.index, other[0]))
             if len(edge.link_faces) != 2:
                 continue
             a, b = edge.link_faces
@@ -396,9 +408,15 @@ def face_islands(objects) -> list:
                 next_id += 1
                 ids[r] = next_id
             faces[face.index] = ids[r]
+        parent, held = list(range(next_id + 1)), np.bincount(faces, minlength=next_id + 1)
+        for a, b in split:
+            if min(held[faces[a]], held[faces[b]]) < 0.01 * len(faces):
+                low, high = sorted((root(int(faces[a])), root(int(faces[b]))))
+                parent[high] = low
+        faces = np.array([root(i) for i in range(next_id + 1)])[faces]
         bm.free()
         out.append(faces)
-    log(f"{next_id} UV islands")
+    log(f"{sum(len(np.unique(faces)) for faces in out)} UV islands")
     return out
 
 
