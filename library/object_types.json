@@ -329,6 +329,13 @@
     {"name": "body", "material": "steel_painted", "color": "#8e9289", "roughness": 0.45},
     {"name": "hardware", "material": "steel_galvanized", "color": "#a8aaa6", "roughness": 0.5}]
   },
+  "picture_frame": {
+   "keywords": ["picture frame", "painting frame", "mirror frame", "gilt frame", "gilded frame", "ornate frame", "moldura", "moldura de quadro", "moldura de espelho", "moldura dourada", "quadro"],
+   "condition": "worn",
+   "parts": [
+    {"name": "frame", "material": "gilding", "color": "#9b7743", "roughness": 0.53},
+    {"name": "back", "material": "chipboard", "color": "#a48057", "roughness": 0.56}],
+   "notes": "Plain wooden frames: wood_varnished. The sides and the back of a gilded one: gilding with bole 0, darker, tooth 1.8. Small carving that the mesh lacks: \"frieze\" (rule 75)."},
   "generic_metal": {
    "keywords": ["metal", "steel", "machine", "industrial", "aco", "ferro", "maquina"],
    "condition": "used",
@@ -364,6 +371,8 @@
   "wood_aged": {"words": ["aged wood", "old wood", "bare wood", "weathered wood", "raw wood", "oiled wood", "driftwood", "barn wood", "madeira velha", "madeira envelhecida", "madeira crua", "madeira bruta"], "color": "#72482a", "roughness": 0.52},
   "wood_varnished": {"words": ["wood", "wooden", "oak", "pine", "walnut", "mahogany", "teak", "bamboo", "plywood", "timber", "madeira", "carvalho", "pinho", "mogno", "nogueira", "bambu", "compensado"], "color": "#7d5a38", "roughness": 0.5},
   "paper_label": {"words": ["paper label", "printed label", "rotulo de papel", "etiqueta de papel"], "color": "#e4e4d9", "roughness": 0.44},
+  "gilding": {"words": ["gilded", "gilding", "gilt", "gold leaf", "dourado antigo", "talha dourada", "folha de ouro", "douracao", "douração"], "color": "#9b7743", "roughness": 0.53},
+  "chipboard": {"words": ["chipboard", "particle board", "strand board", "osb", "straw board", "aglomerado", "madeira prensada"], "color": "#a48057", "roughness": 0.56},
   "cardboard": {"words": ["cardboard", "carton", "kraft", "papelao"], "color": "#a58d5f", "roughness": 0.6},
   "leather": {"words": ["leather", "suede", "couro", "camurca"], "color": "#4a2e20", "roughness": 0.42},
   "knit": {"words": ["knit", "knitted", "crochet", "tricot", "trico", "croche", "malha de la", "wool sweater", "wool scarf", "wool socks", "wool beanie", "wool hat", "sueter de la", "blusa de la", "meias de la", "gorro de la", "cachecol de la"], "color": "#6d6a63", "roughness": 0.85},

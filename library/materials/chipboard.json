@@ -1,0 +1,395 @@
+{
+ "name": "chipboard",
+ "description": "Pressed wood board: strand board on building sites and boarded windows, chipboard behind cupboards and pictures, straw board. Flakes of wood lie across each other in every direction, each with a tone of its own and its fibers along it (grunge strands); flakes of dark heartwood lie in clusters, glue shines a little between them, and damp leaves grey clouds that follow the flakes.",
+ "params": {
+  "color": {
+   "default": [
+    0.668,
+    0.526,
+    0.368
+   ],
+   "doc": "of the pale flakes (sRGB 0-1): old and brown #a48057, new #c9a676, grey from the weather #8f8879"
+  },
+  "roughness": {
+   "default": 0.57,
+   "doc": "pressed and glued 0.57; weathered 0.85"
+  },
+  "length": {
+   "default": 0.036,
+   "doc": "meters of the longest flakes: chipboard 0.035, strand board for building 0.09"
+  },
+  "width": {
+   "default": 0.26,
+   "doc": "of a flake, in lengths: chipboard 0.26, strand board 0.35, straw 0.06"
+  },
+  "contrast": {
+   "default": 1.0,
+   "doc": "how far the tones of the flakes are apart"
+  },
+  "dark": {
+   "default": 0.2,
+   "min": 0,
+   "max": 1,
+   "doc": "share under dark flakes of heartwood or bark, in clusters"
+  },
+  "dark_color": {
+   "default": [
+    0.511,
+    0.342,
+    0.207
+   ],
+   "doc": "of those flakes, red-brown"
+  },
+  "dark_where": {
+   "default": {
+    "source": "noise",
+    "size_m": 0.05,
+    "octaves": 4,
+    "gain": 0.5,
+    "noise_style": "natural",
+    "seed": 41,
+    "levels": [
+     0.35,
+     0.65
+    ]
+   },
+   "doc": "where they lie together; with an original, its dark flakes"
+  },
+  "damp": {
+   "default": 0.08,
+   "min": 0,
+   "max": 1,
+   "doc": "share under grey clouds of damp: 0 dry, 0.08 an old frame, 0.4 a boarded window"
+  },
+  "damp_color": {
+   "default": [
+    0.456,
+    0.375,
+    0.277
+   ],
+   "doc": "of the damp, grey-brown"
+  },
+  "damp_where": {
+   "default": {
+    "source": "noise",
+    "size_m": 0.12,
+    "octaves": 5,
+    "gain": 0.6,
+    "noise_style": "natural",
+    "seed": 42,
+    "levels": [
+     0.3,
+     0.7
+    ]
+   },
+   "doc": "where it came first; with an original, its grey places"
+  },
+  "follow": {
+   "default": 2.0,
+   "doc": "how strictly dark flakes and damp keep to their masks: 2, or 9 with masks made from an original"
+  },
+  "relief": {
+   "default": 1.0,
+   "doc": "steps between the flakes: 1 sanded board, 3 rough strand board, 0 with an original's normal"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   },
+   "detail": {
+    "source": "noise",
+    "size_m": 0.08,
+    "octaves": 4,
+    "gain": 0.55,
+    "noise_style": "natural",
+    "seed": "$seed",
+    "color": 0.02,
+    "roughness": 0.01,
+    "drift": 0.4
+   }
+  },
+  {
+   "name": "flakes",
+   "crisp": 0,
+   "opacity": "$relief",
+   "adjust": {
+    "brightness": 0.0
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "strands",
+    "length": "$length",
+    "width": "$width",
+    "output": "relief",
+    "noise_style": "natural",
+    "seed": "$seed",
+    "blur": 0.8,
+    "depth_mm": 0.12
+   }
+  },
+  {
+   "name": "pale_flakes",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$contrast",
+   "adjust": {
+    "tint": [
+     1.1,
+     1.1,
+     1.11
+    ]
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "strands",
+    "length": "$length",
+    "width": "$width",
+    "output": "tone",
+    "noise_style": "natural",
+    "seed": "$seed",
+    "blur": 0.6,
+    "levels": [
+     0.6,
+     1.0
+    ]
+   }
+  },
+  {
+   "name": "brown_flakes",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$contrast",
+   "adjust": {
+    "tint": [
+     0.92,
+     0.89,
+     0.86
+    ]
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "strands",
+    "length": "$length",
+    "width": "$width",
+    "output": "tone",
+    "noise_style": "natural",
+    "seed": "$seed",
+    "blur": 0.6,
+    "levels": [
+     0.42,
+     0.05
+    ]
+   }
+  },
+  {
+   "name": "dark_flakes",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.95,
+   "fill": {
+    "basecolor": "$dark_color"
+   },
+   "mask": {
+    "source": {
+     "source": "dissolve",
+     "share": "$dark",
+     "size_m": 0.03,
+     "keep": 0.5,
+     "uneven": 0.7,
+     "soft": 0.8,
+     "seed": 43,
+     "drivers": [
+      {
+       "weight": "$follow",
+       "mask": {
+        "source": "$dark_where"
+       }
+      },
+      {
+       "weight": 3,
+       "mask": {
+        "source": "grunge",
+        "name": "strands",
+        "length": "$length",
+        "width": "$width",
+        "output": "tone",
+        "noise_style": "natural",
+        "seed": "$seed"
+       }
+      }
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "grunge",
+       "name": "strands",
+       "length": "$length",
+       "width": "$width",
+       "output": "grain",
+       "noise_style": "natural",
+       "seed": "$seed"
+      },
+      "levels": [
+       0.85,
+       0.3
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "fibers_dark",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$contrast",
+   "adjust": {
+    "tint": [
+     0.84,
+     0.81,
+     0.78
+    ]
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "strands",
+    "length": "$length",
+    "width": "$width",
+    "output": "grain",
+    "noise_style": "natural",
+    "seed": "$seed",
+    "levels": [
+     0.45,
+     0.22
+    ]
+   }
+  },
+  {
+   "name": "fibers_pale",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$contrast",
+   "adjust": {
+    "tint": [
+     1.12,
+     1.12,
+     1.14
+    ]
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "strands",
+    "length": "$length",
+    "width": "$width",
+    "output": "grain",
+    "noise_style": "natural",
+    "seed": "$seed",
+    "levels": [
+     0.55,
+     0.78
+    ]
+   }
+  },
+  {
+   "name": "damp",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.8,
+   "fill": {
+    "basecolor": "$damp_color",
+    "roughness": 0.6
+   },
+   "mask": {
+    "source": {
+     "source": "dissolve",
+     "share": "$damp",
+     "size_m": 0.05,
+     "keep": 0.55,
+     "uneven": 0.8,
+     "soft": 1.4,
+     "seed": 44,
+     "drivers": [
+      {
+       "weight": "$follow",
+       "mask": {
+        "source": "$damp_where"
+       }
+      },
+      {
+       "weight": -2.2,
+       "mask": {
+        "source": "grunge",
+        "name": "strands",
+        "length": "$length",
+        "width": "$width",
+        "output": "grain",
+        "noise_style": "natural",
+        "seed": "$seed"
+       }
+      },
+      {
+       "weight": 1,
+       "mask": {
+        "source": "grunge",
+        "name": "strands",
+        "length": "$length",
+        "width": "$width",
+        "output": "tone",
+        "noise_style": "natural",
+        "seed": "$seed"
+       }
+      }
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "grunge",
+       "name": "strands",
+       "length": "$length",
+       "width": "$width",
+       "output": "grain",
+       "noise_style": "natural",
+       "seed": "$seed"
+      },
+      "levels": [
+       0.95,
+       0.25
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "grain",
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "chipboard",
+    "seed": "$seed",
+    "top_up": false,
+    "amount": {
+     "color": 0.6,
+     "roughness": 1,
+     "normal": 0.8,
+     "hue": 0.6
+    }
+   }
+  }
+ ]
+}

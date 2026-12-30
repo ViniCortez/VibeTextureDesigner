@@ -205,7 +205,7 @@ Recipe keys:
 
 Mask spec (every key optional except the source):
   "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "height" | "crease" | "material" | "decal"
-             | "streaks" | "runs" | "dissolve" | "random" | "sky" | "rest" | "line" | "wound" | "near" | "molded" | "limb"
+             | "streaks" | "runs" | "dissolve" | "random" | "sky" | "rest" | "line" | "wound" | "near" | "molded" | "frieze" | "limb"
              | "layer:<name>" | "stack:<channel>" | another spec
              ("mask" is accepted as an alias of "source"). "map:curvature" reads
              <maps>/curvature.png from the recipe's maps folder. Four maps of the form are worked out from
@@ -258,6 +258,9 @@ Mask spec (every key optional except the source):
               of points as in "line" (first and last the same: a ring), "every_m" (0.008) from turn to turn, "cover" (0.35) the
               share the turns hide, "lean" (1) turns it climbs on its way round, "uneven" (0.4), "seed"; "flat": true for the rim of a sheet, not a pole. "output": "turns" (1 on
               a turn), "relief" (each a small cord), "tone" (a value for every turn) or "streaks" (0-1, along strip and rim).
+  "frieze" source: ornament that repeats along a molding or round a frame: {"source": "frieze", "of": {"pattern": "leaf_bead", "inner": [0.304,
+              0.33], "width_m": 0.018}} (tools/vtd_frieze.py; ready ones in library/friezes.json). "output": "relief" (0 on the floor of
+              the band, 1 on top; default), "tops" (1 on what stands proud) or "foot" (1 where dirt stays: round the bumps and in the two grooves beside the band)
   "molded" source: grooves and ribs that repeat around an axis, drawn in space: the tread and side walls of a tire, a roller, a
               knob. "pattern": a name of library/molded.json ("road", "ribs", "blocks", "sidewall"), a list of names, or strokes of
               your own (tools/vtd_molded.py). "output": "grooves" (1 in a groove), "ribs" (1 on what stands out) or "relief" (0.5 the
@@ -355,6 +358,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtd_grunge  # noqa: E402
 import vtd_limb  # noqa: E402
 import vtd_look1  # noqa: E402
+import vtd_frieze  # noqa: E402
 import vtd_molded  # noqa: E402
 import vtd_fast  # noqa: E402
 import vtd_morph  # noqa: E402
@@ -379,7 +383,7 @@ def log(message: str) -> None:
 
 
 # ---------------------------------------------------------------- cache
-ENGINE = ("layer_composite", "vtd_decals", "vtd_fast", "vtd_form", "vtd_limb", "vtd_molded", "vtd_grunge", "vtd_image", "vtd_morph", "vtd_regions", "vtd_runs",
+ENGINE = ("layer_composite", "vtd_decals", "vtd_fast", "vtd_form", "vtd_frieze", "vtd_limb", "vtd_molded", "vtd_grunge", "vtd_image", "vtd_morph", "vtd_regions", "vtd_runs",
           "vtd_spectrum")
 CACHE_LIMIT_MB = 600  # of the work folder; VTD_CACHE_MB changes it
 _STAMPS: dict = {}
@@ -1346,6 +1350,22 @@ class MaskContext:
         keys = [spec.get(k) for k in ("axis", "center", "tread_m", "side_m", "wall_mm")]
         return self.cached("molded", [output, vtd_molded.strokes_key(drawn), keys], ("position", "world_space_normals"), make)
 
+    def frieze(self, spec: dict) -> np.ndarray:
+        """{"source": "frieze", "of": {"pattern": "leaf_bead", ...}}: ornament along a molding; nothing where "of" is none."""
+        output, drawn = one_of(spec, "output", ("relief", "tops", "foot")), vtd_frieze.read(spec.get("of"))
+        valid, normals = self.position()[1], self.world_normals()
+        if drawn is None:
+            return np.zeros(valid.shape, np.float32)
+        if normals is None:
+            raise SystemExit('"frieze" needs world_space_normals.png in the maps folder')
+
+        def make():
+            height, foot = vtd_frieze.carve(self.meters()[valid], normals[valid], self.extent, drawn)
+            out = np.zeros(valid.shape, np.float32)
+            out[valid] = {"relief": height, "tops": vtd_grunge.smoothstep(0.55, 0.9, height), "foot": foot}[output]
+            return out
+        return self.cached("frieze", [output, drawn], ("position", "world_space_normals"), make)
+
     def calm(self, spec: dict | None = None) -> np.ndarray:
         """{"source": "rest"}: 1 in the rest zones of the recipe (its rest layer's keys, or this spec's own)."""
         own = {k: v for k, v in (spec or {}).items() if k in REST_AREA_KEYS}
@@ -1773,6 +1793,8 @@ class MaskContext:
             mask = self.wound(spec)
         elif source == "molded":
             mask = self.molded(spec)
+        elif source == "frieze":
+            mask = self.frieze(spec)
         elif source == "limb":
             mask = self.along_limb(spec)
         elif source == "near":

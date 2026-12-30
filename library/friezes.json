@@ -1,0 +1,16 @@
+{"about": "Ornaments that repeat along a molding, drawn as bumps by tools/vtd_frieze.py: \"at\" [along one repeat 0-1, across the band 0 inside - 1 outside], \"size\" [along, across] half axes in widths of the band, \"turn\" in degrees, \"height\" 0-1. \"repeat\" is the usual length of one repeat, in widths of the band. Used by the material gilding (\"frieze\") and the mask source \"frieze\".",
+ "friezes": {
+  "leaf_bead": {"doc": "a spread leaf of seven round lobes between beads: picture frames, mirrors, cornices", "repeat": 1.8, "bumps": [
+   {"at": [0.0, 0.24], "size": [0.19, 0.17], "height": 1.0},
+   {"at": [0.5, 0.36], "size": [0.17, 0.17], "height": 1.0},
+   {"at": [0.5, 0.66], "size": [0.14, 0.24], "height": 0.85},
+   {"at": [0.34, 0.64], "size": [0.13, 0.25], "turn": 40, "height": 0.8}, {"at": [0.66, 0.64], "size": [0.13, 0.25], "turn": -40, "height": 0.8},
+   {"at": [0.25, 0.47], "size": [0.13, 0.22], "turn": 70, "height": 0.75}, {"at": [0.75, 0.47], "size": [0.13, 0.22], "turn": -70, "height": 0.75},
+   {"at": [0.02, 0.68], "size": [0.12, 0.17], "height": 0.5}]},
+  "beads": {"doc": "a string of round beads: frames, furniture, silver", "repeat": 1.05, "bumps": [{"at": [0.5, 0.5], "size": [0.45, 0.45], "height": 1.0}]},
+  "bead_reel": {"doc": "a long bead and two thin discs: classical moldings", "repeat": 2.2, "bumps": [
+   {"at": [0.35, 0.5], "size": [0.68, 0.4], "height": 1.0}, {"at": [0.76, 0.5], "size": [0.12, 0.42], "height": 0.8}, {"at": [0.92, 0.5], "size": [0.12, 0.42], "height": 0.8}]},
+  "egg_dart": {"doc": "eggs in their shells with darts between: cornices, capitals, mantelpieces", "repeat": 1.0, "bumps": [
+   {"at": [0.5, 0.45], "size": [0.27, 0.42], "height": 1.0}, {"at": [0.0, 0.42], "size": [0.06, 0.42], "height": 0.8}, {"at": [0.0, 0.16], "size": [0.12, 0.1], "height": 0.7},
+   {"at": [0.12, 0.5], "size": [0.05, 0.46], "turn": 8, "height": 0.6}, {"at": [0.88, 0.5], "size": [0.05, 0.46], "turn": -8, "height": 0.6}]},
+  "rope": {"doc": "a twisted rope: frames, ship furniture, columns", "repeat": 0.62, "bumps": [{"at": [0.5, 0.5], "size": [0.27, 0.6], "turn": -38, "height": 1.0}]}}}

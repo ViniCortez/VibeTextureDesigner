@@ -27,6 +27,8 @@
   "rubber_dipped":   {"relief": 1.0,  "surface": "satin", "roughness": [0.5, 0.85], "why": "a coat a third of a millimeter thick: the cloth under it still shows as a fine even grid (tilt 0.1 at a texel), and nothing else has relief"},
   "soil":            {"relief": 1.0,  "surface": "rough", "roughness": [0.82, 1.0], "why": "loose clods from a grain to a stone, each a body of its own: the strongest relief from 1 to 5 mm (tilt 0.1), and nothing in earth shines when it is dry"},
   "tin_rusted":      {"relief": 1.0,  "surface": "satin", "roughness": [0.6, 0.9], "why": "rust a hair thick on thin sheet: fine crumbs in the light, a fifth of the relief of scale on a casting, and the tin that is left lies flatter still"},
+  "gilding":         {"relief": 1.0,  "surface": "satin", "roughness": [0.25, 0.7], "why": "gold a hair thick over clay and chalk: fine grit of the brushed ground, no scratches; the carving is the relief"},
+  "chipboard":       {"relief": 1.0,  "surface": "satin", "roughness": [0.45, 0.9], "why": "flakes pressed flat and glued: hardly any steps, fine fibers, an even satin of glue"},
   "paper_label":     {"relief": 1.0,  "surface": "smooth", "roughness": [0.28, 0.65], "why": "coated paper glued to sheet metal: no tooth, only the soft cockles where the glue let go; ink and stains have no thickness"},
   "rock":            {"relief": 1.0,  "surface": "rough", "roughness": [0.75, 0.97], "why": "broken rock is flat chips from a hand's width to a grain, each tilted its own way: the relief is strongest from 3 to 15 mm, not at the grain, and no place shines"},
   "concrete":        {"relief": 1.0,  "surface": "rough", "roughness": [0.75, 0.95], "why": "pores, aggregate and form marks are real relief"},

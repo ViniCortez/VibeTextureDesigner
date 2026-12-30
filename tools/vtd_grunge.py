@@ -1702,6 +1702,66 @@ def clods(meters, valid, rng, scale=1.0, size=0.012, stones=0.5, levels=4, outpu
     return ctx.image(ctx.map(fn, ctx.normals))
 
 
+# ---------------------------------------------------------------- strands (chipboard, strand board, straw board)
+_STRANDS: dict = {}  # the last board that was drawn
+
+
+@grunge("strands", "pressed board: flakes of wood that lie across each other, each with its own direction, tone and grain")
+def strands(meters, valid, rng, scale=1.0, length=0.025, width=0.24, curl=0.35, frayed=0.6, output="tone", **_):
+    """Flakes of wood or straw pressed flat with glue: every one hides what lies under it, its fibers run along it. A noise gives clouds
+    without a direction, and fibers give loose hairs on an empty ground; a board is nothing but flakes.
+
+    length   meters of a long flake; the others are down to half of it
+    width    of a flake, in lengths (never under 3 texels): 0.24 chipboard, 0.4 strand board for a building site, 0.05 straw
+    curl     0-1: how much they bend
+    frayed   0-1: how far their ends and sides split into fibers
+    output   "tone": one value 0-1 for each flake; "grain": its fibers, streaks along it, 0-1; "relief": height, a step at every border;
+             "edge": 1 at the border of a flake, for glue, shadow and dust
+    """
+    if output not in ("tone", "grain", "relief", "edge"):
+        raise SystemExit(f'grunge "strands": "output" is "tone", "grain", "relief" or "edge", not {output!r}')
+    ctx = _Ctx(meters, valid)
+    seed, big = _seed(rng), length * scale
+    half = max(0.5 * width * big, 1.5 * ctx.lattice)
+    reach = 0.5 * big + half
+    n, e1, e2 = ctx.frame("random")
+    fiber = max(0.16 * half, 0.8 * ctx.lattice)
+
+    def fn(p, n_, e1_, e2_):
+        top = np.zeros(len(p), np.float32)
+        kept = np.repeat(np.float32([[0.5], [0.5], [0.15], [0.0]]), len(p), axis=1)  # where no flake lies: the ground, without a border
+        for idx, dx, dy, dz, h in _features(p, 2.0 * reach, seed, 34, 1.0, reach=reach):
+            s, b = _stroke_xy(dx, dy, dz, e1_[idx], e2_[idx], _stroke_angle(h, "random", 0.0))
+            own_l = _F32(0.5 * big) * (_F32(0.5) + _F32(0.5) * _u(h, 8))
+            own_w = _F32(half) * (_F32(0.55) + _F32(0.45) * _u(h, 9))
+            b = b + _F32(curl) * (_u(h, 10) - _F32(0.5)) * s * s / own_l
+            near = (np.abs(s) < own_l * _F32(1.0 + 0.65 * frayed)) & (np.abs(b) < own_w * _F32(1.0 + 0.25 * frayed)) & (_u(h, 12) > top[idx])
+            if not near.any():
+                continue
+            idx, s, b, h, own_l, own_w = (v[near] for v in (idx, s, b, h, own_l, own_w))
+            name = _u(h, 11) * _F32(211.0)
+            streak = noise3(np.stack([b / _F32(fiber), s / _F32(14.0 * fiber), name], axis=1), seed + 3)
+            broad = noise3(np.stack([b / _F32(3.1 * fiber), s / _F32(22.0 * fiber), name + _F32(5.0)], axis=1), seed + 4)
+            # the ends are frayed: every fiber of a flake stops at a place of its own
+            ends = np.abs(s) / own_l + _F32(1.3 * frayed) * (_F32(0.6) * broad + _F32(0.4) * streak - _F32(0.5))
+            sides = np.abs(b) / own_w + _F32(0.5 * frayed) * (broad - _F32(0.5))
+            inside = np.minimum((_F32(1.0) - ends) * own_l, (_F32(1.0) - sides) * own_w)
+            on = inside > 0.0
+            idx, rank = idx[on], _u(h, 12)[on]
+            top[idx] = rank
+            kept[0, idx] = _u(h, 13)[on]
+            kept[1, idx] = (_F32(0.55) * streak + _F32(0.45) * broad)[on]
+            kept[2, idx] = _F32(0.15) + _F32(0.6) * rank + _F32(0.25) * broad[on]
+            kept[3, idx] = _F32(1.0) - np.clip(inside[on] / _F32(1.6 * ctx.lattice), 0.0, 1.0)
+        return kept
+    # one board asks for all four, one after the other
+    key = (meters.ctypes.data, ctx.n, seed, float(big), float(half), float(curl), float(frayed), ctx.lattice, float(ctx.pts.sum()) if ctx.n else 0.0)
+    if _STRANDS.get("key") != key:
+        _STRANDS.clear()
+        _STRANDS.update(key=key, value=ctx.map(fn, n, e1, e2))
+    return ctx.image(_STRANDS["value"][("tone", "grain", "relief", "edge").index(output)])
+
+
 # ---------------------------------------------------------------- texel grain
 @grunge("texel_grain", "per-texel grain: the 1-texel relief of real paint and plastic")
 def texel_grain(meters, valid, rng, scale=1.0, mix=0.3, **_):
