@@ -1,6 +1,6 @@
 # Leather and fabric
 
-Classes and materials `leather` and `fabric`. Rule 52 (Poly Haven `Ottoman_01`, 22/12), rule 58 for folds, rule 60 for cloth (last section).
+Classes and materials `leather` and `fabric`. Rule 52 (Poly Haven `Ottoman_01`, 22/12), rule 58 for folds, rule 60 for cloth, rule 76 for old leather (last section).
 Parameters: `library/materials/README.md`. Worked example: `examples/ottoman`.
 
 ```json
@@ -128,3 +128,18 @@ Measured on a used pair:
   thin out, with hardly any film between. On the cloth it is crumbs on the crowns and round dried drops one loop wide.
 - **Brown stains** sit in the forks of the fingers (1 % of the coat, L* 40, b* 17 to 23), where wet earth stayed. Pale hairs and curled scrapes cling to the rubber, in color only.
 - **With the original's textures**: `knit` 0, `grid` 0, `holes_from`, `earth_where` and `stain_where` made from its color, `follow` 9.
+
+## Old leather whose finish is gone
+
+Material `leather_worn`, class leather: a ball, boots, a satchel, a saddle, a tool belt. `leather` with a worn condition stays a finished hide: one skin, satin, with a net of cells.
+
+- **Measured on old sewn leather.** Hide L* 54, a* 9.6, b* 19.6; roughness 0.79 and only 0.78 to 0.82 anywhere, always duller where darker (`dull_dark`, `glossy_pale`). Do not give it glossy spots.
+- **Panels.** Each is cut from another place of the hide: L* 1.9 apart (standard deviation) and a* 0.8, about as much as the clouds inside one. The material finds the panels by the grooves of the mesh
+  (`"per": "panel"`), so no mask is needed; `panels` 0 for one hide.
+- **Seams.** In half a millimeter from the groove 56 % is torn, at 2 mm 16 %, from 4 mm on nothing: lobes of 2 to 5 mm that hang together, L* 42.5, a* 10.7, b* 17. Some seams are torn all along,
+  others not at all. Only the groove itself is dark (L* 40), broken every few millimeters by the thread.
+- **Scuffs** (grunge `scuffs`): pale, 5 to 30 mm long, side by side, in color and a trace of gloss. Nothing of them in the normal.
+- **Relief.** Fine tooth of 1 to 4 texels, a third of it left at 8; no cells. The lips of the seams are pulled in and frayed (`pull`), within 1.5 mm.
+- **With the original's textures** `pull` 0, `tooth` 0.95 over a cleaned normal, and masks read from its color: `torn_where` (what is 4 L* darker than its surroundings and still red) with `follow` 12,
+  `panel_tone` and `panel_hue` (the mean of each panel).
+- **Boots, bags.** Darker `color` and a `torn_color` 10 L* under it, `scuffs` 0.6 on toes and corners, roughness 0.65 where it is greased now and then. Mud is a part or a layer of its own.

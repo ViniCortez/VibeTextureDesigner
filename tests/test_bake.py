@@ -211,3 +211,18 @@ def test_only_a_broken_download_loses_its_white_metal_map(tmp_path):
     log, broken = render(tmp_path)
     assert "flat white roughness" in log and "flat white metallic" in log
     assert np.abs(metal["box_hero"] - broken["box_hero"]).max() > 0.02
+
+
+def test_vertices_split_for_nothing_do_not_cut_an_island(tmp_path):
+    """An exported mesh may hold every triangle apart: the island map of one had 6694 islands where there are 7."""
+    n, points, uvs, faces = 24, [], [], []
+    for y in range(n):
+        for x in range(n):
+            for corners in (((0, 0), (1, 0), (1, 1)), ((0, 0), (1, 1), (0, 1))):
+                faces.append(tuple(len(points) + k + 1 for k in range(3)))
+                points += [((x + i) / n, 0.0, -(y + j) / n) for i, j in corners]
+                uvs += [(0.02 + 0.46 * (x + i) / n + (0.5 if x >= n // 2 else 0.0), 0.02 + 0.96 * (y + j) / n) for i, j in corners]
+    lines = [*("v %.6f %.6f %.6f" % p for p in points), *("vt %.6f %.6f" % t for t in uvs), "vn 0 1 0", *("f " + " ".join(f"{k}/{k}/1" for k in f) for f in faces)]
+    (tmp_path / "torn.obj").write_text("\n".join(lines) + "\n")
+    log = bake(tmp_path / "torn.obj", tmp_path / "maps", "--only", "island")
+    assert "2 UV islands" in log, "the cut in the UVs stays, the split vertices are none"
