@@ -90,6 +90,7 @@ LIMITS = {
     "weathering": (10.0, 2.5, 0.5),  # check 45: an original this much paler above (L*) whose hue drifts this far stood outdoors; share of both a build must show
     "limb": (0.56, 0.5, 4.0),  # check 49: share of the original's color change that goes across the limb (0.5 = no direction), how much of its lead over 0.5 a build must have, and how many times longer than thick a limb is
     "print": (0.3, 0.5),  # check 51: share of the fine relief of a coat that lies on the grid of the cloth under it, from where it counts (a dipped glove 0.48, thirteen other surfaces 0.20 and less), and how much of the original's a build must have
+    "worn_way": (4.0, 0.4),  # check 53: how far (L*) what stands proud lies from the flats in an original from where it counts, and share of that way a build must go (worn gilding -8.7; made as chipped paint +0.8)
     "soaked": (0.03, 4.0, 0.5),  # check 52: share of a label or a board under rust and share of it still white from where it counts, how much yellower (b*) than a plain mix of the two their border is (an old label 15), and share of the original's a build must show
     "broken": (0.196, 0.5, 0.062),  # check 50: share of a relief's bending that its sharpest tenth holds in even noise (broken rock 0.25), how much of the original's lead over it a build must have, and how much an original bends per texel to count as broken (rock 0.070, cast and carved stone 0.055 and less)
     "mold": (0.2, 0.5),  # check 48: share of the original's fine change that comes back a whole number of times round the axis (color 0.28, gloss 0.63 on a tread; 0.00-0.09 on sixteen other props), share of it a build must show
@@ -1216,6 +1217,29 @@ def stains_pass_over_yellow(job: Job) -> None:
         orig = soaked_border(job.lab("r"), sel, share) if job.get("r", "basecolor") is not None else None
         need = least if orig is None else max(min(part * orig, 2.0 * least), 0.0)
         job.rep.add(words, mine >= need, f"{name}: its border is {mine:+.1f} b* yellower than brown mixed with white" + (f" vs ref {orig:+.1f}" if orig is not None else "") + f" (min {need:+.1f})")
+
+
+@check(53, "wear", "wear changes the color the way the original does", needs=("basecolor", "ref basecolor", "curvature"))
+def wear_goes_the_original_way(job: Job) -> None:
+    """Rule 75: worn paint shows pale primer and bright metal, but worn gilding shows its dark red clay. "Edges are paler" is no law: the
+    original's own step from its flats to what stands proud sets the way. Per part of the class paint (a coat on something else) where
+    that step is clear. Other classes are left out: on bare metal or a glaze the step is thickness and polish more than wear."""
+    words, (seen, part) = "wear changes the color the way the original does", LIMITS["worn_way"]
+    curv = box(job.map("curvature").astype(np.float32), 1)
+    proud, flat = job.covered & (curv > 0.58), job.covered & (np.abs(curv - 0.5) < 0.03)
+    coats = {p["name"] for p in job.parts if vtd_brief.part_class(p) == "paint"}
+    for name, sel in job.judged(words, proud, 4000):
+        if name not in coats:
+            continue
+        even = job.part_sel[name] & flat
+        if even.sum() < 4000:
+            job.rep.skip(words, "under 4000 texels of flats", name)
+            continue
+        orig, mine = (float(np.median(job.lightness(side)[sel]) - np.median(job.lightness(side)[even])) for side in "ro")
+        if abs(orig) < seen:
+            job.rep.skip(words, f"what stands proud is as light as the flats in the original ({orig:+.1f} L*)", name)
+            continue
+        job.rep.add(words, mine * np.sign(orig) >= part * abs(orig), f"{name}: what stands proud is {mine:+.1f} L* from the flats vs ref {orig:+.1f} (at least {part:.0%} of the way)")
 
 
 @check(6, "relief", "rust has relief", needs=("masks", "normal"))

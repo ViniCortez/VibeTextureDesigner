@@ -75,6 +75,10 @@ MATERIALS = {
                    "params": {"tin": 1, "crumbled": 0, "bright": 0, "dusty": 0, "dark": 0, "crumbs": 0}},  # the tin that is left: test_label
     "paper_label": {"row": "paper_label", "colors": ("#e4e4d9", "#a58f5f"), "rough": (0.44, 0.12), "tone": (1.0, 8.0), "until": {"normal": 3},
                     "params": {"dirt": 0, "scuffs": 0, "cockle": 0, "spots": 0}},  # the print and the stains: test_label
+    "gilding": {"row": "gilding", "colors": ("#9b7743", "#65533a"), "rough": (0.53, 0.25), "tone": (4.0, 18.0), "until": {"normal": 3},
+                "params": {"bole": 0, "dust": 0, "glaze": 0}},  # the wear is in test_gilding
+    "chipboard": {"row": "chipboard", "colors": ("#a48057", "#8a6d4c"), "rough": (0.57, 0.15), "tone": (5.0, 22.0), "until": {"normal": 3},
+                  "params": {"dark": 0, "damp": 0}},
     "soil": {"row": "soil", "colors": ("#7a7763", "#4a3d30"), "rough": (0.9, 0.12), "tone": (10.0, 45.0), "until": {"normal": 3},
              "params": {"stones": 0.3, "moss": 0, "roots": 0}},  # with its clods, which are most of it: test_label
     "knit": {"row": "knit", "colors": ("#4ba985", "#6d6a63"), "rough": (0.8, 0.22), "tone": (4.0, 14.0), "until": {"normal": 3},  # dull where it was rubbed

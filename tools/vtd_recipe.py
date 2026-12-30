@@ -52,6 +52,7 @@ SOURCES = {  # mask sources and the keys only they read
     "sky": _words("spread"),
     "line": _words("points width_m soft_m ragged seed"),
     "wound": _words("lines points width_m every_m cover lean uneven flat output seed"),
+    "frieze": _words("of output"),
     "molded": _words("pattern axis center tread_m side_m wall_mm output"),
     "limb": _words("output"),
     "near": _words("of reach_m"),

@@ -38,6 +38,7 @@ def test_every_alias_is_a_condition():
     ("mesa de madeira", "wooden_furniture", "wood_varnished"), ("extintor", "fire_extinguisher", "steel_painted"), ("botijão", "gas_cylinder", "steel_painted"),
     ("geladeira", "appliance", "steel_painted"), ("tambor", "barrel", "steel_painted"), ("barril", "barrel", "steel_painted"), ("lata", "tin_can", "steel_galvanized"),
     ("rusty can", "tin_can", "tin_rusted"), ("lata enferrujada", "tin_can", "tin_rusted"),
+    ("gilded frame", "picture_frame", "gilding"), ("moldura dourada", "picture_frame", "gilding"),
     ("pneu", "tire", "rubber_aged"), ("galão de plástico", "plastic_container", "plastic"), ("gerador", "generator", "steel_painted"), ("televisão", "television", "steel_painted"),
     ("caixa de ferramentas", "toolbox", "steel_painted"), ("caixa de papelão", "cardboard_box", "cardboard"), ("sofá de couro", "leather_furniture", "leather"),
     ("wooden chair", "wooden_furniture", "wood_varnished"), ("chair", "wooden_furniture", "wood_varnished"), ("plastic chair", "plastic_furniture", "plastic"),

@@ -1,0 +1,682 @@
+{
+ "name": "gilding",
+ "description": "Old gilding on carved wood or plaster: picture frames, mirrors, altars, furniture, theater boxes. A skin of gold (leaf or bronze powder, dielectric once it is old and waxed) over a red-brown clay, the bole. Hands and dusters wear it off what stands proud, so the tips come out darker, redder and less yellow than the flats, the reverse of paint on metal (rule 75). A brown glaze lies in the hollows, grey dust on it, and the flats are grained with fine dark specks.",
+ "params": {
+  "color": {
+   "default": [
+    0.619,
+    0.469,
+    0.277
+   ],
+   "doc": "of the gold as it looks from the front (sRGB 0-1): old and waxed #99733f, new bronze powder #b8924a, leaf #c9a24e"
+  },
+  "roughness": {
+   "default": 0.53,
+   "doc": "old and dusty 0.53, waxed 0.4, burnished leaf 0.25"
+  },
+  "metallic": {
+   "default": 0.0,
+   "doc": "0 old gilding under wax and dust, as scans have it; 1 clean leaf (then give a lighter color)"
+  },
+  "bole": {
+   "default": 0.12,
+   "min": 0,
+   "max": 1,
+   "doc": "share where the gold is gone and the clay shows: 0 new, 0.05 a museum, 0.12 an attic, 0.35 handled for a century"
+  },
+  "bole_color": {
+   "default": [
+    0.439,
+    0.289,
+    0.181
+   ],
+   "doc": "of the clay: red-brown #6b483a; yellow ochre #8a6a35 or black #2c2622 on some frames"
+  },
+  "bole_where": {
+   "default": {
+    "source": {
+     "source": "map:curvature",
+     "blur": 1.5,
+     "levels": [
+      0.52,
+      0.72
+     ]
+    },
+    "ops": [
+     {
+      "op": "max",
+      "source": {
+       "source": "map:curvature_wide",
+       "levels": [
+        0.55,
+        0.8
+       ]
+      }
+     }
+    ]
+   },
+   "doc": "where it wears first (white = more): default what stands proud; with an original, its worn places"
+  },
+  "follow": {
+   "default": 6.0,
+   "doc": "how strictly the wear keeps to bole_where: 6, or 9 with a mask made from an original"
+  },
+  "glaze": {
+   "default": 0.9,
+   "min": 0,
+   "max": 1,
+   "doc": "how dark the brown glaze in the hollows is"
+  },
+  "glaze_color": {
+   "default": [
+    0.392,
+    0.27,
+    0.147
+   ],
+   "doc": "of the glaze, brown"
+  },
+  "glaze_where": {
+   "default": {
+    "source": {
+     "source": "map:curvature",
+     "blur": 2,
+     "levels": [
+      0.485,
+      0.4
+     ]
+    },
+    "ops": [
+     {
+      "op": "max",
+      "source": {
+       "source": "map:curvature_wide",
+       "levels": [
+        0.485,
+        0.4
+       ]
+      }
+     },
+     {
+      "op": "max",
+      "source": {
+       "source": "map:ambient_occlusion",
+       "levels": [
+        0.95,
+        0.72
+       ]
+      }
+     }
+    ]
+   },
+   "doc": "where it lies: default the hollows; with an original, its dark ones"
+  },
+  "cloud": {
+   "default": 0.5,
+   "min": 0,
+   "max": 1,
+   "doc": "how clouded the flats are: broad darker fields, brushed on"
+  },
+  "dust": {
+   "default": 0.04,
+   "min": 0,
+   "max": 1,
+   "doc": "share under grey dust, in the hollows beside the relief"
+  },
+  "dust_color": {
+   "default": [
+    0.595,
+    0.488,
+    0.366
+   ],
+   "doc": "of the dust"
+  },
+  "dust_where": {
+   "default": {
+    "source": {
+     "source": "map:curvature",
+     "blur": 2,
+     "levels": [
+      0.485,
+      0.4
+     ]
+    },
+    "ops": [
+     {
+      "op": "max",
+      "source": {
+       "source": "map:curvature_wide",
+       "levels": [
+        0.485,
+        0.4
+       ]
+      }
+     },
+     {
+      "op": "max",
+      "source": {
+       "source": "map:ambient_occlusion",
+       "levels": [
+        0.95,
+        0.72
+       ]
+      }
+     }
+    ]
+   },
+   "doc": "where it settles; with an original, its grey places"
+  },
+  "specks": {
+   "default": 0.85,
+   "min": 0,
+   "max": 1,
+   "doc": "fine dark specks in the gold"
+  },
+  "tooth": {
+   "default": 1.0,
+   "doc": "fine relief: 1 smooth ground, 1.8 the rough back and sides of a frame, 0 with an original's normal that has it"
+  },
+  "grain": {
+   "default": 1.0,
+   "doc": "how strong the fine grain in the color is; 0.4 a smooth cream slip"
+  },
+  "gloss_grain": {
+   "default": 1.2,
+   "doc": "how uneven the gloss is, fine; 0.5 the back"
+  },
+  "dull": {
+   "default": 0.1,
+   "doc": "how much duller the hollows are than what is wiped"
+  },
+  "frieze": {
+   "default": null,
+   "doc": "small carving that the mesh leaves out: {\"pattern\": \"leaf_bead\", \"inner\": [0.3, 0.33], \"width_m\": 0.018} (tools/vtd_frieze.py); it is worn and glazed with the rest"
+  },
+  "carving": {
+   "default": 1.8,
+   "doc": "how far the frieze stands out, in millimeters"
+  },
+  "size": {
+   "default": 0.014,
+   "doc": "meters across the largest worn places"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": "$metallic",
+    "height": 0.5
+   },
+   "detail": {
+    "source": "noise",
+    "size_m": 0.12,
+    "octaves": 5,
+    "gain": 0.6,
+    "noise_style": "natural",
+    "seed": "$seed",
+    "color": 0.02,
+    "roughness": 0.02,
+    "drift": 0.4
+   }
+  },
+  {
+   "name": "cloud",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$cloud",
+   "adjust": {
+    "tint": [
+     0.84,
+     0.81,
+     0.76
+    ]
+   },
+   "mask": {
+    "source": "noise",
+    "size_m": 0.09,
+    "octaves": 6,
+    "gain": 0.62,
+    "noise_style": "natural",
+    "seed": 31,
+    "levels": [
+     0.42,
+     0.72
+    ]
+   }
+  },
+  {
+   "name": "bright",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$specks",
+   "adjust": {
+    "tint": [
+     1.16,
+     1.16,
+     1.15
+    ]
+   },
+   "mask": {
+    "source": "noise",
+    "size_m": 0.004,
+    "octaves": 6,
+    "gain": 0.8,
+    "noise_style": "natural",
+    "seed": 32,
+    "levels": [
+     0.36,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "grit",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$specks",
+   "adjust": {
+    "tint": [
+     0.7,
+     0.66,
+     0.62
+    ]
+   },
+   "mask": {
+    "source": "noise",
+    "size_m": 0.0018,
+    "octaves": 4,
+    "gain": 0.85,
+    "noise_style": "natural",
+    "seed": 33,
+    "levels": [
+     0.42,
+     0.9
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.05,
+       "octaves": 5,
+       "gain": 0.6,
+       "noise_style": "natural",
+       "seed": 45,
+       "levels": [
+        0.25,
+        0.65
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "frieze",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "detail": {
+    "source": "frieze",
+    "of": "$frieze",
+    "output": "relief",
+    "blur": 1.0,
+    "depth_mm": "$carving"
+   }
+  },
+  {
+   "name": "hollows",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": "$dull"
+   },
+   "mask": {
+    "source": {
+     "source": {
+      "source": "map:curvature",
+      "blur": 2,
+      "levels": [
+       0.485,
+       0.4
+      ]
+     },
+     "ops": [
+      {
+       "op": "max",
+       "source": {
+        "source": "map:curvature_wide",
+        "levels": [
+         0.485,
+         0.4
+        ]
+       }
+      },
+      {
+       "op": "max",
+       "source": {
+        "source": "map:ambient_occlusion",
+        "levels": [
+         0.95,
+         0.72
+        ]
+       }
+      }
+     ]
+    },
+    "ops": [
+     {
+      "op": "max",
+      "source": {
+       "source": "frieze",
+       "of": "$frieze",
+       "output": "foot"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "glaze",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$glaze",
+   "fill": {
+    "basecolor": "$glaze_color",
+    "roughness": 0.67
+   },
+   "mask": {
+    "source": {
+     "source": "$glaze_where"
+    },
+    "ops": [
+     {
+      "op": "max",
+      "source": {
+       "source": "frieze",
+       "of": "$frieze",
+       "output": "foot",
+       "levels": [
+        0.0,
+        1.2
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.01,
+       "octaves": 5,
+       "gain": 0.6,
+       "noise_style": "natural",
+       "seed": 34,
+       "levels": [
+        0.0,
+        0.45
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "worn",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$bole",
+    "size_m": "$size",
+    "keep": 0.45,
+    "uneven": 0.8,
+    "soft": 1.3,
+    "seed": 35,
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$bole_where"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "thin_gold",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.5,
+   "fill": {
+    "basecolor": [
+     0.52,
+     0.367,
+     0.217
+    ]
+   },
+   "mask": {
+    "source": "layer:worn",
+    "band_mm": [
+     -1.4,
+     1000
+    ],
+    "band_soft_mm": 1.6,
+    "band_rough": 0.7,
+    "band_seed": 3
+   }
+  },
+  {
+   "name": "bole",
+   "crisp": 0,
+   "thin": false,
+   "fill": {
+    "basecolor": "$bole_color",
+    "roughness": 0.55,
+    "metallic": 0.0
+   },
+   "mask": {
+    "source": {
+     "source": "layer:worn"
+    },
+    "ops": [
+     {
+      "op": "subtract",
+      "source": {
+       "source": "frieze",
+       "of": "$frieze",
+       "output": "foot"
+      }
+     },
+     {
+      "op": "max",
+      "source": {
+       "source": {
+        "source": "frieze",
+        "of": "$frieze",
+        "output": "tops"
+       },
+       "ops": [
+        {
+         "op": "multiply",
+         "source": {
+          "source": "noise",
+          "size_m": 0.03,
+          "octaves": 5,
+          "gain": 0.6,
+          "noise_style": "natural",
+          "seed": 46,
+          "levels": [
+           0.3,
+           0.5
+          ]
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "detail": {
+    "source": "noise",
+    "size_m": 0.006,
+    "octaves": 5,
+    "gain": 0.7,
+    "noise_style": "natural",
+    "seed": 7,
+    "color": 0.1
+   }
+  },
+  {
+   "name": "bole_gold",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.7,
+   "fill": {
+    "basecolor": [
+     0.561,
+     0.406,
+     0.247
+    ]
+   },
+   "mask": {
+    "source": "noise",
+    "size_m": 0.0035,
+    "octaves": 5,
+    "gain": 0.75,
+    "noise_style": "natural",
+    "seed": 36,
+    "levels": [
+     0.56,
+     0.78
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:bole"
+     }
+    ]
+   }
+  },
+  {
+   "name": "bole_dark",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.6,
+   "adjust": {
+    "tint": [
+     0.78,
+     0.76,
+     0.76
+    ]
+   },
+   "mask": {
+    "source": "noise",
+    "size_m": 0.008,
+    "octaves": 5,
+    "gain": 0.65,
+    "noise_style": "natural",
+    "seed": 37,
+    "levels": [
+     0.5,
+     0.8
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:bole"
+     }
+    ]
+   }
+  },
+  {
+   "name": "dust",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.65,
+   "fill": {
+    "basecolor": "$dust_color",
+    "roughness": 0.62
+   },
+   "mask": {
+    "source": {
+     "source": "dissolve",
+     "share": "$dust",
+     "size_m": 0.009,
+     "keep": 0.5,
+     "uneven": 0.8,
+     "soft": 2.4,
+     "seed": 38,
+     "drivers": [
+      {
+       "weight": "$follow",
+       "mask": {
+        "source": "$dust_where"
+       }
+      }
+     ]
+    },
+    "ops": [
+     {
+      "op": "subtract",
+      "source": {
+       "source": "layer:worn"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "specks",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$specks",
+   "fill": {
+    "basecolor": [
+     0.314,
+     0.235,
+     0.161
+    ]
+   },
+   "mask": {
+    "source": "dissolve",
+    "shape": "colonies",
+    "share": 0.004,
+    "size_m": 0.0014,
+    "soft": 0.7,
+    "uneven": 0.9,
+    "seed": 39,
+    "drivers": []
+   }
+  },
+  {
+   "name": "grain",
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "gilding",
+    "seed": "$seed",
+    "amount": {
+     "color": "$grain",
+     "roughness": "$gloss_grain",
+     "normal": "$tooth",
+     "hue": 0.6
+    }
+   }
+  }
+ ]
+}

@@ -61,9 +61,9 @@ def grain_row(part: dict, condition: str) -> dict | None:
         return None
     if part.get("material") == "plaster_painted" or (cls == "paint" and substrate_class(part) == "wood"):
         return {"of": "paint_wood"}
-    aging = library("conditions")["aging"].get(cls)
-    if not aging or part.get("material") == "packing_tape":
-        row = library("spectra")["materials"].get(part.get("material")) or GRAIN_OF.get(cls)
+    aging, own = library("conditions")["aging"].get(cls), library("spectra")["materials"].get(part.get("material"))
+    if not aging or part.get("material") == "packing_tape" or cls == "paint" and own not in (None, aging["new"]):  # gilding is no enamel
+        row = own or GRAIN_OF.get(cls)
         return {"of": row} if row else None
     between = lambda row, other, share: {row: round(1.0 - share, 2), other: share} if 0.0 < share < 1.0 else other if share else row
     old, new, light = aging["old"], aging["new"], sum(hex_srgb(color_of(part))) / 3.0

@@ -152,3 +152,24 @@ python tools/vtd_reference.py pieces <job>/ref/normal.png <maps> --width 0.009 -
 Then `"relief": 0, "tone_from": {"source": "pieces/tone.png"}, "specks_from": {"source": "pieces/specks.png"}, "gaps_from": {"source": "pieces/gaps.png"},
 "streaks_from": {"source": "pieces/streaks.png"}`. Without `--colors` every piece gets a random tone. If pieces run together, lower `--groove`; if they are cut up,
 raise it. It reads bricks, tiles and planks too, for masks in layers of your own.
+
+## Gilding: frames, mirrors, altars
+
+Material `gilding`, class paint. Under the gold lies a red clay (bole) on plaster, so rubbing makes it darker, not brighter (rule 75).
+
+- **Measured on an old frame.** Flats L* 50, b* 32, roughness 0.52. What stands proud 42 and 24; the clay itself L* 34, a* 13. Brown glaze in the hollows L* 33, grey dust 54 with b* 21, roughness
+  0.60. Clay, glaze and dust each cover about 9 %. No metal in the maps: most old frames are bronze paint, `metallic` 1 only for leaf that still mirrors.
+- **Between clay and gold** lies a rim of thin gold, brown and half a millimeter wide; crumbs of gold stay on the clay.
+- **The small carving.** A game mesh stops at the large scrolls. Count the leaves or beads along one side in the photo and give `"frieze": {"pattern": "leaf_bead", "inner": [0.30, 0.33],
+  "width_m": 0.018, "repeat_m": 0.031}`: it is carved into the normal, worn on its tops and dark at its foot. A straight cornice takes `"along"` and `"at"` in place of `"inner"`.
+- **The parts.** Sides and back are bare or washed ocher: `gilding` with `"bole": 0`, darker, `"tooth": 1.8`, `"gloss_grain": 0.3`. The pale slip next to the picture is the same with a cream color.
+- **With the original's textures** the carving is in the normal: no frieze, `"tooth": 0.6`, and `bole_where`, `glaze_where`, `dust_where` read from its color (a* over b* tells clay from
+  gold: 0.42 against 0.30) with `"follow": 9`.
+
+## Pressed board
+
+Material `chipboard`, class wood: the back of a picture, boarded windows, crates. Noise or a plank's grain never reads as board; it is flakes that lie on each other (grunge `strands`).
+
+- Read the length of one flake against something of known size: 0.1 m strand board (OSB), 0.03 straw or flake board, 0.008 chipboard. `width` is its share across.
+- Each flake has a tone of its own (45 to 62 L*) and fine fibers along it. Dark ones lie in clusters (`dark`). Damp is grey-brown and stops at flakes (`damp`), never a soft blot over them.
+- Nearly flat in the normal: the color carries it.
