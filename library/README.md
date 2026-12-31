@@ -7,7 +7,7 @@ What the tools draw with, and what they know. All of it is plain JSON; the files
 | Folder / file | What | Used as |
 |---|---|---|
 | `scans.json` | 48 scans of real surfaces from Poly Haven (CC0), downloaded on first use into `.cache/scans` | `{"textures": "scan:rough_wood"}` |
-| [`materials/`](materials/README.md) | 40 materials, clean surfaces to age | `{"material": "steel_painted"}` with `params` |
+| [`materials/`](materials/README.md) | 41 materials, clean surfaces to age | `{"material": "steel_painted"}` with `params` |
 | [`masks/`](masks/README.md) | 19 mask presets for wear and dirt | `{"source": "preset", "name": "edge_wear"}` |
 | [`molded.json`](molded.json) | 4 patterns a mold repeats round an axis: a road tread, ribs, blocks, the side wall of a tire | `{"source": "molded", "pattern": "road"}`, `"pattern"` of `rubber_aged` |
 | [`friezes.json`](friezes.json) | 5 ornaments that repeat along a molding or round a frame: leaves and beads, beads, bead and reel, egg and dart, rope | `{"source": "frieze", "of": {"pattern": "leaf_bead", ...}}`, `"frieze"` of `gilding` |

@@ -1,0 +1,1044 @@
+{
+ "name": "plastic_aged",
+ "description": "Molded plastic that has lived outdoors: a canister, a crate, a barrel, a garden chair, a buoy. The skin still shines where rain and hands reach it; sun has bleached what looks up; below lies a brown film, and over it dried mud whose dull crust ends in a crisp, crumbly outline, with ochre crumbs. Oil that ran down is darker and glossier than anything else.",
+ "params": {
+  "color": {
+   "default": [
+    0.496,
+    0.204,
+    0.154
+   ],
+   "doc": "of the plastic under it all (sRGB 0-1): old red #a03a2b, blue #2c5a8c, green #3c6b45, white #d5d1c6"
+  },
+  "roughness": {
+   "default": 0.34,
+   "doc": "of the clean skin: 0.33 old, 0.25 cared for, 0.5 a matte mold"
+  },
+  "fade": {
+   "default": 0.2,
+   "min": 0,
+   "max": 1,
+   "doc": "share bleached by the sun, in soft clouds: paler, grayer, a little duller"
+  },
+  "fade_where": {
+   "default": {
+    "source": "map:world_space_normals",
+    "channel": "g",
+    "levels": [
+     0.62,
+     0.95
+    ]
+   },
+   "doc": "where it is bleached first (white = more): default what looks up"
+  },
+  "fade_color": {
+   "default": [
+    0.473,
+    0.4,
+    0.412
+   ],
+   "doc": "the pale grey that the sun mixes into the color, a third of it at most"
+  },
+  "rub": {
+   "default": 0.5,
+   "min": 0,
+   "max": 1,
+   "doc": "how much brighter and cleaner the edges are that hands and floors rub"
+  },
+  "film": {
+   "default": 0.42,
+   "min": 0,
+   "max": 1,
+   "doc": "share under the brown film"
+  },
+  "film_where": {
+   "default": {
+    "source": "height",
+    "full": 0.25,
+    "zero": 0.7,
+    "ops": [
+     {
+      "op": "max",
+      "source": {
+       "source": "map:world_space_normals",
+       "channel": "g",
+       "levels": [
+        0.3,
+        0.05
+       ]
+      }
+     }
+    ]
+   },
+   "doc": "where the film lies first (white = more): default low on the walls and underneath"
+  },
+  "film_color": {
+   "default": [
+    0.301,
+    0.237,
+    0.2
+   ],
+   "doc": "of that film: dark brown; the plastic shows through it"
+  },
+  "mud": {
+   "default": 0.27,
+   "min": 0,
+   "max": 1,
+   "doc": "share under a dull crust of dried mud: seen in the gloss, hardly in the color"
+  },
+  "mud_bits": {
+   "default": 0.085,
+   "min": 0,
+   "max": 0.5,
+   "doc": "share of small bits of the same crust beyond it"
+  },
+  "mud_where": {
+   "default": {
+    "source": "height",
+    "full": 0.25,
+    "zero": 0.7,
+    "ops": [
+     {
+      "op": "max",
+      "source": {
+       "source": "map:world_space_normals",
+       "channel": "g",
+       "levels": [
+        0.3,
+        0.05
+       ]
+      }
+     }
+    ]
+   },
+   "doc": "where the crust sits first; it keeps to the film as well"
+  },
+  "crumbs": {
+   "default": 0.09,
+   "min": 0,
+   "max": 0.5,
+   "doc": "share of ochre crumbs of earth, in gatherings"
+  },
+  "crumbs_where": {
+   "default": {
+    "source": "height",
+    "full": 0.1,
+    "zero": 1.15
+   },
+   "doc": "where the crumbs gather first"
+  },
+  "crumbs_fine": {
+   "default": 0.07,
+   "min": 0,
+   "max": 0.5,
+   "doc": "share of the smallest of them, all over"
+  },
+  "earth": {
+   "default": [
+    0.437,
+    0.33,
+    0.235
+   ],
+   "doc": "of the crumbs: ochre #6e5a3d, grey dust #7d776c"
+  },
+  "soft": {
+   "default": 3.4,
+   "doc": "how softly film and fading end: 3.4, or 7 with masks made from an original"
+  },
+  "haze": {
+   "default": 0.25,
+   "min": 0,
+   "max": 1,
+   "doc": "share of half-dull skin, where the crust is only a breath"
+  },
+  "haze_where": {
+   "default": {
+    "source": "height",
+    "full": 0.25,
+    "zero": 0.7,
+    "ops": [
+     {
+      "op": "max",
+      "source": {
+       "source": "map:world_space_normals",
+       "channel": "g",
+       "levels": [
+        0.3,
+        0.05
+       ]
+      }
+     }
+    ]
+   },
+   "doc": "where that is"
+  },
+  "run_length": {
+   "default": 0.12,
+   "doc": "of the longest run of oil, in meters"
+  },
+  "follow": {
+   "default": 2.6,
+   "doc": "how strictly film, crust, crumbs and fading keep to their places: 2.6, or 8 with masks made from an original"
+  },
+  "scuffs": {
+   "default": 0.01,
+   "min": 0,
+   "max": 0.1,
+   "doc": "share of dark marks of paint and tar from what it was thrown against"
+  },
+  "scuffs_where": {
+   "default": {
+    "source": "height",
+    "full": 0,
+    "zero": 1
+   },
+   "doc": "where they are more likely"
+  },
+  "scuff_color": {
+   "default": [
+    0.175,
+    0.223,
+    0.238
+   ],
+   "doc": "of those marks"
+  },
+  "oil": {
+   "default": 0,
+   "min": 0,
+   "max": 1,
+   "doc": "1: oil or fuel has run down from oil_from; darker, and glossier than all else"
+  },
+  "oil_where": {
+   "default": {
+    "source": "noise",
+    "size_m": 0.1,
+    "levels": [
+     2,
+     3
+    ]
+   },
+   "doc": "smears and pools of oil besides the runs"
+  },
+  "runs": {
+   "default": 9,
+   "min": 1,
+   "max": 60,
+   "doc": "how many runs of oil there are"
+  },
+  "oil_from": {
+   "default": {
+    "source": "map:position",
+    "channel": "g",
+    "wobble": 0,
+    "levels": [
+     0.93,
+     0.96
+    ]
+   },
+   "doc": "where the runs start: the mouth, a tap, a leaking seam"
+  },
+  "print": {
+   "default": 0,
+   "min": 0,
+   "max": 1,
+   "doc": "1: a printed panel or words, under all the wear, in the places of print_where"
+  },
+  "print_where": {
+   "default": {
+    "source": "noise",
+    "size_m": 0.1,
+    "levels": [
+     2,
+     3
+    ]
+   },
+   "doc": "the first ink: {\"source\": \"decal\", \"image\": ...} or a mask"
+  },
+  "print_color": {
+   "default": [
+    0.783,
+    0.777,
+    0.767
+   ],
+   "doc": "of the first ink"
+  },
+  "print_2_where": {
+   "default": {
+    "source": "noise",
+    "size_m": 0.1,
+    "levels": [
+     2,
+     3
+    ]
+   },
+   "doc": "a second ink over the first"
+  },
+  "print_2_color": {
+   "default": [
+    0.257,
+    0.115,
+    0.092
+   ],
+   "doc": "of the second ink"
+  },
+  "print_worn": {
+   "default": 0.35,
+   "min": 0,
+   "max": 1,
+   "doc": "share of the print that has gone"
+  },
+  "print_worn_where": {
+   "default": {
+    "source": "height",
+    "full": 0.25,
+    "zero": 0.7,
+    "ops": [
+     {
+      "op": "max",
+      "source": {
+       "source": "map:world_space_normals",
+       "channel": "g",
+       "levels": [
+        0.3,
+        0.05
+       ]
+      }
+     }
+    ]
+   },
+   "doc": "where it goes first"
+  },
+  "relief": {
+   "default": 1.0,
+   "doc": "the thickness of the crust"
+  },
+  "tooth": {
+   "default": 0.8,
+   "doc": "the grain of the mold, as relief"
+  },
+  "grain": {
+   "default": 0.95,
+   "doc": "how strong the fine grain in color and gloss is"
+  },
+  "gloss_grain": {
+   "default": 1.8,
+   "doc": "the grain in the gloss alone"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   }
+  },
+  {
+   "name": "deep",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.55,
+   "adjust": {
+    "tint": [
+     0.8,
+     0.72,
+     0.76
+    ],
+    "roughness": -0.02
+   },
+   "mask": {
+    "source": "noise",
+    "size_m": 0.09,
+    "octaves": 6,
+    "gain": 0.55,
+    "noise_style": "natural",
+    "seed": 21,
+    "levels": [
+     0.45,
+     0.85
+    ]
+   }
+  },
+  {
+   "name": "warm",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.6,
+   "adjust": {
+    "tint": [
+     1.1,
+     1.12,
+     1.0
+    ],
+    "roughness": -0.02
+   },
+   "mask": {
+    "source": "noise",
+    "size_m": 0.08,
+    "octaves": 6,
+    "gain": 0.55,
+    "noise_style": "natural",
+    "seed": 22,
+    "levels": [
+     0.5,
+     0.85
+    ]
+   }
+  },
+  {
+   "name": "print",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$print",
+   "fill": {
+    "basecolor": "$print_color",
+    "roughness": 0.5
+   },
+   "mask": {
+    "source": "$print_where"
+   }
+  },
+  {
+   "name": "print_2",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$print",
+   "fill": {
+    "basecolor": "$print_2_color",
+    "roughness": 0.5
+   },
+   "mask": {
+    "source": "$print_2_where"
+   }
+  },
+  {
+   "name": "print_gone",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$print",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$print_worn",
+    "size_m": 0.03,
+    "keep": 0.9,
+    "uneven": 0.9,
+    "soft": 0.25,
+    "seed": 23,
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$print_worn_where"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "bleached",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.31,
+   "fill": {
+    "basecolor": "$fade_color"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$fade",
+    "size_m": 0.06,
+    "keep": 0.72,
+    "uneven": 0.5,
+    "soft": "$soft",
+    "seed": 25,
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$fade_where"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "bleached_gloss",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "roughness": 0.05
+   },
+   "mask": {
+    "source": "layer:bleached"
+   }
+  },
+  {
+   "name": "film",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.66,
+   "fill": {
+    "basecolor": "$film_color"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$film",
+    "size_m": 0.09,
+    "keep": 0.74,
+    "uneven": 0.6,
+    "soft": "$soft",
+    "seed": 26,
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$film_where"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "film_gloss",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.45,
+   "fill": {
+    "roughness": 0.6
+   },
+   "mask": {
+    "source": "layer:film"
+   }
+  },
+  {
+   "name": "rubbed",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$rub",
+   "adjust": {
+    "tint": [
+     1.3,
+     1.12,
+     0.98
+    ],
+    "roughness": -0.04
+   },
+   "mask": {
+    "source": {
+     "source": "map:curvature_wide",
+     "levels": [
+      0.52,
+      0.7
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.04,
+       "octaves": 4,
+       "gain": 0.45,
+       "noise_style": "natural",
+       "seed": 24,
+       "levels": [
+        0.2,
+        0.7
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "crust",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.95,
+   "fill": {
+    "roughness": 0.93
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$mud",
+    "size_m": 0.035,
+    "keep": 0.86,
+    "uneven": 0.8,
+    "soft": 0.3,
+    "seed": 27,
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$mud_where"
+      }
+     },
+     {
+      "weight": 0.8,
+      "mask": {
+       "source": "layer:film"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "crust_tone",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     0.97,
+     0.95,
+     0.93
+    ]
+   },
+   "mask": {
+    "source": "layer:crust"
+   }
+  },
+  {
+   "name": "wiped",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "roughness": 0.17
+   },
+   "mask": {
+    "source": {
+     "source": "noise",
+     "size_m": 0.018,
+     "octaves": 7,
+     "gain": 0.78,
+     "noise_style": "natural",
+     "seed": 42,
+     "levels": [
+      0.48,
+      0.78
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:crust",
+      "invert": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "crust_uneven",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "roughness": -0.18
+   },
+   "mask": {
+    "source": {
+     "source": "noise",
+     "size_m": 0.008,
+     "octaves": 6,
+     "gain": 0.78,
+     "noise_style": "natural",
+     "seed": 41,
+     "levels": [
+      0.45,
+      0.75
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "layer:crust"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "crust_thin",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.8,
+   "fill": {
+    "roughness": 0.62
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$haze",
+    "size_m": 0.012,
+    "keep": 0.84,
+    "uneven": 0.7,
+    "soft": 1.3,
+    "seed": 28,
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$haze_where"
+      }
+     },
+     {
+      "weight": 0.6,
+      "mask": {
+       "source": "layer:film"
+      }
+     }
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:crust",
+      "invert": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "crust_bits",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.85,
+   "fill": {
+    "roughness": 0.88
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$mud_bits",
+    "size_m": 0.0032,
+    "keep": 0.9,
+    "uneven": 1.2,
+    "soft": 0.3,
+    "seed": 36,
+    "drivers": [
+     {
+      "weight": 1.0,
+      "mask": {
+       "source": "$mud_where"
+      }
+     },
+     {
+      "weight": 1.4,
+      "mask": {
+       "source": "noise",
+       "size_m": 0.05,
+       "octaves": 3,
+       "gain": 0.5,
+       "noise_style": "natural",
+       "seed": 37,
+       "levels": [
+        0.4,
+        0.7
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "crumbs",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.85,
+   "fill": {
+    "basecolor": "$earth"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$crumbs",
+    "size_m": 0.0045,
+    "keep": 0.9,
+    "uneven": 0.9,
+    "soft": 0.22,
+    "seed": 29,
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$crumbs_where"
+      }
+     },
+     {
+      "weight": 1.6,
+      "mask": {
+       "source": "noise",
+       "size_m": 0.05,
+       "octaves": 4,
+       "gain": 0.6,
+       "noise_style": "natural",
+       "seed": 30,
+       "levels": [
+        0.4,
+        0.7
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "crumbs_fine",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.6,
+   "fill": {
+    "basecolor": "$earth"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$crumbs_fine",
+    "size_m": 0.0022,
+    "keep": 0.88,
+    "uneven": 1.0,
+    "soft": 0.3,
+    "seed": 43,
+    "drivers": [
+     {
+      "weight": 0.7,
+      "mask": {
+       "source": "$crumbs_where"
+      }
+     },
+     {
+      "weight": 1.3,
+      "mask": {
+       "source": "noise",
+       "size_m": 0.04,
+       "octaves": 4,
+       "gain": 0.6,
+       "noise_style": "natural",
+       "seed": 44,
+       "levels": [
+        0.4,
+        0.7
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "specks",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.75,
+   "fill": {
+    "basecolor": [
+     0.196,
+     0.133,
+     0.116
+    ],
+    "roughness": 0.6
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": 0.006,
+    "size_m": 0.0022,
+    "keep": 0.8,
+    "uneven": 1.2,
+    "soft": 0.4,
+    "seed": 31,
+    "drivers": [
+     {
+      "weight": 0.8,
+      "mask": {
+       "source": "noise",
+       "size_m": 0.05,
+       "octaves": 3,
+       "gain": 0.5,
+       "noise_style": "natural",
+       "seed": 32,
+       "levels": [
+        0.4,
+        0.7
+       ]
+      }
+     }
+    ],
+    "shape": "colonies"
+   }
+  },
+  {
+   "name": "scuffs",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.8,
+   "fill": {
+    "basecolor": "$scuff_color",
+    "roughness": 0.68
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$scuffs",
+    "size_m": 0.006,
+    "keep": 0.92,
+    "uneven": 1.3,
+    "soft": 0.25,
+    "seed": 33,
+    "drivers": [
+     {
+      "weight": 0.8,
+      "mask": {
+       "source": "$scuffs_where"
+      }
+     },
+     {
+      "weight": 2.4,
+      "mask": {
+       "source": "noise",
+       "size_m": 0.07,
+       "octaves": 4,
+       "gain": 0.6,
+       "noise_style": "natural",
+       "seed": 34,
+       "levels": [
+        0.45,
+        0.75
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "hairs",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.85,
+   "fill": {
+    "roughness": 0.28
+   },
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "cracks",
+     "noise_style": "natural",
+     "seed": 35,
+     "density": 0.55,
+     "width": 0.0009,
+     "fine": 0.8,
+     "levels": [
+      0.35,
+      0.7
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "layer:crust"
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.03,
+       "octaves": 4,
+       "gain": 0.6,
+       "noise_style": "natural",
+       "seed": 38,
+       "levels": [
+        0.45,
+        0.6
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "oil",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$oil",
+   "adjust": {
+    "tint": [
+     0.46,
+     0.4,
+     0.42
+    ]
+   },
+   "fill": {
+    "roughness": 0.13
+   },
+   "mask": {
+    "source": "runs",
+    "from": {
+     "source": "$oil_from"
+    },
+    "count": "$runs",
+    "length": "$run_length",
+    "width": 0.006,
+    "meander": 0.12,
+    "fade": 0,
+    "bulb": 0.5,
+    "seed": 6,
+    "levels": [
+     0.25,
+     0.5
+    ]
+   }
+  },
+  {
+   "name": "oil_smear",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$oil",
+   "adjust": {
+    "tint": [
+     0.45,
+     0.4,
+     0.44
+    ]
+   },
+   "fill": {
+    "roughness": 0.16
+   },
+   "mask": {
+    "source": "$oil_where"
+   }
+  },
+  {
+   "name": "grain",
+   "adjust": {
+    "brightness": 0.0
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "plastic_aged",
+    "seed": "$seed",
+    "amount": {
+     "color": "$grain",
+     "roughness": "$gloss_grain",
+     "normal": "$tooth",
+     "hue": 0.6
+    }
+   }
+  },
+  {
+   "name": "crust_step",
+   "crisp": 0,
+   "thin": false,
+   "relief": 1,
+   "opacity": "$relief",
+   "adjust": {
+    "brightness": 0.0
+   },
+   "detail": {
+    "source": "layer:crust",
+    "depth_mm": 0.12
+   }
+  }
+ ]
+}

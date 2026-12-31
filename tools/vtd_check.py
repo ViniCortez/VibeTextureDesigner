@@ -94,6 +94,8 @@ LIMITS = {
     "soaked": (0.03, 4.0, 0.5),  # check 52: share of a label or a board under rust and share of it still white from where it counts, how much yellower (b*) than a plain mix of the two their border is (an old label 15), and share of the original's a build must show
     "broken": (0.196, 0.5, 0.062),  # check 50: share of a relief's bending that its sharpest tenth holds in even noise (broken rock 0.25), how much of the original's lead over it a build must have, and how much an original bends per texel to count as broken (rock 0.070, cast and carved stone 0.055 and less)
     "mold": (0.2, 0.5),  # check 48: share of the original's fine change that comes back a whole number of times round the axis (color 0.28, gloss 0.63 on a tread; 0.00-0.09 on sixteen other props), share of it a build must show
+    "two_surfaces": (0.4, 0.6, 0.15),  # check 56: how far apart the gloss of an original's plastic lies (15 to 85 %) from where it is two surfaces, share of that a build must reach, and how far off the dull share may be
+    # on the average of five heights
     "coat_gone": (11.0, 0.9, 0.15),  # check 55: how near a coat's color (L*a*b*) still counts as the coat, share of it in the original under which it has gone, and how
     # far off a build may be on the average of five heights (0.08-0.10 with a coat that is gone, 0.45-0.48 as a wall paint with wear on it)
     "seam_wear": (6.0, 0.05, 2.5, 0.4, 2.5),  # check 54: how much darker (L*) than the open hide counts as worn, share of the strip in the original from where it counts, how far off the hue may be (torn grain 0.4-0.9, a grime layer 4.0-4.3), least and most share of the original's
@@ -2207,6 +2209,34 @@ def coat_is_gone(job: Job) -> None:
     gap = float((np.abs(orig - mine) * size).sum() / size.sum())
     say = lambda shares: " ".join(f"{v:.0%}" for v in shares)  # noqa: E731
     job.rep.add(words, gap <= off, f"still coated from the foot to the top {say(mine)} vs ref {say(orig)} (apart {gap:.2f}, at most {off})")
+
+
+@check(56, "wear", "plastic from outdoors is two surfaces: shining skin and dull crust", needs=("roughness", "ref roughness", "position"))
+def plastic_two_surfaces(job: Job) -> None:
+    """Rule 78: mud that dried on plastic hardly changes its color and takes all its gloss. All plastic parts together: when the original's gloss
+    lies far apart (a skin that shines beside a dull crust), a build must reach as far apart, and be dull at the same heights."""
+    words, (apart, least, off) = "plastic from outdoors is two surfaces: shining skin and dull crust", LIMITS["two_surfaces"]
+    parts = [p["name"] for p in job.parts if vtd_brief.part_class(p) == "plastic" and p["name"] in job.part_sel]
+    if not parts:
+        return
+    sel = np.any([job.part_sel[n] for n in parts], axis=0) & job.covered
+    if sel.sum() < 20000:
+        job.rep.skip(words, "under 20000 texels of plastic")
+        return
+    orig, mine = job.get("r", "roughness")[sel], job.get("o", "roughness")[sel]
+    (low, high), (a, b) = np.quantile(orig, (0.15, 0.85)), np.quantile(mine, (0.15, 0.85))
+    if high - low < apart:
+        job.rep.skip(words, f"the original's plastic is one surface (roughness {low:.2f} to {high:.2f})")
+        return
+    height = job.map("position", 1)[sel]
+    foot, top = np.quantile(height, (0.002, 0.998))
+    level = np.clip(((height - foot) / max(top - foot, 1e-6) * 5).astype(int), 0, 4)
+    size = np.maximum(np.bincount(level, minlength=5), 1)
+    dull = [np.bincount(level, side > (low + high) / 2, minlength=5) / size for side in (orig, mine)]
+    gap = float((np.abs(dull[0] - dull[1]) * size).sum() / size.sum())
+    say = lambda shares: " ".join(f"{v:.0%}" for v in shares)  # noqa: E731
+    job.rep.add(words, b - a >= least * (high - low) and gap <= off,
+                f"roughness {a:.2f} to {b:.2f} vs ref {low:.2f} to {high:.2f} (at least {least} of the way); dull from the foot to the top {say(dull[1])} vs ref {say(dull[0])} (apart {gap:.2f}, at most {off})")
 
 
 def recipe_maps(recipe_path: Path, recipe: dict) -> Path:

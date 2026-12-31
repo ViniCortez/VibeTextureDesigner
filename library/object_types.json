@@ -204,11 +204,11 @@
   },
   "plastic_container": {
    "keywords": ["bucket", "bottle", "container", "canister", "crate", "jug", "basket", "jerrycan", "jerry can", "bin", "box", "balde", "garrafa", "galao", "bombona", "cesto", "caixa", "engradado", "pote"],
-   "strong": ["plastic", "plastico", "plastica", "pvc"],
+   "strong": ["plastic", "plastico", "plastica", "pvc", "old plastic", "weathered plastic", "plastico velho", "plastico gasto"],
    "condition": "used",
    "parts": [
     {"name": "body", "material": "plastic", "color": "#2d5f93", "roughness": 0.45}],
-   "notes": "Blow- or injection-molded (Poly Haven plastic_jerrycan): scuffed pale on edges and the foot, dust in the ribs, no chips."
+   "notes": "Blow- or injection-molded: scuffed pale on edges and the foot, dust in the ribs, no chips. Old and left outdoors: material plastic_aged (rule 78), with \"oil\": 1 for a canister and \"print\": 1 for a panel printed on it."
   },
   "wooden_bucket": {
    "keywords": ["bucket", "pail", "tub", "washtub", "hoop", "stave", "balde", "tina", "aro", "aduela"],
@@ -389,6 +389,7 @@
   "soil": {"words": ["soil", "potting soil", "topsoil", "terra vegetal", "terra de jardim", "terra adubada"], "color": "#736e5a", "roughness": 0.9},
   "terracotta": {"words": ["terracotta", "clay", "unglazed", "terracota", "barro", "argila"], "color": "#ab6a50", "roughness": 0.6},
   "marble": {"words": ["marble", "alabaster", "travertine", "polished stone", "marmore", "alabastro", "travertino", "pedra polida"], "color": "#a9a398", "roughness": 0.26},
+  "plastic_aged": {"words": ["old plastic", "aged plastic", "weathered plastic", "muddy plastic", "dirty plastic", "plastico velho", "plastico gasto", "plastico desbotado", "plastico sujo"], "color": "#8a867b", "roughness": 0.34},
   "concrete_painted": {"words": ["painted concrete", "painted cement", "painted kerb", "painted curb", "concreto pintado", "cimento pintado", "guia pintada", "meio fio pintado", "mureta pintada", "barreira pintada"], "color": "#aca495", "roughness": 0.76},
   "stone_weathered": {"words": ["weathered stone", "weathered concrete", "old concrete", "old stone", "cast stone", "mossy", "moss", "algae", "lichen", "pedra velha", "concreto velho", "pedra gasta", "musgo", "limo", "liquen"], "color": "#9c8f7d", "roughness": 0.98},
   "rock": {"words": ["natural rock", "raw rock", "broken rock", "slate", "granite", "basalt", "rocha", "pedra bruta", "granito bruto", "ardosia", "basalto"], "color": "#7b6a5b", "roughness": 0.86},
