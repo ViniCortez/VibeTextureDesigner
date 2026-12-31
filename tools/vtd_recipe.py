@@ -56,6 +56,7 @@ SOURCES = {  # mask sources and the keys only they read
     "molded": _words("pattern axis center tread_m side_m wall_mm output"),
     "limb": _words("output"),
     "near": _words("of reach_m"),
+    "stripes": _words("along edges every_m start_m share wander_mm soft_mm width_mm output seed"),
     "rest": _words("share size_m seed interior flat"),
     "runs": tuple(vtd_runs.KEYS),
     "decal": _words("image at at_m around turn wrap ink normal size_m up rotate depth_m angle roughness metallic height bevel_px"),

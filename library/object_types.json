@@ -165,7 +165,7 @@
    "condition": "used",
    "parts": [
     {"name": "body", "material": "concrete", "color": "#9a968c", "roughness": 0.9}],
-   "notes": "Cast concrete: pale worn edges, grime running down from the top, darker and rougher near the ground."
+   "notes": "Cast concrete: pale worn edges, grime running down from the top, darker and rougher near the ground. Painted, in one color or in blocks: concrete_painted (rule 77), with \"second\": 1 and the borders of the blocks in \"blocks\"."
   },
   "gate": {
    "keywords": ["gate", "fence", "railing", "grate", "grille", "bars", "handrail", "portao", "grade", "cerca", "corrimao", "alambrado"],
@@ -389,6 +389,7 @@
   "soil": {"words": ["soil", "potting soil", "topsoil", "terra vegetal", "terra de jardim", "terra adubada"], "color": "#736e5a", "roughness": 0.9},
   "terracotta": {"words": ["terracotta", "clay", "unglazed", "terracota", "barro", "argila"], "color": "#ab6a50", "roughness": 0.6},
   "marble": {"words": ["marble", "alabaster", "travertine", "polished stone", "marmore", "alabastro", "travertino", "pedra polida"], "color": "#a9a398", "roughness": 0.26},
+  "concrete_painted": {"words": ["painted concrete", "painted cement", "painted kerb", "painted curb", "concreto pintado", "cimento pintado", "guia pintada", "meio fio pintado", "mureta pintada", "barreira pintada"], "color": "#aca495", "roughness": 0.76},
   "stone_weathered": {"words": ["weathered stone", "weathered concrete", "old concrete", "old stone", "cast stone", "mossy", "moss", "algae", "lichen", "pedra velha", "concreto velho", "pedra gasta", "musgo", "limo", "liquen"], "color": "#9c8f7d", "roughness": 0.98},
   "rock": {"words": ["natural rock", "raw rock", "broken rock", "slate", "granite", "basalt", "rocha", "pedra bruta", "granito bruto", "ardosia", "basalto"], "color": "#7b6a5b", "roughness": 0.86},
   "concrete": {"words": ["concrete", "cement", "stone", "brick", "concreto", "cimento", "pedra", "tijolo"], "color": "#9a968c", "roughness": 0.9},

@@ -1,6 +1,6 @@
 # Concrete, plaster and stone
 
-Class `stone`, materials `concrete`, `plaster_painted`, `marble`, `stone_weathered` and `rock` (last section); brick comes from scans.
+Class `stone`, materials `concrete`, `plaster_painted`, `marble`, `stone_weathered`, `rock` and `concrete_painted` (last section); brick comes from scans.
 
 ```json
 {"object": "concrete road barrier", "condition": "worn",
@@ -105,3 +105,26 @@ Material `soil`, class stone: potting soil, garden earth, what fell into an old 
 - Measured: gaps L* 29, crumbs 48, dry stones 69, roughness 0.89 everywhere; the relief is strongest from 1 to 5 mm. `stones` 0.15 is sieved potting soil, 0.6 rubble.
 - It touches a wall in shade: a dark ring a finger wide along the pot (`near` with `"of": {"source": "material", "name": ["wall"]}`).
 - Take only what looks up as earth, the wall above it stays the pot: `{"map": {"name": "world_space_normals", "channel": "g", "above": 0.8}}` with the island.
+
+## Painted concrete outdoors (rule 77)
+
+Kerbs, bollards, barriers, gate posts, pillars, silos: `concrete_painted`; "old kerb of painted concrete" gives it by itself. `plaster_painted` is the wall of a house.
+
+```json
+{"object": "old kerb of painted concrete", "condition": "worn",
+ "parts": [{"name": "body", "material": "concrete_painted", "params": {"second": 1, "blocks": {"source": "stripes", "along": "x", "every_m": 0.4}, "bare": 0.35}}]}
+```
+
+Measured on a cast block of 1.5 m, painted white and black:
+
+- **The coat is gone.** 17 to 20 % of it on the upright faces, half where the face flares out below, all of it in the lowest hand's width and along the top edge. In
+  crumbly patches from a millimeter to a hand wide, in scrapes with several lines side by side, and in single pores.
+- **What is under it is brown.** Old white L* 68, b* 9 to 10; old black L* 27; the bare concrete between L* 46, b* 13.5: it has drunk the dirt. New grey concrete there looks like a repair.
+  All of it is dull: coat 0.76, concrete 0.82, dirt film 0.84.
+- **The outline is crisp, the coat before it is not.** In its last 25 mm the white turns warmer (b* +3) and duller (0.745 to 0.785); in its last 10 to 14 mm the black pales by 6 L*.
+- **Blocks** are straight, with a tremble of 3 to 4 mm. Paint ran down here and there: a few `drips` as thin as a pencil.
+- **The side toward the traffic** lies under a brown film: the white is tan there (L* 56), and thick dirt (L* 39) starts at the foot and climbs in clouds. It is thinner on black. Give the side in
+  `film_where` (`map:world_space_normals`, channel b or r). A film larger than its side spills over the edge.
+- **From a photo**, draw the big scrapes you see with `line` sources in `bare_where`, and set `blocks` with `edges`.
+- **With the original's textures**: `relief` 0, `tooth` 1.15, `gouges` 0, `drips` 0, and masks read from its color for `blocks`, `bare_where`, `film_where`, `grime_where`, with `follow` 11.
+- Steel loops and bolts in it rust: `iron_rusted`, with little color when they are handled.
