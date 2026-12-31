@@ -52,6 +52,8 @@ MATERIALS = {
                 "until": {"normal": 5}},  # from there on the original's relief is the folds of the cushion, which wear brings
     "leather_worn": {"row": "leather_worn", "colors": ("#af8467", "#4a3325"), "rough": (0.79, 0.12), "tone": (6.0, 16.0), "until": {"roughness": 5},  # its larger ones go with the tone
                      "params": {"torn": 0, "scuffs": 0, "grease": 0, "pull": 0}},  # the seams and the rubs: test_worn_leather
+    "concrete_painted": {"row": "concrete_painted", "colors": ("#aca495", "#434039"), "rough": (0.76, 0.12), "tone": (2.0, 8.0),
+                         "params": {"bare": 0, "pits": 0, "gouges": 0, "film": 0, "relief": 0}},  # what is gone and what lies on it: test_painted_concrete
     "fabric": {"row": "cloth", "colors": ("#e4633f", "#42493f"), "rough": (0.8, 0.12), "tone": (4.0, 14.0),
                "until": {"normal": 3}},  # beyond the threads the originals' relief is their folds, which wear brings
     "terracotta": {"row": "terracotta", "colors": ("#9b604d", "#b99b74"), "rough": (0.6, 0.12), "tone": (3.0, 10.0), "until": {"normal": 1}},  # relief: its own test

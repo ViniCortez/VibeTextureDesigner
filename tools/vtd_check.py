@@ -94,6 +94,8 @@ LIMITS = {
     "soaked": (0.03, 4.0, 0.5),  # check 52: share of a label or a board under rust and share of it still white from where it counts, how much yellower (b*) than a plain mix of the two their border is (an old label 15), and share of the original's a build must show
     "broken": (0.196, 0.5, 0.062),  # check 50: share of a relief's bending that its sharpest tenth holds in even noise (broken rock 0.25), how much of the original's lead over it a build must have, and how much an original bends per texel to count as broken (rock 0.070, cast and carved stone 0.055 and less)
     "mold": (0.2, 0.5),  # check 48: share of the original's fine change that comes back a whole number of times round the axis (color 0.28, gloss 0.63 on a tread; 0.00-0.09 on sixteen other props), share of it a build must show
+    "coat_gone": (11.0, 0.9, 0.15),  # check 55: how near a coat's color (L*a*b*) still counts as the coat, share of it in the original under which it has gone, and how
+    # far off a build may be on the average of five heights (0.08-0.10 with a coat that is gone, 0.45-0.48 as a wall paint with wear on it)
     "seam_wear": (6.0, 0.05, 2.5, 0.4, 2.5),  # check 54: how much darker (L*) than the open hide counts as worn, share of the strip in the original from where it counts, how far off the hue may be (torn grain 0.4-0.9, a grime layer 4.0-4.3), least and most share of the original's
     "pieces": (0.115, 0.15, 0.5),  # check 47: how sharp the original's grooves are (0.12-0.22 on woven strips, 0.00-0.11 on fourteen other props), how much more its color steps across them than elsewhere (0.18-0.33), share of both a build must show
     "patina": (0.05, 0.05, 1.5, 0.5),  # check 46: least share of a part under patina and bare, an original this much duller (roughness) and this many times rougher in relief under it; share of both a build must show
@@ -2161,6 +2163,50 @@ def seams_wear_their_own(job: Job) -> None:
         job.rep.add(words, low * share <= mine_share <= high * share and off <= hue,
                     f"{name}: {mine_share:.0%} of the strip along the seams is worn, {mine[1]:+.1f} a* {mine[2]:+.1f} b* from the hide vs ref {share:.0%}, "
                     f"{orig[1]:+.1f} a* {orig[2]:+.1f} b* (at most {hue} off, {low}-{high}x as much)")
+
+
+COATS_ON_MINERAL = {"concrete_painted": ("color", "color_2"), "plaster_painted": ("color",)}  # materials that are paint on stone, and the params with its colors
+
+
+def coat_colors(part: dict) -> list:
+    """The colors of a coat on stone, as L*a*b*: the part's params, or the material's own."""
+    params, own = part.get("params") or {}, vtd_brief.material(part["material"])["params"]
+    value = lambda name, other=0: params.get(name, (own.get(name) or {}).get("default", other))  # noqa: E731
+    names = [n for n in COATS_ON_MINERAL[part["material"]] if n != "color_2" or float(value("second")) > 0]
+    return [srgb_to_lab(np.asarray(value(n), np.float32).reshape(1, 1, 3))[0, 0] for n in names]
+
+
+@check(55, "wear", "a coat on stone is gone where the original's is", needs=("basecolor", "ref basecolor", "position"))
+def coat_is_gone(job: Job) -> None:
+    """Rule 77: paint on concrete that stood outdoors is not worn at its edges, it is gone: half of it below, a fifth above, all of it at the foot.
+    All parts that are paint on stone together (blocks of two colors may be two parts or one): the share still in a color of the coat, at five
+    heights. A coat's color is taken from the brief and moved a little, to where most of that coat is in each of the two."""
+    words, (near, whole, off) = "a coat on stone is gone where the original's is", LIMITS["coat_gone"]
+    parts = [p for p in job.parts if p.get("material") in COATS_ON_MINERAL and p["name"] in job.part_sel]
+    if not parts:
+        return
+    sel = np.any([job.part_sel[p["name"]] for p in parts], axis=0) & job.covered
+    if sel.sum() < 20000:
+        job.rep.skip(words, "under 20000 texels of paint on stone")
+        return
+    height = job.map("position", 1)[sel]
+    low, high = np.quantile(height, (0.002, 0.998))
+    level = np.clip(((height - low) / max(high - low, 1e-6) * 5).astype(int), 0, 4)
+    size = np.bincount(level, minlength=5)
+    colors, seen = [c for p in parts for c in coat_colors(p)], []
+    for side in "ro":
+        lab, coated = job.lab(side)[sel], np.zeros(len(level), bool)
+        for color in colors:
+            close = np.linalg.norm(lab - color, axis=-1) < 0.6 * near
+            coated |= np.linalg.norm(lab - (np.median(lab[close], axis=0) if close.mean() > 0.02 else color), axis=-1) < near
+        seen.append(np.bincount(level, coated, minlength=5) / np.maximum(size, 1))
+    orig, mine = seen
+    if orig[size > 2000].min() > whole:
+        job.rep.skip(words, "the original's coat is whole")
+        return
+    gap = float((np.abs(orig - mine) * size).sum() / size.sum())
+    say = lambda shares: " ".join(f"{v:.0%}" for v in shares)  # noqa: E731
+    job.rep.add(words, gap <= off, f"still coated from the foot to the top {say(mine)} vs ref {say(orig)} (apart {gap:.2f}, at most {off})")
 
 
 def recipe_maps(recipe_path: Path, recipe: dict) -> Path:

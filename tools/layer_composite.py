@@ -206,7 +206,7 @@ Recipe keys:
 Mask spec (every key optional except the source):
   "source": path | "map:<name>" | "noise" | "grunge" | "preset" | "height" | "crease" | "material" | "decal"
              | "streaks" | "runs" | "dissolve" | "random" | "sky" | "rest" | "line" | "wound" | "near" | "molded" | "frieze" | "limb"
-             | "layer:<name>" | "stack:<channel>" | another spec
+             | "stripes" | "layer:<name>" | "stack:<channel>" | another spec
              ("mask" is accepted as an alias of "source"). "map:curvature" reads
              <maps>/curvature.png from the recipe's maps folder. Four maps of the form are worked out from
              the others when a recipe first asks for them (tools/vtd_form.py): "map:shelter" (places hands,
@@ -272,6 +272,10 @@ Mask spec (every key optional except the source):
   "limb" source: a trunk, a branch, a root or a cable as if it were straight (tools/vtd_limb.py). "output": "along" (0 at one end, 1 at
               the other, round every bend) or "end" (1 on what faces along it: a cut, a break, a stub). The same straight form is what
               "direction": "limb" of a grunge, a "dissolve" or a spectrum follows: cracks, fibers and streaks that bend with the limb.
+  "stripes" source: blocks or stripes painted by hand across the object, 1 on every second one: a road barrier, a kerb, a hazard edge, a
+              pole. "along" "x" (default), "up", "depth" or a direction [1, 1, 0] (slanted stripes); their borders either as "edges": [0.24,
+              0.48, 0.74], 0-1 of the bounding box along it, or as "every_m": 0.4 with "start_m" (0) and "share" (0.5: how much of a pair is
+              1). "wander_mm" 4: how far the brush strayed from the line, "soft_mm" 1, "seed"; "output": "border" is 1 on the borders, "width_mm" (10) wide.
   "near" source: 1 where the surface touches what "of" (a mask spec) covers, 0 at "reach_m" (0.02) from it, measured
               in space over UV islands and parts and not through a board: the black an iron nail leaves in wood
               ({"source": "near", "of": {"source": "material", "class": ["metal"]}, "reach_m": 0.015}).
@@ -1309,6 +1313,44 @@ class MaskContext:
         out[valid] = np.clip(0.5 - short / max(float(spec.get("soft_m", 0.0)), 1.5 * self.texel_m(), 1e-6), 0.0, 1.0)
         return out
 
+    def stripes(self, spec: dict) -> np.ndarray:
+        """{"source": "stripes", "along": "x", "edges": [0.25, 0.5, 0.75]} or {"every_m": 0.4}: painted blocks, straight in space, with
+        the unsteady border of a brush. The other keys are in the module's docstring."""
+        along, output = spec.get("along", "x"), one_of(spec, "output", ("fill", "border"))
+        axes = ("x", "up", "depth")
+        if isinstance(along, str) and along not in axes:
+            raise SystemExit(f'"stripes" run "along" x, up, depth or a direction [x, up, depth], not {along!r}')
+        way = np.asarray(np.eye(3)[axes.index(along)] if isinstance(along, str) else along, np.float32).reshape(3)
+        way = way / max(float(np.linalg.norm(way)), 1e-9)
+        valid, out = self.position()[1], np.zeros(self.position()[1].shape, np.float32)
+        if not valid.any():
+            return out
+        reach = np.asarray(self.extent, np.float32) * way
+        low, length = float(np.minimum(reach, 0).sum()), float(np.abs(reach).sum())
+        place = self.meters()[valid] @ way - low
+        wander, seed = float(spec.get("wander_mm", 4.0)) / 1000.0, int(spec.get("seed", 0))
+        if wander > 0:
+            for size, octaves, share in ((0.22, 2, 2.6), (0.03, 4, 0.5)):
+                bend = self.noise({"size_m": size, "octaves": octaves, "gain": 0.5, "noise_style": "natural", "noise_detail": 0, "seed": seed + octaves})
+                place = place + (bend[valid] - 0.5) * 2.0 * share * wander
+        if spec.get("edges"):
+            edges = np.sort(np.asarray(spec["edges"], np.float32)) * length
+        elif spec.get("every_m"):
+            every, share = float(spec["every_m"]), float(spec.get("share", 0.5))
+            first = float(spec.get("start_m", 0.0)) % (2.0 * every)
+            pairs = first + 2.0 * every * np.arange(-1, int(length / (2.0 * every)) + 2)
+            edges = np.sort(np.concatenate([pairs, pairs + 2.0 * every * share]))
+        else:
+            raise SystemExit('"stripes" need "edges": [0-1 along them, ...] or "every_m": the width of one')
+        side = np.searchsorted(edges, place)
+        short = np.minimum(np.abs(place - edges[np.clip(side - 1, 0, len(edges) - 1)]), np.abs(edges[np.clip(side, 0, len(edges) - 1)] - place))
+        soft = max(float(spec.get("soft_mm", 1.0)) / 1000.0, 1.5 * self.texel_m())
+        if output == "border":
+            out[valid] = np.clip(0.5 + (0.0005 * float(spec.get("width_mm", 10.0)) - short) / soft, 0.0, 1.0)
+        else:
+            out[valid] = np.clip(0.5 + np.where(side % 2 == 1, short, -short) / soft, 0.0, 1.0)
+        return out
+
     def wound(self, spec: dict) -> np.ndarray:
         """{"source": "wound", "lines": [[[x, up, depth], ...], ...], "every_m": 0.008}: the turns of a strip that is wound
         round a rim or a handle. The other keys are in the module's docstring."""
@@ -1811,6 +1853,8 @@ class MaskContext:
             mask = self.along_limb(spec)
         elif source == "near":
             mask = self.near(spec)
+        elif source == "stripes":
+            mask = self.stripes(spec)
         elif source == "runs":
             mask = self.runs(spec)
         elif source == "decal":

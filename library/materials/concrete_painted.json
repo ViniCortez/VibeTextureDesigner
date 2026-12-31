@@ -1,0 +1,1176 @@
+{
+ "name": "concrete_painted",
+ "description": "Paint on concrete that has stood outdoors for years: a road barrier, a kerb, a bollard, a gate post, a pillar, a bunker wall. One color or two in hand-painted blocks; the coat is gone along the broken edges and at the foot, crumbles into the pits, is scraped off in gouges, and before it ends it turns warmer, thinner and duller. Under it the concrete has drunk the dirt.",
+ "params": {
+  "color": {
+   "default": [
+    0.683,
+    0.646,
+    0.585
+   ],
+   "doc": "of the coat (sRGB 0-1): old road white #aca495, faded yellow #a98a45, red #8a4038"
+  },
+  "color_2": {
+   "default": [
+    0.266,
+    0.25,
+    0.228
+   ],
+   "doc": "of the second coat: old black #434039"
+  },
+  "second": {
+   "default": 0,
+   "min": 0,
+   "max": 1,
+   "doc": "1 paints color_2 on every second block, 0 one color all over"
+  },
+  "blocks": {
+   "default": {
+    "source": "stripes",
+    "along": "x",
+    "every_m": 0.4,
+    "wander_mm": 3,
+    "seed": 3
+   },
+   "doc": "where the second color lies: a \"stripes\" mask with \"edges\" or \"every_m\", or a mask of your own"
+  },
+  "roughness": {
+   "default": 0.76,
+   "doc": "of the coat: 0.76 old and chalky, 0.6 fresh"
+  },
+  "concrete": {
+   "default": [
+    0.482,
+    0.42,
+    0.341
+   ],
+   "doc": "of the bare concrete, soaked with dirt: earth brown #7a6d58; clean grey #94918b"
+  },
+  "bare": {
+   "default": 0.25,
+   "min": 0,
+   "max": 1,
+   "doc": "share where the coat is gone: 0.05 used, 0.25 old, 0.5 hardly any left; edges and foot go first"
+  },
+  "bare_where": {
+   "default": {
+    "source": "map:curvature_wide",
+    "levels": [
+     0.53,
+     0.64
+    ],
+    "ops": [
+     {
+      "op": "max",
+      "source": {
+       "source": "height",
+       "full": 0.05,
+       "zero": 0.1
+      }
+     },
+     {
+      "op": "max",
+      "source": {
+       "source": "map:curvature_wide",
+       "invert": true,
+       "levels": [
+        0.54,
+        0.66
+       ]
+      }
+     },
+     {
+      "op": "max",
+      "source": {
+       "source": "map:world_space_normals",
+       "channel": "g",
+       "levels": [
+        0.75,
+        0.95
+       ]
+      }
+     },
+     {
+      "op": "max",
+      "source": {
+       "source": "map:world_space_normals",
+       "channel": "g",
+       "invert": true,
+       "levels": [
+        0.75,
+        0.95
+       ]
+      }
+     }
+    ]
+   },
+   "doc": "where it is gone first (white = first): default the broken edges, the foot, the top; with an original, its own"
+  },
+  "follow": {
+   "default": 3.4,
+   "doc": "how strictly it keeps to bare_where: 3.4, or 9 with a mask made from an original"
+  },
+  "pits": {
+   "default": 0.02,
+   "min": 0,
+   "max": 0.3,
+   "doc": "share of small holes where the coat fell into the pores"
+  },
+  "gouges": {
+   "default": 0.2,
+   "min": 0,
+   "max": 1,
+   "doc": "scrapes by bumpers, shovels and forks, down to the concrete"
+  },
+  "drips": {
+   "default": 0,
+   "min": 0,
+   "max": 1,
+   "doc": "1: thin runs of paint from the upper edge over the block below"
+  },
+  "drips_from": {
+   "default": {
+    "source": "map:position",
+    "channel": "g",
+    "wobble": 0,
+    "levels": [
+     0.93,
+     0.96
+    ]
+   },
+   "doc": "where the runs start: default the upper edge"
+  },
+  "film": {
+   "default": 0.12,
+   "min": 0,
+   "max": 1,
+   "doc": "share under a brown film of traffic dirt, in clouds with crumbly edges"
+  },
+  "film_where": {
+   "default": {
+    "source": "height",
+    "full": 0.3,
+    "zero": 0.55
+   },
+   "doc": "where the film lies first (white = more): default the lower third; with a photo, the dirty side"
+  },
+  "grime": {
+   "default": 0.42,
+   "min": 0,
+   "max": 1,
+   "doc": "share of the film that is thick and dark"
+  },
+  "grime_where": {
+   "default": {
+    "source": "height",
+    "full": 0.3,
+    "zero": 0.55,
+    "levels": [
+     0,
+     1.7
+    ],
+    "ops": [
+     {
+      "op": "max",
+      "source": {
+       "source": "map:curvature_wide",
+       "levels": [
+        0.53,
+        0.72
+       ]
+      }
+     }
+    ]
+   },
+   "doc": "where it is thick first (white = more): default the foot and the broken edges; with an original, its own"
+  },
+  "relief": {
+   "default": 1.0,
+   "doc": "pores, broken edges, the step of the coat; 0 with an original's normal that has them"
+  },
+  "tooth": {
+   "default": 1.0,
+   "doc": "fine relief of sand and pores; 1.2 with an original's normal"
+  },
+  "grain": {
+   "default": 1.0,
+   "doc": "how strong the fine grain in the color is"
+  },
+  "gloss_grain": {
+   "default": 1.0,
+   "doc": "how uneven the gloss is, fine"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$concrete",
+    "roughness": 0.816,
+    "metallic": 0.0,
+    "height": 0.5
+   }
+  },
+  {
+   "name": "soak_pale",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     1.1,
+     1.105,
+     1.11
+    ]
+   },
+   "mask": {
+    "source": "noise",
+    "size_m": 0.1,
+    "octaves": 8,
+    "gain": 0.74,
+    "noise_style": "natural",
+    "seed": 21,
+    "levels": [
+     0.52,
+     0.85
+    ]
+   }
+  },
+  {
+   "name": "soak_dark",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     0.87,
+     0.86,
+     0.85
+    ],
+    "roughness": 0.01
+   },
+   "mask": {
+    "source": "noise",
+    "size_m": 0.07,
+    "octaves": 8,
+    "gain": 0.76,
+    "noise_style": "natural",
+    "seed": 22,
+    "levels": [
+     0.52,
+     0.85
+    ]
+   }
+  },
+  {
+   "name": "soak_rust",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.7,
+   "adjust": {
+    "tint": [
+     1.09,
+     0.95,
+     0.8
+    ]
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": 0.05,
+    "size_m": 0.03,
+    "keep": 0.8,
+    "uneven": 0.6,
+    "soft": 1.4,
+    "seed": 23,
+    "drivers": []
+   }
+  },
+  {
+   "name": "cement",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.7,
+   "fill": {
+    "basecolor": [
+     0.558,
+     0.522,
+     0.472
+    ]
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": 0.1,
+    "size_m": 0.05,
+    "keep": 0.85,
+    "uneven": 0.6,
+    "soft": 0.9,
+    "seed": 24,
+    "drivers": [
+     {
+      "weight": 1.6,
+      "mask": {
+       "source": "map:curvature_wide",
+       "levels": [
+        0.55,
+        0.72
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "gouge_at",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "scuffs",
+    "noise_style": "natural",
+    "seed": 25,
+    "density": "$gouges",
+    "length": 0.2,
+    "width": 0.016,
+    "line": 0.011,
+    "gather": 0.3,
+    "levels": [
+     0.15,
+     0.4
+    ]
+   }
+  },
+  {
+   "name": "bare_at",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$bare",
+    "size_m": [
+     0.085,
+     0.05,
+     0.085
+    ],
+    "keep": 0.885,
+    "uneven": 0.7,
+    "soft": 0.07,
+    "seed": 26,
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$bare_where"
+      }
+     },
+     {
+      "weight": 2.0,
+      "mask": {
+       "source": "height",
+       "full": 0.3,
+       "zero": 0.55
+      }
+     },
+     {
+      "weight": 6,
+      "mask": {
+       "source": "layer:gouge_at"
+      }
+     }
+    ],
+    "ops": [
+     {
+      "op": "max",
+      "source": {
+       "source": "dissolve",
+       "share": "$pits",
+       "size_m": [
+        0.03,
+        0.012,
+        0.03
+       ],
+       "keep": 0.93,
+       "uneven": 1.2,
+       "soft": 0.1,
+       "seed": 42,
+       "drivers": [
+        {
+         "weight": "$follow",
+         "mask": {
+          "source": "$bare_where"
+         }
+        },
+        {
+         "weight": 1.2,
+         "mask": {
+          "source": "noise",
+          "size_m": 0.16,
+          "octaves": 3,
+          "gain": 0.5,
+          "noise_style": "natural",
+          "seed": 43,
+          "levels": [
+           0.35,
+           0.7
+          ]
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "pits_at",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "mask": {
+    "source": "dissolve",
+    "shape": "colonies",
+    "share": "$pits",
+    "size_m": 0.0045,
+    "soft": 0.8,
+    "uneven": 1.2,
+    "seed": 27,
+    "drivers": [
+     {
+      "weight": 0.8,
+      "mask": {
+       "source": "noise",
+       "size_m": 0.12,
+       "octaves": 3,
+       "gain": 0.5,
+       "noise_style": "natural",
+       "seed": 28,
+       "levels": [
+        0.35,
+        0.7
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "coat",
+   "crisp": 0,
+   "thin": false,
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness"
+   },
+   "mask": {
+    "source": "layer:bare_at",
+    "invert": true
+   }
+  },
+  {
+   "name": "coat_2",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$second",
+   "fill": {
+    "basecolor": "$color_2",
+    "roughness": "$roughness"
+   },
+   "mask": {
+    "source": "$blocks",
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:bare_at",
+      "invert": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "coat_2_worn",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.22,
+   "fill": {
+    "basecolor": "$concrete",
+    "roughness": 0.8
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": 0.16,
+    "size_m": 0.012,
+    "keep": 0.95,
+    "uneven": 0.8,
+    "soft": 0.6,
+    "seed": 39,
+    "drivers": [
+     {
+      "weight": 1.0,
+      "mask": {
+       "source": "height",
+       "full": 0.3,
+       "zero": 0.55
+      }
+     }
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:coat_2"
+     }
+    ]
+   }
+  },
+  {
+   "name": "coat_2_fresh",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.5,
+   "adjust": {
+    "tint": [
+     0.82,
+     0.82,
+     0.84
+    ]
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": 0.12,
+    "size_m": 0.09,
+    "keep": 0.9,
+    "uneven": 0.8,
+    "soft": 0.5,
+    "seed": 40,
+    "drivers": [],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:coat_2"
+     }
+    ]
+   }
+  },
+  {
+   "name": "drip",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$drips",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": 0.74
+   },
+   "mask": {
+    "source": "runs",
+    "from": {
+     "source": "$drips_from"
+    },
+    "count": 9,
+    "length": 0.5,
+    "width": 0.009,
+    "meander": 0.06,
+    "fade": 0,
+    "bulb": 0.3,
+    "seed": 4,
+    "levels": [
+     0.3,
+     0.6
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:bare_at",
+      "invert": true
+     },
+     {
+      "op": "multiply",
+      "source": "layer:coat_2"
+     }
+    ]
+   }
+  },
+  {
+   "name": "drip_2",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$drips",
+   "fill": {
+    "basecolor": "$color_2",
+    "roughness": 0.74
+   },
+   "mask": {
+    "source": "runs",
+    "from": {
+     "source": "$drips_from"
+    },
+    "count": 9,
+    "length": 0.5,
+    "width": 0.009,
+    "meander": 0.06,
+    "fade": 0,
+    "bulb": 0.3,
+    "seed": 5,
+    "levels": [
+     0.3,
+     0.6
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:bare_at",
+      "invert": true
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "$blocks",
+       "invert": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "coat_warm",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     1.0,
+     0.991,
+     0.965
+    ],
+    "roughness": 0.024
+   },
+   "mask": {
+    "source": {
+     "source": "layer:bare_at",
+     "band_mm": [
+      -22,
+      1000
+     ],
+     "band_soft_mm": 22,
+     "band_rough": 0.5,
+     "band_seed": 5
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:bare_at",
+      "invert": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "coat_2_thin",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.38,
+   "fill": {
+    "basecolor": "$concrete",
+    "roughness": 0.81
+   },
+   "mask": {
+    "source": {
+     "source": "layer:bare_at",
+     "band_mm": [
+      -9,
+      1000
+     ],
+     "band_soft_mm": 14,
+     "band_rough": 0.5,
+     "band_seed": 6
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": "layer:coat_2"
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "dissolve",
+       "share": 0.33,
+       "size_m": 0.005,
+       "keep": 0.95,
+       "uneven": 0.9,
+       "soft": 0.7,
+       "seed": 41,
+       "drivers": []
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "coat_left",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.2,
+   "fill": {
+    "basecolor": "$color"
+   },
+   "mask": {
+    "source": {
+     "source": "layer:bare_at",
+     "band_mm": [
+      -1000,
+      1.5
+     ],
+     "band_soft_mm": 2,
+     "band_rough": 0.8,
+     "band_seed": 7
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "layer:bare_at"
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.02,
+       "octaves": 5,
+       "gain": 0.7,
+       "noise_style": "natural",
+       "seed": 29,
+       "levels": [
+        0.4,
+        0.65
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "stained",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.5,
+   "adjust": {
+    "tint": [
+     0.94,
+     0.9,
+     0.85
+    ],
+    "roughness": 0.015
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": 0.12,
+    "size_m": 0.011,
+    "keep": 0.95,
+    "uneven": 0.6,
+    "soft": 0.5,
+    "seed": 30,
+    "drivers": [
+     {
+      "weight": 1.0,
+      "mask": {
+       "source": "layer:bare_at",
+       "blur": 14
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "pit",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.85,
+   "fill": {
+    "basecolor": [
+     0.372,
+     0.325,
+     0.267
+    ],
+    "roughness": 0.83
+   },
+   "mask": {
+    "source": "layer:pits_at"
+   }
+  },
+  {
+   "name": "creases",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     0.86,
+     0.84,
+     0.82
+    ],
+    "roughness": 0.01
+   },
+   "mask": {
+    "source": "crease",
+    "width": 7,
+    "levels": [
+     0.1,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "film_haze",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "tint": [
+     0.85,
+     0.774,
+     0.685
+    ],
+    "roughness": 0.035
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$film",
+    "size_m": 0.2,
+    "keep": 0.62,
+    "uneven": 0.6,
+    "soft": 1.8,
+    "seed": 31,
+    "drivers": [
+     {
+      "weight": 5,
+      "mask": {
+       "source": "$film_where"
+      }
+     }
+    ],
+    "shape": "spray",
+    "specks": 0.4,
+    "specks_mm": 2.0,
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "$film_where",
+       "levels": [
+        0.05,
+        0.4
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "layer:coat_2",
+       "invert": true,
+       "levels": [
+        -0.12,
+        1
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "film",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.85,
+   "fill": {
+    "basecolor": [
+     0.415,
+     0.356,
+     0.285
+    ],
+    "roughness": 0.835
+   },
+   "mask": {
+    "source": "layer:film_haze",
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "dissolve",
+       "share": "$grime",
+       "size_m": 0.035,
+       "keep": 0.95,
+       "uneven": 0.9,
+       "soft": 1.1,
+       "seed": 32,
+       "drivers": [
+        {
+         "weight": "$follow",
+         "mask": {
+          "source": "$grime_where"
+         }
+        },
+        {
+         "weight": -1.0,
+         "mask": {
+          "source": "layer:coat_2"
+         }
+        },
+        {
+         "weight": 1.2,
+         "mask": {
+          "source": "noise",
+          "size_m": 0.2,
+          "octaves": 3,
+          "gain": 0.5,
+          "noise_style": "natural",
+          "seed": 35,
+          "levels": [
+           0.35,
+           0.7
+          ]
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "film_specks",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.55,
+   "fill": {
+    "basecolor": [
+     0.379,
+     0.323,
+     0.261
+    ],
+    "roughness": 0.84
+   },
+   "mask": {
+    "source": "layer:film_haze",
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "layer:coat_2",
+       "invert": true,
+       "levels": [
+        -0.5,
+        1
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "dissolve",
+       "share": 0.24,
+       "size_m": 0.006,
+       "keep": 0.93,
+       "uneven": 0.5,
+       "soft": 0.9,
+       "seed": 37,
+       "drivers": [
+        {
+         "weight": 1.0,
+         "mask": {
+          "source": "noise",
+          "size_m": 0.09,
+          "octaves": 4,
+          "gain": 0.6,
+          "noise_style": "natural",
+          "seed": 38,
+          "levels": [
+           0.35,
+           0.7
+          ]
+         }
+        },
+        {
+         "weight": 0.8,
+         "mask": {
+          "source": "height",
+          "full": 0.3,
+          "zero": 0.55
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "film_dark",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.6,
+   "fill": {
+    "basecolor": [
+     0.339,
+     0.286,
+     0.232
+    ],
+    "roughness": 0.842
+   },
+   "mask": {
+    "source": "layer:film_haze",
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "layer:coat_2",
+       "invert": true
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "dissolve",
+       "share": 0.22,
+       "size_m": 0.06,
+       "keep": 0.95,
+       "uneven": 0.9,
+       "soft": 1.4,
+       "seed": 34,
+       "drivers": [
+        {
+         "weight": 2,
+         "mask": {
+          "source": "$grime_where"
+         }
+        },
+        {
+         "weight": 1.5,
+         "mask": {
+          "source": "noise",
+          "size_m": 0.25,
+          "octaves": 3,
+          "gain": 0.5,
+          "noise_style": "natural",
+          "seed": 36,
+          "levels": [
+           0.35,
+           0.7
+          ]
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "grain",
+   "adjust": {
+    "brightness": 0.0
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "concrete_painted",
+    "seed": "$seed",
+    "amount": {
+     "color": "$grain",
+     "roughness": 0,
+     "normal": "$tooth",
+     "hue": 0.5
+    }
+   }
+  },
+  {
+   "name": "gloss_grain",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "concrete_painted",
+    "seed": "$seed",
+    "amount": {
+     "color": 0,
+     "roughness": "$gloss_grain",
+     "normal": 0
+    }
+   }
+  },
+  {
+   "name": "step",
+   "crisp": 0,
+   "thin": false,
+   "relief": 1,
+   "opacity": "$relief",
+   "adjust": {
+    "brightness": 0.0
+   },
+   "detail": {
+    "source": "layer:bare_at",
+    "depth_mm": -0.35
+   }
+  },
+  {
+   "name": "pit_step",
+   "crisp": 0,
+   "thin": false,
+   "relief": 1,
+   "opacity": "$relief",
+   "adjust": {
+    "brightness": 0.0
+   },
+   "detail": {
+    "source": "layer:pits_at",
+    "depth_mm": -0.7
+   }
+  },
+  {
+   "name": "gouge_step",
+   "crisp": 0,
+   "thin": false,
+   "relief": 1,
+   "opacity": "$relief",
+   "adjust": {
+    "brightness": 0.0
+   },
+   "detail": {
+    "source": "layer:gouge_at",
+    "depth_mm": -0.5
+   }
+  },
+  {
+   "name": "broken",
+   "crisp": 0,
+   "thin": false,
+   "relief": 1,
+   "opacity": "$relief",
+   "adjust": {
+    "brightness": 0.0
+   },
+   "mask": {
+    "source": "map:curvature_wide",
+    "levels": [
+     0.53,
+     0.7
+    ]
+   },
+   "detail": {
+    "source": "noise",
+    "size_m": 0.018,
+    "octaves": 5,
+    "gain": 0.62,
+    "noise_style": "natural",
+    "seed": 33,
+    "depth_mm": 10
+   }
+  }
+ ]
+}
