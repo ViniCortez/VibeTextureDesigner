@@ -1,6 +1,6 @@
 # Plastic, rubber, glass and screens
 
-Classes `plastic`, `rubber`, `glass`, `lens`. Rules 8, 13, 15, 34, 43, 44, 70.
+Classes `plastic`, `rubber`, `glass`, `lens`. Rules 8, 13, 15, 34, 43, 44, 70, 78.
 
 ```json
 {"object": "old television", "condition": "light",
@@ -99,3 +99,24 @@ rim and 1 the shoulder. A roller, a knob or a ribbed cap takes the mask source `
 their floors stay the color and gloss of the blocks. In the original's roughness they are the whitest part of the tread.
 
 Molded letters are a decal with `"around"`, a `height` and the color of the film; side walls carry them on a circle.
+
+## Plastic that lived outdoors (rule 78)
+
+Canisters, crates, barrels, garden furniture, buoys, toys left in the garden: `plastic_aged`; "old plastic can" in a brief's words gives it by itself. `plastic` is for what stays indoors or is clean.
+
+```json
+{"object": "old crate of weathered plastic", "condition": "worn",
+ "parts": [{"name": "body", "material": "plastic_aged", "params": {"color": [0.5, 0.23, 0.17], "oil": 1, "print": 1, "print_where": {"source": "decal", "image": "panel.png", "at": [0.5, 0.4, 1], "normal": [0, 0, 1], "size_m": 0.14}}}]}
+```
+
+Measured on a red container of 35 cm:
+
+- **Two surfaces, not one.** A quarter of it shines (under 0.35), a fifth is dull (over 0.8), and little lies between. Dull share from the foot to the top: 62, 53, 43, 16, 18 %.
+- **The crust shows in the gloss.** Its color is within 2 L* of the film beside it. Its outline is crisp and crumbly down to a millimeter, thin shining cracks run through it, and small bits lie beyond it.
+  Its thickness is 0.1 mm: do not emboss it.
+- **The color changes softly.** From L* 30, a* 15 at the foot (brown film) to L* 33, a* 30 on the shoulder; what looks up is bleached pinker (L* 37, a* 22). Edges that hands rub are brighter and more orange, never chalky:
+  `fade` and `edge_wear` of the condition stay off this material.
+- **Crumbs of earth** (L* 38, b* 18) are small, crisp and gathered: 10 % at the foot, a few up to the top. Dark marks of paint and tar (0.5 %) lie in groups.
+- **Oil** runs from the mouth: 0.13, a tint (x 0.45) and not a color, so the plastic shows through. `runs` 9, `run_length` in meters; pools and smears in `oil_where`.
+- **A print** leaves in torn patches, with specks along their border, and is whole beside them. Ink by ink: `print_where`, `print_2_where`, and `print_worn_where` for the side that has gone. A sticker is a decal.
+- **With the original's textures**: `follow` 9, `soft` 7, masks from its color (`film_where`, `fade_where`, `crumbs_where`, `scuffs_where`) and from its roughness (`mud_where` over 0.8, `haze_where` 0.5 to 0.75, `oil_where` under 0.2).

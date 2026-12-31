@@ -54,6 +54,9 @@ MATERIALS = {
                      "params": {"torn": 0, "scuffs": 0, "grease": 0, "pull": 0}},  # the seams and the rubs: test_worn_leather
     "concrete_painted": {"row": "concrete_painted", "colors": ("#aca495", "#434039"), "rough": (0.76, 0.12), "tone": (2.0, 8.0),
                          "params": {"bare": 0, "pits": 0, "gouges": 0, "film": 0, "relief": 0}},  # what is gone and what lies on it: test_painted_concrete
+    "plastic_aged": {"row": "plastic_matte", "colors": ("#a99f8c", "#803a2a"), "rough": (0.34, 0.24), "tone": (5.0, 17.0), "scale": {"roughness": 0.5},  # on a shining skin the grain of the gloss swings half as far
+                     "params": {"fade": 0, "film": 0, "mud": 0, "mud_bits": 0, "haze": 0, "crumbs": 0, "crumbs_fine": 0, "scuffs": 0, "rub": 0, "relief": 0,
+                                "grain": 1, "gloss_grain": 1, "tooth": 1}},  # what lies on it: test_aged_plastic
     "fabric": {"row": "cloth", "colors": ("#e4633f", "#42493f"), "rough": (0.8, 0.12), "tone": (4.0, 14.0),
                "until": {"normal": 3}},  # beyond the threads the originals' relief is their folds, which wear brings
     "terracotta": {"row": "terracotta", "colors": ("#9b604d", "#b99b74"), "rough": (0.6, 0.12), "tone": (3.0, 10.0), "until": {"normal": 1}},  # relief: its own test
