@@ -76,6 +76,8 @@ border, band_mm, soften. What goes wrong with it:
 | loose earth: the dark gaps between clods, the largest ones, a tone for each | `grunge` `clods` with `output` gaps, big or tone, and the same `size`, `stones` and `seed` as its relief |
 | the print of a label without its white paper | a decal with `"ink": true` |
 | the grooves of a cloth that shows through a coat, where dirt stays | `grunge` `weave` with `output` net |
+| the threads a coat wears off first, as a broken pale grid | `grunge` `weave` with `output` crowns, times two noises |
+| the grooves of a rope or a cord | `grunge` `twist` with `output` gaps |
 | cord or cane wound round a rim, a handle, a pole | `wound` with `lines` of points, `every_m`, `cover` |
 | what an earlier layer painted | `layer:<name>`; the stack so far: `stack:height`, `stack:roughness`, `stack:luminance` |
 | the inside of a vessel | `map:ambient_occlusion_far`, inverted |

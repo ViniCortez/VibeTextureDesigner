@@ -1,6 +1,6 @@
 # Leather and fabric
 
-Classes and materials `leather` and `fabric`. Rule 52 (Poly Haven `Ottoman_01`, 22/12), rule 58 for folds, rule 60 for cloth, rule 76 for old leather (last section).
+Classes and materials `leather` and `fabric`. Rule 52 (Poly Haven `Ottoman_01`, 22/12), rule 58 for folds, rule 60 for cloth, rule 76 for old leather, rule 79 for coated cloth and rope (last section).
 Parameters: `library/materials/README.md`. Worked example: `examples/ottoman`.
 
 ```json
@@ -143,3 +143,27 @@ Material `leather_worn`, class leather: a ball, boots, a satchel, a saddle, a to
 - **With the original's textures** `pull` 0, `tooth` 0.95 over a cleaned normal, and masks read from its color: `torn_where` (what is 4 L* darker than its surroundings and still red) with `follow` 12,
   `panel_tone` and `panel_hue` (the mean of each panel).
 - **Boots, bags.** Darker `color` and a `torn_color` 10 L* under it, `scuffs` 0.6 on toes and corners, roughness 0.65 where it is greased now and then. Mud is a part or a layer of its own.
+
+## Coated cloth that has worn, straps and rope (rule 79)
+
+Tarpaulins, tents, boat covers, bags, hoses: `cloth_coated`. `fabric` is for raw cloth, `rubber_dipped` for the palm of a glove.
+
+```json
+{"object": "old round cover of coated canvas with straps and a rope", "condition": "worn",
+ "parts": [{"name": "cover", "material": "cloth_coated", "params": {"color": [0.6, 0.07, 0.04], "direction": "bend", "print": 1, "print_where": {"source": "decal", "image": "words.png", "at": [0.5, 0.5, 0.9], "normal": [0, 0, 1], "size_m": 0.8, "depth_m": 0.1}}},
+           {"name": "straps", "material": "cloth_coated", "color": "#767575", "params": {"worn": 0.3, "peel": 0, "crowns": 0.1, "covered": 0, "stain": 0.1, "weave": 0.55, "wrinkles": 1, "soft": 2.4}, "where": {"islands": [1, 2]}},
+           {"name": "rope", "material": "rope", "params": {"strands": 6, "lay": 0.0038}, "where": {"islands": [3]}}],
+ "stitches": [{"islands": [4, 5], "inset_mm": 1.5, "pull_mm": 3.5}, {"islands": [1, 2], "inset_mm": 7, "pull_mm": 2}]}
+```
+
+Measured on red coated canvas:
+
+- **One line of color.** From the full red (L* 31, a* 53, b* 40) to the worn cloth (L* 61, a* 10, b* 2); half of it has gone a quarter of the way, a tenth half of it. Chroma spans 33, and a quarter of that lies within 3 mm.
+- **The threads first.** In the deep red a thin pale grid, 3.8 mm wide, broken, each thread with a strength of its own. It follows the cut: along the bow of a ring, so `"direction": "bend"`. On the threads the color goes only
+  part of the way (`thin_color`), in the clouds all of it (`worn_color`).
+- **Gloss is another map.** 0.31 nearly everywhere, 0.5 in a few torn patches that do not follow the pale ones.
+- **Beside a strap** it is 5 L* darker for 2 cm (`covered`); under it, rubbed to the cloth (`under`), which nobody sees unless the strap slips.
+- **Seams** draw the cloth in, with short puckers across them: `"stitches"` with `pull_mm` 3.5 along the borders of the islands.
+- **Straps** are the same skin in grey, crushed: folds of 1 to 3 cm and short creases, tilt 0.35 in the middle (`wrinkles` 1). Two rows of stitches along each side, dark soft stains.
+- **Rope.** A groove every 8 texels at a slant, 35 L* darker than the strand; `strands` is how many grooves one turn meets and sets the slant. The UVs cut it open, and whole strands make the cut close.
+- **With the original's textures**: `follow` 9, `soft` 7, `worn_where` from its color blurred by no more than 0.6 texel, which carries the grid, so `crowns` 0.3; `dull_where` from its roughness; `weave`, `creases` and `wrinkles` 0, because its normal has them.

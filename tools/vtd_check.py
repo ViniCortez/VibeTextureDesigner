@@ -94,6 +94,7 @@ LIMITS = {
     "soaked": (0.03, 4.0, 0.5),  # check 52: share of a label or a board under rust and share of it still white from where it counts, how much yellower (b*) than a plain mix of the two their border is (an old label 15), and share of the original's a build must show
     "broken": (0.196, 0.5, 0.062),  # check 50: share of a relief's bending that its sharpest tenth holds in even noise (broken rock 0.25), how much of the original's lead over it a build must have, and how much an original bends per texel to count as broken (rock 0.070, cast and carved stone 0.055 and less)
     "mold": (0.2, 0.5),  # check 48: share of the original's fine change that comes back a whole number of times round the axis (color 0.28, gloss 0.63 on a tread; 0.00-0.09 on sixteen other props), share of it a build must show
+    "worn_skin": (14.0, 0.6, 0.55, 3.0),  # check 57: chroma an original's cloth spans (10 to 90 %) from where its coat counts as worn, share of that and of its fine part a build must reach, and what "fine" is, in mm
     "two_surfaces": (0.4, 0.6, 0.15),  # check 56: how far apart the gloss of an original's plastic lies (15 to 85 %) from where it is two surfaces, share of that a build must reach, and how far off the dull share may be
     # on the average of five heights
     "coat_gone": (11.0, 0.9, 0.15),  # check 55: how near a coat's color (L*a*b*) still counts as the coat, share of it in the original under which it has gone, and how
@@ -2237,6 +2238,37 @@ def plastic_two_surfaces(job: Job) -> None:
     say = lambda shares: " ".join(f"{v:.0%}" for v in shares)  # noqa: E731
     job.rep.add(words, b - a >= least * (high - low) and gap <= off,
                 f"roughness {a:.2f} to {b:.2f} vs ref {low:.2f} to {high:.2f} (at least {least} of the way); dull from the foot to the top {say(dull[1])} vs ref {say(dull[0])} (apart {gap:.2f}, at most {off})")
+
+
+@check(57, "wear", "a worn coat shows its cloth: full color beside pale, down to the thread", needs=("basecolor", "ref basecolor", "ambient_occlusion"))
+def coat_on_cloth_wears(job: Job) -> None:
+    """Rule 79: the skin of coated cloth (vinyl, rubber, paint) wears in torn clouds and on single threads, so its full color lies beside the
+    pale cloth within millimeters. One even color with a soft tone over it is new cloth. Per fabric part, out of what a strap covers."""
+    words, (apart, least, fine_least, fine_mm) = "a worn coat shows its cloth: full color beside pale, down to the thread", LIMITS["worn_skin"]
+    parts = [p["name"] for p in job.parts if vtd_brief.part_class(p) == "fabric" and p["name"] in job.part_sel]
+    info = job.maps / "mesh_info.json" if job.maps is not None else None
+    known = json.loads(info.read_text(encoding="utf-8")) if info is not None and info.is_file() else {}
+    texel = float(known.get("meters_per_px", 0.0005)) * float(known.get("bake_size", job.size)) / job.size
+    sigma = max(fine_mm / 1000.0 / max(texel, 1e-6), 1.5)
+    for name in parts:
+        sel = job.part_sel[name] & job.covered & (job.map("ambient_occlusion") > 0.5)
+        if sel.sum() < 20000:
+            continue
+        weight = sel.astype(np.float32)
+        near = np.maximum(vtd_morph.gaussian_filter(weight, sigma), 1e-3)
+        found = []
+        for side in ("r", "o"):
+            lab = job.lab(side)
+            chroma = np.hypot(lab[..., 1], lab[..., 2]).astype(np.float32)
+            low, high = np.quantile(chroma[sel], (0.1, 0.9))
+            fine = chroma - vtd_morph.gaussian_filter(chroma * weight, sigma) / near
+            found.append((float(high - low), float(fine[sel].std())))
+        (wide, small), (w, s) = found
+        if wide < apart:
+            job.rep.skip(f"{words}: {name}", f"the original's color is even (chroma spans {wide:.0f}, a worn coat from {apart:.0f})")
+            continue
+        job.rep.add(f"{words}: {name}", w >= least * wide and s >= fine_least * small,
+                    f"chroma spans {w:.0f} vs ref {wide:.0f} (at least {least}x), within {fine_mm:.0f} mm {s:.1f} vs ref {small:.1f} (at least {fine_least}x)")
 
 
 def recipe_maps(recipe_path: Path, recipe: dict) -> Path:

@@ -40,6 +40,7 @@ def test_every_alias_is_a_condition():
     ("rusty can", "tin_can", "tin_rusted"), ("lata enferrujada", "tin_can", "tin_rusted"),
     ("gilded frame", "picture_frame", "gilding"), ("moldura dourada", "picture_frame", "gilding"),
     ("old crate of weathered plastic", "plastic_container", "plastic_aged"), ("bombona de plastico velho", "plastic_container", "plastic_aged"),
+    ("old tent of coated canvas", "fabric_goods", "cloth_coated"), ("barraca de lona emborrachada", "fabric_goods", "cloth_coated"),
     ("old kerb of painted concrete", "barrier", "concrete_painted"), ("mureta pintada velha", "barrier", "concrete_painted"),
     ("old football", "leather_ball", "leather_worn"), ("bola de couro velha", "leather_ball", "leather_worn"), ("worn leather boots", "leather_goods", "leather_worn"),
     ("pneu", "tire", "rubber_aged"), ("galão de plástico", "plastic_container", "plastic"), ("gerador", "generator", "steel_painted"), ("televisão", "television", "steel_painted"),

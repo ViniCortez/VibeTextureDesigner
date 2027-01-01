@@ -80,7 +80,7 @@
   },
   "fabric_goods": {
    "keywords": ["life jacket", "life vest", "vest", "jacket", "coat", "hat", "cap", "backpack", "bag", "tote", "tent", "tarp", "sack", "flag", "glove", "sail", "awning", "colete", "colete salva-vidas", "jaqueta", "casaco", "chapeu", "bone", "mochila", "bolsa", "barraca", "saco", "bandeira", "luva", "vela", "toldo"],
-   "strong": ["fabric", "cloth", "canvas", "nylon", "cotton", "denim", "life jacket", "life vest", "colete salva-vidas", "tecido", "lona", "algodao", "jeans"],
+   "strong": ["coated canvas", "coated cloth", "coated fabric", "vinyl cloth", "oilcloth", "tarpaulin", "lona revestida", "lona emborrachada", "lona vinilica", "fabric", "cloth", "canvas", "nylon", "cotton", "denim", "life jacket", "life vest", "colete salva-vidas", "tecido", "lona", "algodao", "jeans"],
    "condition": "used",
    "parts": [
     {"name": "cloth", "material": "fabric", "color": "#7d7a68", "roughness": 0.7, "params": {"shade": 0.4}},
@@ -390,6 +390,8 @@
   "terracotta": {"words": ["terracotta", "clay", "unglazed", "terracota", "barro", "argila"], "color": "#ab6a50", "roughness": 0.6},
   "marble": {"words": ["marble", "alabaster", "travertine", "polished stone", "marmore", "alabastro", "travertino", "pedra polida"], "color": "#a9a398", "roughness": 0.26},
   "plastic_aged": {"words": ["old plastic", "aged plastic", "weathered plastic", "muddy plastic", "dirty plastic", "plastico velho", "plastico gasto", "plastico desbotado", "plastico sujo"], "color": "#8a867b", "roughness": 0.34},
+  "cloth_coated": {"words": ["coated cloth", "coated canvas", "coated fabric", "vinyl cloth", "pvc cloth", "oilcloth", "tarpaulin", "lona revestida", "lona emborrachada", "lona vinilica", "lona plastica", "encerado"], "color": "#991109", "roughness": 0.31},
+  "rope": {"words": ["hemp rope", "laid rope", "nylon rope", "twine", "sisal", "corda de sisal", "corda de nylon", "barbante"], "color": "#a79f86", "roughness": 0.6},
   "concrete_painted": {"words": ["painted concrete", "painted cement", "painted kerb", "painted curb", "concreto pintado", "cimento pintado", "guia pintada", "meio fio pintado", "mureta pintada", "barreira pintada"], "color": "#aca495", "roughness": 0.76},
   "stone_weathered": {"words": ["weathered stone", "weathered concrete", "old concrete", "old stone", "cast stone", "mossy", "moss", "algae", "lichen", "pedra velha", "concreto velho", "pedra gasta", "musgo", "limo", "liquen"], "color": "#9c8f7d", "roughness": 0.98},
   "rock": {"words": ["natural rock", "raw rock", "broken rock", "slate", "granite", "basalt", "rocha", "pedra bruta", "granito bruto", "ardosia", "basalto"], "color": "#7b6a5b", "roughness": 0.86},

@@ -92,6 +92,10 @@ MATERIALS = {
              "scale": {"color": 0.5}, "params": {"knit": 0, "holes": 0, "fade": 0}},  # the loops: test_knit
     "rubber_dipped": {"row": "rubber_dipped", "colors": ("#302e2e", "#7a4a3a"), "rough": (0.65, 0.16), "tone": (2.0, 9.0), "until": {"normal": 3},
                       "params": {"grid": 0, "earth": 0, "stain": 0, "lint": 0, "worn": 0}},  # the grid and the earth: test_knit
+    "cloth_coated": {"row": "cloth_coated", "colors": ("#a5281c", "#5d6a52"), "rough": (0.31, 0.12), "tone": (1.5, 9.0), "until": {"normal": 3}, "scale": {"normal": 0.8, "roughness": 1.0},
+                     "params": {"worn": 0, "crowns": 0, "peel": 0, "lines": 0, "dull": 0, "covered": 0, "weave": 0, "creases": 0, "gloss_grain": 1}},  # the wear: test_coated_cloth
+    "rope": {"row": "cloth", "colors": ("#aea48a", "#6d7f92"), "rough": (0.6, 0.12), "tone": (1.0, 12.0), "until": {"normal": 1}, "scale": {"color": 0.7, "roughness": 0.4, "normal": 0.5},
+             "params": {"grooves": 0, "relief": 0, "worn": 0, "soiled": 0}},  # the strands: test_coated_cloth
     "wicker": {"row": "wood_aged", "colors": ("#b38554", "#8c6a44"), "rough": (0.42, 0.14), "tone": (4.0, 14.0), "until": {"normal": 3},
                "params": {"pieces": 0, "specks": 0, "streaks": 0, "shade": 0, "relief": 0}},  # the strips: test_wicker
     "cane_bound": {"row": "wood_aged", "colors": ("#cca875", "#8c6a44"), "rough": (0.5, 0.14), "tone": (6.0, 22.0), "until": {"normal": 3},
@@ -439,7 +443,7 @@ def test_denim_has_two_colors_and_a_coated_nylon_one(close, tmp_path):
     assert light[1.0].std() > 2.5 * light[0.0].std()
 
 
-UNHEARD = {("cardboard", "wrinkles"), ("fabric", "yarn"), ("packing_tape", "wrinkles")}  # their looks were tuned without it: change them with their originals
+UNHEARD = {("cardboard", "wrinkles"), ("fabric", "yarn"), ("packing_tape", "wrinkles"), ("plastic_aged", "grain"), ("zinc_weathered", "crust")}  # their looks were tuned without it: change them with their originals
 
 
 @pytest.mark.parametrize("name", MATERIALS)
@@ -452,5 +456,8 @@ def test_a_detail_reaches_what_it_names(name):
         details = layer.get("detail") or []
         for detail in details if isinstance(details, list) else [details]:
             wants = {channel for key, channel in (("color", "basecolor"), ("roughness", "roughness")) if detail.get(key)}
-            if detail.get("source") != "spectrum" and (name, layer["name"]) not in UNHEARD:
+            amount = detail.get("amount", 1)
+            if detail.get("source") == "spectrum":  # its amounts stand for the keys
+                wants = {"roughness"} if (amount.get("roughness", 1) if isinstance(amount, dict) else amount) else set()
+            if (name, layer["name"]) not in UNHEARD:
                 assert wants <= has, (layer["name"], wants - has)

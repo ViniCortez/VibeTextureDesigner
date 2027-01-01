@@ -40,6 +40,8 @@
   "leather":         {"relief": 1.0,  "surface": "textured", "roughness": [0.35, 0.8], "why": "the grain is real relief you can feel (cells raised over a crevice network, fine normal about 0.016 at 1-3 texels on Poly Haven Ottoman_01); satin 0.36-0.44 where it is used and touched, 0.7-0.8 in the gaps nobody reaches (rule 52)"},
   "leather_worn":    {"relief": 1.0,  "surface": "textured", "roughness": [0.5, 0.95], "why": "a dry hide without its finish: fine tooth at 1-4 texels, no net of cells and no cut scratches; scuffs change the color and hardly the relief"},
   "plastic_aged": {"relief": 1.0,  "surface": "textured", "roughness": [0.25, 0.97], "why": "the grain of the mold, worn and swollen, felt at one to four texels; the crust of dried mud is thin and shows in the gloss more than in the relief"},
+  "cloth_coated": {"relief": 1.0,  "surface": "textured", "roughness": [0.25, 0.75], "why": "a smooth skin over threads: half glossy, the weave felt faintly through it, dull only where the skin wore off in torn patches"},
+  "rope": {"relief": 1.0,  "surface": "textured", "roughness": [0.5, 0.95], "why": "strands wound at a slant: a groove every few millimeters is the whole relief"},
   "concrete_painted": {"relief": 1.0,  "surface": "textured", "roughness": [0.55, 0.95], "why": "pores and sand show through a thin coat: relief at every size from a grain to a broken edge; dirt and film change the color and hardly the relief"},
   "packing_tape":    {"relief": 0.5,  "surface": "smooth", "roughness": [0.35, 0.55], "why": "a plastic film glued on paper: glossier than the board (0.41-0.49 on cardboard_box_01) with the paper's cockle and its own wrinkles showing through"}
  },
