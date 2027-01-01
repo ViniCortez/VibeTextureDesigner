@@ -1090,7 +1090,7 @@ class MaskContext:
                     raise SystemExit(f"direction 'grain' needs {path} (vtd_prop.py build writes it)")
                 own["grain"] = self._fit(read_float(path, True)) * 2.0 - 1.0
             data = vtd_grunge.generate(name, self.meters(), valid, own, normals=self.world_normals(), style=style,
-                                       lattice=self.lattice_texel(), labels=self.labels() if name in ("weave", "knit") else None)
+                                       lattice=self.lattice_texel(), labels=self.labels() if name in ("weave", "knit", "twist") else None)
             return np.where(valid, data, 0.0)
         if "name" not in params:
             raise SystemExit(f"a grunge mask needs a \"name\": {', '.join(sorted(vtd_grunge.REGISTRY))}")

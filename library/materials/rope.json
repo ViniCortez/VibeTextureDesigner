@@ -1,0 +1,223 @@
+{
+ "name": "rope",
+ "description": "Laid rope, cord, string or cable: strands that wind round each other at a slant, with a dark groove between every two. Hemp, sisal, cotton, nylon; the grooves hold shade, dirt and the green of wet years, the crowns are rubbed pale.",
+ "params": {
+  "color": {
+   "default": [
+    0.693,
+    0.616,
+    0.539
+   ],
+   "doc": "of the strands (sRGB 0-1): hemp #b09a72, cotton #cfc6b0, blue nylon #2f5f8c"
+  },
+  "roughness": {
+   "default": 0.6,
+   "doc": "nylon 0.6, hemp 0.8"
+  },
+  "groove_color": {
+   "default": [
+    0.299,
+    0.31,
+    0.255
+   ],
+   "doc": "of the grooves: shade and dirt; green lab(33,-26,22) after wet years"
+  },
+  "grooves": {
+   "default": 0.9,
+   "min": 0,
+   "max": 1,
+   "doc": "how much of that lies in them"
+  },
+  "lay": {
+   "default": 0.0055,
+   "doc": "along the rope from one groove to the next, in meters: about half its thickness"
+  },
+  "strands": {
+   "default": 3,
+   "doc": "how many grooves one turn meets: 3 laid, 6 a finer lay or a cable, 12 a sheath"
+  },
+  "left": {
+   "default": false,
+   "doc": "true winds it the other way"
+  },
+  "worn": {
+   "default": 0.3,
+   "min": 0,
+   "max": 1,
+   "doc": "share of the crowns rubbed pale and hairy"
+  },
+  "soiled": {
+   "default": 0.25,
+   "min": 0,
+   "max": 1,
+   "doc": "share that is darker with hands and weather, in long stretches"
+  },
+  "relief": {
+   "default": 1.0,
+   "doc": "depth of the grooves; low when the original's normal has them"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   }
+  },
+  {
+   "name": "strand_tone",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "twist",
+    "size": "$lay",
+    "strands": "$strands",
+    "left": "$left",
+    "uneven": 0.4,
+    "output": "tone",
+    "noise_style": "natural",
+    "seed": "$seed",
+    "color": 0.05,
+    "roughness": 0.01
+   }
+  },
+  {
+   "name": "soiled",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.5,
+   "adjust": {
+    "tint": [
+     0.86,
+     0.84,
+     0.8
+    ],
+    "roughness": 0.02
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$soiled",
+    "size_m": 0.05,
+    "keep": 0.7,
+    "uneven": 0.5,
+    "soft": 2.5,
+    "seed": 2,
+    "drivers": []
+   }
+  },
+  {
+   "name": "crowns",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.5,
+   "adjust": {
+    "tint": [
+     1.12,
+     1.12,
+     1.12
+    ]
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$worn",
+    "size_m": 0.006,
+    "keep": 0.85,
+    "uneven": 0.8,
+    "soft": 0.8,
+    "seed": 3,
+    "drivers": [],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "grunge",
+       "name": "twist",
+       "size": "$lay",
+       "strands": "$strands",
+       "left": "$left",
+       "uneven": 0.4,
+       "output": "gaps",
+       "noise_style": "natural",
+       "seed": "$seed",
+       "invert": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "grooves",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$grooves",
+   "fill": {
+    "basecolor": "$groove_color"
+   },
+   "adjust": {
+    "roughness": 0.08
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "twist",
+    "size": "$lay",
+    "strands": "$strands",
+    "left": "$left",
+    "uneven": 0.4,
+    "output": "gaps",
+    "noise_style": "natural",
+    "seed": "$seed"
+   }
+  },
+  {
+   "name": "strands",
+   "crisp": 0,
+   "thin": false,
+   "relief": 1,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "opacity": "$relief",
+   "detail": {
+    "source": "grunge",
+    "name": "twist",
+    "size": "$lay",
+    "strands": "$strands",
+    "left": "$left",
+    "uneven": 0.4,
+    "output": "relief",
+    "noise_style": "natural",
+    "seed": "$seed",
+    "depth_mm": 0.5
+   }
+  },
+  {
+   "name": "grain",
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "cloth",
+    "seed": "$seed",
+    "amount": {
+     "color": 0.4,
+     "roughness": 0.4,
+     "normal": 0.5
+    }
+   }
+  }
+ ]
+}

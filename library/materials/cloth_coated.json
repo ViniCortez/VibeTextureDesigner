@@ -1,0 +1,1000 @@
+{
+ "name": "cloth_coated",
+ "description": "Woven cloth under a skin of vinyl, rubber or paint that has worn for years: a tarpaulin, a tent, a boat cover, a bag, a canvas hose, straps and reflective bands. The skin goes pale in clouds, and inside them first on the threads: a broken fine grid, torn specks, thin dried peels. What is left keeps its full color. It stays half glossy, dull only in torn patches.",
+ "params": {
+  "color": {
+   "default": [
+    0.594,
+    0.04,
+    0.053
+   ],
+   "doc": "of the whole skin (sRGB 0-1), at its deepest: red #991109, navy #1c2f52, olive #4a4b2c, grey #76757a"
+  },
+  "roughness": {
+   "default": 0.31,
+   "doc": "of the skin: vinyl 0.3, rubber 0.45, wax or paint 0.55"
+  },
+  "worn_color": {
+   "default": [
+    0.653,
+    0.553,
+    0.565
+   ],
+   "doc": "what the color goes to where the skin is worn: the pale cloth with a breath of the old color"
+  },
+  "thin_color": {
+   "default": [
+    0.73,
+    0.496,
+    0.492
+   ],
+   "doc": "what it goes to on the threads, where the skin is only thin: less far than worn_color"
+  },
+  "worn": {
+   "default": 0.4,
+   "min": 0,
+   "max": 1,
+   "doc": "share under the pale clouds: 0.15 cared for, 0.5 years outdoors"
+  },
+  "wear": {
+   "default": 0.24,
+   "min": 0,
+   "max": 1,
+   "doc": "how pale the clouds are; 0.35 with a mask made from an original"
+  },
+  "worn_where": {
+   "default": {
+    "source": "noise",
+    "size_m": 0.11,
+    "octaves": 3,
+    "gain": 0.5,
+    "noise_style": "natural",
+    "seed": 11,
+    "levels": [
+     0.3,
+     0.7
+    ]
+   },
+   "doc": "where it wears first (white = more): default large clouds of its own"
+  },
+  "crowns": {
+   "default": 0.6,
+   "min": 0,
+   "max": 1,
+   "doc": "how clearly the single threads show in pale, as a broken grid"
+  },
+  "peel": {
+   "default": 0.15,
+   "min": 0,
+   "max": 0.5,
+   "doc": "share of thin dried peels with a clear outline, and of flecks"
+  },
+  "covered": {
+   "default": 0.8,
+   "min": 0,
+   "max": 1,
+   "doc": "how dark it stays beside a strap, a hem or a fold, where nothing is ever wiped"
+  },
+  "under": {
+   "default": 0,
+   "min": 0,
+   "max": 1,
+   "doc": "how far the skin is rubbed down to the cloth under a strap or a clamp, seen when that is off or slips"
+  },
+  "lines": {
+   "default": 0.5,
+   "min": 0,
+   "max": 1,
+   "doc": "pale lines and specks where it was folded or rubbed, in color"
+  },
+  "dull": {
+   "default": 0.16,
+   "min": 0,
+   "max": 1,
+   "doc": "share that lost its gloss, in torn patches"
+  },
+  "dull_where": {
+   "default": {
+    "source": "noise",
+    "size_m": 0.09,
+    "octaves": 3,
+    "gain": 0.5,
+    "noise_style": "natural",
+    "seed": 12,
+    "levels": [
+     0.35,
+     0.7
+    ]
+   },
+   "doc": "where that is"
+  },
+  "follow": {
+   "default": 1.3,
+   "doc": "how strictly all that keeps to its places: 2, or 9 with masks made from an original"
+  },
+  "soft": {
+   "default": 1.1,
+   "doc": "how softly the clouds end: 3, or 7 with masks made from an original"
+  },
+  "stain": {
+   "default": 0,
+   "min": 0,
+   "max": 1,
+   "doc": "share under dark soft stains: old straps and light cloth 0.1"
+  },
+  "stain_where": {
+   "default": {
+    "source": "noise",
+    "size_m": 0.06,
+    "octaves": 3,
+    "gain": 0.5,
+    "noise_style": "natural",
+    "seed": 13,
+    "levels": [
+     0.35,
+     0.7
+    ]
+   },
+   "doc": "where they are"
+  },
+  "stain_color": {
+   "default": [
+    0.344,
+    0.305,
+    0.302
+   ],
+   "doc": "of the stains"
+  },
+  "print": {
+   "default": 0,
+   "min": 0,
+   "max": 1,
+   "doc": "1: stencilled words or signs in the places of print_where; they wear with the skin"
+  },
+  "print_where": {
+   "default": {
+    "source": "noise",
+    "size_m": 0.1,
+    "levels": [
+     2,
+     3
+    ]
+   },
+   "doc": "the ink: {\"source\": \"decal\", \"image\": ...} or a mask"
+  },
+  "print_color": {
+   "default": [
+    0.725,
+    0.571,
+    0.576
+   ],
+   "doc": "of the ink"
+  },
+  "print_worn": {
+   "default": 0.15,
+   "min": 0,
+   "max": 1,
+   "doc": "share of it that has gone"
+  },
+  "torn": {
+   "default": 0,
+   "min": 0,
+   "max": 1,
+   "doc": "1: the cloth is torn open in the places of torn_where"
+  },
+  "torn_where": {
+   "default": {
+    "source": "noise",
+    "size_m": 0.1,
+    "levels": [
+     2,
+     3
+    ]
+   },
+   "doc": "the tears, as a mask or a decal"
+  },
+  "torn_color": {
+   "default": [
+    0.683,
+    0.694,
+    0.695
+   ],
+   "doc": "of the bare cloth and padding inside"
+  },
+  "thread": {
+   "default": 0.0024,
+   "doc": "from one thread to the next, in meters: 0.0012 nylon, 0.0024 canvas"
+  },
+  "pattern": {
+   "default": "plain",
+   "doc": "of the weave"
+  },
+  "direction": {
+   "default": "uv",
+   "doc": "how the threads run: \"uv\", \"grain\" along a strap, \"bend\" round a ring"
+  },
+  "weave": {
+   "default": 0.25,
+   "doc": "how clearly the threads are felt through the skin: 0.25 thick vinyl, 1 a thin coat, 2 webbing"
+  },
+  "wrinkles": {
+   "default": 0,
+   "min": 0,
+   "max": 2,
+   "doc": "crushed folds: 0 stretched over something, 1 a strap or a cover that has been pulled and pressed for years"
+  },
+  "creases": {
+   "default": 1.0,
+   "doc": "the hair-fine dents of a skin that has gone stiff"
+  },
+  "grain": {
+   "default": 1.0,
+   "doc": "the fine grain in color"
+  },
+  "gloss_grain": {
+   "default": 0.9,
+   "doc": "the fine grain in gloss"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   }
+  },
+  {
+   "name": "cloud",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$wear",
+   "fill": {
+    "basecolor": "$worn_color"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$worn",
+    "size_m": 0.03,
+    "keep": 0.92,
+    "uneven": 0.6,
+    "soft": "$soft",
+    "seed": 25,
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$worn_where"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "torn_fine",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$wear",
+   "fill": {
+    "basecolor": "$worn_color"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$worn",
+    "size_m": 0.0045,
+    "keep": 0.92,
+    "uneven": 0.9,
+    "soft": 0.7,
+    "seed": 26,
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$worn_where"
+      }
+     },
+     {
+      "weight": 1.2,
+      "mask": {
+       "source": "layer:cloud"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "crowns",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$crowns",
+   "fill": {
+    "basecolor": "$thin_color"
+   },
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "weave",
+     "size": 0.0038,
+     "pattern": "$pattern",
+     "direction": "$direction",
+     "ribs": 0.75,
+     "uneven": 0.5,
+     "output": "crowns",
+     "noise_style": "natural",
+     "seed": 3
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.03,
+       "octaves": 5,
+       "gain": 0.6,
+       "noise_style": "natural",
+       "seed": 27,
+       "levels": [
+        0.2,
+        0.6
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.004,
+       "octaves": 4,
+       "gain": 0.7,
+       "noise_style": "natural",
+       "seed": 28,
+       "levels": [
+        0.05,
+        0.55
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "peels",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.34,
+   "fill": {
+    "basecolor": "$worn_color"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$peel",
+    "size_m": 0.016,
+    "keep": 0.55,
+    "uneven": 1.2,
+    "soft": 0.18,
+    "seed": 29,
+    "drivers": [
+     {
+      "weight": 1.0,
+      "mask": {
+       "source": "$worn_where"
+      }
+     },
+     {
+      "weight": 1.0,
+      "mask": {
+       "source": "noise",
+       "size_m": 0.07,
+       "octaves": 3,
+       "gain": 0.5,
+       "noise_style": "natural",
+       "seed": 30,
+       "levels": [
+        0.35,
+        0.7
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "peel_rims",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.16,
+   "fill": {
+    "basecolor": "$worn_color"
+   },
+   "mask": {
+    "source": "layer:peels",
+    "band_mm": [
+     -1.2,
+     0.2
+    ],
+    "band_soft_mm": 0.7,
+    "band_rough": 0.5,
+    "band_seed": 4
+   }
+  },
+  {
+   "name": "flecks",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.3,
+   "fill": {
+    "basecolor": "$worn_color"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$peel",
+    "size_m": 0.0032,
+    "keep": 0.9,
+    "uneven": 0.9,
+    "soft": 0.6,
+    "seed": 44,
+    "drivers": [
+     {
+      "weight": 1.0,
+      "mask": {
+       "source": "$worn_where"
+      }
+     },
+     {
+      "weight": 1.0,
+      "mask": {
+       "source": "noise",
+       "size_m": 0.03,
+       "octaves": 4,
+       "gain": 0.6,
+       "noise_style": "natural",
+       "seed": 45,
+       "levels": [
+        0.35,
+        0.65
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "rubs",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$lines",
+   "fill": {
+    "basecolor": "$worn_color"
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "scuffs",
+    "noise_style": "natural",
+    "seed": 31,
+    "density": 0.35,
+    "length": 0.05,
+    "width": 0.008,
+    "line": 0.0012,
+    "gather": 0.6,
+    "levels": [
+     0,
+     1.6
+    ]
+   }
+  },
+  {
+   "name": "lines",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$lines",
+   "fill": {
+    "basecolor": "$worn_color"
+   },
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "cracks",
+     "noise_style": "natural",
+     "seed": 32,
+     "density": 0.35,
+     "width": 0.0014,
+     "fine": 0.5,
+     "levels": [
+      0.3,
+      0.8
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.02,
+       "octaves": 4,
+       "gain": 0.6,
+       "noise_style": "natural",
+       "seed": 33,
+       "levels": [
+        0.42,
+        0.6
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "specks",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$lines",
+   "fill": {
+    "basecolor": "$worn_color"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": 0.005,
+    "size_m": 0.0042,
+    "keep": 0.8,
+    "uneven": 1.3,
+    "soft": 1.0,
+    "seed": 34,
+    "drivers": [
+     {
+      "weight": 1.0,
+      "mask": {
+       "source": "noise",
+       "size_m": 0.05,
+       "octaves": 3,
+       "gain": 0.5,
+       "noise_style": "natural",
+       "seed": 35,
+       "levels": [
+        0.35,
+        0.7
+       ]
+      }
+     }
+    ],
+    "shape": "colonies"
+   }
+  },
+  {
+   "name": "kept",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.4,
+   "fill": {
+    "basecolor": "$color"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": 0.16,
+    "size_m": 0.0034,
+    "keep": 0.9,
+    "uneven": 0.9,
+    "soft": 0.5,
+    "seed": 48,
+    "drivers": [
+     {
+      "weight": 1.0,
+      "mask": {
+       "source": "layer:cloud"
+      }
+     },
+     {
+      "weight": 1.0,
+      "mask": {
+       "source": "noise",
+       "size_m": 0.03,
+       "octaves": 4,
+       "gain": 0.6,
+       "noise_style": "natural",
+       "seed": 49,
+       "levels": [
+        0.35,
+        0.65
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "print",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$print",
+   "fill": {
+    "basecolor": "$print_color"
+   },
+   "mask": {
+    "source": {
+     "source": "$print_where"
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "dissolve",
+       "share": "$print_worn",
+       "size_m": 0.006,
+       "keep": 0.88,
+       "uneven": 0.9,
+       "soft": 0.5,
+       "seed": 36,
+       "drivers": []
+      },
+      "invert": true
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.03,
+       "octaves": 4,
+       "gain": 0.6,
+       "noise_style": "natural",
+       "seed": 37,
+       "levels": [
+        0.0,
+        0.6
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.0045,
+       "octaves": 5,
+       "gain": 0.7,
+       "noise_style": "natural",
+       "seed": 51,
+       "levels": [
+        -0.35,
+        0.5
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "covered",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$covered",
+   "adjust": {
+    "tint": [
+     0.72,
+     0.74,
+     0.78
+    ]
+   },
+   "mask": {
+    "source": {
+     "source": "near",
+     "of": {
+      "source": "map:ambient_occlusion",
+      "levels": [
+       0.55,
+       0.45
+      ]
+     },
+     "reach_m": 0.022
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.012,
+       "octaves": 5,
+       "gain": 0.65,
+       "noise_style": "natural",
+       "seed": 46,
+       "levels": [
+        -0.25,
+        0.55
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "stain",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.6,
+   "fill": {
+    "basecolor": "$stain_color"
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$stain",
+    "size_m": 0.022,
+    "keep": 0.84,
+    "uneven": 0.6,
+    "soft": "$soft",
+    "seed": 38,
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$stain_where"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "under",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$under",
+   "fill": {
+    "basecolor": "$worn_color"
+   },
+   "mask": {
+    "source": {
+     "source": "map:ambient_occlusion",
+     "levels": [
+      0.3,
+      0.05
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.02,
+       "octaves": 5,
+       "gain": 0.65,
+       "noise_style": "natural",
+       "seed": 50,
+       "levels": [
+        0.1,
+        0.5
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "dull",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.66,
+   "fill": {
+    "roughness": 0.56
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$dull",
+    "size_m": 0.02,
+    "keep": 0.9,
+    "uneven": 0.9,
+    "soft": 0.9,
+    "seed": 39,
+    "drivers": [
+     {
+      "weight": "$follow",
+      "mask": {
+       "source": "$dull_where"
+      }
+     }
+    ],
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "map:ambient_occlusion",
+       "levels": [
+        0.45,
+        0.9
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "torn",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$torn",
+   "fill": {
+    "basecolor": "$torn_color",
+    "roughness": 0.62
+   },
+   "mask": {
+    "source": "$torn_where"
+   }
+  },
+  {
+   "name": "torn_shade",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$torn",
+   "adjust": {
+    "tint": [
+     0.5,
+     0.52,
+     0.52
+    ]
+   },
+   "mask": {
+    "source": {
+     "source": "$torn_where"
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.012,
+       "octaves": 3,
+       "gain": 0.5,
+       "noise_style": "natural",
+       "seed": 40,
+       "levels": [
+        0.5,
+        0.9
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "torn_edge",
+   "crisp": 0,
+   "thin": false,
+   "relief": 1,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "opacity": "$torn",
+   "detail": {
+    "source": "$torn_where",
+    "blur": 1.2,
+    "depth_mm": -0.7
+   }
+  },
+  {
+   "name": "weave",
+   "crisp": 0,
+   "thin": false,
+   "relief": 1,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "opacity": "$weave",
+   "detail": {
+    "source": "grunge",
+    "name": "weave",
+    "size": "$thread",
+    "pattern": "$pattern",
+    "direction": "$direction",
+    "ribs": 0.75,
+    "uneven": 0.5,
+    "output": "relief",
+    "noise_style": "natural",
+    "seed": "$seed",
+    "depth_mm": 3.5
+   }
+  },
+  {
+   "name": "creases",
+   "crisp": 0,
+   "thin": false,
+   "relief": 1,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "opacity": "$creases",
+   "detail": {
+    "source": "grunge",
+    "name": "wrinkles",
+    "noise_style": "natural",
+    "seed": 41,
+    "length": 0.014,
+    "width": 0.0007,
+    "density": 0.8,
+    "power": 1.2,
+    "depth_mm": 0.9
+   }
+  },
+  {
+   "name": "wrinkles",
+   "crisp": 0,
+   "thin": false,
+   "relief": 1,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "opacity": "$wrinkles",
+   "detail": {
+    "source": "grunge",
+    "name": "folds",
+    "noise_style": "natural",
+    "seed": 42,
+    "size": 0.034,
+    "length": 1.6,
+    "slant": 1.0,
+    "puff": 0.35,
+    "depth_mm": 9
+   }
+  },
+  {
+   "name": "wrinkles_small",
+   "crisp": 0,
+   "thin": false,
+   "relief": 1,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "opacity": "$wrinkles",
+   "detail": {
+    "source": "grunge",
+    "name": "wrinkles",
+    "noise_style": "natural",
+    "seed": 43,
+    "length": 0.034,
+    "width": 0.0024,
+    "density": 1.0,
+    "power": 1.6,
+    "depth_mm": 5
+   }
+  },
+  {
+   "name": "wrinkles_fine",
+   "crisp": 0,
+   "thin": false,
+   "relief": 1,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "opacity": "$wrinkles",
+   "detail": {
+    "source": "grunge",
+    "name": "wrinkles",
+    "noise_style": "natural",
+    "seed": 47,
+    "length": 0.015,
+    "width": 0.0011,
+    "density": 1.0,
+    "power": 0.9,
+    "depth_mm": 2.6
+   }
+  },
+  {
+   "name": "grain",
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "cloth_coated",
+    "seed": "$seed",
+    "amount": {
+     "color": "$grain",
+     "roughness": "$gloss_grain",
+     "normal": 0.8,
+     "hue": 0.6
+    }
+   }
+  }
+ ]
+}

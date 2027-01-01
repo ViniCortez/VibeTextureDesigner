@@ -77,6 +77,8 @@
   "leather": {"shelter": {"tint": 0.94, "saturation": -0.05, "gloss": 0.35}, "touch": {"tint": 1.01, "gloss": -0.03}, "ground": {"tint": 0.98, "gloss": 0.04}, "face": {"color": 0.03, "roughness": 0.03, "drift": 0.5}},
   "leather_worn": {"shelter": {"tint": 0.95, "gloss": 0.01}, "touch": {"tint": 1.0, "gloss": 0.0}, "ground": {"tint": 1.0, "gloss": 0.0}, "face": {"color": 0.0, "roughness": 0.0, "drift": 0.2}},
   "plastic_aged": {"shelter": {"tint": 0.97, "gloss": 0.02}, "touch": {"tint": 1.0, "gloss": -0.03}, "ground": {"tint": 1.0, "gloss": 0.0}, "face": {"color": 0.0, "roughness": 0.0, "drift": 0.2}},
+  "cloth_coated": {"shelter": {"tint": 0.97, "gloss": 0.02}, "touch": {"tint": 1.0, "gloss": -0.03}, "ground": {"tint": 1.0, "gloss": 0.0}, "face": {"color": 0.0, "roughness": 0.0, "drift": 0.2}},
+  "rope": {"shelter": {"tint": 0.97, "gloss": 0.0}, "touch": {"tint": 1.0, "gloss": -0.03}, "ground": {"tint": 1.0, "gloss": 0.0}, "face": {"color": 0.0, "roughness": 0.0, "drift": 0.2}},
   "concrete_painted": {"shelter": {"tint": 0.97, "gloss": 0.01}, "touch": {"tint": 1.0, "gloss": 0.0}, "ground": {"tint": 1.0, "gloss": 0.0}, "face": {"color": 0.0, "roughness": 0.0, "drift": 0.2}},
   "paper":   {"shelter": {"tint": 0.8, "saturation": -0.15, "gloss": 0.3}, "touch": {"tint": 1.02, "saturation": -0.1, "gloss": -0.03}, "ground": {"tint": 0.94, "saturation": -0.08, "gloss": 0.08}, "face": {"color": 0.05, "roughness": 0.012, "drift": 1.6}},
   "fabric":  {"shelter": {"tint": 0.97, "saturation": 0.0, "gloss": 0.0}, "touch": {"tint": 1.0, "saturation": 0.0, "gloss": 0.0}, "ground": {"tint": 0.97, "saturation": -0.03, "gloss": 0.05}, "face": {"color": 0.02, "drift": 0.5}},
@@ -119,7 +121,7 @@
     "mask": {"source": "grunge", "name": "folds", "size": 0.09, "slant": 0.8, "puff": 0.2, "seed": 34, "levels": [0.5, 0.85],
              "ops": [{"op": "multiply", "source": "map:island_edge", "levels": [-0.18, 0.7]},
                      {"op": "multiply", "source": "noise", "size_m": 0.09, "octaves": 4, "seed": 36, "levels": [0.35, 0.7]}]}},
-   {"classes": ["fabric"], "not_on": ["knit"], "feature": true, "effect": "wear", "why": "a cover over padding is pulled at its seams: soft folds run in from there and die out, the middle of a panel is calm",
+   {"classes": ["fabric"], "not_on": ["knit", "cloth_coated", "rope"], "feature": true, "effect": "wear", "why": "a cover over padding is pulled at its seams: soft folds run in from there and die out, the middle of a panel is calm",
     "opacity": 1.0, "crisp": 0, "relief": 1,
     "mask": {"source": "map:island_edge", "levels": [0.0, 0.95], "ops": [{"op": "multiply", "source": "noise", "size_m": 0.25, "octaves": 2, "seed": 35, "levels": [0.35, 0.62]}]},
     "detail": {"source": "grunge", "name": "folds", "size": 0.07, "slant": 0.8, "puff": 0.2, "seed": 34, "depth_mm": 13}}
@@ -143,7 +145,7 @@
    {"classes": ["wood"], "not_on": ["wood_aged", "wicker", "cane_bound", "tree_bark", "rock", "soil", "chipboard"], "effect": "fade", "why": "old wood greys and dries out",
     "adjust": {"brightness": 0.05, "saturation": -0.42, "roughness": 0.14}, "opacity": 0.85, "crisp": 0, "thin": false,
     "mask": {"source": "preset", "name": "sun_fade", "params": {"levels_high": 0.55, "seed": 21}}},
-   {"classes": ["fabric"], "not_on": ["knit"], "effect": "fade", "why": "the sun takes the color out of the dye and leaves its lightness: the middle of a panel first, the seams, where the cloth is double and turned away, last",
+   {"classes": ["fabric"], "not_on": ["knit", "cloth_coated", "rope"], "effect": "fade", "why": "the sun takes the color out of the dye and leaves its lightness: the middle of a panel first, the seams, where the cloth is double and turned away, last",
     "adjust": {"saturation": -0.2, "brightness": 0.04, "roughness": 0.02}, "opacity": 1.0, "crisp": 0, "thin": false,
     "mask": {"source": {"source": "map:island_edge", "levels": [0.95, 0.0]}, "ops": [{"op": "average", "source": "noise", "size_m": 0.14, "octaves": 6, "gain": 0.5, "noise_detail": 0.3, "seed": 21, "levels": [0.3, 0.7]}], "levels": [0.12, 0.92]}},
    {"classes": ["paint", "paper", "rubber", "leather"], "not_on": ["paper_label", "rubber_aged", "rubber_dipped", "gilding", "leather_worn"], "effect": "fade", "why": "sun and rain bleach what looks up at the sky first, the walls less",
@@ -205,7 +207,7 @@
              "ops": [{"op": "multiply", "source": "map:shelter", "levels": [0.42, 0.25]},
                      {"op": "max", "source": "map:curvature_wide", "levels": [0.6, 0.95]},
                      {"op": "multiply", "source": "noise", "size_m": 0.07, "octaves": 5, "seed": 3, "levels": [0.33, 0.66]}]}},
-   {"classes": ["fabric"], "not_on": ["knit"], "effect": "wear", "amount": "share", "why": "the dye rubs off along welts and corners",
+   {"classes": ["fabric"], "not_on": ["knit", "cloth_coated", "rope"], "effect": "wear", "amount": "share", "why": "the dye rubs off along welts and corners",
     "adjust": {"tint": [1.25, 1.22, 1.2], "saturation": -0.1, "roughness": -0.03}, "opacity": 0.8,
     "mask": {"source": "preset", "name": "edge_wear", "params": {"share": 0.03, "seed": 3}}},
    {"classes": ["rubber"], "not_on": ["rubber_aged", "rubber_dipped"], "effect": "wear", "amount": "share", "why": "rubber scuffs grey",
@@ -314,7 +316,7 @@
    {"classes": ["stone"], "only_on": ["marble"], "name": "runs", "effect": "stains", "why": "old runs of water in one or two places, a finger long and side by side: grey, and more a change of gloss than of color",
     "adjust": {"tint": [0.78, 0.815, 0.85], "roughness": 0.18}, "opacity": 0.9, "crisp": 0, "soften": false,
     "mask": {"source": {"source": "runs", "from": {"source": "noise", "size_m": 0.11, "octaves": 2, "seed": 15, "levels": [0.72, 0.82], "ops": [{"op": "multiply", "source": "map:sky", "levels": [0.75, 0.6]}]}, "count": 18, "length": 0.12, "width": 0.004, "meander": 0.1, "fade": 0.3, "bulb": 0.3, "seed": 15}, "ops": [{"op": "multiply", "source": "noise", "size_m": 0.006, "octaves": 4, "seed": 16, "levels": [-0.4, 0.35]}], "blur": 1.2}},
-   {"classes": ["fabric"], "name": "damp", "effect": "stains", "amount": "share", "why": "damp drew marks into the cloth, most beside the folds, where it dried last: a shade darker and duller together, torn, never a brown film",
+   {"classes": ["fabric"], "not_on": ["cloth_coated", "rope"], "name": "damp", "effect": "stains", "amount": "share", "why": "damp drew marks into the cloth, most beside the folds, where it dried last: a shade darker and duller together, torn, never a brown film",
     "adjust": {"tint": [0.935, 0.925, 0.92], "saturation": 0.05, "roughness": 0.18}, "opacity": 0.9, "crisp": 0, "soften": false,
     "mask": {"source": "dissolve", "share": 0.18, "size_m": 0.12, "keep": 0.74, "uneven": 1.0, "soft": 0.95, "seed": 9,
              "drivers": [{"weight": 0.5, "mask": {"source": "map:shelter", "levels": [0.02, 0.3]}}]}},
@@ -353,7 +355,7 @@
     "mask": {"source": "preset", "name": "rim_dirt", "params": {"seed": 12}}}
   ],
   "grime": [
-   {"classes": ["fabric"], "effect": "dirt", "why": "dirt soaks into cloth: the folds are a shade darker and greyer, the threads still show; there is no film to see",
+   {"classes": ["fabric"], "not_on": ["cloth_coated", "rope"], "effect": "dirt", "why": "dirt soaks into cloth: the folds are a shade darker and greyer, the threads still show; there is no film to see",
     "adjust": {"tint": [0.94, 0.93, 0.92], "roughness": 0.05}, "opacity": 0.5, "soften": {"style": "torn", "width": 24, "tear": 0.35, "seed": 7},
     "mask": {"source": "preset", "name": "cavity_dirt", "params": {"seed": 7}}},
    {"classes": ["clay"], "effect": "dirt", "why": "dirt soaks into unglazed clay: the hollows are browner and duller, there is no film to see",
@@ -364,7 +366,7 @@
     "mask": {"source": "preset", "name": "cavity_dirt", "params": {"seed": 7}}}
   ],
   "ground_dirt": [
-   {"classes": ["fabric"], "effect": "dirt", "why": "the lowest edge of a cloth takes up dirt and water and greys",
+   {"classes": ["fabric"], "not_on": ["cloth_coated", "rope"], "effect": "dirt", "why": "the lowest edge of a cloth takes up dirt and water and greys",
     "adjust": {"tint": [0.86, 0.85, 0.83], "saturation": -0.15, "roughness": 0.05}, "opacity": 0.4, "soften": {"style": "torn", "width": 64, "seed": 8},
     "mask": {"source": "preset", "name": "ground_dirt", "params": {"seed": 8}}},
    {"classes": ["clay"], "name": "underside", "effect": "stains", "why": "what it stands on stays wet the longest: the underside is a pale, hardly red brown, as dull as the inside",
@@ -379,7 +381,7 @@
     "detail": {"source": "spectrum", "of": "concrete", "amount": {"color": 0.9, "roughness": 1, "normal": 0, "hue": 1}, "seed": 18}}
   ],
   "dust": [
-   {"not_on": ["paper_label", "steel_rusting", "tin_rusted", "zinc_weathered", "bronze", "stone_weathered", "rubber_aged", "rubber_dipped", "tree_bark", "rock", "soil", "gilding", "chipboard", "leather_worn", "concrete_painted", "plastic_aged"], "effect": "dust", "why": "a film where it settles: open upward faces, thicker in their corners; color only",
+   {"not_on": ["paper_label", "steel_rusting", "tin_rusted", "zinc_weathered", "bronze", "stone_weathered", "rubber_aged", "rubber_dipped", "tree_bark", "rock", "soil", "gilding", "chipboard", "leather_worn", "concrete_painted", "plastic_aged", "cloth_coated", "rope"], "effect": "dust", "why": "a film where it settles: open upward faces, thicker in their corners; color only",
     "fill": {"basecolor": "#8f897b"}, "opacity": 0.16, "soften": false, "crisp": 0.3,
     "mask": {"source": "preset", "name": "top_dust", "params": {"seed": 4}}}
   ]

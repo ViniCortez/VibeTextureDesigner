@@ -1036,6 +1036,42 @@ WEAVES = {  # which thread lies on top where column i crosses row j: 1 the uprig
 }
 
 
+def _bow(ctx, piece, labels, number, du, dv):
+    """(x, y, radius in the middle) in meters of the circle a bow-shaped island is part of, None for a straight piece. Both long
+    borders of a bow lie round one center, so the lines square to its borders all meet there."""
+    import vtd_morph as ndi
+    rows, cols = np.divmod(ctx.idx[piece], ctx.shape[1])
+    y0, x0 = max(int(rows.min()) - 1, 0), max(int(cols.min()) - 1, 0)
+    box = np.zeros((int(rows.max()) - y0 + 3, int(cols.max()) - x0 + 3), bool)
+    box[rows - y0 + (y0 == 0), cols - x0 + (x0 == 0)] = True
+    away = ndi.gaussian_filter(ndi.distance_transform_edt(box).astype(np.float32), 2.0)
+    gy, gx = np.gradient(away)
+    steep = np.hypot(gx, gy)
+    inside = box & (away > 3.0) & (away < 0.6 * float(away.max())) & (steep > 0.7)
+    yy, xx = np.nonzero(inside)
+    if len(yy) < 200:
+        return None
+    every = slice(None, None, max(1, len(yy) // 20000))
+    yy, xx = yy[every], xx[every]
+    nx, ny = gx[yy, xx].astype(np.float64) / du, gy[yy, xx].astype(np.float64) / dv
+    size = np.hypot(nx, ny)
+    nx, ny = nx / size, ny / size
+    px, py = (xx + x0 - (x0 == 0)) * float(du), (yy + y0 - (y0 == 0)) * float(dv)
+    weight, center = np.ones(len(px)), None
+    for _ in range(12):  # the short ends point elsewhere and lose their say
+        a = np.stack([ny, -nx], axis=1) * weight[:, None]
+        center, _res, rank, _sv = np.linalg.lstsq(a, (px * ny - py * nx) * weight, rcond=None)
+        if rank < 2:
+            return None
+        far = np.hypot(px - center[0], py - center[1])
+        off = np.abs((px - center[0]) * ny - (py - center[1]) * nx) / np.maximum(far, 1e-6)
+        weight = 1.0 / (1.0 + (off / 0.06) ** 2)
+    if float((off < 0.12).mean()) < 0.5:
+        return None
+    middle = float(np.median(far))
+    return None if middle > 4.0 * max(np.ptp(px), np.ptp(py)) else (float(center[0]), float(center[1]), middle)
+
+
 def _threads(ctx, direction, turn, seed) -> tuple:
     """(s, t, right, down): where every texel lies across the upright and across the level threads, in meters, and how far one
     texel to the right and one down moves both.
@@ -1066,6 +1102,21 @@ def _threads(ctx, direction, turn, seed) -> tuple:
         du, dv = (step or max(steps) or ctx.texel for step in steps)
         angle = np.deg2rad(float(turn))
         px, py = x[piece] * _F32(du), y[piece] * _F32(dv)
+        bow = _bow(ctx, piece, labels, number, du, dv) if direction == "bend" else None
+        if bow is not None:  # a piece cut as a bow for a round tube: the upright threads run along the bow, the level ones across it
+            cx, cy, middle = bow
+            dx, dy = px - _F32(cx), py - _F32(cy)
+            far = np.maximum(np.hypot(dx, dy), _F32(1e-4))
+            way = np.arctan2(dy, dx)
+            way = np.mod(way - np.arctan2(dy.mean(), dx.mean()) + np.pi, 2.0 * np.pi) - np.pi
+            around = _F32(middle) * dx / far / far, _F32(middle) * dy / far / far
+            shift = np.random.default_rng([seed & 0x7FFFFFFF, number]).random(2) * 0.05
+            flat, along = (far, (dx / far * _F32(du), dy / far * _F32(dv))), (_F32(middle) * way, (-around[1] * _F32(du), around[0] * _F32(dv)))
+            c, n = _F32(np.cos(angle)), _F32(np.sin(angle))
+            s[piece], t[piece] = flat[0] * c + along[0] * n + _F32(shift[0]), along[0] * c - flat[0] * n + _F32(shift[1])
+            for k, step in enumerate((right, down)):
+                step[piece, 0], step[piece, 1] = flat[1][k] * c + along[1][k] * n, along[1][k] * c - flat[1][k] * n
+            continue
         if not isinstance(direction, str) and len(piece) > 8:  # a way in the world (down a sleeve): the upright threads run along it
             every = slice(None, None, max(1, len(piece) // 20000))
             some = ctx.pts[piece[every]]
@@ -1101,10 +1152,12 @@ def weave(meters, valid, rng, scale=1.0, size=0.0008, pattern="plain", ribs=0.6,
     uneven     0-1: how much one thread differs from the next in thickness and tone
     wander     how far the threads stray from a straight line, in threads
     turn       degrees; 45 is cloth cut on the bias. direction "grain": the upright threads run along the length of each island
-               (straps, hems, belts), "uv": along V.
+               (straps, hems, belts), "bend": along the bow of an island cut as a bow (the cover of a ring, a tire, a handle),
+               "uv": along V.
     output     "relief" (the surface, for a "detail" with "depth_mm": 1 gives a tenth of the thread's width, whatever that is),
                "gaps" (1 between the threads, for shade), "tone" (each thread's own shade round 0.5), "upright" (1 where the
-               upright threads lie on top: cloth of two colors, denim) or "net" (1 in the grooves round every crossing, one connected
+               upright threads lie on top: cloth of two colors, denim), "crowns" (thin lines on top of the threads, each with a
+               strength of its own: where a coat wears through to the cloth first) or "net" (1 in the grooves round every crossing, one connected
                net: where dirt stays in a cloth, or in a coat that shows the cloth under it).
     """
     if pattern not in WEAVES:
@@ -1142,15 +1195,76 @@ def weave(meters, valid, rng, scale=1.0, size=0.0008, pattern="plain", ribs=0.6,
                 out += np.maximum(np.abs(fi), np.abs(fj)) > _F32(0.33)
             elif output == "upright":
                 out += up > level
+            elif output == "crowns":
+                out += np.maximum((_F32(1.0) - smoothstep(0.1, 0.24, np.abs(fi))) * (_F32(0.25) + _F32(0.75) * own[0]), (_F32(1.0) - smoothstep(0.1, 0.24, np.abs(fj))) * (_F32(0.25) + _F32(0.75) * own[1]))
             else:  # both sets are felt in a tight cloth, so the lower one still counts
                 out += np.maximum(up, level) * _F32(1.0 - 0.5 * ribs) + np.minimum(up, level) * _F32(0.5 * ribs)
         return out * _F32(0.25)
     field = ctx.map(fn, s, t, right, down)
     if output in ("tone", "upright", "net"):
         return ctx.image(0.5 + (field - 0.5) * seen)
+    if output == "crowns":
+        return ctx.image(seen * field)
     if output == "gaps":
         return ctx.image(seen * np.clip((0.75 - field) / 0.75, 0.0, 1.0))
     return ctx.image(1.0 - depth * (1.0 - field))
+
+
+@grunge("twist", "laid rope, cord or cable: strands that wind round each other, with a groove between every two")
+def twist(meters, valid, rng, scale=1.0, size=0.0055, strands=3, left=False, uneven=0.4, wander=0.25, yarns=0.35, least=3.4,
+          output="relief", **_):
+    """The strands of a rope, slanted along the length of every island, which is the rope cut open. A rope is never a smooth tube and
+    never a cloth: its grooves run round it at a slant, all at the same distance, and close where the UVs are cut.
+
+    size      along the rope from one groove to the next, in meters (0.0055 on a 10 mm rope: about half its thickness).
+              Never under `least` texels of a 2048 map: finer grooves cannot be drawn.
+    strands   how many grooves one turn round the rope meets: 3 a laid rope, 6 to 8 a finer lay or a cable, 12 and more a sheath.
+              It sets the slant: more strands, steeper grooves.
+    left      true winds it the other way
+    uneven    0-1: how much one strand differs from the next in tone and thickness
+    wander    how far a groove strays, in strands
+    yarns     0-1: the fine yarns inside a strand, across its slant
+    output    "relief", "gaps" (1 in the groove, where shade, dirt and green stay) or "tone" (each strand's own shade round 0.5)
+    """
+    ctx = _Ctx(meters, valid)
+    seed = _seed(rng)
+    pitch = max(float(size) * float(scale), float(least) * ctx.lattice)
+    s, t, right, down = _threads(ctx, "grain", 0.0, seed)
+    given = _NOW["labels"]
+    own = (given if given is not None and given.shape == ctx.shape else ctx.valid.astype(np.int32)).reshape(-1)[ctx.idx]
+    turns = np.zeros(ctx.n, np.float32)  # how many strands one meter across the island meets: whole numbers, so the cut closes
+    for number in np.unique(own):
+        here = own == number
+        lo, hi = np.percentile(s[here], [0.2, 99.8])
+        turns[here] = float(strands) / max(float(hi - lo) * 1.02, 1e-4)
+    if left:
+        turns = -turns
+    seen = float(smoothstep(1.6, 2.6, pitch / ctx.texel))
+    quarter = [(-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)]
+
+    def fn(p, s_, t_, right_, down_, turns_):
+        stray = _F32(wander * 2.0) * (noise3(p * _F32(1.0 / (9.0 * pitch)), seed) - _F32(0.5))
+        out = np.zeros(len(p), np.float32)
+        for a, b in quarter:
+            across, along = (v + a * right_[:, k] + b * down_[:, k] for k, v in enumerate((s_, t_)))
+            phase = along / _F32(pitch) + across * turns_ + stray
+            strand = np.floor(phase)
+            f = phase - strand - _F32(0.5)
+            tone = _u(_fmix((strand.astype(np.int32) % np.int32(max(int(strands), 1))).astype(np.uint32) * np.uint32(0x8DA6B343) ^ np.uint32(seed & _M32)), 3)
+            wide = _F32(1.0) - _F32(0.25 * uneven) * tone
+            bulge = np.sqrt(np.clip(1.0 - (2.0 * f / wide) ** 2, 0.0, 1.0))
+            if output == "tone":
+                out += _F32(0.5) + _F32(uneven) * (tone - _F32(0.5))
+            elif output == "gaps":
+                out += smoothstep(0.24, 0.47, np.abs(f) + _F32(0.06 * uneven) * (tone - _F32(0.5)))
+            else:
+                yarn = _F32(0.5) + _F32(0.5) * np.cos(_F32(2.0 * np.pi) * (along / _F32(0.45 * pitch) - across * turns_ * _F32(0.8)))
+                out += bulge * (_F32(1.0) - _F32(0.18 * yarns) * yarn)
+        return out * _F32(0.25)
+    field = ctx.map(fn, s, t, right, down, turns)
+    if output == "tone":
+        return ctx.image(field)
+    return ctx.image(seen * field if output == "gaps" else 1.0 - seen * (1.0 - field))
 
 
 KNITS = ("plain", "purl", "rib", "cord")
