@@ -96,6 +96,8 @@ MATERIALS = {
                      "params": {"worn": 0, "crowns": 0, "peel": 0, "lines": 0, "dull": 0, "covered": 0, "weave": 0, "creases": 0, "gloss_grain": 1}},  # the wear: test_coated_cloth
     "rope": {"row": "cloth", "colors": ("#aea48a", "#6d7f92"), "rough": (0.6, 0.12), "tone": (1.0, 12.0), "until": {"normal": 1}, "scale": {"color": 0.7, "roughness": 0.4, "normal": 0.5},
              "params": {"grooves": 0, "relief": 0, "worn": 0, "soiled": 0}},  # the strands: test_coated_cloth
+    "wood_oiled": {"row": "wood_oiled", "colors": ("#bda279", "#6b5240"), "rough": (0.83, 0.14), "tone": (0.5, 14.0), "until": {"normal": 3}, "scale": {"roughness": 1.0, "normal": 0.5},
+                   "params": {"soak": 0, "figure": 0, "pores": 0, "rays": 0, "ends": 0, "cuts": 0, "border": 0, "damp": 0, "boards": 0, "groove": 0}},  # the rings and the oil: test_solid_wood
     "wicker": {"row": "wood_aged", "colors": ("#b38554", "#8c6a44"), "rough": (0.42, 0.14), "tone": (4.0, 14.0), "until": {"normal": 3},
                "params": {"pieces": 0, "specks": 0, "streaks": 0, "shade": 0, "relief": 0}},  # the strips: test_wicker
     "cane_bound": {"row": "wood_aged", "colors": ("#cca875", "#8c6a44"), "rough": (0.5, 0.14), "tone": (6.0, 22.0), "until": {"normal": 3},

@@ -1267,6 +1267,170 @@ def twist(meters, valid, rng, scale=1.0, size=0.0055, strands=3, left=False, une
     return ctx.image(seen * field if output == "gaps" else 1.0 - seen * (1.0 - field))
 
 
+def _solids(ctx, labels) -> np.ndarray:
+    """One number per solid piece of wood: UV islands whose borders meet in space are faces of the same board, whatever edge lies
+    between them, so the ends of a plank know which way its grain runs."""
+    flat = np.where(ctx.valid, labels, 0)
+    edge = np.zeros(ctx.shape, bool)
+    for axis in (0, 1):
+        for step in (1, -1):
+            edge |= np.roll(flat, step, axis) != flat
+    own = flat.reshape(-1)[ctx.idx].astype(np.int64)
+    some = np.flatnonzero(edge.reshape(-1)[ctx.idx])
+    root = {int(k): int(k) for k in np.unique(own)}
+
+    def find(k):
+        while root[k] != k:
+            root[k] = root[root[k]]
+            k = root[k]
+        return k
+    cell = 2.5 * ctx.texel
+    meets = {}
+    for shift in (0.0, 0.5):  # two grids, so that no two neighbors are always cut apart
+        keys = np.floor(ctx.pts[some] / cell + shift).astype(np.int64)
+        code = (keys * np.array([73856093, 19349663, 83492791])).sum(1)
+        order = np.lexsort((own[some], code))
+        c, o = code[order], own[some][order]
+        pair = (c[1:] == c[:-1]) & (o[1:] != o[:-1])
+        for a, b in zip(o[:-1][pair], o[1:][pair]):
+            meets[int(a), int(b)] = meets.get((int(a), int(b)), 0) + 1
+    for (a, b), count in meets.items():
+        if count >= 12:
+            root[find(a)] = find(b)
+    return np.array([find(int(k)) for k in np.unique(own)], np.int64)[np.searchsorted(np.unique(own), own)]
+
+
+def _wood_axes(points, way) -> tuple:
+    """(along, across, through) of a piece of wood: its length, its width and its thickness, or `way` for the first."""
+    some = points[:: max(1, len(points) // 50000)].astype(np.float64)
+    some = some - some.mean(0)
+    _w, axes = np.linalg.eigh(some.T @ some)
+    axes = axes.T[::-1]
+    for k in range(3):  # a square cut is square: no grain runs off by half a degree because the UVs are denser on one side
+        lead = int(np.abs(axes[k]).argmax())
+        if abs(axes[k][lead]) > 0.97:
+            axes[k] = np.eye(3)[lead]
+    if way is not None:
+        rest = [a - (a @ way) * way for a in np.eye(3)]
+        rest = [a / np.linalg.norm(a) for a in rest if np.linalg.norm(a) > 0.5]
+        rest.sort(key=lambda a: -np.ptp(some @ a))
+        axes = [way, rest[0], np.cross(way, rest[0])]
+    return tuple(a / np.linalg.norm(a) for a in axes)
+
+
+@grunge("timber", "solid wood: growth rings through the whole board, lines and arches on its faces, curves on its ends, loops in its mouldings")
+def timber(meters, valid, rng, scale=1.0, size=0.0025, joints=(), pith=0.09, sawn=0.35, taper=0.5, wander=0.5, uneven=0.5, direction="grain",
+           output="rings", **_):
+    """Wood cut from a trunk. Its rings stand as tubes round a middle (the pith) that usually lies outside the board, and every face cuts
+    them its own way: straight lines on a face that points at the pith, arches on one that lies over it, curves on the ends, and loops
+    wherever a groove or a round edge goes through them. A striped noise laid on the faces can do none of that, and runs on over the ends.
+
+    size       from one ring to the next, in meters: 0.0015 slow oak or teak, 0.0025, 0.005 fast pine; times scale
+    joints     where boards are glued side by side, as shares of the width of the piece ([0.42, 0.56]), or how many of them
+               there are (5). Every board has a pith, a tone and a ring width of its own. A mesh shows none of this.
+    pith       how far away the middle of the tree lies, in meters: 0.03 the inner boards, with tight curves on the ends; 0.2 wide old trees
+    sawn       0 quarter sawn (straight lines) .. 1 flat sawn (arches); each board differs
+    taper      0-1: how far the board runs out of the tree: more makes shorter arches and more of them
+    wander     0-1: how much the rings bend on their way
+    uneven     0-1: how much good and bad years differ, in width and in strength
+    direction  "grain": along the length of every solid piece, found from the mesh (islands that meet in space are faces of one piece);
+               or "x", "up", "depth"
+    output     "rings" (0 in the pale early wood, rising to 1 in the dark late wood, then a clear step to the next ring), "lines" (only the
+               step, a thin line), "pores" (short open vessels in the early wood: dashes on the faces, dots on the ends),
+               "rays" (thin sheets from the pith outwards: fine lines across the ends, broad flecks on a quarter-sawn face, hairs on
+               a flat one), "streaks" (how the tone drifts in long streaks, evenly spread over 0-1), "board" (each board's own tone round 0.5), "second" (1 on every second board), "seam" (1 on the glue line) or "ends" (1 where the
+               wood is cut across)
+    """
+    ctx = _Ctx(meters, valid)
+    seed = _seed(rng)
+    given = _NOW["labels"]
+    labels = given if given is not None and given.shape == ctx.shape else ctx.valid.astype(np.int32)
+    named = {"x": 0, "up": 1, "depth": 2}
+    way = np.eye(3)[named[direction]] if direction in named else None
+    solid = _solids(ctx, labels) if ctx.n else np.zeros(0, np.int64)
+    if output not in ("rings", "lines", "pores", "rays", "streaks", "board", "second", "seam", "ends"):
+        raise SystemExit(f'grunge "timber": "output" is "rings", "lines", "pores", "rays", "streaks", "board", "second", "seam" or "ends", not {output!r}')
+    count = int(joints) if np.isscalar(joints) else 0
+    place = np.zeros((ctx.n, 3), np.float32)  # along, across, through, each from the middle of the piece
+    board = np.zeros((ctx.n, 9), np.float32)
+    seam = np.full(ctx.n, 1e3, np.float32)
+    cross = np.zeros(ctx.n, np.float32)
+    spacing = max(float(size) * float(scale), 2.5 * ctx.lattice)
+    for number, piece in enumerate(np.unique(solid)):
+        here = np.flatnonzero(solid == piece)
+        pts = ctx.pts[here]
+        axes = _wood_axes(pts, way)
+        at = np.stack([pts @ a.astype(np.float32) for a in axes], 1)
+        low, high = at.min(0), at.max(0)
+        place[here] = at - 0.5 * (low + high)
+        cross[here] = np.abs(ctx.normals[here] @ axes[0].astype(np.float32))
+        own = np.random.default_rng([seed & 0x7FFFFFFF, number])
+        cuts = np.cumsum(own.uniform(0.7, 1.3, max(count, 1))) if count else None
+        cuts = (cuts[:-1] / cuts[-1]) if count else np.sort(np.asarray(joints, np.float64).reshape(-1))
+        share = (at[:, 1] - low[1]) / max(float(high[1] - low[1]), 1e-6)
+        index = np.searchsorted(cuts, share)
+        edges = np.concatenate([[0.0], cuts, [1.0]])
+        for cut in cuts:
+            seam[here] = np.minimum(seam[here], np.abs(share - _F32(cut)) * (high[1] - low[1]))
+        for k in range(len(cuts) + 1):
+            r = own.random(8)
+            turn = np.pi / 2 * np.clip(float(sawn) + 0.7 * (r[0] - 0.5), 0.0, 1.0)
+            far = float(pith) * (0.7 + 0.8 * r[1])
+            middle = (0.5 * (edges[k] + edges[k + 1]) - 0.5) * (high[1] - low[1])
+            side, under = (1.0 if r[2] > 0.5 else -1.0), (-1.0 if r[3] > 0.3 else 1.0)
+            board[here[index == k]] = (middle + side * far * np.cos(turn), under * far * np.sin(turn), (r[4] - 0.5) * 0.09 * float(taper),
+                                       spacing * (0.75 + 0.5 * r[5]), r[6], r[7] * 91.0, k, number, r[4])
+    if output == "ends":
+        return ctx.image(smoothstep(0.55, 0.9, cross))
+    if output == "seam":
+        return ctx.image(1.0 - smoothstep(0.6 * ctx.lattice, 1.8 * ctx.lattice, seam))
+    if output == "board":
+        return ctx.image(board[:, 4])
+    if output == "second":
+        return ctx.image(board[:, 6] % 2)
+    thin = max(0.0004 * float(scale), 1.5 * ctx.lattice)
+
+    def fn(p, at, b, across):
+        s = at[:, 0]
+        u, v = at[:, 1] - b[:, 0], at[:, 2] - b[:, 1]
+        own = b[:, 5]
+        shift = np.stack([own, own * _F32(1.7), -own], 1)
+        far = np.hypot(u, v) + b[:, 2] * s
+        slow = np.stack([s / _F32(0.16), at[:, 1] / _F32(0.05), at[:, 2] / _F32(0.05)], 1) + shift
+        quick = np.stack([s / _F32(0.035), at[:, 1] / _F32(0.009), at[:, 2] / _F32(0.009)], 1) + shift
+        if output == "streaks":  # every board drifts along its own length, and through it: on an end the same streaks are spots
+            q = np.stack([s / _F32(0.15 * scale), at[:, 1] / _F32(0.011 * scale), at[:, 2] / _F32(0.011 * scale)], 1) + shift
+            return fbm(q, 1.0, 6, seed + 7, gain=0.68)
+        gap = b[:, 3]
+        far = far + _F32(wander) * gap * (_F32(9.0) * (noise3(slow, seed + 1) - _F32(0.5)) + _F32(1.3) * (noise3(quick, seed + 2) - _F32(0.5)))
+        phase = far / gap
+        years = np.stack([phase * _F32(0.37), own, own * _F32(0.3)], 1)
+        phase = phase + _F32(1.6 * uneven) * (noise3(years, seed + 3) - _F32(0.5))
+        ring = np.floor(phase)
+        f = phase - ring
+        h = _fmix(ring.astype(np.int32).astype(np.uint32) * np.uint32(0x8DA6B343) ^ np.uint32(seed & _M32) ^ (own * 1e4).astype(np.uint32))
+        strong = _F32(1.0) - _F32(uneven) * _u(h, 3)
+        step = np.clip(_F32(0.9) * _F32(ctx.texel) / gap, 0.06, 0.45)  # the next ring begins within a texel
+        if output == "lines":
+            bold = _F32(0.12) + _F32(0.88) * _u(h, 5) ** _F32(1.0 + 5.0 * uneven)  # most are faint, a few stand out
+            return bold * np.maximum(_F32(1.0) - np.abs(f - (_F32(1.0) - step)) / (_F32(1.6) * step), 0.0)
+        if output == "rings":
+            return strong * smoothstep(0.1, 0.9, f) * (_F32(1.0) - smoothstep(0.0, 1.0, (f - _F32(1.0) + step) / step))
+        if output == "pores":
+            q = np.stack([s / _F32(0.0055 * scale), at[:, 1] / _F32(thin), at[:, 2] / _F32(thin)], 1) + shift
+            early = _F32(1.0) - smoothstep(0.25, 0.75, f)
+            return smoothstep(0.54, 0.9, noise3(q, seed + 4) + _F32(0.14) * early - _F32(0.07)) * (_F32(0.35) + _F32(0.65) * early)
+        round_ = np.arctan2(v, u) * np.maximum(np.hypot(u, v), _F32(0.02))
+        q = np.stack([round_ / _F32(max(0.0009 * scale, 2.2 * ctx.lattice)), far / _F32(0.024 * scale), (s + _F32(0.45) * far) / _F32(0.0048 * scale)], 1) + shift  # a little aslant
+        side = smoothstep(0.55, 0.76, _F32(0.75) * noise3(q, seed + 5) + _F32(0.25) * noise3(q * np.array([1.0, 2.7, 2.7], np.float32), seed + 6))
+        q = np.stack([round_ / _F32(max(0.0011 * scale, 2.4 * ctx.lattice)), far / _F32(0.07 * scale), own], 1) + shift  # across an end they run on for centimeters
+        end = smoothstep(0.5, 0.72, noise3(q, seed + 5)) * (_F32(0.3) + _F32(0.7) * smoothstep(0.35, 0.6, noise3(q * np.array([1.0, 9.0, 1.0], np.float32), seed + 8)))
+        cut = smoothstep(0.55, 0.9, across)
+        return side + (end - side) * cut
+    field = ctx.map(fn, place, board, cross)
+    return ctx.image(share_below(standard_normal(field)) if output == "streaks" and ctx.n else field)
+
+
 KNITS = ("plain", "purl", "rib", "cord")
 
 
@@ -1463,7 +1627,7 @@ def strips(meters, valid, rng, scale=1.0, size=0.01, pattern="twill", gap=0.06, 
 # ---------------------------------------------------------------- scratches
 @grunge("scratches", "thin random line segments")
 def scratches(meters, valid, rng, scale=1.0, density=0.4, length=0.05, direction="random",
-              spread=20.0, width=0.0008, **_):
+              spread=20.0, width=0.0008, crowd=1, **_):
     """Thin scratches lying on the surface, a few cm long, slightly curved, with uneven gaps and pressure.
     Strokes wider than about 2.5 texels taper to points and split into parallel lines.
 
@@ -1473,6 +1637,7 @@ def scratches(meters, valid, rng, scale=1.0, density=0.4, length=0.05, direction
                projected onto each surface; on walls facing it they run vertically).
     spread     +- degrees of angle scatter when direction is numeric.
     width      scratch width in meters; never thinner than ~1.5 texels.
+    crowd      how many times more of them than density 1 draws: 10 for a surface that is cut on every day.
     Output: 0 background, 0.35-1 along scratches (anti-aliased, faint toward the ends).
     """
     ctx = _Ctx(meters, valid, _.get("grain"))
@@ -1510,7 +1675,7 @@ def scratches(meters, valid, rng, scale=1.0, density=0.4, length=0.05, direction
         gaps = gaps * np.clip(0.45 + 0.88 * noise3(k1 * np.array([2.3, 1.0, 1.0], np.float32), seed + 72), 0.0, 1.0)
         amp = (0.35 + 0.65 * _u(h, 10)) * gaps
         return cov * amp * along * smoothstep(reach, 0.75 * reach, dist)
-    return ctx.image(_stroke_field(ctx, seed, cell, reach, 4, float(np.clip(density, 0, 1)),
+    return ctx.image(_stroke_field(ctx, seed, cell, reach, max(1, round(4 * crowd)), float(np.clip(density, 0, 1)),
                                    direction, spread, shape))
 
 

@@ -95,6 +95,8 @@ LIMITS = {
     "broken": (0.196, 0.5, 0.062),  # check 50: share of a relief's bending that its sharpest tenth holds in even noise (broken rock 0.25), how much of the original's lead over it a build must have, and how much an original bends per texel to count as broken (rock 0.070, cast and carved stone 0.055 and less)
     "mold": (0.2, 0.5),  # check 48: share of the original's fine change that comes back a whole number of times round the axis (color 0.28, gloss 0.63 on a tread; 0.00-0.09 on sixteen other props), share of it a build must show
     "worn_skin": (14.0, 0.6, 0.55, 3.0),  # check 57: chroma an original's cloth spans (10 to 90 %) from where its coat counts as worn, share of that and of its fine part a build must reach, and what "fine" is, in mm
+    "amber": (25.0, 3.0, 0.6, 0.4, 1.5),  # check 58: lightness an original's wood spans (5 to 95 %) and chroma its middle has over the line between both ends from where it counts as oiled, shares of the two a build must reach, mm
+    # that the grain is averaged over
     "two_surfaces": (0.4, 0.6, 0.15),  # check 56: how far apart the gloss of an original's plastic lies (15 to 85 %) from where it is two surfaces, share of that a build must reach, and how far off the dull share may be
     # on the average of five heights
     "coat_gone": (11.0, 0.9, 0.15),  # check 55: how near a coat's color (L*a*b*) still counts as the coat, share of it in the original under which it has gone, and how
@@ -2269,6 +2271,40 @@ def coat_on_cloth_wears(job: Job) -> None:
             continue
         job.rep.add(f"{words}: {name}", w >= least * wide and s >= fine_least * small,
                     f"chroma spans {w:.0f} vs ref {wide:.0f} (at least {least}x), within {fine_mm:.0f} mm {s:.1f} vs ref {small:.1f} (at least {fine_least}x)")
+
+
+@check(58, "color", "oil goes from pale wood over amber to dark", needs=("basecolor", "ref basecolor"))
+def oil_over_amber(job: Job) -> None:
+    """Rule 80: wood that took oil is more colored between its pale and its dark places than at either end (amber). One brown, or brown
+    dirt over pale wood, goes straight from one to the other. Per part of bare wood, averaged over the grain."""
+    words, (span, extra, span_least, extra_least, grain_mm) = "oil goes from pale wood over amber to dark", LIMITS["amber"]
+    parts = [p["name"] for p in job.parts if p["name"] in job.part_sel and p.get("material") not in ("tree_bark", "wicker", "cane_bound", "chipboard") and job.kind(p["name"]) == "wood"]
+    info = job.maps / "mesh_info.json" if job.maps is not None else None
+    known = json.loads(info.read_text(encoding="utf-8")) if info is not None and info.is_file() else {}
+    texel = float(known.get("meters_per_px", 0.0005)) * float(known.get("bake_size", job.size)) / job.size
+    sigma = max(grain_mm / 1000.0 / max(texel, 1e-6), 1.0)
+
+    def passage(lab, sel):
+        weight = sel.astype(np.float32)
+        near = np.maximum(vtd_morph.gaussian_filter(weight, sigma), 1e-3)
+        light, red, yellow = (vtd_morph.gaussian_filter(lab[..., k].astype(np.float32) * weight, sigma)[sel] / near[sel] for k in range(3))
+        chroma = np.hypot(red, yellow)
+        low, high = np.quantile(light, (0.05, 0.95))
+        dark, pale = float(np.median(chroma[light <= low])), float(np.median(chroma[light >= high]))
+        at = (light - low) / max(float(high - low), 1e-3)
+        middle = (at > 0.4) & (at < 0.75)
+        over = float(np.median((chroma - dark - (pale - dark) * at)[middle])) if middle.any() else 0.0
+        return float(high - low), over
+    for name in parts:
+        sel = job.part_sel[name] & job.covered
+        if sel.sum() < 20000:
+            continue
+        (wide, more), (w, m) = passage(job.lab("r"), sel), passage(job.lab("o"), sel)
+        if wide < span or more < extra:
+            job.rep.skip(f"{words}: {name}", f"the original has no such passage (lightness spans {wide:.0f} of {span:.0f}, its middle has {more:+.1f} chroma of {extra:+.0f})")
+            continue
+        job.rep.add(f"{words}: {name}", w >= span_least * wide and m >= extra_least * more,
+                    f"lightness spans {w:.0f} vs ref {wide:.0f} (at least {span_least}x), its middle has {m:+.1f} chroma over the line between both ends vs ref {more:+.1f} (at least {extra_least}x)")
 
 
 def recipe_maps(recipe_path: Path, recipe: dict) -> Path:

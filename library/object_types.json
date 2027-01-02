@@ -40,7 +40,7 @@
   },
   "wooden_furniture": {
    "keywords": ["chair", "table", "stool", "bench", "desk", "shelf", "bookshelf", "bookcase", "cabinet", "cupboard", "drawer", "dresser", "nightstand", "wardrobe", "door", "bed", "frame", "ladder", "cadeira", "mesa", "banco", "banqueta", "banquinho", "escrivaninha", "prateleira", "estante", "armario", "gaveta", "gaveteiro", "comoda", "criado mudo", "guarda roupa", "porta", "cama", "moldura", "escada"],
-   "strong": ["wood", "wooden", "oak", "pine", "walnut", "mahogany", "teak", "plywood", "madeira", "carvalho", "pinho", "mogno", "nogueira", "compensado"],
+   "strong": ["oiled wood", "madeira oleada", "wood", "wooden", "oak", "pine", "walnut", "mahogany", "teak", "plywood", "madeira", "carvalho", "pinho", "mogno", "nogueira", "compensado"],
    "condition": "used",
    "parts": [
     {"name": "wood", "material": "wood_varnished", "color": "#7d5a38", "roughness": 0.5}],
@@ -234,6 +234,14 @@
     {"name": "board", "material": "cardboard", "color": "#a58d5f", "roughness": 0.6, "params": {"fiber": 0.5, "fade": 0.5, "scuffs": 0.6, "creases": 0.4}}],
    "notes": "Kraft cardboard box (Poly Haven cardboard_box_01, 21/12): an even warm tan board, L* about 60, roughness 0.56-0.62 (satin, not chalk); its look is fine paper mottle and fibre flecks under 1 cm, never big brown clouds or long streaks. Faces turned up fade toward grey-beige (fade), edges are crushed and paler (scuffs), folds darker (creases). Packing tape is a part of its own with packing_tape (#9b8562 at 0.45, glossier than the board) placed with \"where\": {\"band\": ...} along the seams; a strap is a narrow band across \"up\"; a torn seam is a dark narrow band. No dirt layers unless the photo shows them (rule 51)."
   },
+  "cutting_board": {
+   "keywords": ["cutting board", "chopping board", "bread board", "carving board", "butcher block", "worktop", "workbench", "tabua de corte", "tabua de carne", "tabua de pao", "cepo", "bancada", "bancada de madeira"],
+   "strong": ["cutting board", "chopping board", "butcher block", "tabua de corte", "tabua de carne", "wood", "wooden", "oak", "madeira", "carvalho"],
+   "condition": "used",
+   "parts": [
+    {"name": "board", "material": "wood_oiled", "roughness": 0.83}],
+   "notes": "Solid wood: the rings run through the whole board, so the sawn ends show curves and rays. Dark with oil in the middle of the top, amber toward the edges, pale below; hair-thin knife cuts; count the boards it is glued from (joints)."
+  },
   "crate": {
    "keywords": ["crate", "pallet", "wooden crate", "box", "caixote", "palete", "engradado", "caixa"],
    "strong": ["wood", "wooden", "madeira"],
@@ -375,7 +383,8 @@
   "rubber_dipped": {"words": ["dipped rubber", "rubber dipped", "latex coated", "latex", "nitrile", "emborrachado", "emborrachada", "nitrilica"], "color": "#302f2e", "roughness": 0.65},
   "rubber": {"words": ["rubber", "silicone", "borracha"], "color": "#2a2a2b", "roughness": 0.75},
   "tree_bark": {"words": ["tree bark", "bark", "casca de árvore", "casca de arvore"], "color": "#65523a", "roughness": 0.77},
-  "wood_aged": {"words": ["aged wood", "old wood", "bare wood", "weathered wood", "raw wood", "oiled wood", "driftwood", "barn wood", "madeira velha", "madeira envelhecida", "madeira crua", "madeira bruta"], "color": "#72482a", "roughness": 0.52},
+  "wood_aged": {"words": ["aged wood", "old wood", "bare wood", "weathered wood", "raw wood", "driftwood", "barn wood", "madeira velha", "madeira envelhecida", "madeira crua", "madeira bruta"], "color": "#72482a", "roughness": 0.52},
+  "wood_oiled": {"words": ["oiled wood", "butcher block", "solid wood", "end grain", "madeira oleada", "madeira macica", "madeira com oleo"], "color": "#bda279", "roughness": 0.83},
   "wood_varnished": {"words": ["wood", "wooden", "oak", "pine", "walnut", "mahogany", "teak", "bamboo", "plywood", "timber", "madeira", "carvalho", "pinho", "mogno", "nogueira", "bambu", "compensado"], "color": "#7d5a38", "roughness": 0.5},
   "paper_label": {"words": ["paper label", "printed label", "rotulo de papel", "etiqueta de papel"], "color": "#e4e4d9", "roughness": 0.44},
   "gilding": {"words": ["gilded", "gilding", "gilt", "gold leaf", "dourado antigo", "talha dourada", "folha de ouro", "douracao", "douração"], "color": "#9b7743", "roughness": 0.53},

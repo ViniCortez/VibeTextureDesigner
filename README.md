@@ -143,9 +143,9 @@ Big assets with many materials (vehicles, machines) are handled for you:
 | | What | In a recipe |
 |---|---|---|
 | Scans | 48 scans of real surfaces (wood, metal, rust, concrete, plaster, brick, stone, ground, asphalt, tiles, roofing, fabric, leather), downloaded on first use and cached | `{"textures": "scan:rough_wood"}` |
-| Materials | 43 procedural materials (bare, painted, galvanized and rusting steel, rusted tinplate, weathered zinc, cast iron, forged iron, rusted iron, aluminum, copper, brass, aged bronze, rubber, old rubber with a molded tread, plastic, old plastic from outdoors, varnished wood, old bare wood, tree bark, woven strips of bamboo or cane, cane binding, concrete, weathered stone, broken rock, marble, painted plaster, painted concrete, glazed ceramic, terracotta, leather, old worn leather, woven fabric, worn coated cloth, rope, knitted cloth, cloth dipped in rubber, cardboard, printed paper labels, packing tape, loose earth, worn gilding, chipboard and strand board) | `{"material": "steel_painted"}` |
+| Materials | 44 procedural materials (bare, painted, galvanized and rusting steel, rusted tinplate, weathered zinc, cast iron, forged iron, rusted iron, aluminum, copper, brass, aged bronze, rubber, old rubber with a molded tread, plastic, old plastic from outdoors, varnished wood, old bare wood, solid oiled wood, tree bark, woven strips of bamboo or cane, cane binding, concrete, weathered stone, broken rock, marble, painted plaster, painted concrete, glazed ceramic, terracotta, leather, old worn leather, woven fabric, worn coated cloth, rope, knitted cloth, cloth dipped in rubber, cardboard, printed paper labels, packing tape, loose earth, worn gilding, chipboard and strand board) | `{"material": "steel_painted"}` |
 | Mask presets | 19 mask presets for wear and dirt (edge wear, chips, flakes, handling, scratches, creases, rims, ground dirt, dust, water, drips, rust, sun fade, peeling paint) | `{"source": "preset", "name": "edge_wear"}` |
-| Grunges | 28 grunges (rope strands, grains, spots, speckle, pitting, blotches, mottle, scratches, scuffs, fibers, smudges, cracks, leaks, dust, splatter, peel, pebble, creases, wrinkles, folds, weave, knit, strips, plates of bark, broken rock, clods of earth, wood strands, texel grain) | `{"source": "grunge", "name": "leaks"}` |
+| Grunges | 29 grunges (rope strands, growth rings of solid wood, grains, spots, speckle, pitting, blotches, mottle, scratches, scuffs, fibers, smudges, cracks, leaks, dust, splatter, peel, pebble, creases, wrinkles, folds, weave, knit, strips, plates of bark, broken rock, clods of earth, wood strands, texel grain) | `{"source": "grunge", "name": "leaks"}` |
 
 See [`library/README.md`](library/README.md).
 
@@ -182,7 +182,7 @@ blender -b --factory-startup -P tools/blender/render_preview.py -- --mesh jerryc
 | `tools/layer_composite.py` | recipe to maps |
 | `tools/vtd_compare.py` | renders a result and its original in the same light and shows where they differ |
 | `tools/vtd_look.py` | two scores against an original: is it the same kind of surface, and are the marks where they were |
-| `tools/vtd_check.py` | 58 numbered checks for the rules in the skill, with or without an original |
+| `tools/vtd_check.py` | 59 numbered checks for the rules in the skill, with or without an original |
 | `tools/vtd_border.py` | what the color does on both sides of a border (rust and steel, a chip and its paint), in millimeters, and how a cloud of dirt thins out |
 | `tools/vtd_regress.py` | rebuilds the trained props and says what a change made better or worse |
 | `tools/vtd_reference.py` | reads regions, shape detail and printed art from finished textures |
