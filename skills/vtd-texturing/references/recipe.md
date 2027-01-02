@@ -77,6 +77,8 @@ border, band_mm, soften. What goes wrong with it:
 | the print of a label without its white paper | a decal with `"ink": true` |
 | the grooves of a cloth that shows through a coat, where dirt stays | `grunge` `weave` with `output` net |
 | the threads a coat wears off first, as a broken pale grid | `grunge` `weave` with `output` crowns, times two noises |
+| growth rings, pores and rays that go through solid wood, each glued board apart | `grunge` `timber` with `output` rings, lines, pores, rays, streaks, board, ends |
+| a surface cut on every day | `scratches` with `"crowd"` 9 and `width` 0.0002, in color only |
 | the grooves of a rope or a cord | `grunge` `twist` with `output` gaps |
 | cord or cane wound round a rim, a handle, a pole | `wound` with `lines` of points, `every_m`, `cover` |
 | what an earlier layer painted | `layer:<name>`; the stack so far: `stack:height`, `stack:roughness`, `stack:luminance` |

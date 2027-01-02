@@ -1,6 +1,6 @@
 # Wood, bare and painted
 
-Class `wood`, and class `paint` with wood under it. Rules 31, 32, 33, 36, 62, 71.
+Class `wood`, and class `paint` with wood under it. Rules 31, 32, 33, 36, 62, 71, 80.
 
 ## Bare wood
 
@@ -8,6 +8,7 @@ Class `wood`, and class `paint` with wood under it. Rules 31, 32, 33, 36, 62, 71
   Boards need the grain along their length: `uv_rotate`, `part_offset`, and for crates `strips` and
   `part_variation` with a baked `part_id`, so no two planks match (`examples/wooden_crate`).
 - **`wood_aged`** for old boards without a varnish: buckets, barrels, tools, barn doors (next section).
+- **`wood_oiled`** for solid wood whose ends show, oiled and cut on: worktops, boards, blocks, benches (section below).
 - **`tree_bark`** for what still looks like a tree: trunks, logs, branches, stumps, roots (section below).
 - **`wood_varnished`** for furniture and veneer when no scan fits: growth bands, fine streaks, short pores, varnish. Always set
   `"params": {"direction": "grain"}`: the build writes `grain_dir.png`, one direction per board. Degrees suit flat boxes
@@ -39,6 +40,32 @@ oiled oak whose open boards lie at L* 35 and roughness 0.51:
 - **Hoops, nails and handles are `iron_forged`**: roughness 0.45-0.65 with an even skin, a red breath of rust in the hollows. Dark
   `steel_bare` got mirror spots (roughness 0.2) where hands would rub it.
 - The parts: the wood first, then the iron with `"where": {"islands": [...]}`; without a part for the iron nothing knows where to stain.
+
+## Solid wood, oiled and worked on (rule 80)
+
+`{"material": "wood_oiled"}`; "old cutting board" or "oiled wood" gives it by itself. Measured on three oak boards glued side by side, 45 cm long:
+
+- **Wood is solid.** The rings are tubes round the middle of the tree and the board is cut out of them (grunge `timber`, drawn in 3D per piece). So a face shows lines and arches, the sawn end
+  shows curves with fine rays across them, and a round edge or a groove shows loops. Stripes laid on each face meet wrongly at every corner, and the end is where it shows. Every glued board has a
+  tree middle of its own: give `joints` as shares of the width ([0.41, 0.56]), read off the end in the photo.
+- **Oil goes over amber.** Pale wood (L* 60, chroma 26), amber (L* 50, chroma 32 to 42), dark (L* 31, chroma 30): the middle is more colored than both ends. Brown mixed over pale wood goes
+  through grey and reads as dirt. Share of the top: a third dark, a third amber.
+- **It has no border.** The tone drifts along the grain in streaks; each streak ends at a place of its own. A mask from a `dissolve` drew peeling paint. Under the oil the same rings show twice as strong.
+- **Where**: the open top away from its edges. The underside never saw oil (L* 60) and is brown only along its borders, in streaks (`border`).
+- **Cuts are color.** Hair-thin and pale as the bare wood, most along one way, hundreds of them on the dark part, none on the rim or in the normal map. At a third of the width of a texel they show
+  as a haze, and it takes `"crowd"` 9 on `scratches` to get there.
+- **A groove** is dark at its foot in a broken line and paler on its floor than the top beside it (`groove`).
+- **Gloss hardly moves**: 0.79 on pale wood, 0.85 on soaked. Dark is the duller one. A shiny oil film is a varnish, so `wood_varnished`.
+- **Damp** is black along the grain on the sides it stands on (L* 30, chroma 13), 2 % of the surface.
+- **With the original's textures** `soak_where` from its lightness, with `"drift": [-3, 4]` so the grain of the material adds little; build once, compare the lightness by place and turn the curve of the mask
+  round, because rings and pores darken it too. `gold_where` is where b* lies above the usual for that lightness. `border` 0, `figure` 0.45, `pores` 0.4.
+
+```json
+{"object": "old oiled worktop glued from three boards", "condition": "worn",
+ "parts": [{"name": "top", "material": "wood_oiled", "params": {"joints": [0.41, 0.56], "second": 1, "direction": "x", "along": "x", "cuts": 0.55}}]}
+```
+
+- **Other wood.** Beech and maple: `pores` 0.1, `rays` 0.5, color #c3a07a. Walnut: color #6b5240, `soak` 0.5. Pine: `rings` 0.005, `rays` 0, `figure` 1. A table: `cuts` 0, `deep` 0.3.
 
 ## Trunks, logs and branches (rule 71)
 

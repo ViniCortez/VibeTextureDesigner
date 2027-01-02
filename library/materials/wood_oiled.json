@@ -1,0 +1,1490 @@
+{
+ "name": "wood_oiled",
+ "description": "Solid bare wood that is oiled and worked on for years: a worktop, a cutting board, a butcher's block, a workbench, a table, a handle. Its growth rings go through the whole board (arches and lines on the faces, curves and rays on the sawn ends, loops in grooves and round edges), boards glued side by side each have their own. Oil and hands have soaked in where it is used: from pale wood over amber to dark brown, never with a border. Knives leave hair-thin pale lines; damp leaves black along the grain.",
+ "params": {
+  "color": {
+   "default": [
+    0.756,
+    0.629,
+    0.475
+   ],
+   "doc": "of the bare wood (sRGB 0-1), as on the underside: oak #ac8e63, beech #c3a07a, walnut #6b5240"
+  },
+  "roughness": {
+   "default": 0.83,
+   "doc": "of the bare wood; oil makes it a little duller, not shinier: a film that shines is wood_varnished"
+  },
+  "amber": {
+   "default": [
+    0.658,
+    0.425,
+    0.174
+   ],
+   "doc": "where a little oil went in: more colored than both ends"
+  },
+  "dark": {
+   "default": [
+    0.418,
+    0.244,
+    0.107
+   ],
+   "doc": "where it is soaked for years"
+  },
+  "soak": {
+   "default": 0.9,
+   "min": 0,
+   "max": 1,
+   "doc": "how much oil went in where it is used: 0 never oiled, 0.5 a table, 0.9 a board in daily use"
+  },
+  "deep": {
+   "default": 0.92,
+   "min": 0,
+   "max": 1,
+   "doc": "how dark the middle of that has become over the years: 0 stays amber"
+  },
+  "soak_where": {
+   "default": {
+    "source": {
+     "source": "map:sky",
+     "levels": [
+      0.45,
+      0.8
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "near",
+       "of": {
+        "source": "map:curvature",
+        "levels": [
+         0.55,
+         0.62
+        ]
+       },
+       "reach_m": 0.026,
+       "ops": [
+        {
+         "op": "average",
+         "source": "noise",
+         "size_m": 0.03,
+         "octaves": 6,
+         "gain": 0.68,
+         "noise_style": "natural",
+         "seed": 44,
+         "levels": [
+          -0.3,
+          1.3
+         ]
+        }
+       ],
+       "levels": [
+        0.75,
+        0.325
+       ]
+      }
+     },
+     {
+      "op": "max",
+      "source": {
+       "source": "map:world_space_normals",
+       "channel": "g",
+       "levels": [
+        0.17,
+        1.67
+       ]
+      }
+     }
+    ]
+   },
+   "doc": "where it is used (white = most): default the open upper faces, away from their edges"
+  },
+  "drift": {
+   "default": [
+    -0.5,
+    1.5
+   ],
+   "doc": "how far the tone drifts along the grain, as levels: [-0.5, 1.5] alive, [-3, 4] kept strictly to a mask made from an original"
+  },
+  "gold": {
+   "default": 0.7,
+   "min": 0,
+   "max": 1,
+   "doc": "how yellow the amber glows in places"
+  },
+  "gold_where": {
+   "default": {
+    "source": "grunge",
+    "name": "timber",
+    "size": "$rings",
+    "direction": "$direction",
+    "output": "streaks",
+    "noise_style": "natural",
+    "seed": 34,
+    "levels": [
+     0.45,
+     0.95
+    ]
+   },
+   "doc": "where it does: default some streaks along the boards"
+  },
+  "joints": {
+   "default": [],
+   "doc": "where boards are glued side by side, as shares of the width ([0.41, 0.56]) or how many (5); [] one board"
+  },
+  "boards": {
+   "default": 0.5,
+   "min": 0,
+   "max": 1,
+   "doc": "how far the boards are apart in tone"
+  },
+  "second": {
+   "default": 0,
+   "min": 0,
+   "max": 1,
+   "doc": "1: every second board is another wood that takes little oil and stays amber"
+  },
+  "second_color": {
+   "default": [
+    0.751,
+    0.535,
+    0.26
+   ],
+   "doc": "of that wood where it took oil"
+  },
+  "rings": {
+   "default": 0.0022,
+   "doc": "from one growth ring to the next, in meters: 0.0015 oak and teak, 0.0025, 0.005 pine"
+  },
+  "figure": {
+   "default": 0.8,
+   "min": 0,
+   "max": 1,
+   "doc": "how clearly the rings show"
+  },
+  "sawn": {
+   "default": 0.35,
+   "min": 0,
+   "max": 1,
+   "doc": "0 straight lines (quarter sawn) .. 1 arches (flat sawn)"
+  },
+  "pith": {
+   "default": 0.09,
+   "doc": "how far away the middle of the tree lies, in meters: 0.03 tight curves on the ends, 0.2 old trees"
+  },
+  "pores": {
+   "default": 0.6,
+   "min": 0,
+   "max": 1,
+   "doc": "short dark dashes, dots on the ends: oak, ash, walnut; 0.1 beech, maple, pine"
+  },
+  "rays": {
+   "default": 0.7,
+   "min": 0,
+   "max": 1,
+   "doc": "flecks across the grain on a quarter-sawn face, fine lines on the ends: oak, beech; 0 pine"
+  },
+  "ends": {
+   "default": 0.7,
+   "min": 0,
+   "max": 1,
+   "doc": "how much more color the sawn ends took"
+  },
+  "cuts": {
+   "default": 0.55,
+   "min": 0,
+   "max": 1,
+   "doc": "knife cuts and scratches, in color only: 0 a table, 0.4 a board in use, 1 a butcher's block"
+  },
+  "cuts_where": {
+   "default": {
+    "source": {
+     "source": "map:sky",
+     "levels": [
+      0.6,
+      0.9
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "map:world_space_normals",
+       "channel": "g",
+       "levels": [
+        0.985,
+        0.998
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "near",
+       "of": {
+        "source": "map:curvature",
+        "levels": [
+         0.55,
+         0.62
+        ]
+       },
+       "reach_m": 0.012
+      },
+      "levels": [
+       0.75,
+       0.3
+      ]
+     }
+    ]
+   },
+   "doc": "where they lie"
+  },
+  "cut_color": {
+   "default": [
+    0.825,
+    0.691,
+    0.542
+   ],
+   "doc": "of a cut: the bare wood, never white"
+  },
+  "cuts_way": {
+   "default": 50,
+   "doc": "degrees round the up axis that most cuts run along, or \"random\""
+  },
+  "border": {
+   "default": 0.55,
+   "min": 0,
+   "max": 1,
+   "doc": "how brown the underside has become along its borders, where water creeps in"
+  },
+  "damp": {
+   "default": 0.03,
+   "min": 0,
+   "max": 1,
+   "doc": "share that damp turned black, along the grain"
+  },
+  "damp_soft": {
+   "default": 1.5,
+   "doc": "how softly it ends: 1.5, or 7 with a mask made from an original"
+  },
+  "damp_follow": {
+   "default": 3.5,
+   "doc": "how strictly it keeps to damp_where: 3.5, or 9 with a mask made from an original"
+  },
+  "damp_where": {
+   "default": {
+    "source": {
+     "source": "map:sky",
+     "levels": [
+      0.5,
+      0.2
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.05,
+       "octaves": 3,
+       "gain": 0.5,
+       "noise_style": "natural",
+       "seed": 13,
+       "levels": [
+        0.45,
+        0.75
+       ]
+      }
+     }
+    ]
+   },
+   "doc": "where: default the sides that stand in the wet"
+  },
+  "groove": {
+   "default": 0.9,
+   "min": 0,
+   "max": 1,
+   "doc": "how dark the line at the foot of a groove or an inner corner has become: oil and juice stay there"
+  },
+  "direction": {
+   "default": "grain",
+   "doc": "the length of every solid piece, found from the mesh, or \"x\", \"up\", \"depth\""
+  },
+  "along": {
+   "default": "grain",
+   "doc": "the same for the stains: leave it, or name the axis"
+  },
+  "tooth": {
+   "default": 0.5,
+   "doc": "the raised grain and the pores in the relief"
+  },
+  "grain": {
+   "default": 1.0,
+   "doc": "the fine grain in color"
+  },
+  "seed": {
+   "default": 0,
+   "doc": "random seed; changes every noise pattern of the material"
+  }
+ },
+ "layers": [
+  {
+   "name": "base",
+   "fill": {
+    "basecolor": "$color",
+    "roughness": "$roughness",
+    "metallic": 0.0,
+    "height": 0.5
+   }
+  },
+  {
+   "name": "boards",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$boards",
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "grunge",
+    "name": "timber",
+    "size": "$rings",
+    "joints": "$joints",
+    "sawn": "$sawn",
+    "pith": "$pith",
+    "direction": "$direction",
+    "output": "board",
+    "noise_style": "natural",
+    "seed": "$seed",
+    "color": 0.1,
+    "drift": 1.5
+   }
+  },
+  {
+   "name": "ends",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$ends",
+   "fill": {
+    "basecolor": [
+     0.911,
+     0.681,
+     0.398
+    ]
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "timber",
+    "size": "$rings",
+    "joints": "$joints",
+    "sawn": "$sawn",
+    "pith": "$pith",
+    "direction": "$direction",
+    "output": "ends",
+    "noise_style": "natural",
+    "seed": "$seed"
+   }
+  },
+  {
+   "name": "soak",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$soak",
+   "fill": {
+    "basecolor": "$amber"
+   },
+   "mask": {
+    "source": {
+     "source": "$soak_where"
+    },
+    "ops": [
+     {
+      "op": "average",
+      "source": "grunge",
+      "name": "timber",
+      "size": "$rings",
+      "joints": "$joints",
+      "sawn": "$sawn",
+      "pith": "$pith",
+      "direction": "$direction",
+      "output": "streaks",
+      "noise_style": "natural",
+      "seed": "$seed",
+      "levels": "$drift"
+     },
+     {
+      "op": "add",
+      "source": "grunge",
+      "name": "timber",
+      "size": "$rings",
+      "joints": "$joints",
+      "sawn": "$sawn",
+      "pith": "$pith",
+      "direction": "$direction",
+      "output": "rings",
+      "noise_style": "natural",
+      "seed": "$seed",
+      "levels": [
+       0,
+       10
+      ]
+     },
+     {
+      "op": "add",
+      "source": "grunge",
+      "name": "timber",
+      "size": "$rings",
+      "joints": "$joints",
+      "sawn": "$sawn",
+      "pith": "$pith",
+      "direction": "$direction",
+      "output": "pores",
+      "noise_style": "natural",
+      "seed": "$seed",
+      "levels": [
+       0,
+       10
+      ]
+     }
+    ],
+    "levels": [
+     0.36,
+     0.58
+    ]
+   }
+  },
+  {
+   "name": "deep",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$deep",
+   "fill": {
+    "basecolor": "$dark"
+   },
+   "mask": {
+    "source": {
+     "source": {
+      "source": "$soak_where"
+     },
+     "ops": [
+      {
+       "op": "average",
+       "source": "grunge",
+       "name": "timber",
+       "size": "$rings",
+       "joints": "$joints",
+       "sawn": "$sawn",
+       "pith": "$pith",
+       "direction": "$direction",
+       "output": "streaks",
+       "noise_style": "natural",
+       "seed": "$seed",
+       "levels": "$drift"
+      },
+      {
+       "op": "add",
+       "source": "grunge",
+       "name": "timber",
+       "size": "$rings",
+       "joints": "$joints",
+       "sawn": "$sawn",
+       "pith": "$pith",
+       "direction": "$direction",
+       "output": "rings",
+       "noise_style": "natural",
+       "seed": "$seed",
+       "levels": [
+        0,
+        10
+       ]
+      },
+      {
+       "op": "add",
+       "source": "grunge",
+       "name": "timber",
+       "size": "$rings",
+       "joints": "$joints",
+       "sawn": "$sawn",
+       "pith": "$pith",
+       "direction": "$direction",
+       "output": "pores",
+       "noise_style": "natural",
+       "seed": "$seed",
+       "levels": [
+        0,
+        10
+       ]
+      }
+     ],
+     "levels": [
+      0.54,
+      0.8
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "layer:soak"
+      },
+      "levels": [
+       0,
+       0.5
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "black",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$deep",
+   "adjust": {
+    "tint": [
+     0.68,
+     0.58,
+     0.6
+    ]
+   },
+   "mask": {
+    "source": {
+     "source": {
+      "source": "$soak_where"
+     },
+     "ops": [
+      {
+       "op": "average",
+       "source": "grunge",
+       "name": "timber",
+       "size": "$rings",
+       "joints": "$joints",
+       "sawn": "$sawn",
+       "pith": "$pith",
+       "direction": "$direction",
+       "output": "streaks",
+       "noise_style": "natural",
+       "seed": "$seed",
+       "levels": "$drift"
+      },
+      {
+       "op": "add",
+       "source": "grunge",
+       "name": "timber",
+       "size": "$rings",
+       "joints": "$joints",
+       "sawn": "$sawn",
+       "pith": "$pith",
+       "direction": "$direction",
+       "output": "rings",
+       "noise_style": "natural",
+       "seed": "$seed",
+       "levels": [
+        0,
+        10
+       ]
+      },
+      {
+       "op": "add",
+       "source": "grunge",
+       "name": "timber",
+       "size": "$rings",
+       "joints": "$joints",
+       "sawn": "$sawn",
+       "pith": "$pith",
+       "direction": "$direction",
+       "output": "pores",
+       "noise_style": "natural",
+       "seed": "$seed",
+       "levels": [
+        0,
+        10
+       ]
+      }
+     ],
+     "levels": [
+      0.76,
+      0.9
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "layer:soak"
+      },
+      "levels": [
+       0,
+       0.5
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "second",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$second",
+   "fill": {
+    "basecolor": "$second_color"
+   },
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "timber",
+     "size": "$rings",
+     "joints": "$joints",
+     "sawn": "$sawn",
+     "pith": "$pith",
+     "direction": "$direction",
+     "output": "second",
+     "noise_style": "natural",
+     "seed": "$seed"
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "layer:soak"
+      },
+      "levels": [
+       0.1,
+       0.8
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "gold",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$gold",
+   "fill": {
+    "basecolor": [
+     0.648,
+     0.432,
+     0.096
+    ]
+   },
+   "mask": {
+    "source": {
+     "source": "layer:soak"
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "layer:deep"
+      },
+      "levels": [
+       1.1,
+       0.1
+      ]
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "$gold_where"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "rays",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$rays",
+   "adjust": {
+    "tint": [
+     0.85,
+     0.83,
+     0.82
+    ]
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "timber",
+    "size": "$rings",
+    "joints": "$joints",
+    "sawn": "$sawn",
+    "pith": "$pith",
+    "direction": "$direction",
+    "output": "rays",
+    "noise_style": "natural",
+    "seed": "$seed"
+   }
+  },
+  {
+   "name": "end_rays",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$rays",
+   "adjust": {
+    "tint": [
+     0.7,
+     0.58,
+     0.48
+    ]
+   },
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "timber",
+     "size": "$rings",
+     "joints": "$joints",
+     "sawn": "$sawn",
+     "pith": "$pith",
+     "direction": "$direction",
+     "output": "rays",
+     "noise_style": "natural",
+     "seed": "$seed"
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "grunge",
+       "name": "timber",
+       "size": "$rings",
+       "joints": "$joints",
+       "sawn": "$sawn",
+       "pith": "$pith",
+       "direction": "$direction",
+       "output": "ends",
+       "noise_style": "natural",
+       "seed": "$seed"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "rings",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$figure",
+   "adjust": {
+    "tint": [
+     0.84,
+     0.8,
+     0.75
+    ]
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "timber",
+    "size": "$rings",
+    "joints": "$joints",
+    "sawn": "$sawn",
+    "pith": "$pith",
+    "direction": "$direction",
+    "output": "rings",
+    "noise_style": "natural",
+    "seed": "$seed"
+   }
+  },
+  {
+   "name": "ring_lines",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$figure",
+   "adjust": {
+    "tint": [
+     0.6,
+     0.52,
+     0.46
+    ]
+   },
+   "mask": {
+    "source": "grunge",
+    "name": "timber",
+    "size": "$rings",
+    "joints": "$joints",
+    "sawn": "$sawn",
+    "pith": "$pith",
+    "direction": "$direction",
+    "output": "lines",
+    "noise_style": "natural",
+    "seed": "$seed"
+   }
+  },
+  {
+   "name": "pores",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$pores",
+   "adjust": {
+    "tint": [
+     0.84,
+     0.77,
+     0.68
+    ]
+   },
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "timber",
+     "size": "$rings",
+     "joints": "$joints",
+     "sawn": "$sawn",
+     "pith": "$pith",
+     "direction": "$direction",
+     "output": "pores",
+     "noise_style": "natural",
+     "seed": "$seed"
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "grunge",
+       "name": "timber",
+       "size": "$rings",
+       "joints": "$joints",
+       "sawn": "$sawn",
+       "pith": "$pith",
+       "direction": "$direction",
+       "output": "ends",
+       "noise_style": "natural",
+       "seed": "$seed",
+       "invert": true
+      },
+      "levels": [
+       0,
+       1
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "oiled_rings",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$figure",
+   "adjust": {
+    "tint": [
+     0.52,
+     0.43,
+     0.35
+    ]
+   },
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "timber",
+     "size": "$rings",
+     "joints": "$joints",
+     "sawn": "$sawn",
+     "pith": "$pith",
+     "direction": "$direction",
+     "output": "rings",
+     "noise_style": "natural",
+     "seed": "$seed"
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "layer:soak"
+      },
+      "levels": [
+       0.1,
+       1
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "oiled_lines",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$figure",
+   "adjust": {
+    "tint": [
+     0.38,
+     0.3,
+     0.26
+    ]
+   },
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "timber",
+     "size": "$rings",
+     "joints": "$joints",
+     "sawn": "$sawn",
+     "pith": "$pith",
+     "direction": "$direction",
+     "output": "lines",
+     "noise_style": "natural",
+     "seed": "$seed"
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "layer:soak"
+      },
+      "levels": [
+       0.1,
+       1
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "oiled_pores",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$pores",
+   "adjust": {
+    "tint": [
+     0.63,
+     0.55,
+     0.5
+    ]
+   },
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "timber",
+     "size": "$rings",
+     "joints": "$joints",
+     "sawn": "$sawn",
+     "pith": "$pith",
+     "direction": "$direction",
+     "output": "pores",
+     "noise_style": "natural",
+     "seed": "$seed"
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "layer:soak"
+      },
+      "levels": [
+       0.1,
+       1
+      ]
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "grunge",
+       "name": "timber",
+       "size": "$rings",
+       "joints": "$joints",
+       "sawn": "$sawn",
+       "pith": "$pith",
+       "direction": "$direction",
+       "output": "ends",
+       "noise_style": "natural",
+       "seed": "$seed",
+       "invert": true
+      },
+      "levels": [
+       0,
+       1
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "wet_border",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$border",
+   "adjust": {
+    "tint": [
+     0.66,
+     0.6,
+     0.53
+    ]
+   },
+   "mask": {
+    "source": {
+     "source": "near",
+     "of": {
+      "source": "map:curvature",
+      "levels": [
+       0.55,
+       0.62
+      ]
+     },
+     "reach_m": 0.06,
+     "ops": [
+      {
+       "op": "average",
+       "source": "noise",
+       "size_m": 0.03,
+       "octaves": 6,
+       "gain": 0.68,
+       "noise_style": "natural",
+       "seed": 45,
+       "levels": [
+        -0.3,
+        1.3
+       ]
+      }
+     ],
+     "levels": [
+      0.25,
+      0.8
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "map:world_space_normals",
+       "channel": "g",
+       "levels": [
+        0.25,
+        0.05
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "grunge",
+       "name": "timber",
+       "size": "$rings",
+       "joints": "$joints",
+       "sawn": "$sawn",
+       "pith": "$pith",
+       "direction": "$direction",
+       "output": "streaks",
+       "noise_style": "natural",
+       "seed": 43,
+       "levels": [
+        -0.1,
+        1.0
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.09,
+       "octaves": 4,
+       "gain": 0.55,
+       "noise_style": "natural",
+       "seed": 42,
+       "levels": [
+        0.2,
+        0.7
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "damp",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.6,
+   "fill": {
+    "basecolor": [
+     0.33,
+     0.265,
+     0.205
+    ]
+   },
+   "mask": {
+    "source": "dissolve",
+    "share": "$damp",
+    "size_m": 0.05,
+    "keep": 0.88,
+    "uneven": 0.6,
+    "soft": "$damp_soft",
+    "seed": 22,
+    "drivers": [
+     {
+      "weight": "$damp_follow",
+      "mask": {
+       "source": "$damp_where"
+      }
+     }
+    ],
+    "stretch": 8,
+    "direction": "$along",
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "grunge",
+       "name": "timber",
+       "size": "$rings",
+       "joints": "$joints",
+       "sawn": "$sawn",
+       "pith": "$pith",
+       "direction": "$direction",
+       "output": "ends",
+       "noise_style": "natural",
+       "seed": "$seed"
+      },
+      "invert": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "groove",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$groove",
+   "fill": {
+    "basecolor": [
+     0.394,
+     0.255,
+     0.14
+    ]
+   },
+   "mask": {
+    "source": {
+     "source": "crease",
+     "width": 6
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "map:sky",
+       "levels": [
+        0.3,
+        0.6
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.015,
+       "octaves": 6,
+       "gain": 0.68,
+       "noise_style": "natural",
+       "seed": 46,
+       "levels": [
+        -0.1,
+        0.6
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "rubbed_edges",
+   "crisp": 0,
+   "thin": false,
+   "opacity": 0.35,
+   "fill": {
+    "basecolor": [
+     0.76,
+     0.628,
+     0.475
+    ]
+   },
+   "mask": {
+    "source": {
+     "source": "crease",
+     "side": "convex",
+     "width": 2.5
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.012,
+       "octaves": 5,
+       "gain": 0.75,
+       "noise_style": "natural",
+       "seed": 23,
+       "levels": [
+        0.42,
+        0.62
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "hatch",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$cuts",
+   "fill": {
+    "basecolor": "$cut_color"
+   },
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "scratches",
+     "noise_style": "natural",
+     "seed": 31,
+     "density": 1.0,
+     "crowd": 9,
+     "length": 0.02,
+     "width": 0.0002,
+     "direction": "$cuts_way",
+     "spread": 14
+    },
+    "ops": [
+     {
+      "op": "max",
+      "source": {
+       "source": "grunge",
+       "name": "scratches",
+       "noise_style": "natural",
+       "seed": 32,
+       "density": 1.0,
+       "crowd": 4,
+       "length": 0.03,
+       "width": 0.0002
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "$cuts_where"
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.05,
+       "octaves": 4,
+       "gain": 0.6,
+       "noise_style": "natural",
+       "seed": 35,
+       "levels": [
+        0.1,
+        1.3
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "cuts",
+   "crisp": 0,
+   "thin": false,
+   "opacity": "$cuts",
+   "fill": {
+    "basecolor": "$cut_color"
+   },
+   "mask": {
+    "source": {
+     "source": "grunge",
+     "name": "scratches",
+     "noise_style": "natural",
+     "seed": 24,
+     "density": 1.0,
+     "length": 0.035,
+     "width": 0.0003,
+     "direction": "$cuts_way",
+     "spread": 30
+    },
+    "ops": [
+     {
+      "op": "max",
+      "source": {
+       "source": "grunge",
+       "name": "scratches",
+       "noise_style": "natural",
+       "seed": 25,
+       "density": 1.0,
+       "length": 0.05,
+       "width": 0.0003,
+       "direction": "$cuts_way",
+       "spread": 45
+      }
+     },
+     {
+      "op": "max",
+      "source": {
+       "source": "grunge",
+       "name": "scratches",
+       "noise_style": "natural",
+       "seed": 27,
+       "density": 1.0,
+       "length": 0.07,
+       "width": 0.0003
+      }
+     },
+     {
+      "op": "max",
+      "source": {
+       "source": "grunge",
+       "name": "scratches",
+       "noise_style": "natural",
+       "seed": 28,
+       "density": 1.0,
+       "length": 0.045,
+       "width": 0.0003
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "$cuts_where"
+      }
+     },
+     {
+      "op": "multiply",
+      "source": {
+       "source": "noise",
+       "size_m": 0.07,
+       "octaves": 3,
+       "gain": 0.5,
+       "noise_style": "natural",
+       "seed": 26,
+       "levels": [
+        -0.1,
+        0.9
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "gloss_dark",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "roughness": 0.07
+   },
+   "mask": {
+    "source": "stack:luminance",
+    "levels": [
+     0.5,
+     0.14
+    ]
+   }
+  },
+  {
+   "name": "gloss_pale",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "roughness": -0.085
+   },
+   "mask": {
+    "source": "stack:luminance",
+    "levels": [
+     0.5,
+     0.74
+    ]
+   }
+  },
+  {
+   "name": "gripped",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "roughness": -0.035
+   },
+   "mask": {
+    "source": {
+     "source": "map:world_space_normals",
+     "channel": "g",
+     "levels": [
+      0.15,
+      0.35
+     ]
+    },
+    "ops": [
+     {
+      "op": "multiply",
+      "source": {
+       "source": "map:world_space_normals",
+       "channel": "g",
+       "levels": [
+        0.85,
+        0.65
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "underside",
+   "crisp": 0,
+   "thin": false,
+   "adjust": {
+    "roughness": 0.022
+   },
+   "mask": {
+    "source": "map:world_space_normals",
+    "channel": "g",
+    "levels": [
+     0.2,
+     0.05
+    ]
+   }
+  },
+  {
+   "name": "relief",
+   "crisp": 0,
+   "thin": false,
+   "relief": 1,
+   "adjust": {
+    "brightness": 0.0
+   },
+   "opacity": "$tooth",
+   "detail": {
+    "source": "grunge",
+    "name": "timber",
+    "size": "$rings",
+    "joints": "$joints",
+    "sawn": "$sawn",
+    "pith": "$pith",
+    "direction": "$direction",
+    "output": "pores",
+    "noise_style": "natural",
+    "seed": "$seed",
+    "invert": true,
+    "depth_mm": 0.05
+   }
+  },
+  {
+   "name": "grain",
+   "adjust": {
+    "brightness": 0.0,
+    "roughness": 0.0
+   },
+   "detail": {
+    "source": "spectrum",
+    "of": "wood_oiled",
+    "direction": "$along",
+    "seed": "$seed",
+    "amount": {
+     "color": "$grain",
+     "roughness": "$grain",
+     "normal": "$tooth",
+     "hue": 1
+    }
+   }
+  }
+ ]
+}
